@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Foam;
 
-namespace Projects.Inspection;
+namespace ProjectTracker.Inspection;
 
 internal static class PlanTools
 {

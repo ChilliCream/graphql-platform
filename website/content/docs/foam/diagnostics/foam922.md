@@ -92,13 +92,12 @@ Register the exact type required by the step. The corrected example verifies the
 using System;
 using Foam;
 using Microsoft.Extensions.DependencyInjection;
-using static Steps;
 
 using var services = new ServiceCollection()
     .AddSingleton(new Catalog(3))
     .BuildServiceProvider();
 CountItems.Plan.Validate(services).ThrowIfInvalid();
-var result = await new StepExecutor(services).ExecuteAsync(CountItems());
+var result = await new StepExecutor(services).ExecuteAsync(new CountItems());
 Console.WriteLine(result.Value);
 
 [Step]

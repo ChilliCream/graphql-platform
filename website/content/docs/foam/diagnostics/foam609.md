@@ -26,20 +26,22 @@ In a Native AOT application, a struct with `BindAsync` makes that endpoint respo
 using Foam;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public static class ProjectRoutes
 {
     public static void Map(IEndpointRouteBuilder app)
-        => app.MapGet("/projects", (ProjectKey key) => GetProjectById(key.Id));
+        => app.MapGet("/projects", (ProjectKey key) => Projects.GetById(key.Id));
 }
 
-[Step]
-public sealed partial record GetProjectById(int Id)
+public static partial class Projects
 {
-    private Project Execute() => new(Id);
+    [Step]
+    public sealed partial record GetById(int Id)
+    {
+        private Project Execute() => new(Id);
+    }
 }
 
 public sealed record Project(int Id);
@@ -51,7 +53,7 @@ In this example, the endpoint cannot call the struct's binder under Native AOT:
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public readonly record struct ProjectKey(int Id)
 {
@@ -66,7 +68,7 @@ Keep the same binder on a class:
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record ProjectKey(int Id)
 {

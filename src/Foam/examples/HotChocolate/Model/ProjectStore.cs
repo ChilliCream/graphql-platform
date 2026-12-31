@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed class ProjectStore
 {

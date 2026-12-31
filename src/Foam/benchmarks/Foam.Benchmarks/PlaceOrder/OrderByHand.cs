@@ -11,44 +11,46 @@ internal static class OrderByHand
     {
         var cancellation = context.CancellationToken;
         cancellation.ThrowIfCancellationRequested();
-        var customer = await GetCustomer.ReadAsync(request.CustomerId, request.Mode).ConfigureAwait(false);
+        var customer = await OrderParts.GetCustomer.ReadAsync(request.CustomerId, request.Mode).ConfigureAwait(false);
         cancellation.ThrowIfCancellationRequested();
-        var product = await GetProductById.ReadAsync(request.ProductId, request.Mode).ConfigureAwait(false);
+        var product = await OrderParts.GetProductById.ReadAsync(request.ProductId, request.Mode).ConfigureAwait(false);
         cancellation.ThrowIfCancellationRequested();
-        if (CheckStock.Check(product) is { } stockError)
+        if (OrderParts.CheckStock.Check(product) is { } stockError)
         {
             return Error(stockError);
         }
 
         cancellation.ThrowIfCancellationRequested();
-        var line = CreateLine.Create(product);
+        var line = OrderParts.CreateLine.Create(product);
         cancellation.ThrowIfCancellationRequested();
-        var subtotal = CalculateSubtotal.Calculate(line);
+        var subtotal = OrderParts.CalculateSubtotal.Calculate(line);
         cancellation.ThrowIfCancellationRequested();
-        var loyalty = LoyaltyDiscount.Calculate(customer);
+        var loyalty = OrderParts.LoyaltyDiscount.Calculate(customer);
         cancellation.ThrowIfCancellationRequested();
-        var season = SeasonDiscount.Calculate(subtotal);
+        var season = OrderParts.SeasonDiscount.Calculate(subtotal);
         cancellation.ThrowIfCancellationRequested();
-        var discount = CombineDiscounts.Combine(loyalty, season);
+        var discount = OrderParts.CombineDiscounts.Combine(loyalty, season);
         cancellation.ThrowIfCancellationRequested();
-        var price = ApplyTax.Calculate(subtotal, discount);
+        var price = OrderParts.ApplyTax.Calculate(subtotal, discount);
         cancellation.ThrowIfCancellationRequested();
-        var address = await GetAddress.ReadAsync(customer, request.Mode).ConfigureAwait(false);
+        var address = await OrderParts.GetAddress.ReadAsync(customer, request.Mode).ConfigureAwait(false);
         cancellation.ThrowIfCancellationRequested();
-        var gift = await GetProductById.ReadAsync(request.GiftId, request.Mode).ConfigureAwait(false);
+        var gift = await OrderParts.GetProductById.ReadAsync(request.GiftId, request.Mode).ConfigureAwait(false);
         cancellation.ThrowIfCancellationRequested();
-        var shipping = CalculateShipping.Calculate(address, gift);
+        var shipping = OrderParts.CalculateShipping.Calculate(address, gift);
         var total = price + shipping.Cost;
         cancellation.ThrowIfCancellationRequested();
-        var (payment, paymentError) = await ChargeCard.ChargeAsync(customer, total, request.Mode).ConfigureAwait(false);
+        var (payment, paymentError) = await OrderParts
+            .ChargeCard.ChargeAsync(customer, total, request.Mode)
+            .ConfigureAwait(false);
         if (paymentError is not null)
         {
             return Error(paymentError);
         }
 
         cancellation.ThrowIfCancellationRequested();
-        var number = FormatNumber.Format(payment!);
+        var number = OrderParts.FormatNumber.Format(payment!);
         cancellation.ThrowIfCancellationRequested();
-        return Ok(BuildReceipt.Create(number, new OrderContext(customer, product), shipping, payment!));
+        return Ok(OrderParts.BuildReceipt.Create(number, new OrderContext(customer, product), shipping, payment!));
     }
 }

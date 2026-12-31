@@ -25,9 +25,9 @@ function handlerPart(step: string, start: string, lines: number) {
 
 /** The parts of the handler, and the step that does the work of each. */
 const PARTS = [
-  handlerPart("GetProjectById", "var project =", 5),
-  handlerPart("CanWrite", "if (!project.Writable)", 4),
-  handlerPart("Rename", "var renamed =", 3),
+  handlerPart("Projects.GetById", "var project =", 6),
+  handlerPart("Projects.CanWrite", "if (!project.Writable)", 5),
+  handlerPart("Projects.Write.Rename", "var renamed =", 6),
 ];
 const CHECK = PARTS[1];
 

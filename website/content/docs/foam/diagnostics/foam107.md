@@ -389,6 +389,6 @@ Do not escape a conflicting input as `@Plan`. C# still gives the property the na
 # Related
 
 - [FOAM101: Invalid step record declaration](./foam101.md) and [FOAM104: Non-positional step input storage](./foam104.md): other declaration errors.
-- [FOAM108: Reserved step type name](./foam108.md): `Steps` and `StepExtensions` are reserved for generated types.
+- [FOAM108: Reserved step type name](./foam108.md): a type name conflicts with a generated factory.
 - [FOAM602: Multiple message interfaces](./foam602.md) and [FOAM603: Message entry precondition](./foam603.md): other message declaration errors.
 - [Inspect and rewrite runtime plans](../execution-plans.md) and [Dispatch a step through Mocha](../hosting.md#mocha).

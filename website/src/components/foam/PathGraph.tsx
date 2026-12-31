@@ -1,4 +1,4 @@
-import { BubbleArt } from "./Bubble";
+import { BubbleArt, stepNameParts } from "./Bubble";
 import { BAD, OK, STOPPED } from "./palette";
 import type { ProofVariant } from "./proof";
 
@@ -6,9 +6,9 @@ const WIDTH = 380;
 
 interface Graph {
   readonly steps: readonly string[];
-  /** Whether the project in front of `Rename` passed the check. */
+  /** Whether the project in front of `Projects.Write.Rename` passed the check. */
   readonly checked: boolean;
-  /** Whether the error of `CanWrite` leads on to `Rename`. */
+  /** Whether the error of `Projects.CanWrite` leads on to `Projects.Write.Rename`. */
   readonly ignored?: boolean;
   /** The picture in words. */
   readonly description: string;
@@ -16,35 +16,40 @@ interface Graph {
 
 const GRAPHS: Record<ProofVariant, Graph> = {
   written: {
-    steps: ["GetProjectById", "CanWrite", "Rename"],
+    steps: ["Projects.GetById", "Projects.CanWrite", "Projects.Write.Rename"],
     checked: true,
     description:
-      "GetProjectById leads to CanWrite, or stops with ProjectNotFound. CanWrite leads to Rename, or stops with AccessDenied.",
+      "Projects.GetById leads to Projects.CanWrite, or stops with ProjectNotFound. Projects.CanWrite leads to Projects.Write.Rename, or stops with AccessDenied.",
   },
   removed: {
-    steps: ["GetProjectById", "Rename"],
+    steps: ["Projects.GetById", "Projects.Write.Rename"],
     checked: false,
     description:
-      "GetProjectById leads straight to Rename, or stops with ProjectNotFound.",
+      "Projects.GetById leads straight to Projects.Write.Rename, or stops with ProjectNotFound.",
   },
   swapped: {
-    steps: ["GetProjectById", "CanWrite", "copy", "Rename"],
+    steps: [
+      "Projects.GetById",
+      "Projects.CanWrite",
+      "copy",
+      "Projects.Write.Rename",
+    ],
     checked: false,
     description:
-      "GetProjectById leads to CanWrite, or stops with ProjectNotFound. CanWrite stops with AccessDenied, or leads to a copy, and the unchecked copy leads to Rename.",
+      "Projects.GetById leads to Projects.CanWrite, or stops with ProjectNotFound. Projects.CanWrite stops with AccessDenied, or leads to a copy, and the unchecked copy leads to Projects.Write.Rename.",
   },
   ignored: {
-    steps: ["GetProjectById", "CanWrite", "Rename"],
+    steps: ["Projects.GetById", "Projects.CanWrite", "Projects.Write.Rename"],
     checked: true,
     ignored: true,
     description:
-      "GetProjectById leads to CanWrite, or stops with ProjectNotFound. CanWrite leads to Rename, and so does its error AccessDenied.",
+      "Projects.GetById leads to Projects.CanWrite, or stops with ProjectNotFound. Projects.CanWrite leads to Projects.Write.Rename, and so does its error AccessDenied.",
   },
 };
 
 const ERRORS: Partial<Record<string, string>> = {
-  GetProjectById: "ProjectNotFound",
-  CanWrite: "AccessDenied",
+  "Projects.GetById": "ProjectNotFound",
+  "Projects.CanWrite": "AccessDenied",
 };
 
 interface PathGraphProps {
@@ -53,7 +58,7 @@ interface PathGraphProps {
 
 /**
  * All ways through `RenameProject`, from the left to the right. The wall in front
- * of `Rename` is red when an unchecked project gets there, as in the hero.
+ * of `Projects.Write.Rename` is red when an unchecked project gets there, as in the hero.
  */
 export function PathGraph({ variant }: PathGraphProps) {
   const { steps, checked, ignored = false, description } = GRAPHS[variant];
@@ -79,11 +84,8 @@ export function PathGraph({ variant }: PathGraphProps) {
         const x = at(i);
         const error = ERRORS[name];
         const y = errorAt(i);
-        const goesOn = ignored && name === "CanWrite";
-        const words =
-          crowded && name === "GetProjectById"
-            ? ["GetProject", "ById"]
-            : [name];
+        const goesOn = ignored && name === "Projects.CanWrite";
+        const words = stepNameParts(name);
         return (
           <g key={name}>
             <BubbleArt
@@ -92,7 +94,7 @@ export function PathGraph({ variant }: PathGraphProps) {
               width={2 * radius}
               height={2 * radius}
               state={
-                name === "Rename"
+                name === "Projects.Write.Rename"
                   ? checked && !ignored
                     ? "done"
                     : "failed"

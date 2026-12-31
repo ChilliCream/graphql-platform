@@ -11,7 +11,7 @@ description: "Cleanup and body faults: what this Foam runtime error means and ho
 If cleanup throws an exception:
 
 ```text wrap
-[FOAM917] Step 'Release' at 'Program.cs(10,52)': Cleanup failed after the body failed. Cleanup raised 'System.ObjectDisposedException'. Inspect the cleanup exception and correct the release step. Inspect 'BodyException' or 'BodyFailure' separately. See https://chillicream.com/docs/foam/diagnostics/foam917 or docs/diagnostics/foam917.md in the Foam package.
+[FOAM917] Step 'Release' at 'Program.cs(9,56)': Cleanup failed after the body failed. Cleanup raised 'System.ObjectDisposedException'. Inspect the cleanup exception and correct the release step. Inspect 'BodyException' or 'BodyFailure' separately. See https://chillicream.com/docs/foam/diagnostics/foam917 or docs/diagnostics/foam917.md in the Foam package.
 ```
 
 If cleanup returns a declared failure:
@@ -36,13 +36,12 @@ Run each example separately as `Program.cs`. The hand-written steps on this page
 using System;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
-await new StepExecutor().ExecuteAsync(ReadWithLease(new Lease()));
+await new StepExecutor().ExecuteAsync(new ReadWithLease(new Lease()));
 [Step]
 public sealed partial record ReadWithLease(Lease Lease)
 {
-    private IStep<int> Execute() => Read().Finally(Release(Lease));
+    private IStep<int> Execute() => new Read().Finally(new Release(Lease));
 }
 
 [Step]
@@ -84,11 +83,10 @@ Close the lease once and return `Ok()`. The body still throws its original `Form
 using System;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 try
 {
-    await new StepExecutor().ExecuteAsync(ReadWithLease(new Lease()));
+    await new StepExecutor().ExecuteAsync(new ReadWithLease(new Lease()));
 }
 catch (FormatException error)
 {
@@ -98,7 +96,7 @@ catch (FormatException error)
 [Step]
 public sealed partial record ReadWithLease(Lease Lease)
 {
-    private IStep<int> Execute() => Read().Finally(Release(Lease));
+    private IStep<int> Execute() => new Read().Finally(new Release(Lease));
 }
 
 [Step]

@@ -55,10 +55,9 @@ If you do not need to change the node, return the base visitor's result to prese
 ```csharp
 using System;
 using Foam;
-using static Steps;
 
 var rewritten = ReadCount.Plan.Rewrite(new KeepNode());
-Console.WriteLine((await StepRuntime.Default.RunAsync(rewritten, ReadCount(), default)).Value);
+Console.WriteLine((await StepRuntime.Default.RunAsync(rewritten, new ReadCount(), default)).Value);
 
 [Step]
 public sealed partial record ReadCount
@@ -95,12 +94,11 @@ Supply a replacement that produces an `int` and fits the same plan position. The
 ```csharp
 using System;
 using Foam;
-using static Steps;
 
 var plan = ReadCount.Plan;
 var replacement = PlanNode.Ok<ReadCount, int>(5, plan.Root.Location);
 var rewritten = plan.Replace(plan.Root, replacement);
-Console.WriteLine((await StepRuntime.Default.RunAsync(rewritten, ReadCount(), default)).Value);
+Console.WriteLine((await StepRuntime.Default.RunAsync(rewritten, new ReadCount(), default)).Value);
 
 [Step]
 public sealed partial record ReadCount

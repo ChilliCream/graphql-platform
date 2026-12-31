@@ -10,13 +10,13 @@ using Foam.Resilience;
 using static Foam.Resilience.Schedule;
 ```
 
-Some errors go away if you wait a moment. In this example, the `Begin` step opens a lease, which is a handle for working with a store. When no lease is free, it returns the [expected error](./index.md#expected-errors-and-exceptions) `StoreBusy`. `On<StoreBusy>(...)` tells Foam to retry after this error, with a first wait of 100 milliseconds:
+Some errors go away if you wait a moment. In this example, the `Transactions.Begin` step opens a lease, which is a handle for working with a store. When no lease is free, it returns the [expected error](./index.md#expected-errors-and-exceptions) `StoreBusy`. `On<StoreBusy>(...)` tells Foam to retry after this error, with a first wait of 100 milliseconds:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from lease in Begin()
+from lease in Transactions.Begin()
     .Retry(On<StoreBusy>(
         Recurs(3) & Exponential(TimeSpan.FromMilliseconds(100))))
 select lease
@@ -26,7 +26,7 @@ select lease
 <Fluent>
 
 ```csharp
-Begin()
+Transactions.Begin()
     .Retry(On<StoreBusy>(
         Recurs(3) & Exponential(TimeSpan.FromMilliseconds(100))))
 ```
@@ -36,7 +36,7 @@ Begin()
 
 <FoamVisual name="retry" caption="The wait doubles after each failed try." />
 
-`Recurs(3)` allows three retries after the first attempt, so `Begin` can run at most four times. If the last attempt also returns `StoreBusy`, the caller receives the error from that attempt.
+`Recurs(3)` allows three retries after the first attempt, so `Transactions.Begin` can run at most four times. If the last attempt also returns `StoreBusy`, the caller receives the error from that attempt.
 
 Any other expected error or any exception reaches the caller immediately, without another attempt.
 
@@ -48,7 +48,7 @@ The type you name in `On<...>` must be exactly the type that the step passes to 
 
 Put `Retry` on the individual step that can fail temporarily, because it repeats everything it is called on, including steps that have already succeeded.
 
-In this example, `AddProject` saves a new project and `NotifyOwner` then sends an email to the project owner. `NotifyOwner` returns a `MailServerBusy` error when the mail server refuses to accept the email.
+In this example, `Projects.Write.Add` saves a new project and `Projects.NotifyOwner` then sends an email to the project owner. `Projects.NotifyOwner` returns a `MailServerBusy` error when the mail server refuses to accept the email.
 
 <DoDont>
 <Dont title="Repeats the save when only the email failed">
@@ -57,8 +57,8 @@ In this example, `AddProject` saves a new project and `NotifyOwner` then sends a
 <Linq>
 
 ```csharp
-(from project in AddProject(Name, Owner)
- where NotifyOwner(project)
+(from project in Projects.Write.Add(Name, Owner)
+ from _ in Projects.NotifyOwner(project)
  select project)
     .Retry(On<MailServerBusy>(Recurs(3)))
 ```
@@ -67,8 +67,8 @@ In this example, `AddProject` saves a new project and `NotifyOwner` then sends a
 <Fluent>
 
 ```csharp
-AddProject(Name, Owner)
-    .Do(project => NotifyOwner(project))
+Projects.Write.Add(Name, Owner)
+    .Do(project => Projects.NotifyOwner(project))
     .Retry(On<MailServerBusy>(Recurs(3)))
 ```
 
@@ -82,8 +82,8 @@ AddProject(Name, Owner)
 <Linq>
 
 ```csharp
-from project in AddProject(Name, Owner)
-where NotifyOwner(project)
+from project in Projects.Write.Add(Name, Owner)
+from _ in Projects.NotifyOwner(project)
     .Retry(On<MailServerBusy>(Recurs(3)))
 select project
 ```
@@ -92,8 +92,8 @@ select project
 <Fluent>
 
 ```csharp
-AddProject(Name, Owner)
-    .Do(project => NotifyOwner(project)
+Projects.Write.Add(Name, Owner)
+    .Do(project => Projects.NotifyOwner(project)
         .Retry(On<MailServerBusy>(Recurs(3))))
 ```
 
@@ -103,7 +103,7 @@ AddProject(Name, Owner)
 </Do>
 </DoDont>
 
-The first version can create a duplicate project, because `AddProject` runs again.
+The first version can create a duplicate project, because `Projects.Write.Add` runs again.
 
 An email that the server refused can be sent again safely, but retrying after the server may already have accepted it could send the same email twice.
 
@@ -113,7 +113,7 @@ To retry a whole transaction, see [Transactions](../resources/transactions.md).
 
 `Retry` can read the error to decide whether another attempt makes sense and how long to wait.
 
-In this example, `ImportProject` loads a project from another service. When the service refuses a request because it has received too many, the step returns a `RateLimited` error:
+In this example, `Projects.Write.Import` loads a project from another service. When the service refuses a request because it has received too many, the step returns a `RateLimited` error:
 
 ```csharp
 public sealed record RateLimited(
@@ -126,7 +126,7 @@ public sealed record RateLimited(
 <Linq>
 
 ```csharp
-from project in ImportProject(Id)
+from project in Projects.Write.Import(Id)
     .Retry(On<RateLimited>(
         Recurs(3) & Exponential(TimeSpan.FromSeconds(1)),
         when: error => error.IsTransient,
@@ -138,7 +138,7 @@ select project
 <Fluent>
 
 ```csharp
-ImportProject(Id)
+Projects.Write.Import(Id)
     .Retry(On<RateLimited>(
         Recurs(3) & Exponential(TimeSpan.FromSeconds(1)),
         when: error => error.IsTransient,
@@ -160,12 +160,12 @@ The limits set by `Recurs` and `UpTo` still apply when the wait comes from the e
 `On<...>` names one error. To react to a second one, chain another `Retry`:
 
 ```csharp
-ImportProject(Id)
+Projects.Write.Import(Id)
     .Retry(On<RateLimited>(Recurs(2)))
     .Retry(On<StoreBusy>(Recurs(1)))
 ```
 
-The outer `Retry` runs the inner one again from the start, so the numbers multiply. This example can call `ImportProject` up to six times.
+The outer `Retry` runs the inner one again from the start, so the numbers multiply. This example can call `Projects.Write.Import` up to six times.
 
 # Schedules
 

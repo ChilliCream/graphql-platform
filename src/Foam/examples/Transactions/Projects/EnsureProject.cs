@@ -1,5 +1,5 @@
+global using static Transactions.OperatorsExtensions;
 using Foam;
-using static Transactions.Steps;
 
 namespace Transactions;
 
@@ -8,11 +8,12 @@ internal sealed partial record EnsureProject(int Id, string Name)
 {
     private IStep<Project> Execute()
         => Transaction(
-            GetProjectById(Id)
+            Projects
+                .GetById(Id)
                 .OrElse(error =>
                     error switch
                     {
-                        ProjectNotFound missing => CreateProject(missing.Id, Name),
+                        ProjectNotFound missing => Projects.Write.Create(missing.Id, Name),
                         _ => error
                     }
                 ));

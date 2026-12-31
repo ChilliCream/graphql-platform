@@ -9,7 +9,7 @@ description: "Message entry precondition: what this Foam build error means and h
 # What you saw
 
 ```text wrap
-Message 'RenameProject' requires 'Projects.Writable' at entry. Mocha dispatch does not supply that proof for 'Project'. Put the precondition on an inner step. Establish it inside 'RenameProject.Execute'. Do not remove the safety check from the inner work. See https://chillicream.com/docs/foam/diagnostics/foam603 or docs/diagnostics/foam603.md in the Foam package.
+Message 'RenameProject' requires 'ProjectTracker.Writable' at entry. Mocha dispatch does not supply that proof for 'Project'. Put the precondition on an inner step. Establish it inside 'RenameProject.Execute'. Do not remove the safety check from the inner work. See https://chillicream.com/docs/foam/diagnostics/foam603 or docs/diagnostics/foam603.md in the Foam package.
 ```
 
 # Why it fires
@@ -26,7 +26,7 @@ Neither a Foam leaf nor a composition exposed as a Mocha message can declare `[R
 using Foam;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(string Title, bool IsWritable);
 public sealed class Writable;
@@ -39,51 +39,58 @@ public sealed partial record RenameProject([Requires<Writable>] Project Project,
 }
 ```
 
-Move the requirement to the inner `Rename` step. Run `CheckWrite` on the same project first. Use the generated response so Mocha can return `AccessDenied` if the check fails.
+Move the requirement to the inner `Projects.Write.Rename` step. Run `Projects.CheckWrite` on the same project first. Use the generated response so Mocha can return `AccessDenied` if the check fails.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(string Title, bool IsWritable);
 public sealed record AccessDenied;
 public sealed class Writable;
 
-[Step]
-public sealed partial record CheckWrite([Ensures<Writable>] Project Project)
+public static partial class Projects
 {
-    private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+    [Step]
+    public sealed partial record CheckWrite([Ensures<Writable>] Project Project)
+    {
+        private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
 
-    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied());
+        private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied());
+    }
 }
 
-[Step]
-public sealed partial record Rename([Requires<Writable>] Project Project, string Title)
+public static partial class Projects
 {
-    private Result<Project> Execute() => Ok(Project with { Title = Title });
+    public static partial class Write
+    {
+        [Step]
+        public sealed partial record Rename([Requires<Writable>] Project Project, string Title)
+        {
+            private Result<Project> Execute() => Ok(Project with { Title = Title });
+        }
+    }
 }
 
 [Step]
 public sealed partial record RenameProject(Project Project, string Title)
     : Mocha.Mediator.ICommand<RenameProject.Result>
 {
-    private IStep<Project> Execute() => CheckWrite(Project).Then(_ => Rename(Project, Title));
+    private IStep<Project> Execute() => Projects.CheckWrite(Project).Then(_ => Projects.Write.Rename(Project, Title));
 }
 ```
 
 ## The message record requires a scope
 
-`[Requires<AuditRead>]` asks for the enclosing `AuditRead` wrapper. Mocha does not put the message inside that wrapper.
+`[Requires<Operators.AuditRead>]` asks for the enclosing `Operators.AuditRead` wrapper. Mocha does not put the message inside that wrapper.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(string Title);
 
@@ -92,37 +99,42 @@ public sealed class AuditLog
     public int TitleReads { get; set; }
 }
 
-[Step]
-public sealed partial record RecordTitleRead
+public static partial class Projects
 {
-    private Result<Unit> Execute(AuditLog log)
+    [Step]
+    public sealed partial record RecordTitleRead
     {
-        log.TitleReads++;
-        return Ok();
+        private Result<Unit> Execute(AuditLog log)
+        {
+            log.TitleReads++;
+            return Ok();
+        }
     }
 }
 
-[Step]
-public sealed partial record AuditRead(IStep<string> Next)
+public static partial class Operators
 {
-    private IStep<string> Execute() => RecordTitleRead().Then(_ => Next);
+    [Step]
+    public sealed partial record AuditRead(IStep<string> Next)
+    {
+        private IStep<string> Execute() => Projects.RecordTitleRead().Then(_ => Next);
+    }
 }
 
-[Step, Requires<AuditRead>]
+[Step, Requires<Operators.AuditRead>]
 public sealed partial record ReadProjectTitle(Project Project) : Mocha.Mediator.IQuery<string>
 {
     private IStep<string> Execute() => Ok(Project.Title);
 }
 ```
 
-Move `[Requires<AuditRead>]` to the inner read and call it inside `AuditRead` from the message's `Execute`. Register `AuditLog` in the application's services for this plan to run.
+Move `[Requires<Operators.AuditRead>]` to the inner read and call it inside `Operators.AuditRead` from the message's `Execute`. Register `AuditLog` in the application's services for this plan to run.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(string Title);
 
@@ -131,32 +143,41 @@ public sealed class AuditLog
     public int TitleReads { get; set; }
 }
 
-[Step]
-public sealed partial record RecordTitleRead
+public static partial class Projects
 {
-    private Result<Unit> Execute(AuditLog log)
+    [Step]
+    public sealed partial record RecordTitleRead
     {
-        log.TitleReads++;
-        return Ok();
+        private Result<Unit> Execute(AuditLog log)
+        {
+            log.TitleReads++;
+            return Ok();
+        }
     }
 }
 
-[Step]
-public sealed partial record AuditRead(IStep<string> Next)
+public static partial class Operators
 {
-    private IStep<string> Execute() => RecordTitleRead().Then(_ => Next);
+    [Step]
+    public sealed partial record AuditRead(IStep<string> Next)
+    {
+        private IStep<string> Execute() => Projects.RecordTitleRead().Then(_ => Next);
+    }
 }
 
-[Step, Requires<AuditRead>]
-public sealed partial record ReadTitle(Project Project)
+public static partial class Projects
 {
-    private Result<string> Execute() => Ok(Project.Title);
+    [Step, Requires<Operators.AuditRead>]
+    public sealed partial record ReadTitle(Project Project)
+    {
+        private Result<string> Execute() => Ok(Project.Title);
+    }
 }
 
 [Step]
 public sealed partial record ReadProjectTitle(Project Project) : Mocha.Mediator.IQuery<string>
 {
-    private IStep<string> Execute() => AuditRead(ReadTitle(Project));
+    private IStep<string> Execute() => Operators.AuditRead(Projects.ReadTitle(Project));
 }
 ```
 

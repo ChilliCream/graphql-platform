@@ -63,7 +63,6 @@ The generator also checks `Error` inside a composition. Here the handler catches
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -80,7 +79,7 @@ public sealed partial record ReadProjectTitle(int Id)
 public sealed partial record TranslateProjectError(int Id)
 {
     private IStep<string> Execute()
-        => ReadProjectTitle(Id)
+        => new ReadProjectTitle(Id)
             .OrElse(error =>
                 error switch
                 {
@@ -96,7 +95,6 @@ Keep the replacement type visible. To change only the error, use `MapError` and 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -113,7 +111,7 @@ public sealed partial record ReadProjectTitle(int Id)
 public sealed partial record TranslateProjectError(int Id)
 {
     private IStep<string> Execute()
-        => ReadProjectTitle(Id)
+        => new ReadProjectTitle(Id)
             .MapError(error =>
                 error switch
                 {
@@ -133,7 +131,6 @@ When the generator gives `ReadProjectTitle` its step interface, C# can choose th
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -153,7 +150,7 @@ public sealed partial record TranslateProjectError
     private static ProjectUnavailable Translate(IStep<string> step) => new();
 
     private IStep<string> Execute()
-        => ReadProjectTitle()
+        => new ReadProjectTitle()
             .OrElse(error =>
                 error switch
                 {
@@ -169,7 +166,6 @@ Select a stable overload or use a helper with a distinct name. Use `MapError` to
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -189,7 +185,7 @@ public sealed partial record TranslateProjectError
     private static ProjectUnavailable Translate(IStep<string> step) => new();
 
     private IStep<string> Execute()
-        => ReadProjectTitle()
+        => new ReadProjectTitle()
             .MapError(error =>
                 error switch
                 {

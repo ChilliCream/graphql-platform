@@ -23,6 +23,7 @@ public partial class GuideTests
         "mocha",
         "observing",
         "recovery",
+        "refactoring",
         "resources",
         "running",
         "testing",

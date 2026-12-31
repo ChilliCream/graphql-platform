@@ -7,7 +7,7 @@ An executor runs a step, gives it the services it needs, and returns its result.
 
 The example on this page is `RenameProject`, an operation that loads a project by its ID, checks that the project may be edited, and saves its new name.
 
-Calling `RenameProject(1, "Launch")` only creates the step. Nothing is loaded or saved until an executor runs it.
+Calling `new RenameProject(1, "Launch")` only creates the step. Nothing is loaded or saved until an executor runs it.
 
 # Register Foam
 
@@ -30,7 +30,7 @@ public sealed class ProjectService(IStepExecutor executor)
 {
     public async Task<string> RenameAsync(
         int id, string name, CancellationToken ct)
-        => await executor.ExecuteAsync(RenameProject(id, name), ct) switch
+        => await executor.ExecuteAsync(new RenameProject(id, name), ct) switch
         {
             Project project => $"Renamed to {project.Name}",
             AccessDenied denied => $"Cannot edit {denied.Id}",
@@ -41,7 +41,7 @@ public sealed class ProjectService(IStepExecutor executor)
 
 Foam collects the expected errors of the operation at build time, so the switch does not need a default case. If you add a step that can return another expected error, the compiler warns you that the switch is missing a case. If the value of the operation can be `null`, as in `IStep<Project?>`, the switch also needs an arm for `null`, which is a success and not an error.
 
-Run the whole operation when a step requires a condition. `Rename` requires a project that `CanWrite` has checked, so passing `Rename` directly to the executor is a build error, [FOAM410](./diagnostics/foam410.md). See [Conditions](./conditions/index.md) for how Foam verifies the check.
+Run the whole operation when a step requires a condition. `Projects.Write.Rename` requires a project that `Projects.CanWrite` has checked, so passing `Projects.Write.Rename` directly to the executor is a build error, [FOAM410](./diagnostics/foam410.md). See [Conditions](./conditions/index.md) for how Foam verifies the check.
 
 # Separate success from failure
 
@@ -51,7 +51,7 @@ This example prints the new project name on success and a message for the specif
 
 ```csharp
 var result = await executor.ExecuteAsync(
-    RenameProject(id, "Launch"), ct);
+    new RenameProject(id, "Launch"), ct);
 
 if (result.TryGetValue(out var project))
 {
@@ -79,7 +79,7 @@ Foam generates a result type for each step you declare. A chain that you build o
 
 ```csharp
 Result<Project> result = await executor.ExecuteAsync(
-    GetProjectById(id).Do(project => CanWrite(project)), ct);
+    Projects.GetById(id).Do(project => Projects.CanWrite(project)), ct);
 ```
 
 Its `Error` is a `Failure` that holds the `Type` and the `Value` of the error, so the compiler cannot tell you which errors are possible. Reading `Error` after a success throws an exception. Put the chain into an operation if you want a case for each error.
@@ -122,7 +122,7 @@ public sealed class RenameWorker(IServiceScopeFactory scopeFactory)
             .GetRequiredService<IStepExecutor>();
 
         var result = await executor.ExecuteAsync(
-            RenameProject(1, "Launch"), stoppingToken);
+            new RenameProject(1, "Launch"), stoppingToken);
 
         Console.WriteLine(result.IsOk ? "Renamed" : "Not renamed");
     }
@@ -137,10 +137,10 @@ public sealed class RenameWorker(IServiceScopeFactory scopeFactory)
 services.AddFoam().ValidateOnStart();
 ```
 
-In an application with a .NET host, such as an ASP.NET Core application, a missing registration prevents the application from starting. Here, the step `FetchProject` needs the service `ProjectApi`, which is not registered:
+In an application with a .NET host, such as an ASP.NET Core application, a missing registration prevents the application from starting. Here, the step `Projects.Fetch` needs the service `ProjectApi`, which is not registered:
 
 ```text wrap
-[FOAM928] Services needed by the application's steps are not registered. No service of type 'Projects.ProjectApi' is registered for 'Projects.FetchProject' at FetchProject.cs(7,35).
+[FOAM928] Services needed by the application's steps are not registered. No service of type 'ProjectTracker.ProjectApi' is registered for 'ProjectTracker.Projects.Fetch' at Projects.cs(10,21).
 ```
 
 To run the check only during development, call `ValidateOnStart` on the value that `AddFoam` returns. Here, `builder` is the host builder of your application:
@@ -174,7 +174,7 @@ using var services = new ServiceCollection()
     .BuildServiceProvider();
 
 var executor = new StepExecutor(services);
-var result = await executor.ExecuteAsync(RenameProject(1, "Launch"));
+var result = await executor.ExecuteAsync(new RenameProject(1, "Launch"));
 ```
 
 The result holds the project with the new name `Launch`.

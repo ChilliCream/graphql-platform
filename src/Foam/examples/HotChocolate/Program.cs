@@ -1,4 +1,4 @@
-using Projects;
+using ProjectTracker;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<ProjectStore>();

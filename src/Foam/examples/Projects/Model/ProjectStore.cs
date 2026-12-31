@@ -1,4 +1,4 @@
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed class ProjectStore : IServiceProvider
 {

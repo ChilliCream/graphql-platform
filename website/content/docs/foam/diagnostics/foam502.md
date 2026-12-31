@@ -9,7 +9,7 @@ description: "Missing scoped resource: what this Foam build error means and how 
 # What you saw
 
 ```text wrap
-'ReadTitle' requires scoped resource 'ProjectCatalog'. The region 'around Steps.ReadTitle()' supplies 'none'. Supply a 'ProjectCatalog' inside 'FindTitle.Execute' with 'Flow.Provide(Steps.ReadTitle(), (global::Projects.ProjectCatalog)resource)'. Replace 'resource' with the actual value. Do not supply it only to a sibling branch. See https://chillicream.com/docs/foam/diagnostics/foam502 or docs/diagnostics/foam502.md in the Foam package.
+'ReadTitle' requires scoped resource 'ProjectCatalog'. The region 'around Projects.ReadTitle()' supplies 'none'. Supply a 'ProjectCatalog' inside 'FindTitle.Execute' with 'Flow.Provide(Projects.ReadTitle(), (global::ProjectTracker.ProjectCatalog)resource)'. Replace 'resource' with the actual value. Do not supply it only to a sibling branch. See https://chillicream.com/docs/foam/diagnostics/foam502 or docs/diagnostics/foam502.md in the Foam package.
 ```
 
 # Why it fires
@@ -24,32 +24,34 @@ Add these declarations to a project that references Foam and `Mocha.Mediator`. T
 using Foam;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record ProjectCatalog(string Title);
 
-[Step]
-public sealed partial record ReadTitle
+public static partial class Projects
 {
-    private Result<string> Execute([Scoped] ProjectCatalog catalog) => Ok(catalog.Title);
+    [Step]
+    public sealed partial record ReadTitle
+    {
+        private Result<string> Execute([Scoped] ProjectCatalog catalog) => Ok(catalog.Title);
+    }
 }
 ```
 
 ## A message calls a step without providing its resource
 
-The query calls `ReadTitle` with no `ProjectCatalog` in scope.
+The query calls `Projects.ReadTitle` with no `ProjectCatalog` in scope.
 
 ```csharp
 using Foam;
 using Mocha.Mediator;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record FindTitle : IQuery<string>
 {
-    private IStep<string> Execute() => ReadTitle();
+    private IStep<string> Execute() => Projects.ReadTitle();
 }
 ```
 
@@ -59,14 +61,13 @@ Put the call inside `Provide` in the query's `Execute`.
 using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record FindTitle : IQuery<string>
 {
-    private IStep<string> Execute() => Provide(ReadTitle(), new ProjectCatalog("Draft"));
+    private IStep<string> Execute() => Provide(Projects.ReadTitle(), new ProjectCatalog("Draft"));
 }
 ```
 
@@ -78,14 +79,13 @@ The runtime value is a `ProjectCatalog`, but this call supplies it as `object`. 
 using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record FindTitle : IQuery<string>
 {
-    private IStep<string> Execute() => Provide<string, object>(ReadTitle(), new ProjectCatalog("Draft"));
+    private IStep<string> Execute() => Provide<string, object>(Projects.ReadTitle(), new ProjectCatalog("Draft"));
 }
 ```
 
@@ -95,14 +95,13 @@ Use the requested type as the resource type. Here `Provide` infers `ProjectCatal
 using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record FindTitle : IQuery<string>
 {
-    private IStep<string> Execute() => Provide(ReadTitle(), new ProjectCatalog("Draft"));
+    private IStep<string> Execute() => Provide(Projects.ReadTitle(), new ProjectCatalog("Draft"));
 }
 ```
 
@@ -114,14 +113,13 @@ public sealed partial record FindTitle : IQuery<string>
 using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record FindTitle : IQuery<string>
 {
-    private IStep<string> Execute() => Provide(ReadTitle(), new ProjectCatalog("Draft")).Then(_ => ReadTitle());
+    private IStep<string> Execute() => Provide(Projects.ReadTitle(), new ProjectCatalog("Draft")).Then(_ => Projects.ReadTitle());
 }
 ```
 
@@ -131,14 +129,13 @@ Wrap the whole chain so the scope covers both reads. The same rule applies to `F
 using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record FindTitle : IQuery<string>
 {
-    private IStep<string> Execute() => Provide(ReadTitle().Then(_ => ReadTitle()), new ProjectCatalog("Draft"));
+    private IStep<string> Execute() => Provide(Projects.ReadTitle().Then(_ => Projects.ReadTitle()), new ProjectCatalog("Draft"));
 }
 ```
 
@@ -151,7 +148,7 @@ using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record FindTitle : IQuery<string>
@@ -161,23 +158,22 @@ public sealed partial record FindTitle : IQuery<string>
 ```
 
 ```text wrap
-'FindTitle' requires scoped resource 'Projects.ProjectCatalog'. The region 'Mocha dispatch' supplies 'none'. Supply a 'Projects.ProjectCatalog' inside 'FindTitle.Execute' with 'Flow.Provide(work, (global::Projects.ProjectCatalog)resource)'. Replace 'resource' with the actual value. Do not supply it only to a sibling branch. See https://chillicream.com/docs/foam/diagnostics/foam502 or docs/diagnostics/foam502.md in the Foam package.
+'FindTitle' requires scoped resource 'ProjectTracker.ProjectCatalog'. The region 'Mocha dispatch' supplies 'none'. Supply a 'ProjectTracker.ProjectCatalog' inside 'FindTitle.Execute' with 'Flow.Provide(work, (global::ProjectTracker.ProjectCatalog)resource)'. Replace 'resource' with the actual value. Do not supply it only to a sibling branch. See https://chillicream.com/docs/foam/diagnostics/foam502 or docs/diagnostics/foam502.md in the Foam package.
 ```
 
-Move the scoped parameter to an inner step such as `ReadTitle`. The query supplies the resource and runs that step inside the scope.
+Move the scoped parameter to an inner step such as `Projects.ReadTitle`. The query supplies the resource and runs that step inside the scope.
 
 ```csharp
 using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record FindTitle : IQuery<string>
 {
-    private IStep<string> Execute() => Provide(ReadTitle(), new ProjectCatalog("Draft"));
+    private IStep<string> Execute() => Provide(Projects.ReadTitle(), new ProjectCatalog("Draft"));
 }
 ```
 

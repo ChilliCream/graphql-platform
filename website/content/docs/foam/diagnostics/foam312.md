@@ -17,26 +17,31 @@ Foam warns when no step of a `Validate` group can fail. `Validate` runs its step
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Signup.Steps;
 
 namespace Signup;
 
 public sealed record Account(string Name, string Plan);
 
-[Step] public sealed partial record ReadName(int Id)
+public static partial class Accounts
 {
-    private string Execute() => $"user-{Id}";
+    [Step] public sealed partial record ReadName(int Id)
+    {
+        private string Execute() => $"user-{Id}";
+    }
 }
 
-[Step] public sealed partial record ReadPlan(int Id)
+public static partial class Accounts
 {
-    private string Execute() => Id == 0 ? "free" : "paid";
+    [Step] public sealed partial record ReadPlan(int Id)
+    {
+        private string Execute() => Id == 0 ? "free" : "paid";
+    }
 }
 
 [Step] public sealed partial record ReadAccount(int Id)
 {
     private IStep<Account> Execute()
-        => Validate(ReadName(Id), ReadPlan(Id)).Map((name, plan) => new Account(name, plan));
+        => Validate(Accounts.ReadName(Id), Accounts.ReadPlan(Id)).Map((name, plan) => new Account(name, plan));
 }
 ```
 
@@ -44,27 +49,32 @@ Run the steps with `from` clauses:
 
 ```csharp
 using Foam;
-using static Signup.Steps;
 
 namespace Signup;
 
 public sealed record Account(string Name, string Plan);
 
-[Step] public sealed partial record ReadName(int Id)
+public static partial class Accounts
 {
-    private string Execute() => $"user-{Id}";
+    [Step] public sealed partial record ReadName(int Id)
+    {
+        private string Execute() => $"user-{Id}";
+    }
 }
 
-[Step] public sealed partial record ReadPlan(int Id)
+public static partial class Accounts
 {
-    private string Execute() => Id == 0 ? "free" : "paid";
+    [Step] public sealed partial record ReadPlan(int Id)
+    {
+        private string Execute() => Id == 0 ? "free" : "paid";
+    }
 }
 
 [Step] public sealed partial record ReadAccount(int Id)
 {
     private IStep<Account> Execute()
-        => from name in ReadName(Id)
-           from plan in ReadPlan(Id)
+        => from name in Accounts.ReadName(Id)
+           from plan in Accounts.ReadPlan(Id)
            select new Account(name, plan);
 }
 ```

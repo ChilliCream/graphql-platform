@@ -9,7 +9,7 @@ description: "Discarded success value: what this Foam build warning means and ho
 # What you saw
 
 ```text wrap
-'Steps.ReadQuantity(Quantity).Do(quantity => Steps.AddReserved(quantity, Reserved))' discards a success value in 'Inventory.ReadTotal'. 'quantity => Steps.AddReserved(quantity, Reserved)' returns 'int'. Pass that value to the rest of the composition: 'Steps.ReadQuantity(Quantity).Then(quantity => Steps.AddReserved(quantity, Reserved))'. See https://chillicream.com/docs/foam/diagnostics/foam208 or docs/diagnostics/foam208.md in the Foam package.
+'Items.ReadQuantity(Quantity).Do(quantity => Items.AddReserved(quantity, Reserved))' discards a success value in 'Inventory.ReadTotal'. 'quantity => Items.AddReserved(quantity, Reserved)' returns 'int'. Pass that value to the rest of the composition: 'Items.ReadQuantity(Quantity).Then(quantity => Items.AddReserved(quantity, Reserved))'. See https://chillicream.com/docs/foam/diagnostics/foam208 or docs/diagnostics/foam208.md in the Foam package.
 ```
 
 # Why it fires
@@ -26,16 +26,22 @@ using static Foam.Flow;
 
 namespace Inventory;
 
-[Step]
-public sealed partial record ReadQuantity(int Quantity)
+public static partial class Items
 {
-    private Result<int> Execute() => Ok(Quantity);
+    [Step]
+    public sealed partial record ReadQuantity(int Quantity)
+    {
+        private Result<int> Execute() => Ok(Quantity);
+    }
 }
 
-[Step]
-public sealed partial record AddReserved(int Quantity, int Reserved)
+public static partial class Items
 {
-    private Result<int> Execute() => Ok(Quantity + Reserved);
+    [Step]
+    public sealed partial record AddReserved(int Quantity, int Reserved)
+    {
+        private Result<int> Execute() => Ok(Quantity + Reserved);
+    }
 }
 ```
 
@@ -45,14 +51,13 @@ This composition calculates a total but returns the original quantity:
 
 ```csharp
 using Foam;
-using static Inventory.Steps;
 
 namespace Inventory;
 
 [Step]
 public sealed partial record ReadTotal(int Quantity, int Reserved)
 {
-    private IStep<int> Execute() => ReadQuantity(Quantity).Do(quantity => AddReserved(quantity, Reserved));
+    private IStep<int> Execute() => Items.ReadQuantity(Quantity).Do(quantity => Items.AddReserved(quantity, Reserved));
 }
 ```
 
@@ -60,14 +65,13 @@ Use `Then` to pass on the total instead:
 
 ```csharp
 using Foam;
-using static Inventory.Steps;
 
 namespace Inventory;
 
 [Step]
 public sealed partial record ReadTotal(int Quantity, int Reserved)
 {
-    private IStep<int> Execute() => ReadQuantity(Quantity).Then(quantity => AddReserved(quantity, Reserved));
+    private IStep<int> Execute() => Items.ReadQuantity(Quantity).Then(quantity => Items.AddReserved(quantity, Reserved));
 }
 ```
 
@@ -77,14 +81,13 @@ The same rule applies when the next step takes no input from the first. This com
 
 ```csharp
 using Foam;
-using static Inventory.Steps;
 
 namespace Inventory;
 
 [Step]
 public sealed partial record Recount(int Original, int Recounted)
 {
-    private IStep<int> Execute() => ReadQuantity(Original).Do(ReadQuantity(Recounted));
+    private IStep<int> Execute() => Items.ReadQuantity(Original).Do(Items.ReadQuantity(Recounted));
 }
 ```
 
@@ -92,14 +95,13 @@ Use `Then` to return `Recounted`:
 
 ```csharp
 using Foam;
-using static Inventory.Steps;
 
 namespace Inventory;
 
 [Step]
 public sealed partial record Recount(int Original, int Recounted)
 {
-    private IStep<int> Execute() => ReadQuantity(Original).Then(ReadQuantity(Recounted));
+    private IStep<int> Execute() => Items.ReadQuantity(Original).Then(Items.ReadQuantity(Recounted));
 }
 ```
 

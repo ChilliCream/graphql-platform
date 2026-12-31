@@ -1,5 +1,4 @@
 using Foam;
-using static Catalog.Steps;
 
 namespace Catalog;
 
@@ -13,9 +12,9 @@ public sealed partial record UpdateProduct(int Id, string Name, int CategoryId)
     /// Builds the plan for loading, checking and updating the same product snapshot.
     /// </summary>
     private IStep<Product> Execute()
-        => from product in GetProductById(Id)
-           where CanWrite(product)
-           from category in GetCategoryById(CategoryId)
-           from updated in SaveProduct(product, Name, category)
+        => from product in Products.GetById(Id)
+           where Products.CanWrite(product)
+           from category in Categories.GetById(CategoryId)
+           from updated in Products.Write.Save(product, Name, category)
            select updated;
 }

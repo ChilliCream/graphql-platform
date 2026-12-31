@@ -9,7 +9,7 @@ description: "Unrecognized plan construct: what this Foam build error means and 
 # What you saw
 
 ```text wrap
-'Projects.ProjectTitle' cannot compose '(Title is null ? null : Steps.ReadTitle(Title)) ?? Steps.ReadTitle(DefaultTitle)'. 'CoalesceExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+'Projects.ProjectTitle' cannot compose '(Title is null ? null : Titles.ReadTitle(Title)) ?? Titles.ReadTitle(DefaultTitle)'. 'CoalesceExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
 ```
 
 # Why it fires
@@ -25,20 +25,22 @@ This composition uses `??` to select a step. Foam cannot represent null coalesci
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
-[Step]
-public sealed partial record ReadTitle(string Title)
+public static partial class Titles
 {
-    private Result<string> Execute() => Ok(Title.Trim());
+    [Step]
+    public sealed partial record ReadTitle(string Title)
+    {
+        private Result<string> Execute() => Ok(Title.Trim());
+    }
 }
 
 [Step]
 public sealed partial record ProjectTitle(string? Title, string DefaultTitle)
 {
-    private IStep<string> Execute() => (Title is null ? null : ReadTitle(Title)) ?? ReadTitle(DefaultTitle);
+    private IStep<string> Execute() => (Title is null ? null : Titles.ReadTitle(Title)) ?? Titles.ReadTitle(DefaultTitle);
 }
 ```
 
@@ -47,20 +49,22 @@ Choose the title inside the leaf and call that leaf directly. The default still 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
-[Step]
-public sealed partial record ReadTitle(string? Title, string DefaultTitle)
+public static partial class Titles
 {
-    private Result<string> Execute() => Ok((Title ?? DefaultTitle).Trim());
+    [Step]
+    public sealed partial record ReadTitle(string? Title, string DefaultTitle)
+    {
+        private Result<string> Execute() => Ok((Title ?? DefaultTitle).Trim());
+    }
 }
 
 [Step]
 public sealed partial record ProjectTitle(string? Title, string DefaultTitle)
 {
-    private IStep<string> Execute() => ReadTitle(Title, DefaultTitle);
+    private IStep<string> Execute() => Titles.ReadTitle(Title, DefaultTitle);
 }
 ```
 
@@ -70,13 +74,13 @@ When Foam cannot resolve the type of an intermediate value, it can report `Gener
 
 ## Foam cannot infer the type argument of `Flow.Ok`
 
-Some values have no type of their own in C#, such as a collection expression, `null` or `default`. `Flow.Ok` then needs its type argument. For example, `Steps.Echo(Flow.Ok([y, 1]))` reports:
+Some values have no type of their own in C#, such as a collection expression, `null` or `default`. `Flow.Ok` then needs its type argument. For example, `Operators.Echo(Flow.Ok([y, 1]))` reports:
 
 ```text wrap
-'Composition' cannot compose 'Steps.Echo(Flow.Ok([y, 1]))'. The generator cannot infer the value type of 'Flow.Ok'. Specify the type argument on 'Flow.Ok', for example 'Flow.Ok<int>(y + 1)'. For this call, replace 'T' in 'Flow.Ok<T>([y, 1])' with the value type. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+'Composition' cannot compose 'Flow.Ok([y, 1])'. The generator cannot infer the value type of 'Flow.Ok'. Specify the type argument on 'Flow.Ok', for example 'Flow.Ok<int>(y + 1)'. For this call, replace 'T' in 'Flow.Ok<T>([y, 1])' with the value type. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
 ```
 
-Put the type argument on `Flow.Ok`, not on the enclosing step factory: `Steps.Echo(Flow.Ok<int[]>([y, 1]))`.
+Put the type argument on `Flow.Ok`, not on the enclosing step factory: `Operators.Echo(Flow.Ok<int[]>([y, 1]))`.
 
 ## A loop runs over `dynamic` items
 
@@ -88,20 +92,22 @@ using System.Collections.Immutable;
 using System.Linq;
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
-[Step]
-public sealed partial record Reserve(int Quantity)
+public static partial class Stock
 {
-    private int Execute() => Quantity;
+    [Step]
+    public sealed partial record Reserve(int Quantity)
+    {
+        private int Execute() => Quantity;
+    }
 }
 
 [Step]
 public sealed partial record ReserveAll(List<dynamic> Quantities)
 {
-    private IStep<ImmutableArray<int>> Execute() => ForEach(Quantities, quantity => Reserve((int)quantity));
+    private IStep<ImmutableArray<int>> Execute() => ForEach(Quantities, quantity => Stock.Reserve((int)quantity));
 }
 ```
 
@@ -117,21 +123,23 @@ using System.Collections.Immutable;
 using System.Linq;
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
-[Step]
-public sealed partial record Reserve(int Quantity)
+public static partial class Stock
 {
-    private int Execute() => Quantity;
+    [Step]
+    public sealed partial record Reserve(int Quantity)
+    {
+        private int Execute() => Quantity;
+    }
 }
 
 [Step]
 public sealed partial record ReserveAll(List<dynamic> Quantities)
 {
     private IStep<ImmutableArray<int>> Execute()
-        => ForEach(Quantities.Select(quantity => (int)quantity), quantity => Reserve(quantity));
+        => ForEach(Quantities.Select(quantity => (int)quantity), quantity => Stock.Reserve(quantity));
 }
 ```
 
@@ -238,7 +246,6 @@ The same write rule applies to step arguments, conditions, handler bodies, resou
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public sealed partial record A(int Value)
@@ -249,7 +256,7 @@ public sealed partial record A(int Value)
 [Step]
 public sealed partial record Composition
 {
-    private IStep<int> Execute() => A(3).Then(o => A(o++).Then(y => A(y * 1000 + o)));
+    private IStep<int> Execute() => new A(3).Then(o => new A(o++).Then(y => new A(y * 1000 + o)));
 }
 ```
 
@@ -261,15 +268,14 @@ Keep `A` as written above. Replace the composition with one that computes the ne
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public sealed partial record Composition
 {
     private IStep<int> Execute()
-        => A(3)
+        => new A(3)
             .Map(o => (Previous: o, Next: o + 1))
-            .Then(values => A(values.Previous).Then(y => A(y * 1000 + values.Next)));
+            .Then(values => new A(values.Previous).Then(y => new A(y * 1000 + values.Next)));
 }
 ```
 
@@ -280,14 +286,13 @@ A variable that an expression reads only through `nameof` is not carried into th
 Foam copies an expression into generated code, such as a lambda body, a condition, or an argument of a step. A copy receives each variable that it reads from the plan, matched by where the variable is declared and never by name. A name that no variable of the plan matches would mean a member of the step with that name, or another variable, so Foam rejects the read instead:
 
 ```text wrap
-'Report' cannot compose the expression that reads 'length'. 'length' is declared outside that expression, and generated code cannot carry its value there. Declare 'length' in the expression that reads it, or pass the value on with 'let', 'Then' or a pattern of the condition. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+'Orders.Report' cannot compose the expression that reads 'length'. 'length' is declared outside that expression, and generated code cannot carry its value there. Declare 'length' in the expression that reads it, or pass the value on with 'let', 'Then' or a pattern of the condition. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
 ```
 
 Here the third argument reads `length`, which an `out` argument of the same call declares. No step of the plan holds that value:
 
 ```csharp
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -297,16 +302,19 @@ public sealed partial record ReadNumber(int Value)
     private int Execute() => Value;
 }
 
-[Step]
-public sealed partial record Label(int Left, IStep<int> Child, int Right)
+public static partial class Operators
 {
-    private IStep<int> Execute() => Child;
+    [Step]
+    public sealed partial record Label(int Left, IStep<int> Child, int Right)
+    {
+        private IStep<int> Execute() => Child;
+    }
 }
 
 [Step]
 public sealed partial record Report(string Text)
 {
-    private IStep<int> Execute() => Label(Measure(Text, out var length), ReadNumber(1), length);
+    private IStep<int> Execute() => Operators.Label(Measure(Text, out var length), new ReadNumber(1), length);
 
     private static int Measure(string text, out int length)
     {
@@ -321,7 +329,6 @@ Pass the value on with `Then`, so that the later read takes the value of a lambd
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -331,16 +338,19 @@ public sealed partial record ReadNumber(int Value)
     private int Execute() => Value;
 }
 
-[Step]
-public sealed partial record Label(int Left, IStep<int> Child, int Right)
+public static partial class Operators
 {
-    private IStep<int> Execute() => Child;
+    [Step]
+    public sealed partial record Label(int Left, IStep<int> Child, int Right)
+    {
+        private IStep<int> Execute() => Child;
+    }
 }
 
 [Step]
 public sealed partial record Report(string Text)
 {
-    private IStep<int> Execute() => Ok(Text.Length).Then(length => Label(length, ReadNumber(1), length));
+    private IStep<int> Execute() => Ok(Text.Length).Then(length => Operators.Label(length, new ReadNumber(1), length));
 }
 ```
 
@@ -360,27 +370,32 @@ A condition can match a span and keep a part of it in a variable. When a branch 
 ```csharp
 using System;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record FindProject(string Code)
+public static partial class Projects
 {
-    private string Execute() => "Project " + Code;
+    [Step]
+    public sealed partial record FindProject(string Code)
+    {
+        private string Execute() => "Project " + Code;
+    }
 }
 
-[Step]
-public sealed partial record FindTask(string Key)
+public static partial class Tasks
 {
-    private string Execute() => "Task " + Key;
+    [Step]
+    public sealed partial record FindTask(string Key)
+    {
+        private string Execute() => "Task " + Key;
+    }
 }
 
 [Step]
 public sealed partial record Find(string Key)
 {
     private IStep<string> Execute()
-        => Key.AsSpan() is ['P', '-', .. var code] ? FindProject(code.ToString()) : FindTask(Key);
+        => Key.AsSpan() is ['P', '-', .. var code] ? Projects.FindProject(code.ToString()) : Tasks.FindTask(Key);
 }
 ```
 
@@ -392,27 +407,32 @@ Match the string itself. The same pattern works, and `code` is then a `string`:
 
 ```csharp
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record FindProject(string Code)
+public static partial class Projects
 {
-    private string Execute() => "Project " + Code;
+    [Step]
+    public sealed partial record FindProject(string Code)
+    {
+        private string Execute() => "Project " + Code;
+    }
 }
 
-[Step]
-public sealed partial record FindTask(string Key)
+public static partial class Tasks
 {
-    private string Execute() => "Task " + Key;
+    [Step]
+    public sealed partial record FindTask(string Key)
+    {
+        private string Execute() => "Task " + Key;
+    }
 }
 
 [Step]
 public sealed partial record Find(string Key)
 {
     private IStep<string> Execute()
-        => Key is ['P', '-', .. var code] ? FindProject(code) : FindTask(Key);
+        => Key is ['P', '-', .. var code] ? Projects.FindProject(code) : Tasks.FindTask(Key);
 }
 ```
 
@@ -420,7 +440,7 @@ The same rule applies to a span from an `out` argument. A span that only the con
 
 ## A call does not resolve to a plan operation
 
-If the message points to a qualified call or a method group, check that it refers to the intended Foam factory. An alias or a competing extension can keep Foam from resolving the call. Qualify the intended factory through its namespace's `Steps` class. If an extension call also reports [FOAM206](./foam206.md), check which method C# selected before choosing a replacement. When Foam recognizes an imported factory but cannot infer type arguments it can use in the plan, it reports FOAM206 at the call, including a nested call.
+If the message points to a qualified call or a method group, check that it refers to the intended Foam factory. An alias or a competing extension can keep Foam from resolving the call. Call the factory through its group. If an extension call also reports [FOAM206](./foam206.md), check which method C# selected before choosing a replacement. When Foam recognizes an imported factory but cannot infer type arguments it can use in the plan, it reports FOAM206 at the call, including a nested call.
 
 ## A member of the composition hides a Foam operation
 
@@ -429,34 +449,39 @@ C# looks for a bare name among the composition's members and inputs before it lo
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static App.Steps;
 
 namespace App;
 
 public sealed record Blank(string Field);
 
-[Step]
-public sealed partial record ParseName(string Name)
+public static partial class Registrations
 {
-    private Result<string> Execute() => Name.Length > 0 ? Ok(Name) : Error(new Blank("name"));
+    [Step]
+    public sealed partial record ParseName(string Name)
+    {
+        private Result<string> Execute() => Name.Length > 0 ? Ok(Name) : Error(new Blank("name"));
+    }
 }
 
-[Step]
-public sealed partial record ParseCity(string City)
+public static partial class Registrations
 {
-    private Result<string> Execute() => City.Length > 0 ? Ok(City) : Error(new Blank("city"));
+    [Step]
+    public sealed partial record ParseCity(string City)
+    {
+        private Result<string> Execute() => City.Length > 0 ? Ok(City) : Error(new Blank("city"));
+    }
 }
 
 [Step]
 public sealed partial record Register(string Name, string City, bool Validate)
 {
     private IStep<string> Execute()
-        => Validate(ParseName(Name), ParseCity(City)).Map((name, city) => name + ", " + city);
+        => Validate(Registrations.ParseName(Name), Registrations.ParseCity(City)).Map((name, city) => name + ", " + city);
 }
 ```
 
 ```text wrap
-'App.Register' cannot compose 'Validate(ParseName(Name), ParseCity(City))'. C# finds the member 'Validate' of 'App.Register' before 'Flow.Validate'. Write 'Flow.Validate(...)'. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+'App.Register' cannot compose 'Validate(Registrations.ParseName(Name), Registrations.ParseCity(City))'. C# finds the member 'Validate' of 'App.Register' before 'Flow.Validate'. Write 'Flow.Validate(...)'. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
 ```
 
 Qualify the call. The member keeps its name.
@@ -464,29 +489,34 @@ Qualify the call. The member keeps its name.
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static App.Steps;
 
 namespace App;
 
 public sealed record Blank(string Field);
 
-[Step]
-public sealed partial record ParseName(string Name)
+public static partial class Registrations
 {
-    private Result<string> Execute() => Name.Length > 0 ? Ok(Name) : Error(new Blank("name"));
+    [Step]
+    public sealed partial record ParseName(string Name)
+    {
+        private Result<string> Execute() => Name.Length > 0 ? Ok(Name) : Error(new Blank("name"));
+    }
 }
 
-[Step]
-public sealed partial record ParseCity(string City)
+public static partial class Registrations
 {
-    private Result<string> Execute() => City.Length > 0 ? Ok(City) : Error(new Blank("city"));
+    [Step]
+    public sealed partial record ParseCity(string City)
+    {
+        private Result<string> Execute() => City.Length > 0 ? Ok(City) : Error(new Blank("city"));
+    }
 }
 
 [Step]
 public sealed partial record Register(string Name, string City, bool Validate)
 {
     private IStep<string> Execute()
-        => Flow.Validate(ParseName(Name), ParseCity(City)).Map((name, city) => name + ", " + city);
+        => Flow.Validate(Registrations.ParseName(Name), Registrations.ParseCity(City)).Map((name, city) => name + ", " + city);
 }
 ```
 
@@ -495,16 +525,19 @@ When the member also hides a step of yours that can take the arguments, you may 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static App.Steps;
+using static App.RegistrationsExtensions;
 
 namespace App;
 
 public sealed record Blank(string Field);
 
-[Step]
-public sealed partial record Validate(string Email)
+public static partial class Registrations
 {
-    private Result<string> Execute() => Email.Length > 0 ? Ok(Email) : Error(new Blank("email"));
+    [Step]
+    public sealed partial record Validate(string Email)
+    {
+        private Result<string> Execute() => Email.Length > 0 ? Ok(Email) : Error(new Blank("email"));
+    }
 }
 
 [Step]
@@ -515,48 +548,54 @@ public sealed partial record Register(bool Validate, string Email)
 ```
 
 ```text wrap
-'App.Register' cannot compose 'Validate(Email)'. C# finds the member 'Validate' of 'App.Register' before 'Flow.Validate'. Write 'Flow.Validate(...)' for Foam's operation, or 'global::App.Steps.Validate(...)' for the step 'App.Validate'. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+'App.Register' cannot compose 'Validate(Email)'. C# finds the member 'Validate' of 'App.Register' before 'Flow.Validate'. Write 'Flow.Validate(...)' for Foam's operation, or 'global::App.Registrations.Validate(...)' for the step 'App.Registrations.Validate'. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
 ```
 
-Here the call is meant for the step. In the namespace of the step, `Steps.Validate(...)` is enough.
+For the step, write `Registrations.Validate(Email)`.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static App.Steps;
+using static App.RegistrationsExtensions;
 
 namespace App;
 
 public sealed record Blank(string Field);
 
-[Step]
-public sealed partial record Validate(string Email)
+public static partial class Registrations
 {
-    private Result<string> Execute() => Email.Length > 0 ? Ok(Email) : Error(new Blank("email"));
+    [Step]
+    public sealed partial record Validate(string Email)
+    {
+        private Result<string> Execute() => Email.Length > 0 ? Ok(Email) : Error(new Blank("email"));
+    }
 }
 
 [Step]
 public sealed partial record Register(bool Validate, string Email)
 {
-    private IStep<string> Execute() => Steps.Validate(Email);
+    private IStep<string> Execute() => Registrations.Validate(Email);
 }
 ```
 
 ## A member of the composition hides a step
 
-A composition can have a method with the same name as a step that it calls. C# looks for a bare name among the members of the composition before it looks at `using static App.Steps`, so the call runs the method and not the step. Here `GetName(Id)` was meant for the step, but it calls the private method:
+A composition can have a method with the same name as a step that it calls. C# looks for a bare name among the members of the composition before it looks at `using static App.UsersExtensions`, so the call runs the method and not the step. Here `GetName(Id)` was meant for the step, but it calls the private method:
 
 ```csharp
 using Foam;
-using static App.Steps;
+using static App.UsersExtensions;
 using static Foam.Flow;
 
 namespace App;
 
-[Step]
-public sealed partial record GetName(int Id)
+public static partial class Users
 {
-    private string Execute() => $"User {Id}";
+    [Step]
+    public sealed partial record GetName(int Id)
+    {
+        private string Execute() => $"User {Id}";
+    }
 }
 
 [Step]
@@ -569,10 +608,10 @@ public sealed partial record Welcome(int Id)
 ```
 
 ```text wrap
-'App.Welcome' cannot compose 'GetName(Id)'. C# finds 'App.Welcome.GetName(int)' before the step 'App.GetName'. Write 'global::App.Steps.GetName(...)' for the step, or rename the other member. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+'App.Welcome' cannot compose 'GetName(Id)'. C# finds 'App.Welcome.GetName(int)' before the step 'App.Users.GetName'. Write 'global::App.Users.GetName(...)' for the step, or rename the other member. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
 ```
 
-Rename the method, or name the class of the factory in the call. In the namespace of the step, `Steps.GetName(...)` is enough:
+Rename the method or call `Users.GetName(Id)` through its group:
 
 ```csharp
 using Foam;
@@ -580,16 +619,19 @@ using static Foam.Flow;
 
 namespace App;
 
-[Step]
-public sealed partial record GetName(int Id)
+public static partial class Users
 {
-    private string Execute() => $"User {Id}";
+    [Step]
+    public sealed partial record GetName(int Id)
+    {
+        private string Execute() => $"User {Id}";
+    }
 }
 
 [Step]
 public sealed partial record Welcome(int Id)
 {
-    private IStep<string> Execute() => Steps.GetName(Id).Map(name => $"Welcome, {name}");
+    private IStep<string> Execute() => Users.GetName(Id).Map(name => $"Welcome, {name}");
 
     private static IStep<string> GetName(int id) => Ok("guest");
 }
@@ -601,44 +643,53 @@ An editor also shows [FOAM206](./foam206.md#a-member-hides-a-factory) at the cal
 
 ## A step of your own has the name of a Foam operation
 
-A step of yours with the name of a Foam operation wins over `using static Foam.Flow` too: Foam reads a bare call as a call of your step. When your step has an input for every argument but cannot take the values, C# gives the call to `Flow`. Foam reports FOAM201 and does not generate the plan of the composition. Here `App.Validate` takes two strings, and the call was meant to validate two steps:
+A step of yours with the name of a Foam operation wins over `using static Foam.Flow` too: Foam reads a bare call as a call of your step. When your step has an input for every argument but cannot take the values, C# gives the call to `Flow`. Foam reports FOAM201 and does not generate the plan of the composition. Here `Registrations.Validate` takes two strings, and the call was meant to validate two steps:
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static App.Steps;
+using static App.RegistrationsExtensions;
 
 namespace App;
 
 public sealed record Blank(string Field);
 
-[Step]
-public sealed partial record Validate(string Name, string City)
+public static partial class Registrations
 {
-    private Result<string> Execute() => Name.Length > 0 && City.Length > 0 ? Ok(Name) : Error(new Blank("address"));
+    [Step]
+    public sealed partial record Validate(string Name, string City)
+    {
+        private Result<string> Execute() => Name.Length > 0 && City.Length > 0 ? Ok(Name) : Error(new Blank("address"));
+    }
 }
 
-[Step]
-public sealed partial record ParseName(string Name)
+public static partial class Registrations
 {
-    private Result<string> Execute() => Name.Length > 0 ? Ok(Name) : Error(new Blank("name"));
+    [Step]
+    public sealed partial record ParseName(string Name)
+    {
+        private Result<string> Execute() => Name.Length > 0 ? Ok(Name) : Error(new Blank("name"));
+    }
 }
 
-[Step]
-public sealed partial record ParseCity(string City)
+public static partial class Registrations
 {
-    private Result<string> Execute() => City.Length > 0 ? Ok(City) : Error(new Blank("city"));
+    [Step]
+    public sealed partial record ParseCity(string City)
+    {
+        private Result<string> Execute() => City.Length > 0 ? Ok(City) : Error(new Blank("city"));
+    }
 }
 
 [Step]
 public sealed partial record Register(string Name, string City)
 {
-    private IStep<(string, string)> Execute() => Validate(ParseName(Name), ParseCity(City));
+    private IStep<(string, string)> Execute() => Validate(Registrations.ParseName(Name), Registrations.ParseCity(City));
 }
 ```
 
 ```text wrap
-'App.Register' cannot compose 'Validate(ParseName(Name), ParseCity(City))'. The step 'App.Validate' hides 'Flow.Validate' and cannot take these arguments. Write 'Flow.Validate(...)' for Foam's operation, or pass arguments that 'App.Validate' accepts. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+'App.Register' cannot compose 'Validate(Registrations.ParseName(Name), Registrations.ParseCity(City))'. The step 'App.Registrations.Validate' hides 'Flow.Validate' and cannot take these arguments. Write 'Flow.Validate(...)' for Foam's operation, or pass arguments that 'App.Registrations.Validate' accepts. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
 ```
 
 `Flow.Validate(...)` always reaches Foam's operation. Your step keeps its name. If you meant your step, pass it two strings.
@@ -646,34 +697,43 @@ public sealed partial record Register(string Name, string City)
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static App.Steps;
+using static App.RegistrationsExtensions;
 
 namespace App;
 
 public sealed record Blank(string Field);
 
-[Step]
-public sealed partial record Validate(string Name, string City)
+public static partial class Registrations
 {
-    private Result<string> Execute() => Name.Length > 0 && City.Length > 0 ? Ok(Name) : Error(new Blank("address"));
+    [Step]
+    public sealed partial record Validate(string Name, string City)
+    {
+        private Result<string> Execute() => Name.Length > 0 && City.Length > 0 ? Ok(Name) : Error(new Blank("address"));
+    }
 }
 
-[Step]
-public sealed partial record ParseName(string Name)
+public static partial class Registrations
 {
-    private Result<string> Execute() => Name.Length > 0 ? Ok(Name) : Error(new Blank("name"));
+    [Step]
+    public sealed partial record ParseName(string Name)
+    {
+        private Result<string> Execute() => Name.Length > 0 ? Ok(Name) : Error(new Blank("name"));
+    }
 }
 
-[Step]
-public sealed partial record ParseCity(string City)
+public static partial class Registrations
 {
-    private Result<string> Execute() => City.Length > 0 ? Ok(City) : Error(new Blank("city"));
+    [Step]
+    public sealed partial record ParseCity(string City)
+    {
+        private Result<string> Execute() => City.Length > 0 ? Ok(City) : Error(new Blank("city"));
+    }
 }
 
 [Step]
 public sealed partial record Register(string Name, string City)
 {
-    private IStep<(string, string)> Execute() => Flow.Validate(ParseName(Name), ParseCity(City));
+    private IStep<(string, string)> Execute() => Flow.Validate(Registrations.ParseName(Name), Registrations.ParseCity(City));
 }
 ```
 
@@ -681,11 +741,11 @@ When an argument has no input on your step, Foam reports [FOAM204](./foam204.md#
 
 ## A referenced step's constructor cannot be verified
 
-If the message points to `new` on a step from another assembly, try its generated `Steps` factory. If the step is visible only through an assembly alias, make sure Foam can also resolve the types in its contract, such as its declared errors.
+If the message points to `new` on a step from another assembly, call it through its group. If the step is visible only through an assembly alias, make sure Foam can also resolve the types in its contract, such as its declared errors.
 
 ## A hand-written step hides another step
 
-A hand-written step can be read from a field, input, property, or collection element. A constructor or index expression that creates a step inside another expression can hide a condition or an error from the plan. For example, Foam cannot verify the nested call in `new Forwarded(Rename(project, name))` when `Forwarded` is hand-written. Compose `Rename` directly or pass it as the `IStep<T>` child of a Foam wrapper.
+A hand-written step can be read from a field, input, property, or collection element. A constructor or index expression that creates a step inside another expression can hide a condition or an error from the plan. For example, Foam cannot verify the nested call in `new Forwarded(Projects.Write.Rename(project, name))` when `Forwarded` is hand-written. Compose `Projects.Write.Rename` directly or pass it as the `IStep<T>` child of a Foam wrapper.
 
 ## A composition has no plan
 
@@ -722,21 +782,23 @@ A typed `from` needs a source type while Foam builds the plan. Here the array's 
 ```csharp
 using System.Linq;
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
-[Step]
-public sealed partial record ReadQuantity(int Value)
+public static partial class Items
 {
-    private int Execute() => Value;
+    [Step]
+    public sealed partial record ReadQuantity(int Value)
+    {
+        private int Execute() => Value;
+    }
 }
 
 [Step]
 public sealed partial record SelectQuantity(bool UseReadQuantity)
 {
     private IStep<int> Execute()
-        => ReadQuantity(7).Map(quantity =>
+        => Items.ReadQuantity(7).Map(quantity =>
             (from int adjustment in new[] { 1 }
              from int y in UseReadQuantity ? new[] { quantity } : new[] { 3 }
              select y + adjustment).Single());
@@ -752,21 +814,23 @@ Leave out the type of `y` and let C# infer it:
 ```csharp
 using System.Linq;
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
-[Step]
-public sealed partial record ReadQuantity(int Value)
+public static partial class Items
 {
-    private int Execute() => Value;
+    [Step]
+    public sealed partial record ReadQuantity(int Value)
+    {
+        private int Execute() => Value;
+    }
 }
 
 [Step]
 public sealed partial record SelectQuantity(bool UseReadQuantity)
 {
     private IStep<int> Execute()
-        => ReadQuantity(7).Map(quantity =>
+        => Items.ReadQuantity(7).Map(quantity =>
             (from int adjustment in new[] { 1 }
              from y in UseReadQuantity ? new[] { quantity } : new[] { 3 }
              select y + adjustment).Single());
@@ -778,21 +842,23 @@ Or keep `from int y` and cast the entire conditional expression to `int[]`:
 ```csharp
 using System.Linq;
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
-[Step]
-public sealed partial record ReadQuantity(int Value)
+public static partial class Items
 {
-    private int Execute() => Value;
+    [Step]
+    public sealed partial record ReadQuantity(int Value)
+    {
+        private int Execute() => Value;
+    }
 }
 
 [Step]
 public sealed partial record SelectQuantity(bool UseReadQuantity)
 {
     private IStep<int> Execute()
-        => ReadQuantity(7).Map(quantity =>
+        => Items.ReadQuantity(7).Map(quantity =>
             (from int adjustment in new[] { 1 }
              from int y in (int[])(UseReadQuantity ? new[] { quantity } : new[] { 3 })
              select y + adjustment).Single());

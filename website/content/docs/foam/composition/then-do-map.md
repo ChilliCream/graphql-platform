@@ -21,8 +21,8 @@ This example loads a project and then counts its members:
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-from members in CountMembers(project.Id)
+from project in Projects.GetById(Id)
+from members in Projects.CountMembers(project.Id)
 select members
 ```
 
@@ -30,8 +30,8 @@ select members
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Then(project => CountMembers(project.Id))
+Projects.GetById(Id)
+    .Then(project => Projects.CountMembers(project.Id))
 ```
 
 </Fluent>
@@ -39,7 +39,16 @@ GetProjectById(Id)
 
 The operation returns the value of the last step, here the number of members. To run a step without replacing the current value, use [`Do`](#do).
 
-If `GetProjectById` returns an expected error, `CountMembers` does not run and the error becomes the result of the operation.
+If `Projects.GetById` returns an expected error, `Projects.CountMembers` does not run and the error becomes the result of the operation.
+
+Pass a lambda to `Then` because C# reads `.Then(Projects.SendRenameMail)` as a record type instead of a method (CS0119):
+
+```csharp
+Projects.GetById(Id)
+    .Then(project => Projects.SendRenameMail(project))
+```
+
+With `using static ProjectTracker.ProjectsExtensions;`, the short form `.Then(SendRenameMail)` also works.
 
 ## Use an earlier value
 
@@ -51,8 +60,8 @@ This example returns a string with the project's name and its number of members.
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-from members in CountMembers(project.Id)
+from project in Projects.GetById(Id)
+from members in Projects.CountMembers(project.Id)
 select $"{project.Name}, {members} members"
 ```
 
@@ -60,8 +69,8 @@ select $"{project.Name}, {members} members"
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Then(project => CountMembers(project.Id)
+Projects.GetById(Id)
+    .Then(project => Projects.CountMembers(project.Id)
         .Map(members => $"{project.Name}, {members} members"))
 ```
 
@@ -70,18 +79,18 @@ GetProjectById(Id)
 
 In LINQ, every name you introduce with `from` stays available until `select`.
 
-In a fluent chain, each lambda receives only the current value. `Then` and `Map` replace that value, while `Do` keeps it. After `CountMembers`, the current value is the number of members, not the project. The `Map` call is inside the lambda that receives `project`, so it can use both `project` and `members`.
+In a fluent chain, each lambda receives only the current value. `Then` and `Map` replace that value, while `Do` keeps it. After `Projects.CountMembers`, the current value is the number of members, not the project. The `Map` call is inside the lambda that receives `project`, so it can use both `project` and `members`.
 
 ## Run a step that needs no value
 
-`Then` also accepts a step directly, without a lambda. `LogStart` in this example writes a log message and returns no value, so there is nothing to pass on:
+`Then` also accepts a step directly, without a lambda. `Calls.LogStart` in this example writes a log message and returns no value, so there is nothing to pass on:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from _ in LogStart("Load project")
-from project in GetProjectById(Id)
+from _ in Calls.LogStart("Load project")
+from project in Projects.GetById(Id)
 select project
 ```
 
@@ -89,18 +98,18 @@ select project
 <Fluent>
 
 ```csharp
-LogStart("Load project")
-    .Then(GetProjectById(Id))
+Calls.LogStart("Load project")
+    .Then(Projects.GetById(Id))
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-`GetProjectById` still runs only after `LogStart` has succeeded. Its input, however, is read when the chain is built. Use a lambda, as in `.Then(_ => GetProjectById(Id))`, if an input has to be read after the previous step has run.
+`Projects.GetById` still runs only after `Calls.LogStart` has succeeded. Its input, however, is read when the chain is built. Use a lambda, as in `.Then(_ => Projects.GetById(Id))`, if an input has to be read after the previous step has run.
 
 # Do
 
-`Do` runs a step and keeps the current value. This is useful for checks and notifications, which have no value to pass on. In LINQ, `where` does the same for a step that returns no value.
+`Do` runs a step and keeps the current value. In LINQ, `where` accepts any step that returns no value, but reads like a filter. Use it for checks only. For an action such as sending a notification, use `from _ in` and select the value you want to keep.
 
 This example checks a project, renames it and then notifies its owner:
 
@@ -108,10 +117,10 @@ This example checks a project, renames it and then notifies its owner:
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-where CanWrite(project)
-from renamed in Rename(project, Name)
-where NotifyOwner(renamed)
+from project in Projects.GetById(Id)
+where Projects.CanWrite(project)
+from renamed in Projects.Write.Rename(project, Name)
+from _ in Projects.NotifyOwner(renamed)
 select renamed
 ```
 
@@ -119,18 +128,20 @@ select renamed
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Do(project => CanWrite(project))
-    .Then(project => Rename(project, Name))
-    .Do(renamed => NotifyOwner(renamed))
+Projects.GetById(Id)
+    .Do(project => Projects.CanWrite(project))
+    .Then(project => Projects.Write.Rename(project, Name))
+    .Do(renamed => Projects.NotifyOwner(renamed))
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-After `CanWrite`, the loaded project continues to `Rename`. After `NotifyOwner`, the renamed project is still the current value, so the operation returns it.
+After `Projects.CanWrite`, the loaded project continues to `Projects.Write.Rename`. After `Projects.NotifyOwner`, the renamed project is still the current value, so the operation returns it.
 
-If a step inside `Do` returns an expected error, the operation stops with that error. By the time `NotifyOwner` runs, the new name is already saved. If the notification fails, Foam does not undo the rename.
+Because `_` is a range variable and can be declared only once in a query, chain two actions in one clause: `from _ in Calls.LogStart("Notify").Then(Projects.NotifyOwner(project))`.
+
+If a step inside `Do` returns an expected error, the operation stops with that error. By the time `Projects.NotifyOwner` runs, the new name is already saved. If the notification fails, Foam does not undo the rename.
 
 To send the notification only in some cases, use [`When`](./when-and-switch.md#when).
 
@@ -138,22 +149,22 @@ To send the notification only in some cases, use [`When`](./when-and-switch.md#w
 
 `Do` drops the value of the step it runs. If that step returns one, the build shows the warning [FOAM208](../diagnostics/foam208.md), because a later step may need it. In LINQ, `where` does not accept such a step at all.
 
-In this example, `CopyProject` saves a copy of a project and returns the copy. With `Do`, the operation returns the original project instead:
+In this example, `Projects.Copy` saves a copy of a project and returns the copy. With `Do`, the operation returns the original project instead:
 
 <DoDont>
 <Dont title="Drops the copy (FOAM208)">
 
 ```csharp
-GetProjectById(Id)
-    .Do(project => CopyProject(project))
+Projects.GetById(Id)
+    .Do(project => Projects.Copy(project))
 ```
 
 </Dont>
 <Do title="Returns the copy">
 
 ```csharp
-GetProjectById(Id)
-    .Then(project => CopyProject(project))
+Projects.GetById(Id)
+    .Then(project => Projects.Copy(project))
 ```
 
 </Do>
@@ -169,7 +180,7 @@ This operation loads a project and returns only its name:
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
+from project in Projects.GetById(Id)
 select project.Name
 ```
 
@@ -177,26 +188,26 @@ select project.Name
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
+Projects.GetById(Id)
     .Map(project => project.Name)
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-If `GetProjectById` returns an expected error, nothing is computed and the error becomes the result of the operation.
+If `Projects.GetById` returns an expected error, nothing is computed and the error becomes the result of the operation.
 
 ## Compute a value for a later step
 
-In LINQ, `let` computes a value in the middle of a query. This example builds the name for a copy, and `AddProject` then saves a new project with that name:
+In LINQ, `let` computes a value in the middle of a query. This example builds the name for a copy, and `Projects.Write.Add` then saves a new project with that name:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
+from project in Projects.GetById(Id)
 let copyName = $"{project.Name} (copy)"
-from copy in AddProject(copyName, Owner)
+from copy in Projects.Write.Add(copyName, Owner)
 select copy
 ```
 
@@ -204,9 +215,9 @@ select copy
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
+Projects.GetById(Id)
     .Map(project => $"{project.Name} (copy)")
-    .Then(copyName => AddProject(copyName, Owner))
+    .Then(copyName => Projects.Write.Add(copyName, Owner))
 ```
 
 </Fluent>
@@ -221,7 +232,7 @@ If a later step [requires a condition](../conditions/index.md) on the computed v
 When a calculation takes several statements, give the `Map` lambda a body in braces. This works because the lambda computes a value and does not choose a step:
 
 ```csharp
-GetProjectById(Id)
+Projects.GetById(Id)
     .Map(project =>
     {
         var words = project.Name.Split(' ');
@@ -240,8 +251,8 @@ Returning a step from `Map` does not run it. The operation would return the step
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Map(project => CountMembers(project.Id))
+Projects.GetById(Id)
+    .Map(project => Projects.CountMembers(project.Id))
 ```
 
 </Fluent>
@@ -254,8 +265,8 @@ GetProjectById(Id)
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Then(project => CountMembers(project.Id))
+Projects.GetById(Id)
+    .Then(project => Projects.CountMembers(project.Id))
 ```
 
 </Fluent>
@@ -270,8 +281,8 @@ In a query, `select` runs a step that it holds and returns the value of that ste
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-select CountMembers(project.Id)
+from project in Projects.GetById(Id)
+select Projects.CountMembers(project.Id)
 ```
 
 </Linq>
@@ -281,8 +292,8 @@ select CountMembers(project.Id)
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-from members in CountMembers(project.Id)
+from project in Projects.GetById(Id)
+from members in Projects.CountMembers(project.Id)
 select members
 ```
 

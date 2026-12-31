@@ -11,7 +11,7 @@ description: "Scoped resource used at the same time: what this Foam build warnin
 For two branches of `WhenAll`:
 
 ```text wrap
-'LoadCustomer()' and 'LoadPrices()' use scoped resource 'Transaction' at the same time. WhenAll runs both, and 'Transaction' is supplied outside of it. Run the steps one after the other, or supply a separate 'Transaction' inside each branch. Suppress the warning if 'Transaction' allows concurrent use. See https://chillicream.com/docs/foam/diagnostics/foam512 or docs/diagnostics/foam512.md in the Foam package.
+'Customers.Load()' and 'Prices.Load()' use scoped resource 'Transaction' at the same time. WhenAll runs both, and 'Transaction' is supplied outside of it. Run the steps one after the other, or supply a separate 'Transaction' inside each branch. Suppress the warning if 'Transaction' allows concurrent use. See https://chillicream.com/docs/foam/diagnostics/foam512 or docs/diagnostics/foam512.md in the Foam package.
 ```
 
 For the items of `ParallelForEach`:
@@ -51,24 +51,29 @@ using System.Collections.Immutable;
 using System.Threading.Tasks;
 using Foam;
 using static Foam.Flow;
-using static Stock.Steps;
 
 namespace Stock;
 
 public sealed class Transaction;
 
-[Step] public sealed partial record ReserveLine(int Line)
+public static partial class Orders
 {
-    private async ValueTask<int> Execute([Scoped] Transaction transaction)
+    public static partial class Write
     {
-        await Task.Yield();
-        return Line;
+        [Step] public sealed partial record ReserveLine(int Line)
+        {
+            private async ValueTask<int> Execute([Scoped] Transaction transaction)
+            {
+                await Task.Yield();
+                return Line;
+            }
+        }
     }
 }
 
 [Step] public sealed partial record ReserveOrder(int[] Lines)
 {
-    private IStep<ImmutableArray<int>> Execute() => ParallelForEach(Lines, line => ReserveLine(line));
+    private IStep<ImmutableArray<int>> Execute() => ParallelForEach(Lines, line => Orders.Write.ReserveLine(line));
 }
 ```
 
@@ -79,24 +84,29 @@ using System.Collections.Immutable;
 using System.Threading.Tasks;
 using Foam;
 using static Foam.Flow;
-using static Stock.Steps;
 
 namespace Stock;
 
 public sealed class Transaction;
 
-[Step] public sealed partial record ReserveLine(int Line)
+public static partial class Orders
 {
-    private async ValueTask<int> Execute([Scoped] Transaction transaction)
+    public static partial class Write
     {
-        await Task.Yield();
-        return Line;
+        [Step] public sealed partial record ReserveLine(int Line)
+        {
+            private async ValueTask<int> Execute([Scoped] Transaction transaction)
+            {
+                await Task.Yield();
+                return Line;
+            }
+        }
     }
 }
 
 [Step] public sealed partial record ReserveOrder(int[] Lines)
 {
-    private IStep<ImmutableArray<int>> Execute() => ForEach(Lines, line => ReserveLine(line));
+    private IStep<ImmutableArray<int>> Execute() => ForEach(Lines, line => Orders.Write.ReserveLine(line));
 }
 ```
 
@@ -107,24 +117,29 @@ using System.Collections.Immutable;
 using System.Threading.Tasks;
 using Foam;
 using static Foam.Flow;
-using static Stock.Steps;
 
 namespace Stock;
 
 public sealed class Transaction;
 
-[Step] public sealed partial record ReserveLine(int Line)
+public static partial class Orders
 {
-    private async ValueTask<int> Execute([Scoped] Transaction transaction)
+    public static partial class Write
     {
-        await Task.Yield();
-        return Line;
+        [Step] public sealed partial record ReserveLine(int Line)
+        {
+            private async ValueTask<int> Execute([Scoped] Transaction transaction)
+            {
+                await Task.Yield();
+                return Line;
+            }
+        }
     }
 }
 
 [Step] public sealed partial record ReserveOrder(int[] Lines)
 {
     private IStep<ImmutableArray<int>> Execute()
-        => ParallelForEach(Lines, line => Provide(ReserveLine(line), new Transaction()));
+        => ParallelForEach(Lines, line => Provide(Orders.Write.ReserveLine(line), new Transaction()));
 }
 ```

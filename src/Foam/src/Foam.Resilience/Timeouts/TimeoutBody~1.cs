@@ -8,12 +8,11 @@ internal sealed partial record TimeoutBody<TResult>(IStep<TResult> Next, TimeSpa
     private IStep<TResult> Execute()
         // Only the owner starts the timer and maps its acknowledged cancellation.
         => Using<Deadline.Lease, TResult>(
-            Steps.SelectDeadline(Duration),
+            new SelectDeadline(Duration),
             lease =>
                 lease.OwnsDeadline
                     ? Provide(
-                        Steps
-                            .StartDeadline(lease.ActiveDeadline)
+                        new StartDeadline(lease.ActiveDeadline)
                             .Then(deadline =>
                                 Provide(
                                     Provide(

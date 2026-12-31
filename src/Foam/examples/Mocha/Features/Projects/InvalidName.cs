@@ -1,3 +1,3 @@
-namespace Projects;
+namespace ProjectMessaging;
 
 public sealed record InvalidName;

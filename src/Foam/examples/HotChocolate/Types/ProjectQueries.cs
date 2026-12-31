@@ -1,9 +1,8 @@
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static GetProjectById GetProject([ID<Project>] int id) => GetProjectById(id);
+    public static Projects.GetById GetProject([ID<Project>] int id) => Projects.GetById(id);
 }

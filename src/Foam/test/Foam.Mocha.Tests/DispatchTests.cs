@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Mediator;
-using Projects;
+using ProjectMessaging;
 
 namespace Foam.Mocha.Tests;
 
@@ -217,7 +217,7 @@ public class DispatchTests
 
         // act
         GetProject.Result result = await executor.ExecuteAsync(
-            Projects.Steps.GetProject(2),
+            new GetProject(2),
             TestContext.Current.CancellationToken);
 
         // assert

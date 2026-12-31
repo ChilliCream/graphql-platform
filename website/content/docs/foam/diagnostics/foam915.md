@@ -61,12 +61,11 @@ Build the replacement for `Price`. The root accepts a different kind of executab
 ```csharp
 using System;
 using Foam;
-using static Steps;
 
 var plan = Price.Plan;
 var replacement = PlanNode.Ok<Price, int>(2);
 var rewritten = plan.Replace(plan.Root, replacement);
-Console.WriteLine((await StepRuntime.Default.RunAsync(rewritten, Price(), default)).Value);
+Console.WriteLine((await StepRuntime.Default.RunAsync(rewritten, new Price(), default)).Value);
 
 [Step]
 public sealed partial record Price
@@ -117,14 +116,13 @@ Use `Update` to return a lambda with the existing parameter and the new body. Th
 ```csharp
 using System;
 using Foam;
-using static Steps;
 
 var source = PlanNode.Ok<Price, int>(1);
 var parameter = PlanNode.Parameter<int>("price");
 var continuation = PlanNode.Lambda(parameter, source, new("Pricing.cs", 12, 8));
 var plan = new Plan<Price, int>(PlanNode.Then(source, continuation));
 var rewritten = plan.Rewrite(new ReplaceContinuation());
-Console.WriteLine((await StepRuntime.Default.RunAsync(rewritten, Price(), default)).Value);
+Console.WriteLine((await StepRuntime.Default.RunAsync(rewritten, new Price(), default)).Value);
 
 sealed class ReplaceContinuation : PlanVisitor
 {

@@ -57,7 +57,6 @@ using Foam.Testing.Compilation;
 var maps = string.Concat(Enumerable.Repeat(".Map(value => value + 1)", 64));
 var source = $$"""
     using Foam;
-    using static Steps;
 
     [Step]
     public sealed partial record FinishJob(int Value)
@@ -70,7 +69,7 @@ var source = $$"""
     {
         private IStep<int> Execute()
             => Flow.Ok(Start){{maps}}
-                .Then(value => FinishJob(value));
+                .Then(value => new FinishJob(value));
     }
     """;
 

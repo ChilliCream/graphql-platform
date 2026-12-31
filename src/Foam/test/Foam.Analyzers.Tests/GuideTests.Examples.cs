@@ -77,19 +77,29 @@ public partial class GuideTests
             .Order(StringComparer.Ordinal);
 
     private static GuideProject CreateGuideProject(string page)
-        => new(
-            page == "hosting",
-            GuideModel.Projects,
-            GuideModel.Errors,
-            GuideModel.Resources,
-            GuideModel.OtherLibraries,
-            page switch
-            {
-                "best-practices" => GuideModel.BestPractices,
-                "diagnostics/foam401" => GuideModel.OptionalInput,
-                "hosting" => GuideModel.Hosting,
-                _ => ""
-            });
+        => page == "diagnostics/foam401"
+            ? new GuideProject(
+                "ProjectTracker",
+                "",
+                false,
+                GuideModel.ProjectTypes,
+                GuideModel.Projects,
+                GuideModel.MissingCondition)
+            : new GuideProject(
+                "ProjectTracker",
+                "global using static ProjectTracker.OperatorsExtensions;",
+                page == "hosting",
+                GuideModel.ProjectTypes,
+                GuideModel.Projects,
+                GuideModel.Errors,
+                GuideModel.Resources,
+                GuideModel.OtherLibraries,
+                page switch
+                {
+                    "best-practices" => GuideModel.BestPractices,
+                    "hosting" => GuideModel.Hosting,
+                    _ => ""
+                });
 
     private static GuideProject CreateGuideProject(string page, string syntax)
         => CreateGuideProject(page).AddDeclarations(GuideExample.ReadAll(Read(page)), syntax);

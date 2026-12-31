@@ -74,7 +74,6 @@ Declare `IStep<T>` with the called step's success type. Return the plan directly
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public sealed partial record ReadProjectNumber(int Number)
@@ -85,14 +84,14 @@ public sealed partial record ReadProjectNumber(int Number)
 [Step]
 public sealed partial record PreviewProject(int Number)
 {
-    private ReadProjectNumber Execute() => ReadProjectNumber(Number);
+    private ReadProjectNumber Execute() => new ReadProjectNumber(Number);
 }
 ```
 
 In `PreviewProject`, use the interface as the return type:
 
 ```csharp
-private IStep<int> Execute() => ReadProjectNumber(Number);
+private IStep<int> Execute() => new ReadProjectNumber(Number);
 ```
 
 ## The leaf uses `async void`

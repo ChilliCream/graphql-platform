@@ -9,7 +9,7 @@ description: "Omitted wrapper child: what this Foam build error means and how to
 # What you saw
 
 ```text wrap
-'new Verify(Limit: 10)' omits child input 'Next'. 'Orders.Verify' has no explicit child argument here. Pass the child directly as argument 'Next'. See https://chillicream.com/docs/foam/diagnostics/foam508 or docs/diagnostics/foam508.md in the Foam package.
+'new Operators.Verify(Limit: 10)' omits child input 'Next'. 'Orders.Operators.Verify' has no explicit child argument here. Pass the child directly as argument 'Next'. See https://chillicream.com/docs/foam/diagnostics/foam508 or docs/diagnostics/foam508.md in the Foam package.
 ```
 
 # Why it fires
@@ -28,16 +28,19 @@ using Foam;
 
 namespace Orders;
 
-[Step]
-public sealed partial record Verify([Optional] IStep<int> Next, int Limit = 10)
+public static partial class Operators
 {
-    private IStep<int> Execute() => Next;
+    [Step]
+    public sealed partial record Verify([Optional] IStep<int> Next, int Limit = 10)
+    {
+        private IStep<int> Execute() => Next;
+    }
 }
 
 [Step]
 public sealed partial record VerifyOrder
 {
-    private IStep<int> Execute() => new Verify(Limit: 10);
+    private IStep<int> Execute() => new Operators.Verify(Limit: 10);
 }
 ```
 
@@ -46,49 +49,56 @@ Pass the child. The corrected code calls the factory, whose parameters are `next
 ```csharp
 using System.Runtime.InteropServices;
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
-[Step]
-public sealed partial record ReadQuantity(int Quantity)
+public static partial class Orders
 {
-    private Result<int> Execute() => Flow.Ok(Quantity);
+    [Step]
+    public sealed partial record ReadQuantity(int Quantity)
+    {
+        private Result<int> Execute() => Flow.Ok(Quantity);
+    }
 }
 
-[Step]
-public sealed partial record Verify([Optional] IStep<int> Next, int Limit = 10)
+public static partial class Operators
 {
-    private IStep<int> Execute() => Next;
+    [Step]
+    public sealed partial record Verify([Optional] IStep<int> Next, int Limit = 10)
+    {
+        private IStep<int> Execute() => Next;
+    }
 }
 
 [Step]
 public sealed partial record VerifyOrder
 {
-    private IStep<int> Execute() => Verify(next: ReadQuantity(42), limit: 10);
+    private IStep<int> Execute() => Operators.Verify(next: Orders.ReadQuantity(42), limit: 10);
 }
 ```
 
 ## A factory call omits the child
 
-An explicit default on the wrapper input can also make it optional in the generated factory. Here `Verify(10)` supplies only `limit`.
+An explicit default on the wrapper input can also make it optional in the generated factory. Here `Operators.Verify(10)` supplies only `limit`.
 
 ```csharp
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
-[Step]
-public sealed partial record Verify(int Limit, IStep<int> Next = default!)
+public static partial class Operators
 {
-    private IStep<int> Execute() => Next;
+    [Step]
+    public sealed partial record Verify(int Limit, IStep<int> Next = default!)
+    {
+        private IStep<int> Execute() => Next;
+    }
 }
 
 [Step]
 public sealed partial record VerifyOrder
 {
-    private IStep<int> Execute() => Verify(10);
+    private IStep<int> Execute() => Operators.Verify(10);
 }
 ```
 
@@ -96,26 +106,31 @@ Pass the child to the factory. If you own the wrapper, make `Next` required as w
 
 ```csharp
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
-[Step]
-public sealed partial record ReadQuantity(int Quantity)
+public static partial class Orders
 {
-    private Result<int> Execute() => Flow.Ok(Quantity);
+    [Step]
+    public sealed partial record ReadQuantity(int Quantity)
+    {
+        private Result<int> Execute() => Flow.Ok(Quantity);
+    }
 }
 
-[Step]
-public sealed partial record Verify(int Limit, IStep<int> Next)
+public static partial class Operators
 {
-    private IStep<int> Execute() => Next;
+    [Step]
+    public sealed partial record Verify(int Limit, IStep<int> Next)
+    {
+        private IStep<int> Execute() => Next;
+    }
 }
 
 [Step]
 public sealed partial record VerifyOrder
 {
-    private IStep<int> Execute() => Verify(10, ReadQuantity(42));
+    private IStep<int> Execute() => Operators.Verify(10, Orders.ReadQuantity(42));
 }
 ```
 

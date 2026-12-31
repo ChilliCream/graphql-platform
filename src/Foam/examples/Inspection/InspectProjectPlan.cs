@@ -1,6 +1,6 @@
 using Foam;
 
-namespace Projects.Inspection;
+namespace ProjectTracker.Inspection;
 
 internal static class InspectProjectPlan
 {

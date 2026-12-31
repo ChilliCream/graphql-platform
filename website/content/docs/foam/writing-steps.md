@@ -9,6 +9,36 @@ Declare a `partial` record, mark it with `[Step]` and give it a private `Execute
 
 The values the caller chooses, such as an ID, are parameters of the record. The services the step needs from your application, such as a store or an HTTP client, are parameters of `Execute`. Foam supplies these services when the step runs, so the caller only needs to know which inputs to pass.
 
+# Group the steps of an entity
+
+Put the steps that work with one entity in a `partial` class named after it. For example, `Projects.GetById(id)` creates a lookup. Group the steps that change a project in a nested `Write` class, so you can call `Projects.Write.Rename(project, name)`.
+
+Use one namespace for operations and groups, such as `ProjectTracker`, not the name of an entity. C# can otherwise read `Projects` as a namespace instead of the group. Give nested groups names that don't hide a top-level group you use. The same applies to groups you import from another project.
+
+The group can be `static`, but it doesn't have to be. Make each containing class `partial` so you can split the group across files in the same project. Give each step a distinct name. A nested step is private by default. Use `private` for a step that only the group calls, `internal` for one shared in the project and `public` for one shared with other projects.
+
+Keep commands and queries such as `RenameProject` outside the group. Create them with `new RenameProject(id, name)`, even when another operation calls them.
+
+For example, `Projects.GetName` calls a private step to trim the name it reads. Create the private step with `new` inside the group:
+
+```csharp
+public static partial class Projects
+{
+    [Step]
+    public sealed partial record GetName(int Id)
+    {
+        private IStep<string> Execute()
+            => Projects.GetById(Id).Then(project => new Trim(project.Name));
+    }
+
+    [Step]
+    private readonly partial record struct Trim(string Name)
+    {
+        private string Execute() => Name.Trim();
+    }
+}
+```
+
 # Choose a return type
 
 The return type of a step tells the caller what the step produces and whether it can fail with an expected error.
@@ -27,13 +57,19 @@ A leaf that returns `Project` returns the project itself, while one that returns
 Deleting a project produces no value, but the caller needs to know when the project does not exist, so the step returns `Result<Unit>`. Add a `Remove` method to your `ProjectStore` that returns `false` when the ID does not exist. `ProjectNotFound` is an error record you define in your application to carry that ID.
 
 ```csharp
-[Step]
-public readonly partial record struct DeleteProject(int Id)
+public static partial class Projects
 {
-    private Result<Unit> Execute(ProjectStore store)
-        => store.Remove(Id)
-            ? Ok()
-            : Error(new ProjectNotFound(Id));
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct Delete(int Id)
+        {
+            private Result<Unit> Execute(ProjectStore store)
+                => store.Remove(Id)
+                    ? Ok()
+                    : Error(new ProjectNotFound(Id));
+        }
+    }
 }
 ```
 
@@ -43,21 +79,27 @@ For asynchronous work, wrap the type from the table in `ValueTask<...>` or `Task
 
 When a step returns a `Result`, call `Ok` or `Error` directly where `Execute` returns. Foam reads these calls at build time to determine which errors the step can return to its caller.
 
-This version of `DeleteProject` creates the result in a helper method:
+This version of `Projects.Write.Delete` creates the result in a helper method:
 
 <Dont title="Creates the result in a helper method (FOAM301)">
 
 ```csharp
-[Step]
-public readonly partial record struct DeleteProject(int Id)
+public static partial class Projects
 {
-    private Result<Unit> Execute(ProjectStore store)
-        => Delete(store, Id);
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct Delete(int Id)
+        {
+            private Result<Unit> Execute(ProjectStore store)
+                => Remove(store, Id);
 
-    private static Result<Unit> Delete(ProjectStore store, int id)
-        => store.Remove(id)
-            ? Ok()
-            : Error(new ProjectNotFound(id));
+            private static Result<Unit> Remove(ProjectStore store, int id)
+                => store.Remove(id)
+                    ? Ok()
+                    : Error(new ProjectNotFound(id));
+        }
+    }
 }
 ```
 
@@ -77,35 +119,44 @@ A step can succeed in more than one way. If the caller needs to tell the outcome
 public sealed record Assigned;
 public sealed record AlreadyAssigned;
 
-[Step]
-public readonly partial record struct Assign(bool AlreadyMember)
+public static partial class Projects
 {
-    public union Success(Assigned, AlreadyAssigned);
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct Assign(bool AlreadyMember)
+        {
+            public union Success(Assigned, AlreadyAssigned);
 
-    private Result<Success> Execute()
-        => AlreadyMember
-            ? Ok<Success>(new AlreadyAssigned())
-            : Ok<Success>(new Assigned());
+            private Result<Success> Execute()
+                => AlreadyMember
+                    ? Ok<Success>(new AlreadyAssigned())
+                    : Ok<Success>(new Assigned());
+        }
+    }
 }
 ```
 
-An operation that calls `Assign` receives an `Assign.Success` and can use a `switch` to handle the two cases.
+An operation that calls `Projects.Write.Assign` receives a `Projects.Write.Assign.Success` and can use a `switch` to handle the two cases.
 
 # Call an HTTP service
 
 Keep the HTTP details in a class of your own and let the step decide what the answer means to its caller. `ProjectApi` is a class you write to wrap `HttpClient`. Its `FindAsync` method returns the project or `null` if the project does not exist.
 
-`FetchProject` turns that `null` into `ProjectNotFound`:
+`Projects.Fetch` turns that `null` into `ProjectNotFound`:
 
 ```csharp
-[Step]
-public readonly partial record struct FetchProject(int Id)
+public static partial class Projects
 {
-    private async ValueTask<Result<Project>> Execute(
-        ProjectApi api, CancellationToken cancellationToken)
-        => await api.FindAsync(Id, cancellationToken) is { } project
-            ? Ok(project)
-            : Error(new ProjectNotFound(Id));
+    [Step]
+    public readonly partial record struct Fetch(int Id)
+    {
+        private async ValueTask<Result<Project>> Execute(
+            ProjectApi api, CancellationToken cancellationToken)
+            => await api.FindAsync(Id, cancellationToken) is { } project
+                ? Ok(project)
+                : Error(new ProjectNotFound(Id));
+    }
 }
 ```
 
@@ -129,18 +180,21 @@ Without the token in the client call, neither a canceled request nor a [timeout]
 A leaf can take your `DbContext` as a parameter of `Execute` and query it directly. This example uses your own `AppDbContext` class to load a project by its ID with Entity Framework Core.
 
 ```csharp
-[Step]
-public sealed partial record GetStoredProjectById(int Id)
+public static partial class Projects
 {
-    private async ValueTask<Result<Project>> Execute(
-        AppDbContext database, CancellationToken cancellationToken)
+    [Step]
+    public sealed partial record GetStoredById(int Id)
     {
-        var project = await database.Set<Project>()
-            .FirstOrDefaultAsync(row => row.Id == Id, cancellationToken);
+        private async ValueTask<Result<Project>> Execute(
+            AppDbContext database, CancellationToken cancellationToken)
+        {
+            var project = await database.Set<Project>()
+                .FirstOrDefaultAsync(row => row.Id == Id, cancellationToken);
 
-        return project is not null
-            ? Ok(project)
-            : Error(new ProjectNotFound(Id));
+            return project is not null
+                ? Ok(project)
+                : Error(new ProjectNotFound(Id));
+        }
     }
 }
 ```
@@ -166,21 +220,24 @@ Either way, the record must be `partial` because Foam generates the rest of the 
 This step sends an email about a renamed project and logs it:
 
 ```csharp
-[Step]
-public readonly partial record struct SendRenameMail(Project Project)
+public static partial class Projects
 {
-    private async ValueTask Execute(
-        ProjectMailer mailer,
-        ILogger<SendRenameMail> logger,
-        CancellationToken cancellationToken)
+    [Step]
+    public readonly partial record struct SendRenameMail(Project Project)
     {
-        await mailer.SendRenamedAsync(Project, cancellationToken);
-        logger.LogInformation("Sent mail for {Id}", Project.Id);
+        private async ValueTask Execute(
+            ProjectMailer mailer,
+            ILogger<SendRenameMail> logger,
+            CancellationToken cancellationToken)
+        {
+            await mailer.SendRenamedAsync(Project, cancellationToken);
+            logger.LogInformation("Sent mail for {Id}", Project.Id);
+        }
     }
 }
 ```
 
-The caller still writes `SendRenameMail(project)`, even if the step needs another service later.
+The caller still writes `Projects.SendRenameMail(project)`, even if the step needs another service later. To pass the call to `Then`, [use a lambda](./composition/then-do-map.md#then).
 
 If a service is not registered, the step throws an `InvalidOperationException` when it runs. You can catch missing registrations earlier by enabling [checking at startup](./running-steps.md#check-services-at-startup).
 
@@ -188,7 +245,7 @@ If a service is not registered, the step throws an `InvalidOperationException` w
 
 The `Execute` method of an operation returns an `IStep<T>`. It can describe which steps to run or use the answer to a [check](./conditions/index.md#write-the-check) to choose between success and an error.
 
-Here, `NotifyRename` loads a project with `FetchProject` and passes it to `SendRenameMail`, which sends an email:
+Here, `NotifyRename` loads a project with `Projects.Fetch` and passes it to `Projects.SendRenameMail`, which sends an email:
 
 <SyntaxTabs>
 <Linq>
@@ -198,8 +255,8 @@ Here, `NotifyRename` loads a project with `FetchProject` and passes it to `SendR
 public sealed partial record NotifyRename(int Id)
 {
     private IStep<Unit> Execute()
-        => from project in FetchProject(Id)
-           from sent in SendRenameMail(project)
+        => from project in Projects.Fetch(Id)
+           from sent in Projects.SendRenameMail(project)
            select sent;
 }
 ```
@@ -212,15 +269,15 @@ public sealed partial record NotifyRename(int Id)
 public sealed partial record NotifyRename(int Id)
 {
     private IStep<Unit> Execute()
-        => FetchProject(Id)
-            .Then(project => SendRenameMail(project));
+        => Projects.Fetch(Id)
+            .Then(project => Projects.SendRenameMail(project));
 }
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-The second `from` includes the mail step in the operation. Since the step returns no value, `sent` holds a `Unit`. You can also end the query with `select SendRenameMail(project)`. A `select` that holds a step runs it and returns its value.
+The second `from` includes the mail step in the operation. Since the step returns no value, `sent` holds a `Unit`. You can also end the query with `select Projects.SendRenameMail(project)`. A `select` that holds a step runs it and returns its value.
 
 The `Execute` method of an operation cannot take a service or a cancellation token and cannot be `async` ([FOAM103](./diagnostics/foam103.md)). Work that needs them belongs in a leaf.
 

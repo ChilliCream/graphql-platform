@@ -31,43 +31,49 @@ The error means that a leaf declares `Ensures`, or that a composition declares `
 
 ## A leaf declares Ensures
 
-`CanWrite` checks the project in its own code, so `Ensures` is the wrong attribute:
+`Projects.CanWrite` checks the project in its own code, so `Ensures` is the wrong attribute:
 
 ```csharp
 using Foam;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, bool IsWritable);
 public sealed record AccessDenied(int Id);
 public sealed class Writable;
 
-[Step]
-public readonly partial record struct CanWrite([Ensures<Writable>] Project Project)
+public static partial class Projects
 {
-    private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied(Project.Id));
+    [Step]
+    public readonly partial record struct CanWrite([Ensures<Writable>] Project Project)
+    {
+        private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied(Project.Id));
+    }
 }
 ```
 
-The code fix changes only the attribute to `Proves`. To have Foam verify the guarantee instead, keep `Ensures` and make `CanWrite` a composition. Put `Proves` on the input of `IsWritable` so that Foam can check that `CanWrite` succeeds only when the method answers `true`:
+The code fix changes only the attribute to `Proves`. To have Foam verify the guarantee instead, keep `Ensures` and make `Projects.CanWrite` a composition. Put `Proves` on the input of `IsWritable` so that Foam can check that `Projects.CanWrite` succeeds only when the method answers `true`:
 
 ```csharp
 using Foam;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, bool IsWritable);
 public sealed record AccessDenied(int Id);
 public sealed class Writable;
 
-[Step]
-public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+public static partial class Projects
 {
-    private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+    [Step]
+    public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+    {
+        private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
 
-    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+        private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+    }
 }
 ```
 
@@ -78,26 +84,28 @@ public sealed partial record CanWrite([Ensures<Writable>] Project Project)
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, bool IsWritable);
 public sealed record AccessDenied(int Id);
 public sealed class Writable;
 
-[Step]
-public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+public static partial class Projects
 {
-    private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+    [Step]
+    public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+    {
+        private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
 
-    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+        private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+    }
 }
 
 [Step]
 public sealed partial record PrepareProject([Proves<Writable>] Project Project)
 {
-    private IStep<Unit> Execute() => CanWrite(Project);
+    private IStep<Unit> Execute() => Projects.CanWrite(Project);
 }
 ```
 
@@ -106,26 +114,28 @@ Declare `Ensures`. If a successful path does not run the check, the build report
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, bool IsWritable);
 public sealed record AccessDenied(int Id);
 public sealed class Writable;
 
-[Step]
-public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+public static partial class Projects
 {
-    private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+    [Step]
+    public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+    {
+        private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
 
-    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+        private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+    }
 }
 
 [Step]
 public sealed partial record PrepareProject([Ensures<Writable>] Project Project)
 {
-    private IStep<Unit> Execute() => CanWrite(Project);
+    private IStep<Unit> Execute() => Projects.CanWrite(Project);
 }
 ```
 

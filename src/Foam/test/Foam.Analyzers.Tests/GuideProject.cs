@@ -46,12 +46,18 @@ internal sealed partial class GuideProject
         ("CancellationToken", "ct")
     ];
 
-    private readonly Dictionary<string, string> _files = new() { ["Usings.cs"] = GuideModel.Usings };
-
+    private readonly Dictionary<string, string> _files = [];
     private readonly bool _withAspNetCore;
+    private readonly string _namespace;
 
-    public GuideProject(bool withAspNetCore = false, params string[] models)
+    public GuideProject(
+        string @namespace = "ProjectTracker",
+        string imports = "",
+        bool withAspNetCore = false,
+        params string[] models)
     {
+        _namespace = @namespace;
+        _files["Usings.cs"] = $"{GuideModel.Usings}\n{imports}";
         _withAspNetCore = withAspNetCore;
         if (withAspNetCore)
         {
@@ -226,14 +232,44 @@ internal sealed partial class GuideProject
         Assert.False(unit.ContainsDiagnostics, code);
         foreach (var type in unit.Members.Cast<BaseTypeDeclarationSyntax>())
         {
-            var arity = type is TypeDeclarationSyntax { TypeParameterList.Parameters.Count: var count } ? count : 0;
-            _files[$"{type.Identifier.Text}.{arity}.cs"] = Namespace($"{type}", $"{unit.Usings}");
+            foreach (var (name, declaration) in SplitGroup(type))
+            {
+                _files[$"{name}.cs"] = Namespace(declaration.ToString(), unit.Usings.ToString());
+            }
         }
     }
 
-    private static string Namespace(string code, string usings = "") => $"{usings}\nnamespace Projects;\n{code}\n";
+    // A page can replace one step in a partial group without replacing the other steps.
+    private static IEnumerable<(string Name, BaseTypeDeclarationSyntax Type)> SplitGroup(BaseTypeDeclarationSyntax type)
+    {
+        if (type is ClassDeclarationSyntax { Members.Count: > 0 } group
+            && group.Modifiers.Any(SyntaxKind.PartialKeyword)
+            && group.Members.Any(member => member is BaseTypeDeclarationSyntax))
+        {
+            foreach (var member in group.Members.OfType<BaseTypeDeclarationSyntax>())
+            {
+                foreach (var (name, declaration) in SplitGroup(member))
+                {
+                    yield return ($"{group.Identifier.Text}.{name}", group.WithMembers([declaration]));
+                }
+            }
 
-    private static string Statements(string code)
+            var members = group.Members.Where(member => member is not BaseTypeDeclarationSyntax).ToArray();
+            if (members.Length > 0)
+            {
+                yield return (group.Identifier.Text, group.WithMembers([.. members]));
+            }
+
+            yield break;
+        }
+
+        var arity = type is TypeDeclarationSyntax { TypeParameterList.Parameters.Count: var count } ? count : 0;
+        yield return ($"{type.Identifier.Text}.{arity}", type);
+    }
+
+    private string Namespace(string code, string usings = "") => $"{usings}\nnamespace {_namespace};\n{code}\n";
+
+    private string Statements(string code)
     {
         // The same name stands for the collection where the page registers services, and for the provider afterwards.
         var services = code.Contains("services.", StringComparison.Ordinal) ? "IServiceCollection" : "IServiceProvider";

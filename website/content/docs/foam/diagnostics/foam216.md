@@ -41,11 +41,10 @@ public sealed partial record RunCheck
 }
 ```
 
-Pass the intended value to the generated factory, or write `new Verify(1)` so C# selects the positional constructor. If the step comes from another namespace, import its factories with `using static Checks.Steps;`.
+Write `new Verify(1)` so C# selects the positional constructor.
 
 ```csharp
 using Foam;
-using static Checks.Steps;
 using static Foam.Flow;
 
 namespace Checks;
@@ -59,7 +58,7 @@ public readonly partial record struct Verify(int Item = 1)
 [Step]
 public sealed partial record RunCheck
 {
-    private IStep<int> Execute() => Verify(1);
+    private IStep<int> Execute() => new Verify(1);
 }
 ```
 

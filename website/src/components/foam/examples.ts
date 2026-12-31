@@ -98,10 +98,15 @@ function wait(step: number, at: number, ms: number): ExampleEvent {
 
 /** A step around an expression, which starts after `=> `. */
 function stepCode(signature: string, type: string, body: string): string {
+  const result = `    private IStep<${type}>`;
+  const method =
+    result.length + " Execute()".length > 45
+      ? "\n        Execute()"
+      : " Execute()";
   return `[Step]
 public sealed partial record ${signature}
 {
-    private IStep<${type}> Execute()
+${result}${method}
         => ${body};
 }`;
 }
@@ -114,11 +119,11 @@ export const EXAMPLES: readonly Example[] = [
     text: "Compare a missing project with a denied edit. Notice where each run stops and which error the caller gets.",
     file: "RenameProject.cs",
     code: {
-      linq: { text: COMPOSITION.linq, lines: [5, 6, 7] },
-      fluent: { text: COMPOSITION.fluent, lines: [5, 6, 7] },
+      linq: { text: COMPOSITION.linq, lines: [6, 7, 9] },
+      fluent: { text: COMPOSITION.fluent, lines: [5, 7, 9] },
     },
     caller: CALLERS.rename,
-    steps: ["GetProjectById", "CanWrite", "Rename"],
+    steps: ["Projects.GetById", "Projects.CanWrite", "Projects.Write.Rename"],
     opensAt: 3,
     outcomes: [
       {
@@ -132,9 +137,9 @@ export const EXAMPLES: readonly Example[] = [
         ok: false,
         texts: [
           "Your code runs RenameProject for project 2.",
-          "GetProjectById looks for the project.",
-          "The project exists. CanWrite checks if you can change it.",
-          "The project is read-only, so CanWrite returns AccessDenied. Rename does not run.",
+          "Projects.GetById looks for the project.",
+          "The project exists. Projects.CanWrite checks if you can change it.",
+          "The project is read-only, so Projects.CanWrite returns AccessDenied. Projects.Write.Rename does not run.",
           "The error arrives in your code, with its type:",
         ],
       },
@@ -149,10 +154,10 @@ export const EXAMPLES: readonly Example[] = [
         ok: true,
         texts: [
           "Your code runs RenameProject for project 1.",
-          "GetProjectById looks for the project.",
-          "The project exists. CanWrite checks if you can change it.",
-          "You can change it, so Rename saves the new name.",
-          "Rename returns the renamed project.",
+          "Projects.GetById looks for the project.",
+          "The project exists. Projects.CanWrite checks if you can change it.",
+          "You can change it, so Projects.Write.Rename saves the new name.",
+          "Projects.Write.Rename returns the renamed project.",
           "Your code gets the result:",
         ],
       },
@@ -163,8 +168,8 @@ export const EXAMPLES: readonly Example[] = [
         ok: false,
         texts: [
           "Your code runs RenameProject for project 3.",
-          "GetProjectById looks for the project.",
-          "There is no project 3, so GetProjectById returns ProjectNotFound. The other steps do not run.",
+          "Projects.GetById looks for the project.",
+          "There is no project 3, so Projects.GetById returns ProjectNotFound. The other steps do not run.",
           "The error arrives in your code, with its type:",
         ],
       },
@@ -179,36 +184,38 @@ export const EXAMPLES: readonly Example[] = [
     code: {
       linq: {
         text: stepCode(
-          `OpenProject(int Id)`,
+          `OpenProject(
+    int Id)`,
           "Project",
-          `from project in GetProjectById(Id)
-               .OrElse(error => error switch
-               {
-                   ProjectNotFound missing
-                       => CreateProject(missing.Id),
-                   _ => error
-               })
-           select project`,
+          `from p in Projects.GetById(Id)
+            .OrElse(error => error switch
+            {
+                ProjectNotFound =>
+                    Projects.Write.Create(Id),
+                _ => error
+            })
+           select p`,
         ),
-        lines: [4, 8],
+        lines: [5, 9],
       },
       fluent: {
         text: stepCode(
-          `OpenProject(int Id)`,
+          `OpenProject(
+    int Id)`,
           "Project",
-          `GetProjectById(Id)
+          `Projects.GetById(Id)
             .OrElse(error => error switch
             {
-                ProjectNotFound missing
-                    => CreateProject(missing.Id),
+                ProjectNotFound =>
+                    Projects.Write.Create(Id),
                 _ => error
             })`,
         ),
-        lines: [4, 8],
+        lines: [5, 9],
       },
     },
     caller: CALLERS.open,
-    steps: ["GetProjectById", "CreateProject"],
+    steps: ["Projects.GetById", "Projects.Write.Create"],
     opensAt: 2,
     outcomes: [
       {
@@ -237,31 +244,35 @@ export const EXAMPLES: readonly Example[] = [
     code: {
       linq: {
         text: stepCode(
-          `ProjectSummary(int Id)`,
+          `ProjectSummary(
+    int Id)`,
           "string",
           `from both in WhenAll(
-               FetchProject(Id), CountMembers(Id))
-           let project = both.Item1
-           let members = both.Item2
+               Projects.Fetch(Id),
+               Projects.CountMembers(Id))
+           let p = both.Item1
+           let n = both.Item2
            select
-               $"{project.Name}, {members} members"`,
+               $"{p.Name}, {n} members"`,
         ),
-        lines: [5, 5],
+        lines: [6, 7],
       },
       fluent: {
         text: stepCode(
-          `ProjectSummary(int Id)`,
+          `ProjectSummary(
+    int Id)`,
           "string",
           `WhenAll(
-                FetchProject(Id), CountMembers(Id))
-            .Map((project, members) =>
-                $"{project.Name}, {members} members")`,
+                Projects.Fetch(Id),
+                Projects.CountMembers(Id))
+            .Map((p, n) =>
+                $"{p.Name}, {n} members")`,
         ),
-        lines: [5, 5],
+        lines: [6, 7],
       },
     },
     caller: CALLERS.summary,
-    steps: ["FetchProject", "CountMembers"],
+    steps: ["Projects.Fetch", "Projects.CountMembers"],
     parallel: true,
     opensAt: 1,
     outcomes: [
@@ -300,10 +311,11 @@ export const EXAMPLES: readonly Example[] = [
         text: stepCode(
           `OpenLease`,
           "Lease",
-          `from lease in Begin()
+          `from lease in Leases.Begin()
                .Retry(On<StoreBusy>(
                    Recurs(3) & Exponential(
-                   TimeSpan.FromMilliseconds(100))))
+                   TimeSpan.FromMilliseconds(
+                       100))))
            select lease`,
         ),
         lines: [4, 4, 4, 4],
@@ -312,10 +324,11 @@ export const EXAMPLES: readonly Example[] = [
         text: stepCode(
           `OpenLease`,
           "Lease",
-          `Begin()
+          `Leases.Begin()
             .Retry(On<StoreBusy>(
                 Recurs(3) & Exponential(
-                TimeSpan.FromMilliseconds(100))))`,
+                TimeSpan.FromMilliseconds(
+                    100))))`,
         ),
         lines: [4, 4, 4, 4],
       },
@@ -362,26 +375,30 @@ export const EXAMPLES: readonly Example[] = [
     code: {
       linq: {
         text: stepCode(
-          `FindProject(int Id)`,
+          `FindProject(
+    int Id)`,
           "Project",
-          `from project in FetchProject(Id)
-               .Timeout(TimeSpan.FromSeconds(2))
-           select project`,
+          `from p in Projects.Fetch(Id)
+               .Timeout(
+                   TimeSpan.FromSeconds(2))
+           select p`,
         ),
-        lines: [4],
+        lines: [5],
       },
       fluent: {
         text: stepCode(
-          `FindProject(int Id)`,
+          `FindProject(
+    int Id)`,
           "Project",
-          `FetchProject(Id)
-            .Timeout(TimeSpan.FromSeconds(2))`,
+          `Projects.Fetch(Id)
+            .Timeout(
+                TimeSpan.FromSeconds(2))`,
         ),
-        lines: [4],
+        lines: [5],
       },
     },
     caller: CALLERS.find,
-    steps: ["FetchProject"],
+    steps: ["Projects.Fetch"],
     frame: { from: 0, to: 0 },
     opensAt: 2,
     outcomes: [
@@ -444,14 +461,15 @@ export const EXAMPLES: readonly Example[] = [
     int Id, string Name)`,
           "Project",
           `Using(
-            Begin(),
+            Leases.Begin(),
             lease =>
-                from project in RenameProject(
-                    Id, Name)
-                where Commit(lease)
+                from project in
+                    new RenameProject(
+                        Id, Name)
+                from _ in Leases.Commit(lease)
                 select project)`,
         ),
-        lines: [6, 8, 10],
+        lines: [6, 9, 11],
       },
       fluent: {
         text: stepCode(
@@ -459,15 +477,17 @@ export const EXAMPLES: readonly Example[] = [
     int Id, string Name)`,
           "Project",
           `Using(
-            Begin(),
-            lease => RenameProject(Id, Name)
-                .Do(_ => Commit(lease)))`,
+            Leases.Begin(),
+            lease => new RenameProject(
+                Id, Name)
+                .Do(_ =>
+                    Leases.Commit(lease)))`,
         ),
-        lines: [6, 7, 8],
+        lines: [6, 7, 10],
       },
     },
     caller: CALLERS.renameWithLease,
-    steps: ["Begin", "RenameProject", "Commit"],
+    steps: ["Leases.Begin", "RenameProject", "Leases.Commit"],
     frame: { from: 1, to: 2 },
     opensAt: 3,
     outcomes: [
@@ -536,10 +556,11 @@ export const EXAMPLES: readonly Example[] = [
     ImmutableArray<Line> Lines)`,
           "ImmutableArray<string>",
           `from skus in ForEach(
-               Lines, line => Reserve(line))
+               Lines, line =>
+                   Stock.Write.Reserve(line))
            select skus`,
         ),
-        lines: [6, 6, 6],
+        lines: [8, 8, 8],
       },
       fluent: {
         text: stepCode(
@@ -547,13 +568,18 @@ export const EXAMPLES: readonly Example[] = [
     ImmutableArray<Line> Lines)`,
           "ImmutableArray<string>",
           `ForEach(
-            Lines, line => Reserve(line))`,
+            Lines, line =>
+                Stock.Write.Reserve(line))`,
         ),
-        lines: [6, 6, 6],
+        lines: [8, 8, 8],
       },
     },
     caller: CALLERS.reserve,
-    steps: ["Reserve A", "Reserve B", "Reserve C"],
+    steps: [
+      "Stock.Write.Reserve A",
+      "Stock.Write.Reserve B",
+      "Stock.Write.Reserve C",
+    ],
     opensAt: 3,
     outcomes: [
       {

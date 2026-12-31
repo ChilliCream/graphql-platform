@@ -25,13 +25,13 @@ curl -H 'Content-Type: application/json' \
 
 ## Return a step from a resolver
 
-[ProjectQueries](Types/ProjectQueries.cs) has one query field. `GetProjectById(id)` creates the step, and the resolver returns it.
+[ProjectQueries](Types/ProjectQueries.cs) has one query field. `Projects.GetById(id)` creates the step, and the resolver returns it.
 
 ```csharp
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static GetProjectById GetProject([ID<Project>] int id) => GetProjectById(id);
+    public static Projects.GetById GetProject([ID<Project>] int id) => Projects.GetById(id);
 }
 ```
 
@@ -42,9 +42,9 @@ public static partial class ProjectQueries
 public static partial class ProjectNode
 {
     [NodeResolver]
-    public static GetProjectById GetProject(int id) => GetProjectById(id);
+    public static Projects.GetById GetProject(int id) => Projects.GetById(id);
 
-    public static GetProjectTasks GetTasks([Parent] Project project) => GetProjectTasks(project.Id);
+    public static Projects.GetTasks GetTasks([Parent] Project project) => Projects.GetTasks(project.Id);
 }
 ```
 
@@ -118,23 +118,23 @@ This one uses the node resolver:
 
 ```csharp
 private IStep<Project> Execute()
-    => from project in GetProjectById(Id)
-       where CanWrite(project)
-       from updated in Rename(project, Name)
+    => from project in Projects.GetById(Id)
+       where Projects.CanWrite(project)
+       from updated in Projects.Write.Rename(project, Name)
        select updated;
 ```
 
-[ProjectMutations](Types/ProjectMutations.cs) returns both steps. The method is called `Rename` because a method called `RenameProject` would call itself instead of creating the step. `[GraphQLName]` sets the name of the field.
+[ProjectMutations](Types/ProjectMutations.cs) returns both steps. The resolvers construct the top-level steps with `new`. `[GraphQLName]` sets the name of each field.
 
 ```csharp
 [MutationType]
 public static partial class ProjectMutations
 {
     [GraphQLName("renameProject")]
-    public static RenameProject Rename([ID<Project>] int id, string name) => RenameProject(id, name);
+    public static RenameProject Rename([ID<Project>] int id, string name) => new RenameProject(id, name);
 
     [GraphQLName("deleteProject")]
-    public static DeleteProject Delete([ID<Project>] int id) => DeleteProject(id);
+    public static DeleteProject Delete([ID<Project>] int id) => new DeleteProject(id);
 }
 ```
 

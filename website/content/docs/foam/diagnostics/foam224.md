@@ -81,39 +81,29 @@ public sealed partial record Owner(int M)
 }
 ```
 
-## Move the step to a referenced project if callers need the contract
+## Use a generated step if callers need the contract
 
-With the following two files in the same project, `Owner` still reports `FOAM224` at `new HandC(M)`. Declaring a factory does not make the contract available to callers in that same project.
+For a step that can fail with `Missing`, put the work in a `[Step]` record and let Foam infer its contract. Here the `Library` project declares the step:
 
 ```csharp
-// HandC.cs
+// Read.cs
 using Foam;
-using System.Threading.Tasks;
 
 namespace Library;
 
-[StepContract(typeof(Missing))]
-public sealed record HandC(int Value) : IStep<int>
-{
-    private static readonly Plan<HandC, int> s_plan = new(
-        PlanNode.LeafAsync<HandC, int>(
-            static (ref step, _) => step.Execute(),
-            CallContract.Empty,
-            []));
-
-    IPlan<int> IStep<int>.Plan => s_plan;
-
-    private ValueTask<Result<int>> Execute() => new(Flow.Ok(Value));
-}
-
 public sealed record Missing;
 
-public static class Steps
+public static partial class Counters
 {
-    [StepFactory]
-    public static HandC HandC(int value) => new(value);
+    [Step]
+    public sealed partial record Read(int Value)
+    {
+        private Result<int> Execute() => Value < 0 ? Flow.Error(new Missing()) : Flow.Ok(Value);
+    }
 }
 ```
+
+Reference `Library` from the project that contains `Owner.cs`. When `Owner` calls `Counters.Read`, Foam can see `Library.Missing` in the step's contract:
 
 ```csharp
 // Owner.cs
@@ -123,21 +113,7 @@ using Library;
 [Step]
 public sealed partial record Owner(int M)
 {
-    private IStep<int> Execute() => new HandC(M);
-}
-```
-
-Move `HandC.cs` to the `Library` project unchanged. Reference `Library` from the project that contains `Owner.cs` and call the imported factory. Foam can now read the contract, including `Library.Missing`:
-
-```csharp
-// Owner.cs
-using Foam;
-using static Library.Steps;
-
-[Step]
-public sealed partial record Owner(int M)
-{
-    private IStep<int> Execute() => HandC(M);
+    private IStep<int> Execute() => Counters.Read(M);
 }
 ```
 

@@ -4,23 +4,22 @@ When someone renames a project, your application loads it, checks whether they c
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record RenameProject(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => GetProjectById(Id)
-            .Do(project => CanWrite(project))
-            .Then(project => Rename(project, Name));
+        => Projects.GetById(Id)
+            .Do(project => Projects.CanWrite(project))
+            .Then(project => Projects.Write.Rename(project, Name));
 }
 ```
 
 If the project disappeared, the caller gets `ProjectNotFound`. If the check denies access, the caller gets `AccessDenied`. The write runs only after both steps succeed. If someone removes the check, Foam reports a build error at the write that requires it.
 
-Call `await executor.ExecuteAsync(RenameProject(1, "Launch"), cancellationToken)` with `using Foam;`, `using static Projects.Steps;`, and an `IStepExecutor` from `services.AddFoam()`. In a script or a console app, pass the services to the executor: `new StepExecutor(new ProjectStore())`. The leaves get their services from the `IServiceProvider` given to `new StepExecutor(...)`, or from the current scope when `AddFoam()` supplies the executor.
+Call `await executor.ExecuteAsync(new RenameProject(1, "Launch"), cancellationToken)` with `using Foam;`, `using ProjectTracker;`, and an `IStepExecutor` from `services.AddFoam()`. In a script or a console app, pass the services to the executor: `new StepExecutor(new ProjectStore())`. The leaves get their services from the `IServiceProvider` given to `new StepExecutor(...)`, or from the current scope when `AddFoam()` supplies the executor.
 
 [Write your first step](https://chillicream.com/docs/foam/first-step) to see how a caller handles a missing project, then [add the check](https://chillicream.com/docs/foam/conditions) and see the build fail without it.
 

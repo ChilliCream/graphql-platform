@@ -2,7 +2,8 @@ export const HANDLER = `public async Task<RenameResult> HandleAsync(
     RenameProjectCommand cmd,
     CancellationToken ct)
 {
-    var project = await store.FindAsync(cmd.Id, ct);
+    var project =
+        await store.FindAsync(cmd.Id, ct);
     if (project is null)
     {
         return RenameResult.NotFound(cmd.Id);
@@ -10,23 +11,31 @@ export const HANDLER = `public async Task<RenameResult> HandleAsync(
 
     if (!project.Writable)
     {
-        return RenameResult.AccessDenied(project.Id);
+        return RenameResult.AccessDenied(
+            project.Id);
     }
 
-    var renamed = project with { Name = cmd.Name };
+    var renamed = project with
+    {
+        Name = cmd.Name
+    };
     await store.SaveAsync(renamed, ct);
     return RenameResult.Success(renamed);
 }`;
 
-export const LEAF = `[Step]
-public readonly partial record struct
-    GetProjectById(int Id)
+export const LEAF = `public static partial class Projects
 {
-    private Result<Project> Execute(
-        ProjectStore store)
-        => store.Find(Id) is { } project
-            ? Ok(project)
-            : Error(new ProjectNotFound(Id));
+    [Step]
+    public readonly partial record struct
+        GetById(int Id)
+    {
+        private Result<Project> Execute(
+            ProjectStore store)
+            => store.Find(Id) is { } project
+                ? Ok(project)
+                : Error(
+                    new ProjectNotFound(Id));
+    }
 }`;
 
 export const COMPOSITION = {
@@ -35,9 +44,12 @@ public sealed partial record RenameProject(
     int Id, string Name)
 {
     private IStep<Project> Execute()
-        => from project in GetProjectById(Id)
-           where CanWrite(project)
-           from renamed in Rename(project, Name)
+        => from project in
+               Projects.GetById(Id)
+           where Projects.CanWrite(project)
+           from renamed in
+               Projects.Write.Rename(
+                   project, Name)
            select renamed;
 }`,
   fluent: `[Step]
@@ -45,9 +57,12 @@ public sealed partial record RenameProject(
     int Id, string Name)
 {
     private IStep<Project> Execute()
-        => GetProjectById(Id)
-            .Do(project => CanWrite(project))
-            .Then(project => Rename(project, Name));
+        => Projects.GetById(Id)
+            .Do(project =>
+                Projects.CanWrite(project))
+            .Then(project =>
+                Projects.Write.Rename(
+                    project, Name));
 }`,
 };
 
@@ -56,18 +71,21 @@ export const REUSE = {
 public sealed partial record ArchiveProject(int Id)
 {
     private IStep<Project> Execute()
-        => from project in GetProjectById(Id)
-           where CanWrite(project)
-           from archived in Archive(project)
+        => from project in Projects.GetById(Id)
+           where Projects.CanWrite(project)
+           from archived in
+               Projects.Write.Archive(project)
            select archived;
 }`,
   fluent: `[Step]
 public sealed partial record ArchiveProject(int Id)
 {
     private IStep<Project> Execute()
-        => GetProjectById(Id)
-            .Do(project => CanWrite(project))
-            .Then(project => Archive(project));
+        => Projects.GetById(Id)
+            .Do(project =>
+                Projects.CanWrite(project))
+            .Then(project =>
+                Projects.Write.Archive(project));
 }`,
 };
 
@@ -80,13 +98,13 @@ export interface CallerArm {
 
 const LOCKED: CallerArm = {
   type: "AccessDenied",
-  name: "denied",
-  value: '$"Project {denied.Id} is read-only"',
+  name: "error",
+  value: '$"Project {error.Id} is read-only"',
 };
 const MISSING: CallerArm = {
   type: "ProjectNotFound",
-  name: "missing",
-  value: '$"Project {missing.Id} is missing"',
+  name: "error",
+  value: '$"Project {error.Id} is missing"',
 };
 const BUSY: CallerArm = {
   type: "StoreBusy",
@@ -107,23 +125,23 @@ export interface Caller {
 
 export const CALLERS = {
   rename: {
-    call: 'RenameProject(id, "Launch")',
+    call: 'new RenameProject(id, "Launch")',
     arms: [project("renamed", "Renamed to"), LOCKED, MISSING],
   },
   open: {
-    call: "OpenProject(id)",
+    call: "new OpenProject(id)",
     arms: [project("project", "Opened")],
   },
   summary: {
-    call: "ProjectSummary(id)",
+    call: "new ProjectSummary(id)",
     arms: [{ type: "string", name: "summary", value: "summary" }, MISSING],
   },
   lease: {
-    call: "OpenLease()",
+    call: "new OpenLease()",
     arms: [{ type: "Lease", name: "_", value: '"The store is ready"' }, BUSY],
   },
   find: {
-    call: "FindProject(id)",
+    call: "new FindProject(id)",
     arms: [
       project("project", "Found"),
       MISSING,
@@ -131,7 +149,7 @@ export const CALLERS = {
     ],
   },
   renameWithLease: {
-    call: 'RenameWithLease(id, "Launch")',
+    call: 'new RenameWithLease(id, "Launch")',
     arms: [
       project("renamed", "Renamed to"),
       LOCKED,
@@ -141,7 +159,7 @@ export const CALLERS = {
     ],
   },
   reserve: {
-    call: "ReserveOrder(lines)",
+    call: "new ReserveOrder(lines)",
     arms: [
       {
         type: "ImmutableArray<string>",
@@ -158,7 +176,7 @@ export const CALLERS = {
 } satisfies Record<string, Caller>;
 
 /** Longest line of a caller that fits next to the code of its step. */
-const MAX_COLUMNS = 48;
+const MAX_COLUMNS = 45;
 
 function armLines({ type, name, value }: CallerArm): readonly string[] {
   const line = `    ${type} ${name} => ${value},`;
@@ -188,58 +206,75 @@ export function callerLines({
   ];
 }
 
-export const PROVES = `[Step]
-public sealed partial record CanWrite(
-    [Ensures<Writable>] Project Project)
+export const PROVES = `public static partial class Projects
 {
-    private IStep<Unit> Execute()
-        => IsWritable(Project)
-            ? Ok()
-            : Error(new AccessDenied(Project.Id));
+    private sealed class Writable;
 
-    private static bool IsWritable(
-        [Proves<Writable>] Project project) => project.Writable;
+    [Step]
+    public sealed partial record CanWrite(
+        [Ensures<Writable>] Project Project)
+    {
+        private IStep<Unit> Execute()
+            => IsWritable(Project)
+                ? Ok()
+                : Error(new AccessDenied(
+                    Project.Id));
+
+        private static bool IsWritable(
+            [Proves<Writable>] Project p)
+            => p.Writable;
+    }
 }`;
 
-export const REQUIRES = `[Step]
-public readonly partial record struct Rename(
-    [Requires<Writable>] Project Project, string Name)
+export const REQUIRES = `public static partial class Projects
 {
-    private Project Execute(ProjectStore store)
+    public static partial class Write
     {
-        var updated = Project with { Name = Name };
-        store.Save(updated);
-        return updated;
+        [Step]
+        public readonly partial record struct
+            Rename(
+                [Requires<Writable>]
+                Project Project, string Name)
+        {
+            private Project Execute(
+                ProjectStore store)
+            {
+                var updated = Project with
+                {
+                    Name = Name
+                };
+                store.Save(updated);
+                return updated;
+            }
+        }
     }
 }`;
 
 export const EXECUTOR_HOST = `services.AddFoam();
 
 var result = await executor.ExecuteAsync(
-    RenameProject(id, "Launch"), ct);`;
+    new RenameProject(id, "Launch"), ct);`;
 
 export const MOCHA_HOST = `[Step]
 public sealed partial record GetProject(int Id)
     : IQuery<GetProject.Result>
 {
     private IStep<Project> Execute()
-        => GetProjectById(Id);
+        => Projects.GetById(Id);
 }
 
 var result = await sender.QueryAsync(
-    GetProject(1));`;
+    new GetProject(1), ct);`;
 
-export const HOT_CHOCOLATE_HOST = `using static Projects.Steps;
-
-namespace Projects;
+export const HOT_CHOCOLATE_HOST = `namespace ProjectTracker;
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static GetProjectById GetProject(
+    public static Projects.GetById GetProject(
         [ID<Project>] int id)
-        => GetProjectById(id);
+        => Projects.GetById(id);
 }`;
 
 export const MINIMAL_API_HOST = `app.MapGet("/projects/{id}",
-    (int id) => GetProjectById(id));`;
+    (int id) => Projects.GetById(id));`;

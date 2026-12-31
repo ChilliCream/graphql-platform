@@ -12,8 +12,8 @@ public partial class GuideTests
         foreach (var file in Directory.EnumerateFiles(Path.Combine(folder, "Model"), "*.cs")
             .Concat(Directory.EnumerateFiles(Path.Combine(folder, "Steps"), "*.cs")))
         {
-            // The guide supplies both steps and their resolvers.
-            if (Path.GetFileName(file) is not ("RenameProject.cs" or "GetProjectTasks.cs"))
+            // The guide supplies the rename operation and a DataLoader implementation of the task lookup.
+            if (Path.GetFileName(file) is not ("RenameProject.cs" or "Projects.GetTasks.cs"))
             {
                 test.Add(File.ReadAllText(file), file);
             }

@@ -32,9 +32,8 @@ using Foam;
 using HotChocolate;
 using HotChocolate.Types;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, string Name);
 
@@ -51,7 +50,7 @@ public sealed partial record DeleteProject(int Id)
 public static partial class ProjectMutations
 {
     [GraphQLName("deleteProject")]
-    public static DeleteProject Delete(int id) => DeleteProject(id);
+    public static DeleteProject Delete(int id) => new DeleteProject(id);
 }
 ```
 
@@ -63,9 +62,8 @@ using Foam;
 using HotChocolate;
 using HotChocolate.Types;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, string Name);
 
@@ -82,7 +80,7 @@ public sealed partial record DeleteProject(int Id)
 public static partial class ProjectMutations
 {
     [GraphQLName("deleteProject")]
-    public static DeleteProject Delete(int id) => DeleteProject(id);
+    public static DeleteProject Delete(int id) => new DeleteProject(id);
 }
 ```
 
@@ -96,42 +94,50 @@ using Foam;
 using HotChocolate;
 using HotChocolate.Types;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, string Name);
 
 public sealed record ProjectNotFound(int Id);
 
-[Step]
-public sealed partial record GetProjectById(int Id)
+public static partial class Projects
 {
-    private Result<Project> Execute(Dictionary<int, Project> projects)
-        => projects.TryGetValue(Id, out var project) ? Ok(project) : Error(new ProjectNotFound(Id));
+    [Step]
+    public sealed partial record GetById(int Id)
+    {
+        private Result<Project> Execute(Dictionary<int, Project> projects)
+            => projects.TryGetValue(Id, out var project) ? Ok(project) : Error(new ProjectNotFound(Id));
+    }
 }
 
-[Step]
-public sealed partial record RemoveProject(Project Project)
+public static partial class Projects
 {
-    private void Execute(Dictionary<int, Project> projects) => projects.Remove(Project.Id);
+    public static partial class Write
+    {
+        [Step]
+        public sealed partial record Remove(Project Project)
+        {
+            private void Execute(Dictionary<int, Project> projects) => projects.Remove(Project.Id);
+        }
+    }
 }
 
 [Step]
 public sealed partial record DeleteProject(int Id)
 {
-    private IStep<Project> Execute() => GetProjectById(Id).Do(project => RemoveProject(project));
+    private IStep<Project> Execute() => Projects.GetById(Id).Do(project => Projects.Write.Remove(project));
 }
 
 [MutationType]
 public static partial class ProjectMutations
 {
     [GraphQLName("deleteProject")]
-    public static DeleteProject Delete(int id) => DeleteProject(id);
+    public static DeleteProject Delete(int id) => new DeleteProject(id);
 }
 ```
 
-`Do` runs `RemoveProject` and keeps the project.
+`Do` runs `Projects.Write.Remove` and keeps the project.
 
 # Related
 

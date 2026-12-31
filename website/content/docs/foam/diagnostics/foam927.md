@@ -9,7 +9,7 @@ description: "Recursion too deep: what this Foam runtime error means and how to 
 # What you saw
 
 ```text wrap
-[FOAM927] Step 'CountLinks' at 'Program.cs(25,60)': A recursive call is too deep. The stack has no room for another call. Check the data for a cycle, or use a step that loops. See https://chillicream.com/docs/foam/diagnostics/foam927 or docs/diagnostics/foam927.md in the Foam package.
+[FOAM927] Step 'CountLinks' at 'Program.cs(24,60)': A recursive call is too deep. The stack has no room for another call. Check the data for a cycle, or use a step that loops. See https://chillicream.com/docs/foam/diagnostics/foam927 or docs/diagnostics/foam927.md in the Foam package.
 ```
 
 The message also identifies the recursive call's source location when available.
@@ -30,13 +30,12 @@ The check is best effort. A single level that uses a large amount of stack can s
 using System;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 var link = new Link();
 link.Next = link;
 try
 {
-    await new StepExecutor().ExecuteAsync(CountLinks(link));
+    await new StepExecutor().ExecuteAsync(new CountLinks(link));
 }
 catch (InvalidOperationException error) when (Equals(error.Data["foam.code"], "FOAM927"))
 {
@@ -51,7 +50,7 @@ public sealed class Link
 [Step]
 public sealed partial record CountLinks(Link? Link)
 {
-    private IStep<int> Execute() => Link is null ? Ok(0) : CountLinks(Link.Next).Map(count => count + 1);
+    private IStep<int> Execute() => Link is null ? Ok(0) : new CountLinks(Link.Next).Map(count => count + 1);
 }
 ```
 
@@ -61,10 +60,9 @@ Remove the cycle from the data so it can reach the base case. This program print
 using System;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 var link = new Link { Next = new Link() };
-var result = await new StepExecutor().ExecuteAsync(CountLinks(link));
+var result = await new StepExecutor().ExecuteAsync(new CountLinks(link));
 Console.WriteLine(result.Value);
 
 public sealed class Link
@@ -75,7 +73,7 @@ public sealed class Link
 [Step]
 public sealed partial record CountLinks(Link? Link)
 {
-    private IStep<int> Execute() => Link is null ? Ok(0) : CountLinks(Link.Next).Map(count => count + 1);
+    private IStep<int> Execute() => Link is null ? Ok(0) : new CountLinks(Link.Next).Map(count => count + 1);
 }
 ```
 

@@ -8,14 +8,14 @@ import { REUSE } from "./snippets";
 import { useSyntax } from "./syntax";
 import { SyntaxLegend } from "./SyntaxLegend";
 
-const SHARED = ["GetProjectById", "CanWrite"] as const;
+const SHARED = ["Projects.GetById", "Projects.CanWrite"] as const;
 const ROWS: readonly {
   readonly name: string;
   readonly last: string;
   readonly isNew?: boolean;
 }[] = [
-  { name: "RenameProject", last: "Rename" },
-  { name: "ArchiveProject", last: "Archive", isNew: true },
+  { name: "RenameProject", last: "Projects.Write.Rename" },
+  { name: "ArchiveProject", last: "Projects.Write.Archive", isNew: true },
 ];
 
 /** Two compositions as bubbles that differ in the last step, and the second one. */

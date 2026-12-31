@@ -9,7 +9,7 @@ description: "Fallible cleanup: what this Foam build error means and how to fix 
 # What you saw
 
 ```text wrap
-Cleanup 'Steps.FinishDraft(Buffer)' in 'ReadDraft' is fallible. Its error set is 'Drafts.EmptyDraft'. Use an infallible Unit cleanup step for release. Do not put fallible commit work in cleanup. See https://chillicream.com/docs/foam/diagnostics/foam503 or docs/diagnostics/foam503.md in the Foam package.
+Cleanup 'Buffers.Finish(Buffer)' in 'ReadDraft' is fallible. Its error set is 'Drafts.EmptyDraft'. Use an infallible Unit cleanup step for release. Do not put fallible commit work in cleanup. See https://chillicream.com/docs/foam/diagnostics/foam503 or docs/diagnostics/foam503.md in the Foam package.
 ```
 
 # Why it fires
@@ -20,7 +20,7 @@ Cleanup 'Steps.FinishDraft(Buffer)' in 'ReadDraft' is fallible. Its error set is
 
 The hand-written steps on this page use an API that is still [planned](../execution-plans.md).
 
-Use these step declarations with each example below. `FinishDraft` combines validation and cleanup, so an empty draft prevents it from reaching `Clear`.
+Use these step declarations with each example below. `Buffers.Finish` combines validation and cleanup, so an empty draft prevents it from reaching `Clear`.
 
 ```csharp
 using System.Text;
@@ -31,54 +31,62 @@ namespace Drafts;
 
 public sealed record EmptyDraft;
 
-[Step]
-public sealed partial record FinishDraft(StringBuilder Buffer)
+public static partial class Buffers
 {
-    private Result<Unit> Execute()
+    [Step]
+    public sealed partial record Finish(StringBuilder Buffer)
     {
-        if (Buffer.Length == 0)
+        private Result<Unit> Execute()
         {
-            return Error(new EmptyDraft());
-        }
+            if (Buffer.Length == 0)
+            {
+                return Error(new EmptyDraft());
+            }
 
-        Buffer.Clear();
-        return Ok();
+            Buffer.Clear();
+            return Ok();
+        }
     }
 }
 
-[Step]
-public sealed partial record ValidateDraft(StringBuilder Buffer)
+public static partial class Buffers
 {
-    private Result<Unit> Execute() => Buffer.Length == 0 ? Error(new EmptyDraft()) : Ok();
+    [Step]
+    public sealed partial record Validate(StringBuilder Buffer)
+    {
+        private Result<Unit> Execute() => Buffer.Length == 0 ? Error(new EmptyDraft()) : Ok();
+    }
 }
 
-[Step]
-public sealed partial record ClearDraft(StringBuilder Buffer)
+public static partial class Buffers
 {
-    private Result<Unit> Execute()
+    [Step]
+    public sealed partial record Clear(StringBuilder Buffer)
     {
-        Buffer.Clear();
-        return Ok();
+        private Result<Unit> Execute()
+        {
+            Buffer.Clear();
+            return Ok();
+        }
     }
 }
 ```
 
 ## A `Finally` cleanup can fail
 
-`FinishDraft` can return `EmptyDraft`, but it is passed as cleanup rather than as part of the work.
+`Buffers.Finish` can return `EmptyDraft`, but it is passed as cleanup rather than as part of the work.
 
 ```csharp
 using System.Text;
 using Foam;
 using static Foam.Flow;
-using static Drafts.Steps;
 
 namespace Drafts;
 
 [Step]
 public sealed partial record ReadDraft(StringBuilder Buffer)
 {
-    private IStep<string> Execute() => Ok(Buffer.ToString()).Finally(FinishDraft(Buffer));
+    private IStep<string> Execute() => Ok(Buffer.ToString()).Finally(Buffers.Finish(Buffer));
 }
 ```
 
@@ -88,14 +96,13 @@ Move validation into `Do`. On success it keeps the draft text; on failure the ca
 using System.Text;
 using Foam;
 using static Foam.Flow;
-using static Drafts.Steps;
 
 namespace Drafts;
 
 [Step]
 public sealed partial record ReadDraft(StringBuilder Buffer)
 {
-    private IStep<string> Execute() => Ok(Buffer.ToString()).Do(_ => ValidateDraft(Buffer)).Finally(ClearDraft(Buffer));
+    private IStep<string> Execute() => Ok(Buffer.ToString()).Do(_ => Buffers.Validate(Buffer)).Finally(Buffers.Clear(Buffer));
 }
 ```
 
@@ -107,7 +114,6 @@ The third argument is for release, whether passed by position or by name. Here i
 using System.Text;
 using Foam;
 using static Foam.Flow;
-using static Drafts.Steps;
 
 namespace Drafts;
 
@@ -115,7 +121,7 @@ namespace Drafts;
 public sealed partial record ReadNewDraft(string Text)
 {
     private IStep<string> Execute()
-        => Using(Ok(new StringBuilder(Text)), buffer => Ok(buffer.ToString()), buffer => FinishDraft(buffer));
+        => Using(Ok(new StringBuilder(Text)), buffer => Ok(buffer.ToString()), buffer => Buffers.Finish(buffer));
 }
 ```
 
@@ -125,7 +131,6 @@ Keep validation inside the body, where it can fail the operation. The release ca
 using System.Text;
 using Foam;
 using static Foam.Flow;
-using static Drafts.Steps;
 
 namespace Drafts;
 
@@ -135,8 +140,8 @@ public sealed partial record ReadNewDraft(string Text)
     private IStep<string> Execute()
         => Using(
             Ok(new StringBuilder(Text)),
-            buffer => Ok(buffer.ToString()).Do(_ => ValidateDraft(buffer)),
-            buffer => ClearDraft(buffer));
+            buffer => Ok(buffer.ToString()).Do(_ => Buffers.Validate(buffer)),
+            buffer => Buffers.Clear(buffer));
 }
 ```
 
@@ -176,20 +181,19 @@ public sealed partial record ReadDraft(StringBuilder Buffer)
 }
 ```
 
-Use a `[Step]` leaf that does the same cleanup and returns `Ok()`. Foam can verify the empty error set of `ClearDraft` in the shared declarations above.
+Use a `[Step]` leaf that does the same cleanup and returns `Ok()`. Foam can verify the empty error set of `Buffers.Clear` in the shared declarations above.
 
 ```csharp
 using System.Text;
 using Foam;
 using static Foam.Flow;
-using static Drafts.Steps;
 
 namespace Drafts;
 
 [Step]
 public sealed partial record ReadDraft(StringBuilder Buffer)
 {
-    private IStep<string> Execute() => Ok(Buffer.ToString()).Finally(ClearDraft(Buffer));
+    private IStep<string> Execute() => Ok(Buffer.ToString()).Finally(Buffers.Clear(Buffer));
 }
 ```
 
@@ -202,20 +206,19 @@ Run the child as the work and give `Finally` a separate, infallible cleanup step
 ```csharp
 using System.Text;
 using Foam;
-using static Drafts.Steps;
 
 namespace Drafts;
 
 [Step]
 public sealed partial record RunAndClear(IStep<Unit> Next, StringBuilder Buffer)
 {
-    private IStep<Unit> Execute() => Next.Finally(ClearDraft(Buffer));
+    private IStep<Unit> Execute() => Next.Finally(Buffers.Clear(Buffer));
 }
 ```
 
 # What not to do
 
-Do not use `OrElse` to turn `EmptyDraft` into `Ok()` in `FinishDraft` just to silence the error. The caller can receive success for an empty draft, and the recovery does not run the skipped cleanup. Keep validation or commit in the work and leave cleanup responsible only for release.
+Do not use `OrElse` to turn `EmptyDraft` into `Ok()` in `Buffers.Finish` just to silence the error. The caller can receive success for an empty draft, and the recovery does not run the skipped cleanup. Keep validation or commit in the work and leave cleanup responsible only for release.
 
 # Related
 

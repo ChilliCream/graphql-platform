@@ -96,6 +96,14 @@ public static class SampleOrder
 
 A type with that name in the same namespace conflicts with the generated class unless it is a `static partial` class. Rename the conflicting type so Foam can generate the factories for `Clients`.
 
+## Two groups generate the same factory
+
+```text wrap
+Step groups 'Shop.A_B' and 'Shop.A.B' generate the same 'Find' factory in 'Shop.A_BExtensions'. Rename one of the step groups.
+```
+
+Foam joins nested group names with underscores. If `A_B` and `A.B` both declare `Find` with the same inputs, their generated methods have the same signature. Rename one group and update its calls.
+
 # Related
 
 - [FOAM101: Invalid step record declaration](./foam101.md): the declaration has an unsupported shape.

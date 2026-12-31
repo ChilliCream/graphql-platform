@@ -11,7 +11,7 @@ description: "Missing service: what this Foam runtime error means and how to fix
 The first example throws an `InvalidOperationException` with this message. Type names use C# syntax.
 
 ```text wrap
-[FOAM904] Step 'CountProjects' at 'Program.cs(8,25)': Cannot resolve service 'IProjectCatalog'. The current context has no service of that type. Register 'IProjectCatalog' and pass its service provider to 'StepExecutor'. See https://chillicream.com/docs/foam/diagnostics/foam904 or docs/diagnostics/foam904.md in the Foam package.
+[FOAM904] Step 'CountProjects' at 'Program.cs(7,25)': Cannot resolve service 'IProjectCatalog'. The current context has no service of that type. Register 'IProjectCatalog' and pass its service provider to 'StepExecutor'. See https://chillicream.com/docs/foam/diagnostics/foam904 or docs/diagnostics/foam904.md in the Foam package.
 ```
 
 # Why it fires
@@ -28,9 +28,8 @@ Run each example separately as `Program.cs` in a console project that references
 
 ```csharp
 using Foam;
-using static Steps;
 
-await new StepExecutor().ExecuteAsync(CountProjects());
+await new StepExecutor().ExecuteAsync(new CountProjects());
 [Step]
 public sealed partial record CountProjects
 {
@@ -49,12 +48,11 @@ Register `IProjectCatalog` and pass the resulting provider to `StepExecutor`:
 using System;
 using Foam;
 using Microsoft.Extensions.DependencyInjection;
-using static Steps;
 
 using var services = new ServiceCollection()
     .AddSingleton<IProjectCatalog, InMemoryProjectCatalog>()
     .BuildServiceProvider();
-var result = await new StepExecutor(services).ExecuteAsync(CountProjects());
+var result = await new StepExecutor(services).ExecuteAsync(new CountProjects());
 Console.WriteLine(result.Value);
 
 [Step]

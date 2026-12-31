@@ -151,12 +151,11 @@ public sealed partial record CountItems(string[] Items)
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public sealed partial record CountItems(string[] Items)
 {
-    private IStep<int> Execute() => CountNonEmpty(Items);
+    private IStep<int> Execute() => new CountNonEmpty(Items);
 }
 
 [Step]

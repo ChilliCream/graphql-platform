@@ -9,32 +9,12 @@ description: "Unexpected operation binding: what this Foam build error means and
 # What you saw
 
 ```text wrap
-'LoadTitle()' in 'global::Projects.Preview' binds to the wrong operation. C# selects 'Projects.Preview.LoadTitle()', not 'Projects.LoadTitle'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+'LoadTitle()' in 'global::Projects.Preview' binds to the wrong operation. C# selects 'Projects.Preview.LoadTitle()', not 'Projects.Titles.LoadTitle'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
 ```
 
-When an unqualified continuation such as `.Do(CanWrite)` names the step type instead of its factory, the message names both roles. Use `.Do(Steps.CanWrite)` to select the factory.
+For a grouped step, use a lambda such as `.Then(id => Titles.LoadTitle(id))`. C# reads `.Then(Titles.LoadTitle)` as the nested record type and reports CS0119. If you import the factory with `using static Projects.TitlesExtensions;`, the short form `.Then(LoadTitle)` works unless another member hides it.
 
-```text wrap
-'CanWrite' in 'global::Projects.Preview' binds to the wrong operation. C# selects the type 'global::Projects.CanWrite', not the Foam factory 'global::Projects.Steps.CanWrite(int)'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
-```
-
-When Foam cannot infer nameable type arguments for the generic factory, it reports:
-
-```text wrap
-Foam cannot infer the type arguments for 'Steps.Tagged(Flow.Ok("Catalog"), new { Source = "Preview" })' in 'Projects.Preview'. Specify the type arguments explicitly: 'Steps.Tagged<TValue, TTag>(Flow.Ok("Catalog"), new { Source = "Preview" })'. Replace the type parameter names with actual types. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
-```
-
-When Foam verifies a concrete repair for an imported wrapper, it gives the actual type arguments:
-
-```text wrap
-Foam cannot infer the type arguments for 'Wrappers.Steps.Erred(new Read())' in 'Application.Report'. Specify the type arguments explicitly: 'Wrappers.Steps.Erred<int, Never>(new Read())'. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
-```
-
-When Foam cannot verify an imported wrapper's construction, it does not suggest type arguments:
-
-```text wrap
-Foam cannot infer the type arguments for 'Wrappers.Steps.Constrained(new ReadS())' in 'Application.Report'. The generator cannot verify the constructed factory. Write the factory's type arguments explicitly, or compose the child step directly. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
-```
+When Foam cannot verify the type arguments of an imported wrapper, it suggests explicit arguments if it can verify the resulting call. Otherwise, supply the type arguments yourself or compose the child step directly.
 
 # Why it fires
 
@@ -52,20 +32,23 @@ The member `Preview.LoadTitle` wins over the factory brought in by `using static
 
 ```csharp
 using Foam;
-using static Projects.Steps;
+using static Projects.TitlesExtensions;
 
 namespace Projects;
 
-[Step]
-public sealed partial record LoadTitle
+public static partial class Titles
 {
-    private Result<string> Execute() => Flow.Ok("Catalog");
+    [Step]
+    public sealed partial record LoadTitle
+    {
+        private Result<string> Execute() => Flow.Ok("Catalog");
+    }
 }
 
 [Step]
 public sealed partial record Preview
 {
-    private static LoadTitle LoadTitle() => new();
+    private static Titles.LoadTitle LoadTitle() => new();
     private IStep<string> Execute() => LoadTitle();
 }
 ```
@@ -77,17 +60,20 @@ using Foam;
 
 namespace Projects;
 
-[Step]
-public sealed partial record LoadTitle
+public static partial class Titles
 {
-    private Result<string> Execute() => Flow.Ok("Catalog");
+    [Step]
+    public sealed partial record LoadTitle
+    {
+        private Result<string> Execute() => Flow.Ok("Catalog");
+    }
 }
 
 [Step]
 public sealed partial record Preview
 {
-    private static LoadTitle LoadTitle() => new();
-    private IStep<string> Execute() => Steps.LoadTitle();
+    private static Titles.LoadTitle LoadTitle() => new();
+    private IStep<string> Execute() => Titles.LoadTitle();
 }
 ```
 
@@ -98,19 +84,22 @@ A helper overload from another static import can be a better C# match, even thou
 ```csharp
 using Foam;
 using static Projects.PreviewTitles;
-using static Projects.Steps;
+using static Projects.TitlesExtensions;
 
 namespace Projects;
 
-[Step]
-public sealed partial record LoadTitle(object Id)
+public static partial class Titles
 {
-    private Result<string> Execute() => Flow.Ok($"Project {Id}");
+    [Step]
+    public sealed partial record LoadTitle(object Id)
+    {
+        private Result<string> Execute() => Flow.Ok($"Project {Id}");
+    }
 }
 
 public static class PreviewTitles
 {
-    public static LoadTitle LoadTitle(int id) => new("preview");
+    public static Titles.LoadTitle LoadTitle(int id) => new("preview");
 }
 
 [Step]
@@ -120,7 +109,7 @@ public sealed partial record Preview(int Id)
 }
 ```
 
-Qualify the factory with the namespace's `Steps` class, not the helper class.
+Use `Titles.LoadTitle(Id)` to select the factory.
 
 ```csharp
 using Foam;
@@ -128,21 +117,24 @@ using static Projects.PreviewTitles;
 
 namespace Projects;
 
-[Step]
-public sealed partial record LoadTitle(object Id)
+public static partial class Titles
 {
-    private Result<string> Execute() => Flow.Ok($"Project {Id}");
+    [Step]
+    public sealed partial record LoadTitle(object Id)
+    {
+        private Result<string> Execute() => Flow.Ok($"Project {Id}");
+    }
 }
 
 public static class PreviewTitles
 {
-    public static LoadTitle LoadTitle(int id) => new("preview");
+    public static Titles.LoadTitle LoadTitle(int id) => new("preview");
 }
 
 [Step]
 public sealed partial record Preview(int Id)
 {
-    private IStep<string> Execute() => Projects.Steps.LoadTitle(Id);
+    private IStep<string> Execute() => Titles.LoadTitle(Id);
 }
 ```
 
@@ -152,7 +144,7 @@ A method group, such as `LoadTitle` without parentheses, can bind to a helper in
 
 ```csharp
 using Foam;
-using static Projects.Steps;
+using static Projects.TitlesExtensions;
 
 namespace Projects;
 
@@ -162,17 +154,20 @@ public sealed partial record ReadId(int Id)
     private Result<int> Execute() => Flow.Ok(Id);
 }
 
-[Step]
-public sealed partial record LoadTitle(int Id)
+public static partial class Titles
 {
-    private Result<string> Execute() => Flow.Ok($"Project {Id}");
+    [Step]
+    public sealed partial record LoadTitle(int Id)
+    {
+        private Result<string> Execute() => Flow.Ok($"Project {Id}");
+    }
 }
 
 [Step]
 public sealed partial record Preview(int Id)
 {
-    private static LoadTitle LoadTitle(int id) => new(0);
-    private IStep<string> Execute() => ReadId(Id).Then(LoadTitle);
+    private static Titles.LoadTitle LoadTitle(int id) => new(0);
+    private IStep<string> Execute() => new ReadId(Id).Then(LoadTitle);
 }
 ```
 
@@ -180,7 +175,7 @@ Name the factory in the continuation. An explicit lambda makes it clear which va
 
 ```csharp
 using Foam;
-using static Projects.Steps;
+using static Projects.TitlesExtensions;
 
 namespace Projects;
 
@@ -190,17 +185,20 @@ public sealed partial record ReadId(int Id)
     private Result<int> Execute() => Flow.Ok(Id);
 }
 
-[Step]
-public sealed partial record LoadTitle(int Id)
+public static partial class Titles
 {
-    private Result<string> Execute() => Flow.Ok($"Project {Id}");
+    [Step]
+    public sealed partial record LoadTitle(int Id)
+    {
+        private Result<string> Execute() => Flow.Ok($"Project {Id}");
+    }
 }
 
 [Step]
 public sealed partial record Preview(int Id)
 {
-    private static LoadTitle LoadTitle(int id) => new(0);
-    private IStep<string> Execute() => ReadId(Id).Then(id => Steps.LoadTitle(id));
+    private static Titles.LoadTitle LoadTitle(int id) => new(0);
+    private IStep<string> Execute() => new ReadId(Id).Then(id => Titles.LoadTitle(id));
 }
 ```
 
@@ -210,7 +208,6 @@ C# chooses the instance method `LoadTitle.PreviewOnly` before considering the ge
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -218,27 +215,29 @@ namespace Projects;
 public sealed partial record LoadTitle
 {
     private Result<string> Execute() => Flow.Ok("Catalog");
-    public PreviewOnly PreviewOnly() => new(Flow.Ok("Placeholder"));
+    public Operators.PreviewOnly PreviewOnly() => new(Flow.Ok("Placeholder"));
 }
 
-[Step]
-public sealed partial record PreviewOnly(IStep<string> Next)
+public static partial class Operators
 {
-    private IStep<string> Execute() => Next;
+    [Step]
+    public sealed partial record PreviewOnly(IStep<string> Next)
+    {
+        private IStep<string> Execute() => Next;
+    }
 }
 
 [Step]
 public sealed partial record Preview
 {
-    private IStep<string> Execute() => LoadTitle().PreviewOnly();
+    private IStep<string> Execute() => new LoadTitle().PreviewOnly();
 }
 ```
 
-Call the wrapper through its generated `Steps` factory and pass the child explicitly.
+Call `Operators.PreviewOnly` and pass the child explicitly.
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -246,19 +245,22 @@ namespace Projects;
 public sealed partial record LoadTitle
 {
     private Result<string> Execute() => Flow.Ok("Catalog");
-    public PreviewOnly PreviewOnly() => new(Flow.Ok("Placeholder"));
+    public Operators.PreviewOnly PreviewOnly() => new(Flow.Ok("Placeholder"));
 }
 
-[Step]
-public sealed partial record PreviewOnly(IStep<string> Next)
+public static partial class Operators
 {
-    private IStep<string> Execute() => Next;
+    [Step]
+    public sealed partial record PreviewOnly(IStep<string> Next)
+    {
+        private IStep<string> Execute() => Next;
+    }
 }
 
 [Step]
 public sealed partial record Preview
 {
-    private IStep<string> Execute() => Steps.PreviewOnly(LoadTitle());
+    private IStep<string> Execute() => Operators.PreviewOnly(new LoadTitle());
 }
 ```
 
@@ -271,7 +273,6 @@ Here `Map` binds to the record's instance method, which ignores the projection. 
 ```csharp
 using System;
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -285,7 +286,7 @@ public sealed partial record LoadTitle
 [Step]
 public sealed partial record Preview
 {
-    private IStep<int> Execute() => LoadTitle().Map(title => title.Length);
+    private IStep<int> Execute() => new LoadTitle().Map(title => title.Length);
 }
 ```
 
@@ -294,7 +295,6 @@ Rename the competing method so that the fluent call selects Foam's `Map`. If you
 ```csharp
 using System;
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -308,7 +308,7 @@ public sealed partial record LoadTitle
 [Step]
 public sealed partial record Preview
 {
-    private IStep<int> Execute() => ((IStep<string>)LoadTitle()).Map(title => title.Length);
+    private IStep<int> Execute() => ((IStep<string>)new LoadTitle()).Map(title => title.Length);
 }
 ```
 
@@ -319,7 +319,6 @@ C# translates query clauses into method calls. Here `where` calls the record's `
 ```csharp
 using System;
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -333,7 +332,7 @@ public sealed partial record LoadTitle
 [Step]
 public sealed partial record Preview
 {
-    private IStep<string> Execute() => from title in LoadTitle() where Flow.Ok() select title;
+    private IStep<string> Execute() => from title in new LoadTitle() where Flow.Ok() select title;
 }
 ```
 
@@ -342,7 +341,6 @@ Remove or rename the competing method to keep the query, or write the check with
 ```csharp
 using System;
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -356,7 +354,7 @@ public sealed partial record LoadTitle
 [Step]
 public sealed partial record Preview
 {
-    private IStep<string> Execute() => LoadTitle().Do(_ => Flow.Ok());
+    private IStep<string> Execute() => new LoadTitle().Do(_ => Flow.Ok());
 }
 ```
 
@@ -393,23 +391,26 @@ public sealed partial record ReadTitle(string Title)
 
 ## Foam cannot infer the factory's type arguments
 
-C# infers an anonymous type for `TTag`, but Foam cannot name that type in generated code.
+C# can infer an anonymous type for `TTag`, but Foam cannot name that type in generated code. This case reports [FOAM222](./foam222.md).
 
 ```csharp
 using Foam;
 
 namespace Projects;
 
-[Step]
-public sealed partial record Tagged<TValue, TTag>(IStep<TValue> Next, TTag Tag)
+public static partial class Operators
 {
-    private IStep<TValue> Execute() => Next;
+    [Step]
+    public sealed partial record Tagged<TValue, TTag>(IStep<TValue> Next, TTag Tag)
+    {
+        private IStep<TValue> Execute() => Next;
+    }
 }
 
 [Step]
 public sealed partial record Preview
 {
-    private IStep<string> Execute() => Steps.Tagged(Flow.Ok("Catalog"), new { Source = "Preview" });
+    private IStep<string> Execute() => Operators.Tagged(Flow.Ok("Catalog"), new { Source = "Preview" });
 }
 ```
 
@@ -420,16 +421,19 @@ using Foam;
 
 namespace Projects;
 
-[Step]
-public sealed partial record Tagged<TValue, TTag>(IStep<TValue> Next, TTag Tag)
+public static partial class Operators
 {
-    private IStep<TValue> Execute() => Next;
+    [Step]
+    public sealed partial record Tagged<TValue, TTag>(IStep<TValue> Next, TTag Tag)
+    {
+        private IStep<TValue> Execute() => Next;
+    }
 }
 
 [Step]
 public sealed partial record Preview
 {
-    private IStep<string> Execute() => Steps.Tagged<string, object>(Flow.Ok("Catalog"), new { Source = "Preview" });
+    private IStep<string> Execute() => Operators.Tagged<string, object>(Flow.Ok("Catalog"), new { Source = "Preview" });
 }
 ```
 
@@ -441,7 +445,6 @@ Here `Box.Total` returns `int` and the extension method `Total` returns `double`
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -455,34 +458,39 @@ public static class BoxExtensions
     public static double Total(this Box box) => box.Size * 1.5;
 }
 
-[Step]
-public sealed partial record GetBox(int Id)
+public static partial class Boxes
 {
-    private Box Execute() => new(Id);
+    [Step]
+    public sealed partial record GetBox(int Id)
+    {
+        private Box Execute() => new(Id);
+    }
 }
 
-[Step]
-public sealed partial record Keep<T>(T Value)
+public static partial class Values
 {
-    private T Execute() => Value;
+    [Step]
+    public sealed partial record Keep<T>(T Value)
+    {
+        private T Execute() => Value;
+    }
 }
 
 [Step]
 public sealed partial record Preview(int Id)
 {
-    private IStep<int> Execute() => GetBox(Id).Then(box => Keep(box.Total()));
+    private IStep<int> Execute() => Boxes.GetBox(Id).Then(box => Values.Keep(box.Total()));
 }
 ```
 
 ```text wrap
-Foam cannot infer the type arguments for 'Keep(box.Total())' in 'Projects.Preview'. Specify the type arguments explicitly: 'Keep<T>(box.Total())'. Replace the type parameter names with actual types. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+Foam cannot infer the type arguments for 'Values.Keep(box.Total())' in 'Projects.Preview'. Specify the type arguments explicitly: 'Values.Keep<T>(box.Total())'. Replace the type parameter names with actual types. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
 ```
 
 Write the type argument. Use the type that the method of the value returns, here `int`.
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -496,22 +504,28 @@ public static class BoxExtensions
     public static double Total(this Box box) => box.Size * 1.5;
 }
 
-[Step]
-public sealed partial record GetBox(int Id)
+public static partial class Boxes
 {
-    private Box Execute() => new(Id);
+    [Step]
+    public sealed partial record GetBox(int Id)
+    {
+        private Box Execute() => new(Id);
+    }
 }
 
-[Step]
-public sealed partial record Keep<T>(T Value)
+public static partial class Values
 {
-    private T Execute() => Value;
+    [Step]
+    public sealed partial record Keep<T>(T Value)
+    {
+        private T Execute() => Value;
+    }
 }
 
 [Step]
 public sealed partial record Preview(int Id)
 {
-    private IStep<int> Execute() => GetBox(Id).Then(box => Keep<int>(box.Total()));
+    private IStep<int> Execute() => Boxes.GetBox(Id).Then(box => Values.Keep<int>(box.Total()));
 }
 ```
 
@@ -524,7 +538,7 @@ Source generators do not see each other's code. If an argument comes from anothe
 Here another generator adds this class to your project:
 
 ```csharp
-namespace Projects;
+namespace Tracker;
 
 public static class Drafts
 {
@@ -536,32 +550,38 @@ Foam cannot see that `Drafts.Current` is a `Project`:
 
 ```csharp
 using Foam;
-using static Initiatives.Steps;
-using static Projects.Steps;
+using static Tracker.InitiativesExtensions;
+using static Tracker.ProjectsExtensions;
 
-namespace Projects
+namespace Tracker
 {
     public sealed record Project(int Id, bool Writable);
     public sealed record ProjectLocked(int Id);
 
-    [Step]
-    public sealed partial record CanWrite(Project Project)
+    public static partial class Projects
     {
-        private Result<Unit> Execute()
-            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+        [Step]
+        public sealed partial record CanWrite(Project Project)
+        {
+            private Result<Unit> Execute()
+                => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+        }
     }
 }
 
-namespace Initiatives
+namespace Tracker
 {
     public sealed record Initiative(int Id, bool Writable);
     public sealed record InitiativeLocked(int Id);
 
-    [Step]
-    public sealed partial record CanWrite(Initiative Initiative)
+    public static partial class Initiatives
     {
-        private Result<Unit> Execute()
-            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+        [Step]
+        public sealed partial record CanWrite(Initiative Initiative)
+        {
+            private Result<Unit> Execute()
+                => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+        }
     }
 }
 
@@ -570,45 +590,51 @@ namespace Planning
     [Step]
     public sealed partial record CheckDraft
     {
-        private IStep<Unit> Execute() => CanWrite(Projects.Drafts.Current);
+        private IStep<Unit> Execute() => CanWrite(Tracker.Drafts.Current);
     }
 }
 ```
 
 ```text wrap
-'CanWrite(Projects.Drafts.Current)' in 'global::Planning.CheckDraft' binds to the wrong operation. C# selects 'Projects.Steps.CanWrite(Projects.Project)', not 'Initiatives.CanWrite'. Foam cannot see the type of 'Projects.Drafts.Current' while it generates code. Cast the argument to its type. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+'CanWrite(Tracker.Drafts.Current)' in 'global::Planning.CheckDraft' binds to the wrong operation. C# selects 'Tracker.ProjectsExtensions.CanWrite(Tracker.Project)', not 'Tracker.Initiatives.CanWrite'. Foam cannot see the type of 'Tracker.Drafts.Current' while it generates code. Cast the argument to its type. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
 ```
 
 Cast the argument to its type. Foam can read the type from the cast.
 
 ```csharp
 using Foam;
-using static Initiatives.Steps;
-using static Projects.Steps;
+using static Tracker.InitiativesExtensions;
+using static Tracker.ProjectsExtensions;
 
-namespace Projects
+namespace Tracker
 {
     public sealed record Project(int Id, bool Writable);
     public sealed record ProjectLocked(int Id);
 
-    [Step]
-    public sealed partial record CanWrite(Project Project)
+    public static partial class Projects
     {
-        private Result<Unit> Execute()
-            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+        [Step]
+        public sealed partial record CanWrite(Project Project)
+        {
+            private Result<Unit> Execute()
+                => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+        }
     }
 }
 
-namespace Initiatives
+namespace Tracker
 {
     public sealed record Initiative(int Id, bool Writable);
     public sealed record InitiativeLocked(int Id);
 
-    [Step]
-    public sealed partial record CanWrite(Initiative Initiative)
+    public static partial class Initiatives
     {
-        private Result<Unit> Execute()
-            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+        [Step]
+        public sealed partial record CanWrite(Initiative Initiative)
+        {
+            private Result<Unit> Execute()
+                => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+        }
     }
 }
 
@@ -617,7 +643,7 @@ namespace Planning
     [Step]
     public sealed partial record CheckDraft
     {
-        private IStep<Unit> Execute() => CanWrite((Projects.Project)Projects.Drafts.Current);
+        private IStep<Unit> Execute() => CanWrite((Tracker.Project)Tracker.Drafts.Current);
     }
 }
 ```
@@ -641,59 +667,69 @@ Foam cannot see the type `Summary`:
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
-[Step]
-public sealed partial record Keep<T>(T Value)
+public static partial class Values
 {
-    private T Execute() => Value;
+    [Step]
+    public sealed partial record Keep<T>(T Value)
+    {
+        private T Execute() => Value;
+    }
 }
 
-[Step]
-public sealed partial record Show(object Value)
+public static partial class Values
 {
-    private string Execute() => $"{Value}";
+    [Step]
+    public sealed partial record Show(object Value)
+    {
+        private string Execute() => $"{Value}";
+    }
 }
 
 [Step]
 public sealed partial record ShowSummary
 {
-    private IStep<string> Execute() => Keep<Summary>(new Summary()).Then(summary => Show(summary));
+    private IStep<string> Execute() => Values.Keep<Summary>(new Summary()).Then(summary => Values.Show(summary));
 }
 ```
 
 ```text wrap
-Foam does not know the type argument 'Summary' of 'Keep<Summary>(new Summary())' in 'Projects.ShowSummary'. Another source generator can declare it, but source generators do not see each other's code. Declare 'Summary' in your own code, or write a type argument that Foam knows, such as 'object'. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+Foam does not know the type argument 'Summary' of 'Values.Keep<Summary>(new Summary())' in 'Projects.ShowSummary'. Another source generator can declare it, but source generators do not see each other's code. Declare 'Summary' in your own code, or write a type argument that Foam knows, such as 'object'. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
 ```
 
 The generated class is `partial`, so you can declare the type yourself and leave its members to the generator.
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
 public sealed partial class Summary;
 
-[Step]
-public sealed partial record Keep<T>(T Value)
+public static partial class Values
 {
-    private T Execute() => Value;
+    [Step]
+    public sealed partial record Keep<T>(T Value)
+    {
+        private T Execute() => Value;
+    }
 }
 
-[Step]
-public sealed partial record Show(object Value)
+public static partial class Values
 {
-    private string Execute() => $"{Value}";
+    [Step]
+    public sealed partial record Show(object Value)
+    {
+        private string Execute() => $"{Value}";
+    }
 }
 
 [Step]
 public sealed partial record ShowSummary
 {
-    private IStep<string> Execute() => Keep<Summary>(new Summary()).Then(summary => Show(summary));
+    private IStep<string> Execute() => Values.Keep<Summary>(new Summary()).Then(summary => Values.Show(summary));
 }
 ```
 
@@ -708,7 +744,7 @@ A method with [`Proves` on an input](../conditions/index.md#check-with-a-method)
 Here another generator adds this method to your project:
 
 ```csharp
-namespace Projects;
+namespace ProjectTracker;
 
 public static partial class ProjectRules
 {
@@ -721,9 +757,8 @@ public static partial class ProjectRules
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, int OwnerId);
 public sealed record AccessDenied(int Id);
@@ -735,31 +770,40 @@ public static partial class ProjectRules
         => project.OwnerId.Equals(user);
 }
 
-[Step]
-public readonly partial record struct GetProjectById(int Id)
+public static partial class Projects
 {
-    private Project Execute() => new(Id, 1);
+    [Step]
+    public readonly partial record struct GetById(int Id)
+    {
+        private Project Execute() => new(Id, 1);
+    }
 }
 
-[Step]
-public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+public static partial class Projects
 {
-    private string Execute() => $"{Project.Id}: {Name}";
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+        {
+            private string Execute() => $"{Project.Id}: {Name}";
+        }
+    }
 }
 
 [Step]
 public sealed partial record RenameProject(int Id, int User, string Name)
 {
     private IStep<string> Execute()
-        => from project in GetProjectById(Id)
+        => from project in Projects.GetById(Id)
            where project.IsOwnedBy(User) ? Ok() : Error(new AccessDenied(project.Id))
-           from renamed in Rename(project, Name)
+           from renamed in Projects.Write.Rename(project, Name)
            select renamed;
 }
 ```
 
 ```text wrap
-'project.IsOwnedBy(User)' in 'global::Projects.RenameProject' binds to the wrong operation. C# selects 'Projects.ProjectRules.IsOwnedBy(Projects.Project, int)', whose answer does not prove 'Writable' on 'project'. Before the generated code existed, C# selected another method. Cast the arguments to the input types of the method that declares 'Proves', or call it through its class. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+'project.IsOwnedBy(User)' in 'global::ProjectTracker.RenameProject' binds to the wrong operation. C# selects 'ProjectTracker.ProjectRules.IsOwnedBy(ProjectTracker.Project, int)', whose answer does not prove 'Writable' on 'project'. Before the generated code existed, C# selected another method. Cast the arguments to the input types of the method that declares 'Proves', or call it through its class. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
 ```
 
 Cast the argument to the type of the input. C# then selects your method again. A cast does not help when the generated method has the same inputs and its class is in a nearer namespace. In that case, call your method through its class, as in `ProjectRules.IsOwnedBy(project, User)`. If you can, give your method a name that the other generator does not use.
@@ -767,9 +811,8 @@ Cast the argument to the type of the input. C# then selects your method again. A
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, int OwnerId);
 public sealed record AccessDenied(int Id);
@@ -781,25 +824,34 @@ public static partial class ProjectRules
         => project.OwnerId.Equals(user);
 }
 
-[Step]
-public readonly partial record struct GetProjectById(int Id)
+public static partial class Projects
 {
-    private Project Execute() => new(Id, 1);
+    [Step]
+    public readonly partial record struct GetById(int Id)
+    {
+        private Project Execute() => new(Id, 1);
+    }
 }
 
-[Step]
-public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+public static partial class Projects
 {
-    private string Execute() => $"{Project.Id}: {Name}";
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+        {
+            private string Execute() => $"{Project.Id}: {Name}";
+        }
+    }
 }
 
 [Step]
 public sealed partial record RenameProject(int Id, int User, string Name)
 {
     private IStep<string> Execute()
-        => from project in GetProjectById(Id)
+        => from project in Projects.GetById(Id)
            where project.IsOwnedBy((object)User) ? Ok() : Error(new AccessDenied(project.Id))
-           from renamed in Rename(project, Name)
+           from renamed in Projects.Write.Rename(project, Name)
            select renamed;
 }
 ```
@@ -811,7 +863,7 @@ The answer of a leaf or a method proves a condition only when it decides which b
 Here another generator adds an overload that returns a type of its own:
 
 ```csharp
-namespace Projects;
+namespace ProjectTracker;
 
 public static partial class Features
 {
@@ -833,9 +885,8 @@ public sealed record Feature(bool Value)
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, bool IsWritable);
 public sealed record AccessDenied(int Id);
@@ -846,38 +897,50 @@ public static partial class Features
     public static bool IsEnabled(object name) => name is "rename";
 }
 
-[Step]
-public readonly partial record struct GetProjectById(int Id)
+public static partial class Projects
 {
-    private Project Execute() => new(Id, true);
+    [Step]
+    public readonly partial record struct GetById(int Id)
+    {
+        private Project Execute() => new(Id, true);
+    }
 }
 
-[Step]
-public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+public static partial class Projects
 {
-    private bool Execute() => Project.IsWritable;
+    [Step]
+    public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+    {
+        private bool Execute() => Project.IsWritable;
+    }
 }
 
-[Step]
-public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+public static partial class Projects
 {
-    private string Execute() => $"{Project.Id}: {Name}";
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+        {
+            private string Execute() => $"{Project.Id}: {Name}";
+        }
+    }
 }
 
 [Step]
 public sealed partial record RenameProject(int Id, string Name)
 {
     private IStep<string> Execute()
-        => from project in GetProjectById(Id)
-           from allowed in HasWriteAccess(project)
+        => from project in Projects.GetById(Id)
+           from allowed in Projects.HasWriteAccess(project)
            where allowed && Features.IsEnabled("rename") ? Ok() : Error(new AccessDenied(project.Id))
-           from renamed in Rename(project, Name)
+           from renamed in Projects.Write.Rename(project, Name)
            select renamed;
 }
 ```
 
 ```text wrap
-'allowed && Features.IsEnabled("rename")' in 'global::Projects.RenameProject' binds to the wrong operation. C# selects the '&&' of 'Projects.Feature', but Foam read it as the one of 'bool' before the generated code existed. The condition can therefore ignore the answer of 'allowed'. Cast the operands to 'bool'. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+'allowed && Features.IsEnabled("rename")' in 'global::ProjectTracker.RenameProject' binds to the wrong operation. C# selects the '&&' of 'ProjectTracker.Feature', but Foam read it as the one of 'bool' before the generated code existed. The condition can therefore ignore the answer of 'allowed'. Cast the operands to 'bool'. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
 ```
 
 Cast the operand to `bool`. C# then uses the `&&` of `bool`, and the answer decides again.
@@ -885,9 +948,8 @@ Cast the operand to `bool`. C# then uses the `&&` of `bool`, and the answer deci
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, bool IsWritable);
 public sealed record AccessDenied(int Id);
@@ -898,32 +960,44 @@ public static partial class Features
     public static bool IsEnabled(object name) => name is "rename";
 }
 
-[Step]
-public readonly partial record struct GetProjectById(int Id)
+public static partial class Projects
 {
-    private Project Execute() => new(Id, true);
+    [Step]
+    public readonly partial record struct GetById(int Id)
+    {
+        private Project Execute() => new(Id, true);
+    }
 }
 
-[Step]
-public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+public static partial class Projects
 {
-    private bool Execute() => Project.IsWritable;
+    [Step]
+    public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+    {
+        private bool Execute() => Project.IsWritable;
+    }
 }
 
-[Step]
-public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+public static partial class Projects
 {
-    private string Execute() => $"{Project.Id}: {Name}";
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+        {
+            private string Execute() => $"{Project.Id}: {Name}";
+        }
+    }
 }
 
 [Step]
 public sealed partial record RenameProject(int Id, string Name)
 {
     private IStep<string> Execute()
-        => from project in GetProjectById(Id)
-           from allowed in HasWriteAccess(project)
+        => from project in Projects.GetById(Id)
+           from allowed in Projects.HasWriteAccess(project)
            where allowed && (bool)Features.IsEnabled("rename") ? Ok() : Error(new AccessDenied(project.Id))
-           from renamed in Rename(project, Name)
+           from renamed in Projects.Write.Rename(project, Name)
            select renamed;
 }
 ```
@@ -1030,7 +1104,6 @@ The first branch reads `key`:
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -1044,7 +1117,7 @@ public sealed partial record FindProject(string Number)
 public sealed partial record Find(string Text)
 {
     private IStep<string> Execute()
-        => new ProjectKey(Text) is ProjectKey { IsValid: true } key ? FindProject(key.Number) : FindProject("0");
+        => new ProjectKey(Text) is ProjectKey { IsValid: true } key ? new FindProject(key.Number) : new FindProject("0");
 }
 ```
 
@@ -1057,7 +1130,6 @@ Read the value in `Map`, where the variable does not leave the expression. Foam 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -1073,7 +1145,7 @@ public sealed partial record Find(string Text)
     private IStep<string> Execute()
         => Ok(Text)
             .Map(text => (string)(new ProjectKey(text) is ProjectKey { IsValid: true } key ? key.Number : "0"))
-            .Then(number => FindProject(number));
+            .Then(number => new FindProject(number));
 }
 ```
 

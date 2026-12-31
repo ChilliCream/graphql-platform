@@ -71,8 +71,7 @@ public sealed class RunnableOkTests
                 (
                     "Forward(Ok(Deny(1))).OrElse(e => e switch { Denied => Ok(new Project(9)), _ => Error(new Missing()) })",
                     "9"),
-                ("Ok(Load(1)).Timeout(TimeSpan.FromSeconds(9))", "1"),
-                ("Foam.Resilience.Steps.Timeout(Ok(Load(1)), TimeSpan.FromSeconds(9))", "1")
+                ("Ok(Load(1)).Timeout(TimeSpan.FromSeconds(9))", "1")
             ],
             [false, true]);
 

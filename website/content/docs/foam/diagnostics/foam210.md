@@ -9,13 +9,13 @@ description: "Unknown step: what this Foam build error means and how to fix it."
 # What you saw
 
 ```text wrap
-No step named 'LoadTtile'. Did you mean 'LoadTitle(int)'? See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.
+No step named 'LoadTtile'. Write 'global::ProjectTracker.Projects.LoadTitle(...)'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.
 ```
 
 Foam may suggest a spelling, show how to import or qualify a factory, or list candidates without picking one. It can also report the full call without a suggestion:
 
 ```text wrap
-'Lookup.LoadTitle(Id)' in 'ShowTitle' does not name a known step. No visible Foam factory matches 'Lookup.LoadTitle'. Call the intended '[Step]' record through its namespace's 'Steps' factory. Do not substitute an arbitrary helper that returns 'IStep<T>'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.
+'Invoices.LoadTitle(Id)' in 'App.ShowTitle' does not name a known step. No visible Foam factory matches 'Invoices.LoadTitle'. Call the intended '[Step]' record as '<Group>.<Step>(...)' or create it with 'new'. Do not substitute an arbitrary helper that returns 'IStep<T>'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.
 ```
 
 # Why it fires
@@ -29,22 +29,25 @@ Keep this `Projects` declaration in a separate source file for the title example
 ```csharp
 using Foam;
 
-namespace Projects;
+namespace ProjectTracker;
 
-[Step]
-public sealed partial record LoadTitle(int Id)
+public static partial class Projects
 {
-    private Result<string> Execute() => Flow.Ok($"Project {Id}");
+    [Step]
+    public sealed partial record LoadTitle(int Id)
+    {
+        private Result<string> Execute() => Flow.Ok($"Project {Id}");
+    }
 }
 ```
 
 ## The factory name is misspelled
 
-The static import is correct, but the call says `LoadTtile`.
+The method name in this call is misspelled.
 
 ```csharp
 using Foam;
-using static Projects.Steps;
+using static ProjectTracker.ProjectsExtensions;
 
 [Step]
 public sealed partial record ShowTitle(int Id)
@@ -57,18 +60,18 @@ Use the name and casing from the factory signature.
 
 ```csharp
 using Foam;
-using static Projects.Steps;
+using ProjectTracker;
 
 [Step]
 public sealed partial record ShowTitle(int Id)
 {
-    private IStep<string> Execute() => LoadTitle(Id);
+    private IStep<string> Execute() => Projects.LoadTitle(Id);
 }
 ```
 
 ## The factory is not imported
 
-A bare call to `LoadTitle` cannot see `Projects.Steps` without a static import.
+A bare call to `LoadTitle` does not name its group.
 
 ```csharp
 using Foam;
@@ -80,56 +83,62 @@ public sealed partial record ShowTitle(int Id)
 }
 ```
 
-Qualify the call as `Projects.Steps.LoadTitle(Id)`, or add `using static Projects.Steps;` if you want to keep the bare call.
+Import the namespace and call `Projects.LoadTitle(Id)`. For a shared operator such as `Transaction`, import `ProjectTracker.OperatorsExtensions` with `using static` to use the short name.
 
 ```csharp
 using Foam;
+using ProjectTracker;
 
 [Step]
 public sealed partial record ShowTitle(int Id)
 {
-    private IStep<string> Execute() => Projects.Steps.LoadTitle(Id);
+    private IStep<string> Execute() => Projects.LoadTitle(Id);
 }
 ```
 
-## Only a step in another namespace takes the arguments
+## Two groups have a step with the same name
 
-[Steps in different namespaces can share a name](../composition/index.md). When only one of them is imported, C# checks the arguments against that step alone. Here it reports CS1503, because `Projects.CanWrite` does not take an `Initiative`. Foam then looks for a step of the same name that does.
+[Steps in different groups can share a name](../composition/index.md). Neither factory is in scope here, so Foam lists the two candidates.
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
-namespace Projects
+namespace Tracker
 {
     public sealed record Project(int Id, bool Writable);
     public sealed record ProjectLocked(int Id);
 
-    [Step]
-    public sealed partial record CanWrite(Project Project)
+    public static partial class Projects
     {
-        private Result<Unit> Execute()
-            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+        [Step]
+        public sealed partial record CanWrite(Project Project)
+        {
+            private Result<Unit> Execute()
+                => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+        }
     }
 }
 
-namespace Initiatives
+namespace PlanningData
 {
     public sealed record Initiative(int Id, bool Writable);
     public sealed record InitiativeLocked(int Id);
 
-    [Step]
-    public sealed partial record CanWrite(Initiative Initiative)
+    public static partial class Initiatives
     {
-        private Result<Unit> Execute()
-            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+        [Step]
+        public sealed partial record CanWrite(Initiative Initiative)
+        {
+            private Result<Unit> Execute()
+                => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+        }
     }
 }
 
 namespace Planning
 {
     [Step]
-    public sealed partial record CheckInitiative(Initiatives.Initiative Initiative)
+    public sealed partial record CheckInitiative(PlanningData.Initiative Initiative)
     {
         private IStep<Unit> Execute() => CanWrite(Initiative);
     }
@@ -137,48 +146,54 @@ namespace Planning
 ```
 
 ```text wrap
-'CanWrite' is declared in 'Initiatives' but not imported here. Add 'using static Initiatives.Steps;' or write 'Initiatives.Steps.CanWrite(...)'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.
+No step named 'CanWrite'. Candidates: 'global::PlanningData.Initiatives.CanWrite(Initiative)', 'global::Tracker.Projects.CanWrite(Project)'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.
 ```
 
-Import the second namespace next to the first one. C# then chooses by the arguments.
+Call `Initiatives.CanWrite` to check the initiative.
 
 ```csharp
 using Foam;
-using static Initiatives.Steps;
-using static Projects.Steps;
+using Tracker;
+using PlanningData;
 
-namespace Projects
+namespace Tracker
 {
     public sealed record Project(int Id, bool Writable);
     public sealed record ProjectLocked(int Id);
 
-    [Step]
-    public sealed partial record CanWrite(Project Project)
+    public static partial class Projects
     {
-        private Result<Unit> Execute()
-            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+        [Step]
+        public sealed partial record CanWrite(Project Project)
+        {
+            private Result<Unit> Execute()
+                => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+        }
     }
 }
 
-namespace Initiatives
+namespace PlanningData
 {
     public sealed record Initiative(int Id, bool Writable);
     public sealed record InitiativeLocked(int Id);
 
-    [Step]
-    public sealed partial record CanWrite(Initiative Initiative)
+    public static partial class Initiatives
     {
-        private Result<Unit> Execute()
-            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+        [Step]
+        public sealed partial record CanWrite(Initiative Initiative)
+        {
+            private Result<Unit> Execute()
+                => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+        }
     }
 }
 
 namespace Planning
 {
     [Step]
-    public sealed partial record CheckInitiative(Initiatives.Initiative Initiative)
+    public sealed partial record CheckInitiative(PlanningData.Initiative Initiative)
     {
-        private IStep<Unit> Execute() => CanWrite(Initiative);
+        private IStep<Unit> Execute() => Initiatives.CanWrite(Initiative);
     }
 }
 ```
@@ -187,44 +202,50 @@ If several other steps would take the arguments, or none does, you get only the 
 
 ## A nearer import hides the step
 
-Both namespaces are imported here, but `using static Initiatives.Steps;` is inside `namespace Planning`. C# uses the nearest import that has the name, so it never looks at `Projects.CanWrite` and reports CS1503.
+Both groups have an imported factory here, but `using static PlanningData.InitiativesExtensions;` is inside `namespace Planning`. C# uses the nearest import that has the name, so it never looks at `Projects.CanWrite` and reports CS1503.
 
 ```csharp
 using Foam;
-using static Projects.Steps;
+using static Tracker.ProjectsExtensions;
 
-namespace Projects
+namespace Tracker
 {
     public sealed record Project(int Id, bool Writable);
     public sealed record ProjectLocked(int Id);
 
-    [Step]
-    public sealed partial record CanWrite(Project Project)
+    public static partial class Projects
     {
-        private Result<Unit> Execute()
-            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+        [Step]
+        public sealed partial record CanWrite(Project Project)
+        {
+            private Result<Unit> Execute()
+                => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+        }
     }
 }
 
-namespace Initiatives
+namespace PlanningData
 {
     public sealed record Initiative(int Id, bool Writable);
     public sealed record InitiativeLocked(int Id);
 
-    [Step]
-    public sealed partial record CanWrite(Initiative Initiative)
+    public static partial class Initiatives
     {
-        private Result<Unit> Execute()
-            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+        [Step]
+        public sealed partial record CanWrite(Initiative Initiative)
+        {
+            private Result<Unit> Execute()
+                => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+        }
     }
 }
 
 namespace Planning
 {
-    using static Initiatives.Steps;
+    using static PlanningData.InitiativesExtensions;
 
     [Step]
-    public sealed partial record CheckProject(Projects.Project Project)
+    public sealed partial record CheckProject(Tracker.Project Project)
     {
         private IStep<Unit> Execute() => CanWrite(Project);
     }
@@ -232,79 +253,87 @@ namespace Planning
 ```
 
 ```text wrap
-'CanWrite' is also declared in 'Projects', but a nearer 'using static' hides it. Put both imports in the same place or write 'Projects.Steps.CanWrite(...)'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.
+No step named 'CanWrite'. Write 'global::Tracker.Projects.CanWrite(...)'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.
 ```
 
-Put both imports at the top of the file. A `global using static` counts as one at the top of the file.
+Import the groups and use `Projects.CanWrite` so the call names the right check.
 
 ```csharp
 using Foam;
-using static Initiatives.Steps;
-using static Projects.Steps;
+using Tracker;
+using PlanningData;
 
-namespace Projects
+namespace Tracker
 {
     public sealed record Project(int Id, bool Writable);
     public sealed record ProjectLocked(int Id);
 
-    [Step]
-    public sealed partial record CanWrite(Project Project)
+    public static partial class Projects
     {
-        private Result<Unit> Execute()
-            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+        [Step]
+        public sealed partial record CanWrite(Project Project)
+        {
+            private Result<Unit> Execute()
+                => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+        }
     }
 }
 
-namespace Initiatives
+namespace PlanningData
 {
     public sealed record Initiative(int Id, bool Writable);
     public sealed record InitiativeLocked(int Id);
 
-    [Step]
-    public sealed partial record CanWrite(Initiative Initiative)
+    public static partial class Initiatives
     {
-        private Result<Unit> Execute()
-            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+        [Step]
+        public sealed partial record CanWrite(Initiative Initiative)
+        {
+            private Result<Unit> Execute()
+                => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+        }
     }
 }
 
 namespace Planning
 {
     [Step]
-    public sealed partial record CheckProject(Projects.Project Project)
+    public sealed partial record CheckProject(Tracker.Project Project)
     {
-        private IStep<Unit> Execute() => CanWrite(Project);
+        private IStep<Unit> Execute() => Projects.CanWrite(Project);
     }
 }
 ```
 
-## The call names the wrong `Steps` class
+## The call names the wrong group
 
-This `Steps` refers to `App.Steps`, which has a factory for `ShowTitle`, not `LoadTitle`.
+`Invoices` does not declare the project lookup.
 
 ```csharp
 using Foam;
+using ProjectTracker;
 
 namespace App;
 
 [Step]
 public sealed partial record ShowTitle(int Id)
 {
-    private IStep<string> Execute() => Steps.LoadTitle(Id);
+    private IStep<string> Execute() => Invoices.LoadTitle(Id);
 }
 ```
 
-Name the namespace that declares the step.
+Use the group that declares the step.
 
 ```csharp
 using Foam;
+using ProjectTracker;
 
 namespace App;
 
 [Step]
 public sealed partial record ShowTitle(int Id)
 {
-    private IStep<string> Execute() => Projects.Steps.LoadTitle(Id);
+    private IStep<string> Execute() => Projects.LoadTitle(Id);
 }
 ```
 
@@ -317,10 +346,13 @@ using Foam;
 
 namespace Archive;
 
-[Step]
-public sealed partial record LoadTitle(int Id)
+public static partial class Documents
 {
-    private Result<string> Execute() => Flow.Ok($"Archived project {Id}");
+    [Step]
+    public sealed partial record LoadTitle(int Id)
+    {
+        private Result<string> Execute() => Flow.Ok($"Archived project {Id}");
+    }
 }
 ```
 
@@ -336,15 +368,16 @@ public sealed partial record ShowTitle(int Id)
 }
 ```
 
-Qualify the call with the namespace you intend to use. This version reads the archive title.
+Name the group you intend to use. This version reads the archive title.
 
 ```csharp
 using Foam;
+using Archive;
 
 [Step]
 public sealed partial record ShowTitle(int Id)
 {
-    private IStep<string> Execute() => Archive.Steps.LoadTitle(Id);
+    private IStep<string> Execute() => Documents.LoadTitle(Id);
 }
 ```
 
@@ -360,7 +393,7 @@ namespace Billing;
 [Step]
 public sealed partial record ShowInvoice(int Number)
 {
-    private IStep<string> Execute() => FormatInvoiceLabel(Number);
+    private IStep<string> Execute() => Invoices.FormatInvoiceLabel(Number);
 }
 ```
 
@@ -368,30 +401,32 @@ Declare the missing work as a `[Step]` leaf and call its generated factory.
 
 ```csharp
 using Foam;
-using static Billing.Steps;
 
 namespace Billing;
 
-[Step]
-public sealed partial record FormatInvoiceLabel(int Number)
+public static partial class Invoices
 {
-    private Result<string> Execute() => Flow.Ok($"Invoice #{Number}");
+    [Step]
+    public sealed partial record FormatInvoiceLabel(int Number)
+    {
+        private Result<string> Execute() => Flow.Ok($"Invoice #{Number}");
+    }
 }
 
 [Step]
 public sealed partial record ShowInvoice(int Number)
 {
-    private IStep<string> Execute() => FormatInvoiceLabel(Number);
+    private IStep<string> Execute() => Invoices.FormatInvoiceLabel(Number);
 }
 ```
 
 ## A type alias hides the factory from Foam
 
-Use the `Projects` declaration again. Foam can report the whole call with “No visible Foam factory matches” when it cannot resolve the type alias as a plan call.
+An alias for `ProjectTracker.Projects` does not bring its extension methods into scope.
 
 ```csharp
 using Foam;
-using Lookup = Projects.Steps;
+using Lookup = ProjectTracker.Projects;
 
 [Step]
 public sealed partial record ShowTitle(int Id)
@@ -400,15 +435,16 @@ public sealed partial record ShowTitle(int Id)
 }
 ```
 
-Call the factory through its namespace instead.
+Import `ProjectTracker` and call the factory through its group.
 
 ```csharp
 using Foam;
+using ProjectTracker;
 
 [Step]
 public sealed partial record ShowTitle(int Id)
 {
-    private IStep<string> Execute() => Projects.Steps.LoadTitle(Id);
+    private IStep<string> Execute() => Projects.LoadTitle(Id);
 }
 ```
 

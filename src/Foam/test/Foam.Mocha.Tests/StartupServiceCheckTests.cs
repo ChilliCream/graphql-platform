@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Mocha.Mediator;
-using Projects;
+using ProjectMessaging;
 
 namespace Foam.Mocha.Tests;
 
@@ -22,8 +22,8 @@ public sealed class StartupServiceCheckTests
 
         // assert
         Assert.Equal("FOAM928", error.Data["foam.code"]);
-        Assert.Contains("No service of type 'Projects.ProjectStore' is registered for ", error.Message);
-        Assert.Contains("'Projects.GetProject' at ", error.Message);
+        Assert.Contains("No service of type 'ProjectMessaging.ProjectStore' is registered for ", error.Message);
+        Assert.Contains("'ProjectMessaging.GetProject' at ", error.Message);
         Assert.DoesNotContain("Foam.Mocha.Tests", error.Message);
     }
 

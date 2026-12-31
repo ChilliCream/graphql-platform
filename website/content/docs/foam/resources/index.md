@@ -17,17 +17,17 @@ Transactions, connections and locks have to be released after use, even when som
 
 `Using` opens a resource, runs steps with it and releases it when they end, much like the `using` statement in C#.
 
-In this example, `Begin` opens a transaction, and the variable `lease` holds it. `Commit` saves the changes after `RenameProject` has successfully renamed the project. The `Using` method comes from `using static Foam.Flow;`.
+In this example, `Transactions.Begin` opens a transaction, and the variable `lease` holds it. `Transactions.Commit` saves the changes after `RenameProject` has successfully renamed the project. The `Using` method comes from `using static Foam.Flow;`.
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
 Using(
-    Begin(),
+    Transactions.Begin(),
     lease =>
-        from project in RenameProject(Id, Name)
-        where Commit(lease)
+        from project in new RenameProject(Id, Name)
+        from _ in Transactions.Commit(lease)
         select project)
 ```
 
@@ -36,17 +36,17 @@ Using(
 
 ```csharp
 Using(
-    Begin(),
-    lease => RenameProject(Id, Name)
-        .Do(_ => Commit(lease)))
+    Transactions.Begin(),
+    lease => new RenameProject(Id, Name)
+        .Do(_ => Transactions.Commit(lease)))
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-`Using` disposes the lease exactly once, whether the steps succeed, return an expected error, throw an exception or are canceled. It never commits the transaction for you. If `RenameProject` returns `ProjectNotFound`, `Commit` does not run, but the lease is still disposed.
+`Using` disposes the lease exactly once, whether the steps succeed, return an expected error, throw an exception or are canceled. It never commits the transaction for you. If `RenameProject` returns `ProjectNotFound`, `Transactions.Commit` does not run, but the lease is still disposed.
 
-If `Begin` returns an expected error or throws an exception, there is nothing to release. The rename does not run, and the caller receives the error or exception.
+If `Transactions.Begin` returns an expected error or throws an exception, there is nothing to release. The rename does not run, and the caller receives the error or exception.
 
 `Using` controls how long the transaction stays open, not which writes belong to it. This example assumes that the store used by `RenameProject` already takes part in the transaction. [`Provide`](./transactions.md#provide) shows how to write steps that do.
 
@@ -54,33 +54,39 @@ If `Begin` returns an expected error or throws an exception, there is nothing to
 
 ## Write the steps that open and commit
 
-`Begin` and `Commit` are ordinary steps that you write for your own database or store. In this example, your application defines a `Lease` class that represents an open transaction and a `LeaseStore` service that opens it.
+`Transactions.Begin` and `Transactions.Commit` are ordinary steps that you write for your own database or store. In this example, your application defines a `Lease` class that represents an open transaction and a `LeaseStore` service that opens it.
 
-`Begin` returns the lease, or the expected error `StoreBusy` when no transaction is available. `Commit` returns `CommitFailed` when the commit is rejected and nothing is saved.
+`Transactions.Begin` returns the lease, or the expected error `StoreBusy` when no transaction is available. `Transactions.Commit` returns `CommitFailed` when the commit is rejected and nothing is saved.
 
 ```csharp
 public sealed record StoreBusy;
 
 public sealed record CommitFailed;
 
-[Step]
-public readonly partial record struct Begin
+public static partial class Transactions
 {
-    private Result<Lease> Execute(LeaseStore store)
-        => store.TryOpen() is { } lease
-            ? Ok(lease)
-            : Error(new StoreBusy());
+    [Step]
+    public readonly partial record struct Begin
+    {
+        private Result<Lease> Execute(LeaseStore store)
+            => store.TryOpen() is { } lease
+                ? Ok(lease)
+                : Error(new StoreBusy());
+    }
 }
 
-[Step]
-public readonly partial record struct Commit(Lease Lease)
+public static partial class Transactions
 {
-    private Result<Unit> Execute()
-        => Lease.Commit() ? Ok() : Error(new CommitFailed());
+    [Step]
+    public readonly partial record struct Commit(Lease Lease)
+    {
+        private Result<Unit> Execute()
+            => Lease.Commit() ? Ok() : Error(new CommitFailed());
+    }
 }
 ```
 
-If `Commit` returns `CommitFailed`, the caller receives that error instead of the renamed project.
+If `Transactions.Commit` returns `CommitFailed`, the caller receives that error instead of the renamed project.
 
 The `Lease` class in this example implements `IDisposable`, so Foam can call `Dispose` when `Using` ends. Foam does not roll back the transaction itself. The lease is responsible for discarding any changes that were not committed, as it does here.
 
@@ -88,22 +94,25 @@ The `Lease` class in this example implements `IDisposable`, so Foam can call `Di
 
 You can pass a third argument to `Using`: a lambda that receives the resource and returns the step that releases it. A lock, for example, may need to be handed back to the service that gave it out. For a lock that you release by disposing its handle, see [Locks](./locks.md).
 
-The `LockProject` step prevents others from changing the project and returns a `ProjectLock`:
+The `Projects.Lock` step prevents others from changing the project and returns a `ProjectLock`:
 
 ```csharp
 Using(
-    LockProject(Id),
-    handle => RenameProject(Id, Name),
-    handle => UnlockProject(handle))
+    Projects.Lock(Id),
+    handle => new RenameProject(Id, Name),
+    handle => Projects.Unlock(handle))
 ```
 
-The `UnlockProject` step returns the lock to `LockStore`, the service that manages the locks:
+The `Projects.Unlock` step returns the lock to `LockStore`, the service that manages the locks:
 
 ```csharp
-[Step]
-public readonly partial record struct UnlockProject(ProjectLock Lock)
+public static partial class Projects
 {
-    private void Execute(LockStore locks) => locks.Release(Lock);
+    [Step]
+    public readonly partial record struct Unlock(ProjectLock Lock)
+    {
+        private void Execute(LockStore locks) => locks.Release(Lock);
+    }
 }
 ```
 
@@ -115,30 +124,30 @@ When you provide a release step, Foam runs that step instead of disposing the re
 
 `Finally` runs a step after the preceding steps have ended, whether they end in success, an expected error, an exception or cancellation.
 
-This example imports a project from an uploaded file. When the store is busy, `ImportProjectFile` returns the expected error `StoreBusy`, which triggers a retry. Once the import attempts are over, `DeleteFile` tries to delete the uploaded file.
+This example imports a project from an uploaded file. When the store is busy, `Files.Import` returns the expected error `StoreBusy`, which triggers a retry. Once the import attempts are over, `Files.Delete` tries to delete the uploaded file.
 
 This is safe only because the upload is a temporary file that can be discarded even if the import fails or is canceled. If you still need the file after a failed import, do not delete it in `Finally`.
 
 ```csharp
-ImportProjectFile(Path)
+Files.Import(Path)
     .Retry(On<StoreBusy>(Recurs(2)))
-    .Finally(DeleteFile(Path))
+    .Finally(Files.Delete(Path))
 ```
 
 If you open the thing that needs cleaning up in the same operation, use [`Using`](#using).
 
 ## Finally and Retry
 
-With `Finally` after `Retry`, `DeleteFile` runs once, when the last attempt is over, even if every attempt has failed. With `Finally` before `Retry`, it runs after every attempt:
+With `Finally` after `Retry`, `Files.Delete` runs once, when the last attempt is over, even if every attempt has failed. With `Finally` before `Retry`, it runs after every attempt:
 
 ```csharp
-// Wrong here: runs DeleteFile after every attempt.
-ImportProjectFile(Path)
-    .Finally(DeleteFile(Path))
+// Wrong here: runs Files.Delete after every attempt.
+Files.Import(Path)
+    .Finally(Files.Delete(Path))
     .Retry(On<StoreBusy>(Recurs(2)))
 ```
 
-If the first attempt returns `StoreBusy` and `DeleteFile` succeeds in deleting the file, the second attempt has nothing to import.
+If the first attempt returns `StoreBusy` and `Files.Delete` succeeds in deleting the file, the second attempt has nothing to import.
 
 # When cleanup runs
 
@@ -162,22 +171,25 @@ The `InnerException` of a `CleanupException` holds the exception from cleanup. I
 
 If a cleanup failure does no harm, catch it inside the cleanup step and log it, so that the caller still gets the result. A temporary file that cannot be deleted because another process still uses it is such a case. A lock that stays locked is not, so that failure should reach the caller.
 
-`DeleteFile` catches only the exception that `File.Delete` throws in this case:
+`Files.Delete` catches only the exception that `File.Delete` throws in this case:
 
 ```csharp
-[Step]
-public readonly partial record struct DeleteFile(string Path)
+public static partial class Files
 {
-    private void Execute(ILogger<DeleteFile> logger)
+    [Step]
+    public readonly partial record struct Delete(string Path)
     {
-        try
+        private void Execute(ILogger<Delete> logger)
         {
-            File.Delete(Path);
-        }
-        catch (IOException exception)
-        {
-            logger.LogWarning(
-                exception, "Could not delete {Path}", Path);
+            try
+            {
+                File.Delete(Path);
+            }
+            catch (IOException exception)
+            {
+                logger.LogWarning(
+                    exception, "Could not delete {Path}", Path);
+            }
         }
     }
 }

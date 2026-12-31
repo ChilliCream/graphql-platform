@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Mediator;
-using Projects;
+using ProjectMessaging;
 
 var services = new ServiceCollection();
 services.AddScoped<ProjectStore>();

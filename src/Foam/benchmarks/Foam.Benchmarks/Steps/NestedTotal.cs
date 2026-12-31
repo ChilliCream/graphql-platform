@@ -1,9 +1,7 @@
-using static Foam.Benchmarks.Steps;
-
 namespace Foam.Benchmarks;
 
 [Step]
 internal readonly partial record struct NestedTotal(int Amount)
 {
-    private IStep<int> Execute() => IntermediateTotal(Amount).Then(value => AddAmount(value, 1));
+    private IStep<int> Execute() => new IntermediateTotal(Amount).Then(value => Calculations.AddAmount(value, 1));
 }

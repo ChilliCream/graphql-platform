@@ -354,15 +354,18 @@ public partial class GuideTests
     }
 
     [Theory]
-    [InlineData("=> Transaction(SaveBoth(First, Second))", "=> SaveBoth(First, Second)", 1)]
-    [InlineData("[Step, Requires<TransactionScope>]\npublic sealed", "[Step]\npublic sealed", 2)]
+    [InlineData("=> Transaction(Orders.Write.SaveBoth(First, Second))", "=> Orders.Write.SaveBoth(First, Second)", 1)]
+    [InlineData(
+        "[Requires<TransactionScope>]\n    public static partial class Write\n    {\n        [Step]",
+        "public static partial class Write\n    {\n        [Step, Requires<TransactionScope>]",
+        2)]
     public async Task RequireAScope_Should_ReportEachCall_When_TheScopeOrTheDeclarationIsMissing(
         string text,
         string replacement,
         int calls)
     {
         // arrange
-        var example = Example("wrapping-steps", "", "record struct SaveOrder");
+        var example = Example("wrapping-steps", "", "record struct Save(int Id)");
         Assert.Contains(text, example, StringComparison.Ordinal);
 
         // act

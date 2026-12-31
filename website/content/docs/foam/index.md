@@ -24,13 +24,16 @@ public sealed record Project(int Id, string Name, bool Writable);
 
 public sealed record ProjectNotFound(int Id);
 
-[Step]
-public readonly partial record struct GetProjectById(int Id)
+public static partial class Projects
 {
-    private Result<Project> Execute(ProjectStore store)
-        => store.Find(Id) is { } project
-            ? Ok(project)
-            : Error(new ProjectNotFound(Id));
+    [Step]
+    public readonly partial record struct GetById(int Id)
+    {
+        private Result<Project> Execute(ProjectStore store)
+            => store.Find(Id) is { } project
+                ? Ok(project)
+                : Error(new ProjectNotFound(Id));
+    }
 }
 ```
 
@@ -38,17 +41,17 @@ The caller chooses `Id`, so it belongs in the record's parameters. Services like
 
 `Result<Project>` means the step returns either a project with `Ok` or an expected error with `Error`.
 
-Foam generates a method with the same name as the record. Calling `GetProjectById(1)` creates the step without `new`, but does not load the project yet. [Your First Step](./first-step.md) shows the `using static` imports this code needs.
+The `Projects` group holds the steps you share across operations. Foam generates a method on the group with the same name as the record. Calling `Projects.GetById(1)` creates the step without `new`, but does not load the project yet. [Your First Step](./first-step.md) shows the imports this code needs.
 
 # Combine steps into an operation
 
 The `Execute` method of `RenameProject` returns an `IStep<Project>` that describes which steps to run and how values pass between them. It leaves the work to three steps:
 
-1. `GetProjectById` loads the project.
-2. `CanWrite` checks whether you may edit it.
-3. `Rename` saves the new name.
+1. `Projects.GetById` loads the project.
+2. `Projects.CanWrite` checks whether you may edit it.
+3. `Projects.Write.Rename` saves the new name.
 
-You will see the code of `CanWrite` and `Rename` further down this page. The two tabs show the two ways to [combine steps](./composition/index.md), and you can use whichever you prefer.
+You will see the code of `Projects.CanWrite` and `Projects.Write.Rename` further down this page. The two tabs show the two ways to [combine steps](./composition/index.md), and you can use whichever you prefer.
 
 <SyntaxTabs>
 <Linq>
@@ -58,9 +61,9 @@ You will see the code of `CanWrite` and `Rename` further down this page. The two
 public sealed partial record RenameProject(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => from project in GetProjectById(Id)
-           where CanWrite(project)
-           from renamed in Rename(project, Name)
+        => from project in Projects.GetById(Id)
+           where Projects.CanWrite(project)
+           from renamed in Projects.Write.Rename(project, Name)
            select renamed;
 }
 ```
@@ -73,18 +76,18 @@ public sealed partial record RenameProject(int Id, string Name)
 public sealed partial record RenameProject(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => GetProjectById(Id)
-            .Do(project => CanWrite(project))
-            .Then(project => Rename(project, Name));
+        => Projects.GetById(Id)
+            .Do(project => Projects.CanWrite(project))
+            .Then(project => Projects.Write.Rename(project, Name));
 }
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-`CanWrite` does not return `true` or `false`. It either succeeds or returns an `AccessDenied` error. That is why `where` does not filter anything here. Like `.Do` in the Fluent version, it runs the check and continues with the same project if the check succeeds.
+`Projects.CanWrite` does not return `true` or `false`. It either succeeds or returns an `AccessDenied` error. That is why `where` does not filter anything here. Like `.Do` in the Fluent version, it runs the check and continues with the same project if the check succeeds.
 
-`RenameProject` does not handle the errors of its steps, so the first error stops the operation and goes to the caller. If `CanWrite` denies access, `Rename` never runs and nothing is saved.
+`RenameProject` does not handle the errors of its steps, so the first error stops the operation and goes to the caller. If `Projects.CanWrite` denies access, `Projects.Write.Rename` never runs and nothing is saved.
 
 # Run the operation and handle each error
 
@@ -97,7 +100,7 @@ public sealed class ProjectService(IStepExecutor executor)
 {
     public async Task<string> RenameAsync(
         int id, string name, CancellationToken ct)
-        => await executor.ExecuteAsync(RenameProject(id, name), ct) switch
+        => await executor.ExecuteAsync(new RenameProject(id, name), ct) switch
         {
             Project project => $"Renamed to {project.Name}",
             AccessDenied denied => $"Cannot edit {denied.Id}",
@@ -114,66 +117,75 @@ Your code can still throw [exceptions](./errors/index.md#expected-errors-and-exc
 
 # Require a check before a write
 
-The `Rename` step can require that its project is writable. This way, an operation that forgets the permission check does not build.
+The `Projects.Write.Rename` step can require that its project is writable. This way, an operation that forgets the permission check does not build.
 
-The empty class `Writable` gives this condition a name, and `CanWrite` is the step that checks it:
+The empty class `Writable` gives this condition a name, and `Projects.CanWrite` is the step that checks it:
 
 ```csharp
 public sealed record AccessDenied(int Id);
 
-public sealed class Writable;
-
-[Step]
-public sealed partial record CanWrite(
-    [Ensures<Writable>] Project Project)
+public static partial class Projects
 {
-    private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
+    private sealed class Writable;
 
-    private IStep<Unit> Execute()
-        => IsWritable(Project)
-            ? Ok()
-            : Error(new AccessDenied(Project.Id));
-}
-```
-
-`[Proves<Writable>]` tells Foam to trust `IsWritable` when it returns `true`. With `[Ensures<Writable>]`, Foam checks that `CanWrite` succeeds only on that answer.
-
-`CanWrite` is an operation too. It calls no other step. Instead, it uses the answer from `IsWritable` to choose between success and an error. Its `Execute` returns `IStep<Unit>` because there is no value to pass back on success.
-
-The `Rename` step saves the project with its new name:
-
-```csharp
-[Step]
-public readonly partial record struct Rename(
-    [Requires<Writable>] Project Project, string Name)
-{
-    private Project Execute(ProjectStore store)
+    [Step]
+    public sealed partial record CanWrite(
+        [Ensures<Writable>] Project Project)
     {
-        var updated = Project with { Name = Name };
-        store.Save(updated);
-        return updated;
+        private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
+
+        private IStep<Unit> Execute()
+            => IsWritable(Project)
+                ? Ok()
+                : Error(new AccessDenied(Project.Id));
     }
 }
 ```
 
-`[Requires<Writable>]` is a precondition. The project must be known to be writable before `Rename` runs in an operation. Any step that establishes the condition can satisfy this requirement, not only `CanWrite`. Since `Rename` has no expected error, it returns a plain `Project`.
+`[Proves<Writable>]` tells Foam to trust `IsWritable` when it returns `true`. With `[Ensures<Writable>]`, Foam checks that `Projects.CanWrite` succeeds only on that answer.
 
-Remove the `CanWrite` check from `RenameProject`, and the build fails with this [FOAM401](./diagnostics/foam401.md) error from Foam:
+`Projects.CanWrite` is an operation too. It calls no other step. Instead, it uses the answer from `IsWritable` to choose between success and an error. Its `Execute` returns `IStep<Unit>` because there is no value to pass back on success.
 
-```text wrap
-error FOAM401: 'Rename(project, Name)' requires 'Writable' on input 'Project' with value 'project'.
+The `Projects.Write.Rename` step saves the project with its new name:
+
+```csharp
+public static partial class Projects
+{
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct Rename(
+            [Requires<Writable>] Project Project, string Name)
+        {
+            private Project Execute(ProjectStore store)
+            {
+                var updated = Project with { Name = Name };
+                store.Save(updated);
+                return updated;
+            }
+        }
+    }
+}
 ```
 
-A check on a different project does not count. If an operation has branches, the condition must hold on every path that leads to `Rename`. See [Conditions](./conditions/index.md#requires-ensures-and-proves) for a guide to the three attributes.
+`[Requires<Writable>]` is a precondition. The project must be known to be writable before `Projects.Write.Rename` runs in an operation. Any step that establishes the condition can satisfy this requirement, not only `Projects.CanWrite`. Since `Projects.Write.Rename` has no expected error, it returns a plain `Project`.
 
-Pass `RenameProject` to the executor so that the lookup and check run before the write. Passing `Rename` directly is a build error, [FOAM410](./diagnostics/foam410.md).
+Remove the `Projects.CanWrite` check from `RenameProject`, and the build fails with this [FOAM401](./diagnostics/foam401.md) error from Foam:
+
+```text wrap
+error FOAM401: 'Projects.Write.Rename(project, Name)' requires 'Writable' on input 'Project' with value 'project'.
+```
+
+A check on a different project does not count. If an operation has branches, the condition must hold on every path that leads to `Projects.Write.Rename`. See [Conditions](./conditions/index.md#requires-ensures-and-proves) for a guide to the three attributes.
+
+Pass `RenameProject` to the executor so that the lookup and check run before the write. Passing `Projects.Write.Rename` directly is a build error, [FOAM410](./diagnostics/foam410.md).
 
 ## What Foam does not check
 
-Foam cannot tell whether `IsWritable` reads the right property. [Test `CanWrite`](./testing.md#test-a-check) with a writable project and a read-only one.
+Foam cannot tell whether `IsWritable` reads the right property. [Test `Projects.CanWrite`](./testing.md#test-a-check) with a writable project and a read-only one.
 
 # Where to start
 
-Start with [Your First Step](./first-step.md), where you build and run an operation that loads a project and saves its new name. That page uses a simpler version of `Rename` which does not require a permission check yet, so the operation builds without one.
+Start with [Your First Step](./first-step.md), where you build and run an operation that loads a project and saves its new name. That page uses a simpler version of `Projects.Write.Rename` which does not require a permission check yet, so the operation builds without one.
 
 The [Visual Guide](./visual-guide.md) uses animations to show what happens when steps succeed, fail or take too long.

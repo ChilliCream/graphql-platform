@@ -7,6 +7,7 @@ To run one step per item, use `ForEach` for items that need an order or do not w
 ## Agent skill
 
 - [Agent skill](agents/SKILL.md): Decide what is a step, name it, compose it and run it, and find the page for every other task. Start here when an agent writes the code.
+- [Agent skill: refactoring](agents/refactoring.md): Move existing controllers, handlers, resolvers and services to steps without changing their contracts.
 - [Agent skill: composition](agents/composition.md): Branch on a value, run a step for each item, overlap steps, collect all errors, and recurse.
 - [Agent skill: conditions](agents/conditions.md): Put a check where the write happens, and keep the fact it proves.
 - [Agent skill: recovery](agents/recovery.md): Declare, handle and translate errors, retry, and set a deadline.

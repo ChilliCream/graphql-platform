@@ -7,13 +7,13 @@ Both functions let steps overlap while they wait, for example for an HTTP call. 
 
 # WhenAll
 
-`WhenAll` lets two to four steps overlap, so that they do not wait for each other. In this example, `FetchProject` loads a project over HTTP and `CountMembers` asks another service for its number of members. Both need only the project ID:
+`WhenAll` lets two to four steps overlap, so that they do not wait for each other. In this example, `Projects.Fetch` loads a project over HTTP and `Projects.CountMembers` asks another service for its number of members. Both need only the project ID:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from both in WhenAll(FetchProject(Id), CountMembers(Id))
+from both in WhenAll(Projects.Fetch(Id), Projects.CountMembers(Id))
 let project = both.Item1
 let members = both.Item2
 select $"{project.Name}, {members} members"
@@ -23,7 +23,7 @@ select $"{project.Name}, {members} members"
 <Fluent>
 
 ```csharp
-WhenAll(FetchProject(Id), CountMembers(Id))
+WhenAll(Projects.Fetch(Id), Projects.CountMembers(Id))
     .Map((project, members) => $"{project.Name}, {members} members")
 ```
 
@@ -50,14 +50,14 @@ To check one of the values, give it a name first: with `let` in LINQ, or as a la
 
 # ParallelForEach
 
-`ParallelForEach` runs a step for every item and lets the items overlap while they wait. In this example, `FetchProject` loads one project over HTTP, and the operation fetches many projects, with up to eight requests running at once:
+`ParallelForEach` runs a step for every item and lets the items overlap while they wait. In this example, `Projects.Fetch` loads one project over HTTP, and the operation fetches many projects, with up to eight requests running at once:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
 from projects in ParallelForEach(
-    Ids, id => FetchProject(id), maxDegreeOfParallelism: 8)
+    Ids, id => Projects.Fetch(id), maxDegreeOfParallelism: 8)
 select projects
 ```
 
@@ -66,7 +66,7 @@ select projects
 
 ```csharp
 ParallelForEach(
-    Ids, id => FetchProject(id), maxDegreeOfParallelism: 8)
+    Ids, id => Projects.Fetch(id), maxDegreeOfParallelism: 8)
 ```
 
 </Fluent>
@@ -101,7 +101,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Foam;
 using static Foam.Flow;
-using static Shop.Steps;
 
 namespace Shop;
 
@@ -122,19 +121,25 @@ public interface IPriceContextFactory
     PriceContext Create();
 }
 
-[Step]
-public sealed partial record OpenPriceContext
+public static partial class Prices
 {
-    private PriceContext Execute(IPriceContextFactory factory)
-        => factory.Create();
+    [Step]
+    public sealed partial record OpenContext
+    {
+        private PriceContext Execute(IPriceContextFactory factory)
+            => factory.Create();
+    }
 }
 
-[Step]
-public sealed partial record GetPrice(string Sku)
+public static partial class Prices
 {
-    private ValueTask<int> Execute(
-        [Scoped] PriceContext context, CancellationToken cancellationToken)
-        => context.FindAsync(Sku, cancellationToken);
+    [Step]
+    public sealed partial record Get(string Sku)
+    {
+        private ValueTask<int> Execute(
+            [Scoped] PriceContext context, CancellationToken cancellationToken)
+            => context.FindAsync(Sku, cancellationToken);
+    }
 }
 
 [Step]
@@ -144,8 +149,8 @@ public sealed partial record GetPrices(string[] Skus)
         => ParallelForEach(
             Skus,
             sku => Using(
-                OpenPriceContext(),
-                context => Provide(GetPrice(sku), context)));
+                Prices.OpenContext(),
+                context => Provide(Prices.Get(sku), context)));
 }
 ```
 

@@ -37,15 +37,15 @@ interface Leaf {
 const LEAVES: readonly Leaf[] = [
   {
     code: toLines(LEAF),
-    lines: { running: [6, 6], succeeded: [7, 7], failed: [8, 8] },
+    lines: { running: [8, 8], succeeded: [9, 9], failed: [10, 11] },
   },
   {
     code: toLines(PROVES),
-    lines: { running: [5, 5], succeeded: [6, 6], failed: [7, 7] },
+    lines: { running: [9, 9], succeeded: [10, 10], failed: [11, 12] },
   },
   {
     code: toLines(REQUIRES),
-    lines: { running: [6, 7], succeeded: [8, 8] },
+    lines: { running: [13, 17], succeeded: [18, 18] },
   },
 ];
 

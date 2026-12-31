@@ -7,13 +7,13 @@ To test a step, you run it with an executor, as your application does, and check
 
 This page shows how to test a single step, a whole operation and a retry, how to replace a step in a test, and how to test that a missing check causes the build to fail. The examples use xUnit v3. You only need a Foam testing package to run a guarded step on its own, to pause a run, to record which steps ran and for the build test.
 
-Most of the examples use the `RenameProject` operation from [Conditions](./conditions/index.md). It combines three steps: `GetProjectById` loads the project, `CanWrite` checks that it may be changed, and `Rename` saves the new name.
+Most of the examples use the `RenameProject` operation from [Conditions](./conditions/index.md). It combines three steps: `Projects.GetById` loads the project, `Projects.CanWrite` checks that it may be changed, and `Projects.Write.Rename` saves the new name.
 
 # Test a check
 
-Test every check with a value it must allow and a value it must deny. Foam verifies the `Ensures` guarantee on `CanWrite`: it can succeed only if `IsWritable` answers `true`. Foam trusts that answer because of `Proves`, so the test checks whether the decision is correct.
+Test every check with a value it must allow and a value it must deny. Foam verifies the `Ensures` guarantee on `Projects.CanWrite`: it can succeed only if `IsWritable` answers `true`. Foam trusts that answer because of `Proves`, so the test checks whether the decision is correct.
 
-The test file needs `using Foam;`, `using Projects;` and `using static Projects.Steps;`. Here, `Projects` is the namespace of the steps, and the static using makes the generated factory methods available by name.
+The test file needs `using Foam;` and `using ProjectTracker;` to use the `Projects` group.
 
 ```csharp
 public class CanWriteTests
@@ -21,47 +21,51 @@ public class CanWriteTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Allows_only_writable_projects(bool writable)
+    public async Task CanWrite_Should_MatchTheFlag_When_CheckingAProject(bool writable)
     {
+        // arrange
         var executor = new StepExecutor();
         var project = new Project(1, "Draft", writable);
 
+        // act
         var result = await executor.ExecuteAsync(
-            CanWrite(project), TestContext.Current.CancellationToken);
+            Projects.CanWrite(project), TestContext.Current.CancellationToken);
 
+        // assert
         Assert.Equal(writable, result.IsOk);
     }
 }
 ```
 
-Calling `CanWrite(project)` creates the step, and `ExecuteAsync` runs it. The step uses no services, so `new StepExecutor()` needs no service provider.
+Calling `Projects.CanWrite(project)` creates the step, and `ExecuteAsync` runs it. The step uses no services, so `new StepExecutor()` needs no service provider.
 
 `result.IsOk` is `true` when the step succeeds and `false` when it returns an expected error.
 
 ## Test each answer of a check with When
 
-Unlike `CanWrite`, [HasWriteAccess](./conditions/index.md#let-the-caller-decide-with-when) answers `false` for a read-only project instead of returning an error. Both answers are successes, so `result.IsOk` is always `true`.
+Unlike `Projects.CanWrite`, [HasWriteAccess](./conditions/index.md#let-the-caller-decide-with-when) answers `false` for a read-only project instead of returning an error. Both answers are successes, so `result.IsOk` is always `true`.
 
 With `When = true`, only a `true` answer proves `Writable`. Foam trusts the check, so test `result.Value` twice: expect `true` for a writable project and `false` for a read-only one.
 
 ```csharp
 public class HasWriteAccessTests
 {
-    [Fact]
-    public async Task Answers_true_for_a_writable_project()
-        => Assert.True(await AskAsync(new Project(1, "Draft", Writable: true)));
-
-    [Fact]
-    public async Task Answers_false_for_a_locked_project()
-        => Assert.False(await AskAsync(new Project(2, "Locked", Writable: false)));
-
-    private static async Task<bool> AskAsync(Project project)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HasWriteAccess_Should_ReturnTheFlag_When_CheckingAProject(bool writable)
     {
-        var result = await new StepExecutor().ExecuteAsync(
-            HasWriteAccess(project), TestContext.Current.CancellationToken);
+        // arrange
+        var project = new Project(1, "Draft", writable);
+        var executor = new StepExecutor();
 
+        // act
+        var result = await executor.ExecuteAsync(
+            Projects.HasWriteAccess(project), TestContext.Current.CancellationToken);
+
+        // assert
         Assert.True(result.IsOk);
-        return result.Value;
+        Assert.Equal(writable, result.Value);
     }
 }
 ```
@@ -75,8 +79,7 @@ The test project's `TestExecutor` helper uses the `Microsoft.Extensions.Dependen
 ```csharp
 using Foam;
 using Microsoft.Extensions.DependencyInjection;
-using Projects;
-using static Projects.Steps;
+using ProjectTracker;
 
 public static class TestExecutor
 {
@@ -90,19 +93,22 @@ public static class TestExecutor
 
 `ProjectStore` keeps its projects in memory, so you can use the real class in the test. For a service that calls a database or an HTTP API, let the step take an interface as a parameter of `Execute` and register a fake implementation in the test.
 
-This test creates an empty store and asks `GetProjectById` for project 99:
+This test creates an empty store and asks `Projects.GetById` for project 99:
 
 ```csharp
-public class GetProjectByIdTests
+public class GetByIdTests
 {
     [Fact]
-    public async Task Reports_a_missing_project()
+    public async Task GetById_Should_ReturnProjectNotFound_When_TheStoreIsEmpty()
     {
+        // arrange
         var executor = TestExecutor.Create(new ProjectStore());
 
+        // act
         var result = await executor.ExecuteAsync(
-            GetProjectById(99), TestContext.Current.CancellationToken);
+            Projects.GetById(99), TestContext.Current.CancellationToken);
 
+        // assert
         Assert.True(result is ProjectNotFound { Id: 99 });
     }
 }
@@ -112,7 +118,7 @@ public class GetProjectByIdTests
 
 A test that runs a step with `Requires` on its own must name each condition it takes for granted. Reference `Foam.Testing` and call `Assume<TCondition>()` for each condition before passing the step to the executor. If the step gains a requirement, the test fails to build until it names that condition too.
 
-This test checks that `Rename` saves the new name. The `CanWriteTests` above test the check itself.
+This example uses a public condition type, `Writable`. If the condition is private to `Projects`, test the whole operation instead. This test checks that `Projects.Write.Rename` saves the new name. The `CanWriteTests` above test the check itself.
 
 ```csharp
 using Foam.Testing;
@@ -120,16 +126,19 @@ using Foam.Testing;
 public class RenameTests
 {
     [Fact]
-    public async Task ExecuteAsync_Should_SaveTheName_When_TheProjectIsWritable()
+    public async Task Rename_Should_SaveTheName_When_TheProjectIsWritable()
     {
+        // arrange
         var store = new ProjectStore();
         var project = new Project(1, "Draft", Writable: true);
         store.Save(project);
         var executor = TestExecutor.Create(store);
 
+        // act
         var result = await executor.ExecuteAsync(
-            Rename(project, "Launch").Assume<Writable>(), TestContext.Current.CancellationToken);
+            Projects.Write.Rename(project, "Launch").Assume<Writable>(), TestContext.Current.CancellationToken);
 
+        // assert
         Assert.Equal("Launch", result.Value.Name);
         Assert.Equal("Launch", store.Find(1)?.Name);
     }
@@ -138,7 +147,7 @@ public class RenameTests
 
 One `Assume` covers the named condition on all inputs of the step. It returns the same step, so the result type stays the same and `CallLog` still records the step. The assumption is not a check. Keep it out of compositions and call it on the guarded step, not on a chain.
 
-Call `Assume` on the step, for example `step.Assume<Writable>()` or, if the step can be null, `step?.Assume<Writable>()`. If a generic step from another project gets its type argument from a step in the test project or from a value that depends on `Assume`, write the type argument explicitly, as in `Echo<Project>(result.Value).Assume<Writable>()`. Foam cannot generate the method for a step from another project whose type argument is a private type or a type parameter of the test.
+Call `Assume` on the step, for example `step.Assume<Writable>()` or, if the step can be null, `step?.Assume<Writable>()`. If a generic step from another project gets its type argument from a step in the test project or from a value that depends on `Assume`, write the type argument explicitly, as in `Values.Echo<Project>(result.Value).Assume<Writable>()`. Foam cannot generate the method for a step from another project whose type argument is a private type or a type parameter of the test.
 
 # Test a whole operation
 
@@ -152,31 +161,42 @@ public class RenameProjectTests
     private readonly ProjectStore _store = new();
 
     [Fact]
-    public async Task Saves_the_new_name()
+    public async Task RenameProject_Should_SaveTheName_When_TheProjectIsWritable()
     {
+        // arrange
         _store.Save(new Project(1, "Draft", Writable: true));
 
-        var result = await ExecuteAsync(RenameProject(1, "Launch"));
+        // act
+        var result = await ExecuteAsync(new RenameProject(1, "Launch"));
 
+        // assert
         Assert.Equal("Launch", result.Value.Name);
         Assert.Equal("Launch", _store.Find(1)?.Name);
     }
 
     [Fact]
-    public async Task Denies_a_locked_project()
+    public async Task RenameProject_Should_ReturnAccessDenied_When_TheProjectIsLocked()
     {
+        // arrange
         _store.Save(new Project(2, "Locked", Writable: false));
 
-        var result = await ExecuteAsync(RenameProject(2, "Launch"));
+        // act
+        var result = await ExecuteAsync(new RenameProject(2, "Launch"));
 
+        // assert
         Assert.True(result is AccessDenied { Id: 2 });
     }
 
     [Fact]
-    public async Task Reports_a_missing_project()
+    public async Task RenameProject_Should_ReturnProjectNotFound_When_TheProjectIsMissing()
     {
-        var result = await ExecuteAsync(RenameProject(99, "Launch"));
+        // arrange
+        var operation = new RenameProject(99, "Launch");
 
+        // act
+        var result = await ExecuteAsync(operation);
+
+        // assert
         Assert.True(result is ProjectNotFound { Id: 99 });
     }
 
@@ -200,17 +220,20 @@ This test replaces the lookup and the permission check of `RenameProject`. It ne
 public class DeniedRenameTests
 {
     [Fact]
-    public async Task Reports_a_denied_project()
+    public async Task RenameProject_Should_ReturnAccessDenied_When_TheCheckFails()
     {
-        var lookup = Projects.GetProjectById.Replace(
+        // arrange
+        var lookup = Projects.GetById.Replace(
             (step, _) => new(new Project(step.Id, "Draft", Writable: true)));
         var denied = Projects.CanWrite.Replace(
             (step, _) => new(new AccessDenied(step.Project.Id)));
         var executor = new StepExecutor(new StepRuntime(lookup, denied));
 
+        // act
         var result = await executor.ExecuteAsync(
-            RenameProject(1, "Launch"), TestContext.Current.CancellationToken);
+            new RenameProject(1, "Launch"), TestContext.Current.CancellationToken);
 
+        // assert
         Assert.True(result is AccessDenied { Id: 1 });
     }
 }
@@ -220,7 +243,7 @@ The function receives the step with the inputs of this call. Its second paramete
 
 `new(...)` returns the outcome, either a value or one of the errors that the step declares. An error that the step cannot return does not compile, so a test cannot simulate a failure that never happens. A [wrapper](./wrapping-steps.md) and a step whose errors Foam cannot list are the exceptions, because their functions can return any `Failure`. The function of a generic wrapper returns `Ok(value)` or `Error(error)`. Return only errors that the operation around the wrapper knows. For any other error, `ExecuteAsync` throws an `InvalidOperationException`.
 
-`Projects.CanWrite` is the type of the step. With `using static Projects.Steps;`, the short name `CanWrite` means the generated method that creates the step, so the example writes the namespace in front. In a test class in a namespace below `Projects`, such as `Projects.Tests`, `CanWrite.Replace(...)` works too.
+Call `Projects.CanWrite(project)` to create a step. Use `Projects.CanWrite.Replace(...)` to replace it.
 
 You can also replace a whole operation. `RenameProject.Replace(...)` stands in for it wherever another operation calls it.
 
@@ -259,10 +282,11 @@ using Foam.Testing;
 public class CanceledRenameTests
 {
     [Fact]
-    public async Task Does_not_rename_after_the_caller_cancels()
+    public async Task RenameProject_Should_StopBeforeSaving_When_TheCallerCancels()
     {
+        // arrange
         var pause = new Pause();
-        var lookup = Projects.GetProjectById.Replace(
+        var lookup = Projects.GetById.Replace(
             (step, _) => new(new Project(step.Id, "Draft", Writable: true)));
         var held = Projects.CanWrite.Replace(async (step, context) =>
         {
@@ -273,16 +297,18 @@ public class CanceledRenameTests
         var executor = new StepExecutor(new StepRuntime([log], [lookup, held]));
         using var caller = new CancellationTokenSource();
 
+        // act
         var run = executor.ExecuteAsync(
-            RenameProject(1, "Launch"), caller.Token).AsTask();
+            new RenameProject(1, "Launch"), caller.Token).AsTask();
         try
         {
             await pause.Reached.WaitAsync(
                 TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
             caller.Cancel();
 
+            // assert
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
-            Assert.Empty(log.Calls.OfType<Rename>());
+            Assert.Empty(log.Calls.OfType<Projects.Write.Rename>());
         }
         finally
         {
@@ -312,8 +338,8 @@ A replacement applies to every call of its step. To replace only one of them, na
 public sealed partial record CompareProjects(int First, int Second)
 {
     private IStep<bool> Execute()
-        => from first in GetProjectById(First)
-           from second in GetProjectById(Second)
+        => from first in Projects.GetById(First)
+           from second in Projects.GetById(Second)
            select first.Name == second.Name;
 }
 ```
@@ -326,8 +352,8 @@ public sealed partial record CompareProjects(int First, int Second)
 public sealed partial record CompareProjects(int First, int Second)
 {
     private IStep<bool> Execute()
-        => GetProjectById(First)
-            .Then(first => GetProjectById(Second)
+        => Projects.GetById(First)
+            .Then(first => Projects.GetById(Second)
                 .Map(second => first.Name == second.Name));
 }
 ```
@@ -341,18 +367,21 @@ This test lets only the second lookup fail:
 public class CompareProjectsTests
 {
     [Fact]
-    public async Task Reports_the_second_project_as_missing()
+    public async Task CompareProjects_Should_ReturnProjectNotFound_When_TheSecondLookupFails()
     {
-        var found = Projects.GetProjectById.Replace(
+        // arrange
+        var found = Projects.GetById.Replace(
             (step, _) => new(new Project(step.Id, "Draft", Writable: true)));
-        var missing = Projects.GetProjectById.Replace(
+        var missing = Projects.GetById.Replace(
             (step, _) => new(new ProjectNotFound(step.Id)));
         var runtime = new StepRuntime(
             missing.In<CompareProjects>(call: 2), found);
 
+        // act
         var result = await new StepExecutor(runtime).ExecuteAsync(
-            CompareProjects(1, 2), TestContext.Current.CancellationToken);
+            new CompareProjects(1, 2), TestContext.Current.CancellationToken);
 
+        // assert
         Assert.True(result is ProjectNotFound { Id: 2 });
     }
 }
@@ -372,26 +401,29 @@ using Foam.Testing;
 public class RenameCallTests
 {
     [Fact]
-    public async Task Does_not_rename_a_locked_project()
+    public async Task RenameProject_Should_SkipTheWrite_When_TheProjectIsLocked()
     {
+        // arrange
         var locked = new Project(1, "Draft", Writable: false);
-        var lookup = Projects.GetProjectById.Replace((_, _) => new(locked));
+        var lookup = Projects.GetById.Replace((_, _) => new(locked));
         var log = new CallLog();
         var executor = new StepExecutor(new StepRuntime([log], [lookup]));
 
+        // act
         await executor.ExecuteAsync(
-            RenameProject(1, "Launch"), TestContext.Current.CancellationToken);
+            new RenameProject(1, "Launch"), TestContext.Current.CancellationToken);
 
+        // assert
         Assert.Equal(
-            [RenameProject(1, "Launch"), GetProjectById(1), CanWrite(locked)],
+            [new RenameProject(1, "Launch"), Projects.GetById(1), Projects.CanWrite(locked)],
             log.Calls);
     }
 }
 ```
 
-The log starts with the step you pass to the executor. A replaced step is in it too, and a retried step appears once for every attempt. `Rename` is missing here, because the check failed.
+The log starts with the step you pass to the executor. A replaced step is in it too, and a retried step appears once for every attempt. `Projects.Write.Rename` is missing here, because the check failed.
 
-`Retry` and `Timeout` appear in the log as steps of their own, which a test cannot write in the expected list. If the operation uses them, compare only the steps you care about, for example with `log.Calls.OfType<GetProjectById>()`.
+`Retry` and `Timeout` appear in the log as steps of their own, which a test cannot write in the expected list. If the operation uses them, compare only the steps you care about, for example with `log.Calls.OfType<Projects.GetById>()`.
 
 ## Test several failures with one test
 
@@ -404,7 +436,7 @@ public class RenameFailureTests
         s_failures = new()
         {
             ["The project is missing"] = (
-                Projects.GetProjectById.Replace(
+                Projects.GetById.Replace(
                     (step, _) => new(new ProjectNotFound(step.Id))),
                 new ProjectNotFound(1)),
             ["The project is locked"] = (
@@ -417,19 +449,22 @@ public class RenameFailureTests
 
     [Theory]
     [MemberData(nameof(Failures))]
-    public async Task Returns_the_error_without_renaming(string failure)
+    public async Task RenameProject_Should_ReturnTheErrorWithoutWriting_When_AStepFails(string failure)
     {
+        // arrange
         var (failing, error) = s_failures[failure];
-        var found = Projects.GetProjectById.Replace(
+        var found = Projects.GetById.Replace(
             (step, _) => new(new Project(step.Id, "Draft", Writable: true)));
         var log = new CallLog();
         var executor = new StepExecutor(new StepRuntime([log], [failing, found]));
 
+        // act
         var result = await executor.ExecuteAsync<Project>(
-            RenameProject(1, "Launch"), TestContext.Current.CancellationToken);
+            new RenameProject(1, "Launch"), TestContext.Current.CancellationToken);
 
+        // assert
         Assert.Equal(error, result.Error.Value);
-        Assert.Empty(log.Calls.OfType<Rename>());
+        Assert.Empty(log.Calls.OfType<Projects.Write.Rename>());
     }
 }
 ```
@@ -454,7 +489,7 @@ Foam does not generate `Replace` for a step that is called `Replace`, already ha
 
 A test can give `Retry` and `Timeout` a clock that it moves forward itself. Both use the system clock by default, which means the test would have to wait for real time to pass between attempts.
 
-The `Begin` step asks a store for a lease, a temporary right to use something, and returns the expected error `StoreBusy` when the store is busy. The `OpenLease` operation runs `Begin` again when it returns that error:
+The `Transactions.Begin` step asks a store for a lease, a temporary right to use something, and returns the expected error `StoreBusy` when the store is busy. The `OpenLease` operation runs `Transactions.Begin` again when it returns that error:
 
 <SyntaxTabs>
 <Linq>
@@ -464,7 +499,7 @@ The `Begin` step asks a store for a lease, a temporary right to use something, a
 public sealed partial record OpenLease
 {
     private IStep<Lease> Execute()
-        => from lease in Begin().Retry(On<StoreBusy>(
+        => from lease in Transactions.Begin().Retry(On<StoreBusy>(
                Recurs(3) & Exponential(TimeSpan.FromMilliseconds(100))))
            select lease;
 }
@@ -478,7 +513,7 @@ public sealed partial record OpenLease
 public sealed partial record OpenLease
 {
     private IStep<Lease> Execute()
-        => Begin().Retry(On<StoreBusy>(
+        => Transactions.Begin().Retry(On<StoreBusy>(
             Recurs(3) & Exponential(TimeSpan.FromMilliseconds(100))));
 }
 ```
@@ -488,7 +523,7 @@ public sealed partial record OpenLease
 
 `Recurs(3)` allows up to three retries, and `Exponential` sets a wait before each retry, starting at 100 milliseconds and doubling each time. The `&` operator combines the two rules, as described in [Schedules](./errors/retry.md#schedules).
 
-In the test, `Begin` uses a fake store called `LeaseStore` as its service. The store is busy for the first `BusyTries` attempts and counts every attempt in `Tries`.
+In the test, `Transactions.Begin` uses a fake store called `LeaseStore` as its service. The store is busy for the first `BusyTries` attempts and counts every attempt in `Tries`.
 
 ## Move the clock forward in the test
 
@@ -498,8 +533,9 @@ The test starts `OpenLease` with a fake clock and moves the clock forward until 
 
 ```csharp
 [Fact]
-public async Task Retries_when_the_store_is_busy()
+public async Task OpenLease_Should_Retry_When_TheStoreIsBusy()
 {
+    // arrange
     var store = new LeaseStore { BusyTries = 2 };
     var executor = new StepExecutor(
         new ServiceCollection()
@@ -507,8 +543,9 @@ public async Task Retries_when_the_store_is_busy()
             .BuildServiceProvider());
     var clock = new FakeTimeProvider();
 
+    // act
     var run = executor.ExecuteAsync(
-        Provide(OpenLease(), (TimeProvider)clock),
+        Provide(new OpenLease(), (TimeProvider)clock),
         TestContext.Current.CancellationToken).AsTask();
 
     while (!run.IsCompleted)
@@ -517,6 +554,7 @@ public async Task Retries_when_the_store_is_busy()
         await Task.Yield();
     }
 
+    // assert
     Assert.True((await run).IsOk);
     Assert.Equal(3, store.Tries);
 }
@@ -530,13 +568,13 @@ Each new wait starts only after another failed try, so moving the clock forward 
 
 The assertions check the result and the number of tries, but do not verify how long each wait lasts.
 
-A schedule with [`Jittered`](./errors/retry.md#stop-retrying-after-a-set-time) shortens its waits at random. To get the same waits in every run of the test, provide a random source with a fixed seed in the same way, as in `Provide(OpenLease(), new Random(42))`. Give each run its own `Random`, because it is not safe to share between runs that overlap.
+A schedule with [`Jittered`](./errors/retry.md#stop-retrying-after-a-set-time) shortens its waits at random. To get the same waits in every run of the test, provide a random source with a fixed seed in the same way, as in `Provide(new OpenLease(), new Random(42))`. Give each run its own `Random`, because it is not safe to share between runs that overlap.
 
 # Test that a missing check fails the build
 
-This test compiles an operation that leaves out `CanWrite` and expects the build error [FOAM401](./diagnostics/foam401.md). It also protects the `[Requires<Writable>]` attribute on the project input of `Rename`, because this attribute is what makes Foam report the error.
+This test compiles an operation that leaves out `Projects.CanWrite` and expects the build error [FOAM401](./diagnostics/foam401.md). It also protects the `[Requires<Writable>]` attribute on the project input of `Projects.Write.Rename`, because this attribute is what makes Foam report the error.
 
-Every path through an operation that reaches `Rename` must first establish the `Writable` condition for that same project. In `RenameProject`, `CanWrite` establishes it after the lookup (see [Conditions](./conditions/index.md)).
+Every path through an operation that reaches `Projects.Write.Rename` must first establish the `Writable` condition for that same project. In `RenameProject`, `Projects.CanWrite` establishes it after the lookup (see [Conditions](./conditions/index.md)).
 
 Without the attribute, the code still builds and the tests that run the steps still pass. But a new operation can now rename a project without checking whether it is writable.
 
@@ -551,23 +589,27 @@ using Foam.Testing.Compilation;
 public class RenameConditionTests
 {
     [Fact]
-    public void Rename_needs_CanWrite()
+    public void Rename_Should_RequireCanWrite_When_TheCheckIsMissing()
     {
-        var compilation = FoamCompilation.Verify("""
+        // arrange
+        const string source = """
             using Foam;
-            using Projects;
-            using static Projects.Steps;
+            using ProjectTracker;
 
             [Step]
             public sealed partial record RenameUnchecked(int Id)
             {
                 private IStep<Project> Execute()
-                    => from project in GetProjectById(Id)
-                       from renamed in Rename(project, "New")
+                    => from project in Projects.GetById(Id)
+                       from renamed in Projects.Write.Rename(project, "New")
                        select renamed;
             }
-            """);
+            """;
 
+        // act
+        var compilation = FoamCompilation.Verify(source);
+
+        // assert
         var diagnostic = Assert.Single(compilation.Diagnostics);
         Assert.Equal("FOAM401", diagnostic.Id);
     }
@@ -583,22 +625,26 @@ using Foam.Testing.Compilation;
 public class RenameConditionTests
 {
     [Fact]
-    public void Rename_needs_CanWrite()
+    public void Rename_Should_RequireCanWrite_When_TheCheckIsMissing()
     {
-        var compilation = FoamCompilation.Verify("""
+        // arrange
+        const string source = """
             using Foam;
-            using Projects;
-            using static Projects.Steps;
+            using ProjectTracker;
 
             [Step]
             public sealed partial record RenameUnchecked(int Id)
             {
                 private IStep<Project> Execute()
-                    => GetProjectById(Id)
-                        .Then(project => Rename(project, "New"));
+                    => Projects.GetById(Id)
+                        .Then(project => Projects.Write.Rename(project, "New"));
             }
-            """);
+            """;
 
+        // act
+        var compilation = FoamCompilation.Verify(source);
+
+        // assert
         var diagnostic = Assert.Single(compilation.Diagnostics);
         Assert.Equal("FOAM401", diagnostic.Id);
     }

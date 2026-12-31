@@ -95,13 +95,27 @@ export function BubbleArt({
   );
 }
 
+export function stepNameParts(name: string): string[] {
+  return name.includes(".")
+    ? name.split(/(?<=\.)/)
+    : name.split(/(?<=[a-z])(?=[A-Z])/);
+}
+
 interface WordsProps {
   readonly text: string;
 }
 
-/** An identifier that may wrap between its words. */
+/** Keep each part of a qualified name on its own line. */
 export function Words({ text }: WordsProps) {
-  return text.split(/(?<=[a-z])(?=[A-Z])/).map((word) => (
+  const parts = stepNameParts(text);
+  if (text.includes(".")) {
+    return parts.map((part) => (
+      <span key={part} className="block whitespace-nowrap">
+        {part}
+      </span>
+    ));
+  }
+  return parts.map((word) => (
     <Fragment key={word}>
       <wbr />
       {word}
@@ -119,7 +133,7 @@ export function BubbleName({ name, state = "idle" }: BubbleNameProps) {
   const quiet = state === "skipped" || state === "canceled";
   return (
     <span
-      className={`relative px-1 text-center font-mono text-[0.68rem] leading-tight font-semibold transition-colors duration-300 sm:text-[0.8rem] ${
+      className={`relative px-2 text-center font-mono text-[0.68rem] leading-tight font-semibold transition-colors duration-300 sm:text-[0.8rem] ${
         quiet ? "text-cc-ink-dim" : "text-cc-heading"
       }`}
     >

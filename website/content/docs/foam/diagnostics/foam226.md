@@ -9,7 +9,7 @@ description: "ParallelForEach without asynchronous work: what this Foam build wa
 # What you saw
 
 ```text wrap
-'ParallelForEach(Lines, ...)' in 'Stock.PriceOrder' runs one item at a time. 'GetPrice(line)' never suspends, and ParallelForEach does not use extra threads. Use 'ForEach', or make the step asynchronous if it does I/O. See https://chillicream.com/docs/foam/diagnostics/foam226 or docs/diagnostics/foam226.md in the Foam package.
+'ParallelForEach(Lines, ...)' in 'Stock.PriceOrder' runs one item at a time. 'Products.GetPrice(line)' never suspends, and ParallelForEach does not use extra threads. Use 'ForEach', or make the step asynchronous if it does I/O. See https://chillicream.com/docs/foam/diagnostics/foam226 or docs/diagnostics/foam226.md in the Foam package.
 ```
 
 # Why it fires
@@ -26,18 +26,20 @@ Foam does not prove it for any other operator, for example `WhenAll`, `Provide`,
 using System.Collections.Immutable;
 using Foam;
 using static Foam.Flow;
-using static Stock.Steps;
 
 namespace Stock;
 
-[Step] public sealed partial record GetPrice(int Line)
+public static partial class Products
 {
-    private int Execute() => Line * 10;
+    [Step] public sealed partial record GetPrice(int Line)
+    {
+        private int Execute() => Line * 10;
+    }
 }
 
 [Step] public sealed partial record PriceOrder(int[] Lines)
 {
-    private IStep<ImmutableArray<int>> Execute() => ParallelForEach(Lines, line => GetPrice(line));
+    private IStep<ImmutableArray<int>> Execute() => ParallelForEach(Lines, line => Products.GetPrice(line));
 }
 ```
 
@@ -47,18 +49,20 @@ Use `ForEach` for work that does not wait. It gives the same results in the same
 using System.Collections.Immutable;
 using Foam;
 using static Foam.Flow;
-using static Stock.Steps;
 
 namespace Stock;
 
-[Step] public sealed partial record GetPrice(int Line)
+public static partial class Products
 {
-    private int Execute() => Line * 10;
+    [Step] public sealed partial record GetPrice(int Line)
+    {
+        private int Execute() => Line * 10;
+    }
 }
 
 [Step] public sealed partial record PriceOrder(int[] Lines)
 {
-    private IStep<ImmutableArray<int>> Execute() => ForEach(Lines, line => GetPrice(line));
+    private IStep<ImmutableArray<int>> Execute() => ForEach(Lines, line => Products.GetPrice(line));
 }
 ```
 
@@ -70,7 +74,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Foam;
 using static Foam.Flow;
-using static Stock.Steps;
 
 namespace Stock;
 
@@ -79,15 +82,18 @@ public interface IPrices
     ValueTask<int> FindAsync(int line, CancellationToken cancellationToken);
 }
 
-[Step] public sealed partial record GetPrice(int Line)
+public static partial class Products
 {
-    private ValueTask<int> Execute(IPrices prices, CancellationToken cancellationToken)
-        => prices.FindAsync(Line, cancellationToken);
+    [Step] public sealed partial record GetPrice(int Line)
+    {
+        private ValueTask<int> Execute(IPrices prices, CancellationToken cancellationToken)
+            => prices.FindAsync(Line, cancellationToken);
+    }
 }
 
 [Step] public sealed partial record PriceOrder(int[] Lines)
 {
-    private IStep<ImmutableArray<int>> Execute() => ParallelForEach(Lines, line => GetPrice(line));
+    private IStep<ImmutableArray<int>> Execute() => ParallelForEach(Lines, line => Products.GetPrice(line));
 }
 ```
 

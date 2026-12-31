@@ -11,21 +11,27 @@ For timing, logging or tracing steps, use a [listener](./observing-steps.md) ins
 
 # Write a wrapper
 
-A wrapper takes the step to run as an input, called `Next` in this example.
+A wrapper takes the step to run as an input, called `Next` in this example. Group your wrappers in `Operators`. In a project that uses the `ProjectTracker` namespace, add `global using static ProjectTracker.OperatorsExtensions;` once. This lets you write `CountCalls(step)` as well as `step.CountCalls()`.
 
-`Counter` is a service of your application that holds the count. Foam supplies it to the `RecordCall` step, which adds one to the count.
+`Counter` is a service of your application that holds the count. Foam supplies it to the `Calls.Record` step, which adds one to the count.
 
 ```csharp
-[Step]
-public readonly partial record struct RecordCall
+public static partial class Calls
 {
-    private void Execute(Counter counter) => counter.RecordCall();
+    [Step]
+    public readonly partial record struct Record
+    {
+        private void Execute(Counter counter) => counter.RecordCall();
+    }
 }
 
-[Step]
-public readonly partial record struct CountCalls<T>(IStep<T> Next)
+public static partial class Operators
 {
-    private IStep<T> Execute() => RecordCall().Then(Next);
+    [Step]
+    public readonly partial record struct CountCalls<T>(IStep<T> Next)
+    {
+        private IStep<T> Execute() => Calls.Record().Then(Next);
+    }
 }
 ```
 
@@ -45,14 +51,14 @@ The `OpenProject` operation loads a project by its ID and counts the call:
 [Step]
 public sealed partial record OpenProject(int Id)
 {
-    private IStep<Project> Execute() => GetProjectById(Id).CountCalls();
+    private IStep<Project> Execute() => Projects.GetById(Id).CountCalls();
 }
 ```
 
-In `OpenProject`, Foam knows that `CountCalls` wraps `GetProjectById`, so the result of the operation includes `ProjectNotFound`:
+In `OpenProject`, Foam knows that `CountCalls` wraps `Projects.GetById`, so the result of the operation includes `ProjectNotFound`:
 
 ```csharp
-var message = await executor.ExecuteAsync(OpenProject(1), ct) switch
+var message = await executor.ExecuteAsync(new OpenProject(1), ct) switch
 {
     Project project => $"Opened {project.Name}",
     ProjectNotFound missing => $"Cannot find {missing.Id}"
@@ -61,7 +67,7 @@ var message = await executor.ExecuteAsync(OpenProject(1), ct) switch
 
 `CountCalls` is written to work with any step, without knowing which step it will wrap. Its own result therefore does not list the errors of the wrapped step.
 
-You can still pass `GetProjectById(1).CountCalls()` directly to `ExecuteAsync`. You then get a plain `Result<Project>`, whose `Error` is a `Failure` with the type and the value of the error. The compiler cannot tell you which errors to handle, so run an operation such as `OpenProject` when you need a case for each of them.
+You can still pass `Projects.GetById(1).CountCalls()` directly to `ExecuteAsync`. You then get a plain `Result<Project>`, whose `Error` is a `Failure` with the type and the value of the error. The compiler cannot tell you which errors to handle, so run an operation such as `OpenProject` when you need a case for each of them.
 
 A wrapper that is not generic has a result type of its own. The errors of its child are the case `Failure` in it, unless the wrapper [handles every error](#handle-the-errors-of-the-child).
 
@@ -69,27 +75,27 @@ A wrapper that is not generic has a result type of its own. The errors of its ch
 
 The position of `CountCalls` next to [`Retry`](./errors/retry.md) determines whether you count every attempt or count the whole call once.
 
-In this example, `Begin` opens a transaction on the store and returns `StoreBusy` when the store cannot open one at the moment. `Retry` tries `Begin` one more time after this error:
+In this example, `Transactions.Begin` opens a transaction on the store and returns `StoreBusy` when the store cannot open one at the moment. `Retry` tries `Transactions.Begin` one more time after this error:
 
 ```csharp
 // Counts every attempt.
-Begin()
+Transactions.Begin()
     .CountCalls()
     .Retry(On<StoreBusy>(Recurs(1)))
 
 // Counts one call, including all its attempts.
-Begin()
+Transactions.Begin()
     .Retry(On<StoreBusy>(Recurs(1)))
     .CountCalls()
 ```
 
-The first attempt might return `StoreBusy` and the second might succeed. In this case, placing `CountCalls` before `Retry` gives a count of two because `Retry` repeats both `Begin` and `CountCalls`. With `CountCalls` after `Retry`, the count is one because `Retry` repeats only `Begin`.
+The first attempt might return `StoreBusy` and the second might succeed. In this case, placing `CountCalls` before `Retry` gives a count of two because `Retry` repeats both `Transactions.Begin` and `CountCalls`. With `CountCalls` after `Retry`, the count is one because `Retry` repeats only `Transactions.Begin`.
 
 # Limit calls
 
 A wrapper can limit how many times a request calls a step. In this example, `CallBudget` keeps track of how many calls the request has used, and `LimitCalls` checks the budget before it runs `Next`. Both are part of your application, not Foam.
 
-When the budget runs out, `UseCall` returns `CallLimitReached` and `Next` does not run. The caller can handle `CallLimitReached` like any other [expected error](./errors/handling-errors.md).
+When the budget runs out, `Calls.Use` returns `CallLimitReached` and `Next` does not run. The caller can handle `CallLimitReached` like any other [expected error](./errors/handling-errors.md).
 
 ```csharp
 public sealed record CallLimitReached(int Limit);
@@ -103,19 +109,25 @@ public sealed class CallBudget(int limit)
     public bool TryUse() => Interlocked.Increment(ref _used) <= limit;
 }
 
-[Step]
-public readonly partial record struct UseCall
+public static partial class Calls
 {
-    private Result<Unit> Execute(CallBudget budget)
-        => budget.TryUse()
-            ? Ok()
-            : Error(new CallLimitReached(budget.Limit));
+    [Step]
+    public readonly partial record struct Use
+    {
+        private Result<Unit> Execute(CallBudget budget)
+            => budget.TryUse()
+                ? Ok()
+                : Error(new CallLimitReached(budget.Limit));
+    }
 }
 
-[Step]
-public sealed partial record LimitCalls<T>(IStep<T> Next)
+public static partial class Operators
 {
-    private IStep<T> Execute() => UseCall().Then(Next);
+    [Step]
+    public sealed partial record LimitCalls<T>(IStep<T> Next)
+    {
+        private IStep<T> Execute() => Calls.Use().Then(Next);
+    }
 }
 ```
 
@@ -132,14 +144,14 @@ Put `LimitCalls` on the call you want to limit. Both operations below use one ca
 public sealed partial record LoadProjects(ImmutableArray<int> Ids)
 {
     private IStep<ImmutableArray<Project>> Execute()
-        => ForEach(Ids, id => FetchProject(id).LimitCalls());
+        => ForEach(Ids, id => Projects.Fetch(id).LimitCalls());
 }
 
 [Step]
 public sealed partial record LoadProjectsAtOnce(ImmutableArray<int> Ids)
 {
     private IStep<ImmutableArray<Project>> Execute()
-        => ParallelForEach(Ids, id => FetchProject(id).LimitCalls());
+        => ParallelForEach(Ids, id => Projects.Fetch(id).LimitCalls());
 }
 ```
 
@@ -149,17 +161,17 @@ As with `CountCalls`, the position of `LimitCalls` next to `Retry` matters. Here
 
 ```csharp
 // Limits each attempt.
-Begin()
+Transactions.Begin()
     .LimitCalls()
     .Retry(On<StoreBusy>(Recurs(4)))
 
 // Limits the whole call, including all its attempts.
-Begin()
+Transactions.Begin()
     .Retry(On<StoreBusy>(Recurs(4)))
     .LimitCalls()
 ```
 
-Suppose the budget has three calls left and `Begin` always returns `StoreBusy`. With `LimitCalls` before `Retry`, each attempt uses one call. The fourth attempt stops at `UseCall`. `Retry` only retries `StoreBusy`, so it returns `CallLimitReached` to the caller. With `LimitCalls` after `Retry`, all five attempts together use one call and the caller gets `StoreBusy`.
+Suppose the budget has three calls left and `Transactions.Begin` always returns `StoreBusy`. With `LimitCalls` before `Retry`, each attempt uses one call. The fourth attempt stops at `Calls.Use`. `Retry` only retries `StoreBusy`, so it returns `CallLimitReached` to the caller. With `LimitCalls` after `Retry`, all five attempts together use one call and the caller gets `StoreBusy`.
 
 | To                                           | Use                                                                                                                                          |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -173,10 +185,13 @@ Suppose the budget has three calls left and `Begin` always returns `StoreBusy`. 
 A wrapper can handle the errors of the step it runs. `OrNull` returns `null` when `Next` fails, whatever the error is:
 
 ```csharp
-[Step]
-public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+public static partial class Operators
 {
-    private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+    [Step]
+    public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+    {
+        private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+    }
 }
 ```
 
@@ -188,8 +203,8 @@ public sealed partial record OpenForEditing(int Id)
 {
     private IStep<Project?> Execute()
         => OrNull(
-            from project in GetProjectById(Id)
-            where CanWrite(project)
+            from project in Projects.GetById(Id)
+            where Projects.CanWrite(project)
             select project);
 }
 ```
@@ -201,15 +216,18 @@ The caller gets `null` for a project that does not exist and for one that it may
 To handle only some errors, name their types and pass on the rest. The callers of this wrapper no longer see `StoreBusy`, and still see every other error:
 
 ```csharp
-[Step]
-public sealed partial record HideBusy<T>(IStep<T> Next, T Fallback)
+public static partial class Operators
 {
-    private IStep<T> Execute()
-        => Next.OrElse(error => error switch
-        {
-            StoreBusy => Ok(Fallback),
-            _ => error
-        });
+    [Step]
+    public sealed partial record HideBusy<T>(IStep<T> Next, T Fallback)
+    {
+        private IStep<T> Execute()
+            => Next.OrElse(error => error switch
+            {
+                StoreBusy => Ok(Fallback),
+                _ => error
+            });
+    }
 }
 ```
 
@@ -217,20 +235,23 @@ A wrapper works with any step, so it does not know which errors `Next` can retur
 
 ## A check inside does not count outside
 
-When a wrapper can succeed although its child failed, Foam forgets everything that the child checked. In this example, `OrDefault` turns a denied check into a success, so `CanWrite` inside it proves nothing about the project:
+When a wrapper can succeed although its child failed, Foam forgets everything that the child checked. In this example, `OrDefault` turns a denied check into a success, so `Projects.CanWrite` inside it proves nothing about the project:
 
 ```csharp
-[Step]
-public sealed partial record OrDefault(IStep<Unit> Next)
+public static partial class Operators
 {
-    private IStep<Unit> Execute() => Next.OrElse(_ => Ok());
+    [Step]
+    public sealed partial record OrDefault(IStep<Unit> Next)
+    {
+        private IStep<Unit> Execute() => Next.OrElse(_ => Ok());
+    }
 }
 ```
 
 ```csharp
-from project in GetProjectById(Id)
-where OrDefault(CanWrite(project))
-from renamed in Rename(project, Name) // FOAM401
+from project in Projects.GetById(Id)
+where OrDefault(Projects.CanWrite(project))
+from renamed in Projects.Write.Rename(project, Name) // FOAM401
 select renamed
 ```
 
@@ -242,30 +263,33 @@ Foam trusts the contract of a handwritten wrapper from another assembly: if it h
 
 When only one operation needs to handle an error, use [`OrElse`](./errors/handling-errors.md#orelse) in that operation. It lets you run another step after an expected error, and it knows which errors the step before it can return.
 
-To count only the lookups that find no project, write a step called `CountMiss` instead of using the `CountCalls` wrapper. The step records the missing project in the counter and returns `ProjectNotFound` again so that the caller still receives the error:
+To count only the lookups that find no project, write a step called `Projects.CountMiss` instead of using the `CountCalls` wrapper. The step records the missing project in the counter and returns `ProjectNotFound` again so that the caller still receives the error:
 
 ```csharp
-[Step]
-public readonly partial record struct CountMiss(int Id)
+public static partial class Projects
 {
-    private Result<Project> Execute(Counter counter)
+    [Step]
+    public readonly partial record struct CountMiss(int Id)
     {
-        counter.RecordCall();
-        return Error(new ProjectNotFound(Id));
+        private Result<Project> Execute(Counter counter)
+        {
+            counter.RecordCall();
+            return Error(new ProjectNotFound(Id));
+        }
     }
 }
 ```
 
-In the `Execute` method of the operation, use `OrElse` to run `CountMiss` when `GetProjectById` returns `ProjectNotFound`:
+In the `Execute` method of the operation, use `OrElse` to run `Projects.CountMiss` when `Projects.GetById` returns `ProjectNotFound`:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
+from project in Projects.GetById(Id)
     .OrElse(error => error switch
     {
-        ProjectNotFound missing => CountMiss(missing.Id),
+        ProjectNotFound missing => Projects.CountMiss(missing.Id),
         _ => error
     })
 select project
@@ -275,10 +299,10 @@ select project
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
+Projects.GetById(Id)
     .OrElse(error => error switch
     {
-        ProjectNotFound missing => CountMiss(missing.Id),
+        ProjectNotFound missing => Projects.CountMiss(missing.Id),
         _ => error
     })
 ```
@@ -290,7 +314,7 @@ Using `CountCalls` on the same lookup as well would count a missing project twic
 
 # Require a scope
 
-Some steps may only run inside a certain wrapper. `SaveOrder`, for example, should always be part of a transaction. Put `[Requires<TransactionScope>]` on the record of the step, and the build checks that every call is inside a [`Provide`](./resources/transactions.md#provide) of a `TransactionScope`.
+Some steps may only run inside a certain wrapper. `Orders.Write.Save`, for example, should always be part of a transaction. Put `[Requires<TransactionScope>]` on `Orders.Write` so that every step in the group, including one added later, must run inside a [`Provide`](./resources/transactions.md#provide) of a `TransactionScope`.
 
 `TransactionScope` is a class that you write. It only names the scope and holds no data, so one shared instance is enough:
 
@@ -298,9 +322,9 @@ Some steps may only run inside a certain wrapper. `SaveOrder`, for example, shou
 using System;
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
+using static Shop.OperatorsExtensions;
 
-namespace Orders;
+namespace Shop;
 
 public interface IOrderStore
 {
@@ -316,54 +340,69 @@ public sealed class TransactionScope
     public static TransactionScope Instance { get; } = new();
 }
 
-[Step]
-public readonly partial record struct BeginTransaction
+public static partial class Transactions
 {
-    private IDisposable Execute(IOrderStore store) => store.Begin();
+    [Step]
+    public readonly partial record struct Begin
+    {
+        private IDisposable Execute(IOrderStore store) => store.Begin();
+    }
 }
 
-[Step]
-public readonly partial record struct CommitTransaction
+public static partial class Transactions
 {
-    private void Execute(IOrderStore store) => store.Commit();
+    [Step]
+    public readonly partial record struct Commit
+    {
+        private void Execute(IOrderStore store) => store.Commit();
+    }
 }
 
-[Step]
-public sealed partial record Transaction<T>(IStep<T> Next)
+public static partial class Operators
 {
-    private IStep<T> Execute()
-        => Using(
-            BeginTransaction(),
-            _ => Provide(Next, TransactionScope.Instance)
-                .Do(CommitTransaction()));
+    [Step]
+    public sealed partial record Transaction<T>(IStep<T> Next)
+    {
+        private IStep<T> Execute()
+            => Using(
+                Transactions.Begin(),
+                _ => Provide(Next, TransactionScope.Instance)
+                    .Do(Transactions.Commit()));
+    }
 }
 
-[Step, Requires<TransactionScope>]
-public readonly partial record struct SaveOrder(int Id)
+public static partial class Orders
 {
-    private void Execute(IOrderStore store) => store.Save(Id);
-}
+    [Requires<TransactionScope>]
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct Save(int Id)
+        {
+            private void Execute(IOrderStore store) => store.Save(Id);
+        }
 
-// Calls SaveOrder without opening the scope, so it requires the scope too.
-[Step, Requires<TransactionScope>]
-public sealed partial record SaveBoth(int First, int Second)
-{
-    private IStep<Unit> Execute()
-        => SaveOrder(First).Then(SaveOrder(Second));
+        [Step]
+        public sealed partial record SaveBoth(int First, int Second)
+        {
+            private IStep<Unit> Execute()
+                => Orders.Write.Save(First).Then(Orders.Write.Save(Second));
+        }
+    }
 }
 
 [Step]
 public sealed partial record PlaceOrders(int First, int Second)
 {
-    private IStep<Unit> Execute() => Transaction(SaveBoth(First, Second));
+    private IStep<Unit> Execute() => Transaction(Orders.Write.SaveBoth(First, Second));
 }
 ```
 
-Without `Transaction(...)` in `PlaceOrders`, or without `[Requires<TransactionScope>]` on `SaveBoth`, the build fails with [FOAM501](./diagnostics/foam501.md). The wrapper can also open the scope through another wrapper.
+Without `Transaction(...)` in `PlaceOrders`, the build fails with [FOAM501](./diagnostics/foam501.md). The wrapper can also open the scope through another wrapper.
 
 The build checks that a `Provide` surrounds the call, not that a transaction is open. `Transaction` has to begin and commit it, so provide `TransactionScope.Instance` only there.
 
-Only the build makes this check. An executor that runs `SaveOrder` directly runs it without a transaction. If the step must also fail at run time, add the parameter `[Scoped] TransactionScope scope` to its `Execute` method. Without the scope, the step then throws an exception ([FOAM905](./diagnostics/foam905.md)).
+Only the build makes this check. An executor that runs `Orders.Write.Save` directly runs it without a transaction. If the step must also fail at run time, add the parameter `[Scoped] TransactionScope scope` to its `Execute` method. Without the scope, the step then throws an exception ([FOAM905](./diagnostics/foam905.md)).
 
 If steps in other projects require the scope, `TransactionScope` must be public. Its `Instance` can stay internal, and then only wrappers in its own project can provide it.
 

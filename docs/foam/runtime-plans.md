@@ -32,7 +32,7 @@ A generated step's static `Plan` property exposes the immutable tree that runs t
 
 `Explain()` in the `Foam` namespace describes a plan without running a step or resolving a service. Call `RenameProject.Plan.Explain()` to see the inputs, result, declared errors, calls, and branches. The report shows what each call requires or establishes and lists the services it declares. In a generated composition, Foam checks each `requires` line at build time.
 
-The report describes possible paths, not a particular run. `on failure`, `at the end, always`, and `on cancellation` apply to the steps above them in the same block. A `group:` line starts a separate block. In a `using` block, cleanup runs only after the resource has been acquired. With `Provide`, `on cancellation` refers to cancellation of the scoped token, not the enclosing token.
+Grouped calls include the group path, for example `Projects.Write.Rename`. A top-level operation appears by its own name. The report describes possible paths, not a particular run. `on failure`, `at the end, always`, and `on cancellation` apply to the steps above them in the same block. A `group:` line starts a separate block. In a `using` block, cleanup runs only after the resource has been acquired. With `Provide`, `on cancellation` refers to cancellation of the scoped token, not the enclosing token.
 
 A line such as `if (uses project)` names a value the condition reads, not the condition itself. A `fail` line does not name its error type. A `bool` check that proves a condition has no `establishes` line. A handwritten `int` switch with cases numbered consecutively from zero in order and a computed success default with no declared reads is printed without its default branch.
 
@@ -50,7 +50,7 @@ A visitor can check a rule of your application on every operation, without runni
 
 Foam lists the services each step asks for in its plan. It doesn't know which services have effects outside the database. Your rule names the service to look for.
 
-This program reads the plans of all non-generic steps in one assembly. Two operations rename a project and send an email. `RenameAndMail` passes both steps to `Transaction`, so it breaks the rule. `RenameThenMail` waits until `Transaction` returns before it calls `SendRenameMail`.
+This program reads the plans of all non-generic steps in one assembly. Two operations rename a project and send an email. `RenameAndMail` passes both steps to `Transaction`, so it breaks the rule. `RenameThenMail` waits until `Transaction` returns before it calls `Projects.SendRenameMail`.
 
 `VisitUsing` checks the body of a `Using` that opens a lease. It can't see the step passed to `Transaction` there. That step appears in the caller's plan as an `Invoke` node beside the wrapper call. `VisitThen` checks the `Invoke` when the wrapper opens a lease.
 
@@ -63,9 +63,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
-var operations = typeof(Transaction<>).Assembly.GetTypes()
+var operations = typeof(Operators.Transaction<>).Assembly.GetTypes()
     .Where(type => type.IsDefined(typeof(StepAttribute)) && !type.ContainsGenericParameters)
     .OrderBy(type => type.Name, StringComparer.Ordinal);
 foreach (var operation in operations)
@@ -91,7 +90,7 @@ sealed class NoMailInTransaction : PlanVisitor
     {
         if (typeof(TResource) == typeof(Lease))
         {
-            Violations.UnionWith(PlanFacts.Read(node.Body).MailSteps);
+            Violations.UnionWith(PlanFacts.Read(node.Body).MailCalls);
         }
 
         return base.VisitUsing(node);
@@ -104,7 +103,7 @@ sealed class NoMailInTransaction : PlanVisitor
         if (node.Source.NodeType == PlanNodeType.Invoke
             && PlanFacts.Read(node.Continuation).OpensLease)
         {
-            Violations.UnionWith(PlanFacts.Read(node.Source).MailSteps);
+            Violations.UnionWith(PlanFacts.Read(node.Source).MailCalls);
         }
 
         return base.VisitThen(node);
@@ -115,7 +114,7 @@ sealed class PlanFacts : PlanVisitor
 {
     public bool OpensLease { get; private set; }
 
-    public List<string> MailSteps { get; } = [];
+    public List<string> MailCalls { get; } = [];
 
     public static PlanFacts Read(PlanNode node)
     {
@@ -142,11 +141,11 @@ sealed class PlanFacts : PlanVisitor
         }
         else if (node.Contract is not { HasCompleteServices: true })
         {
-            MailSteps.Add($"{step} (services unknown)");
+            MailCalls.Add($"{step} (services unknown)");
         }
         else if (node.Contract.Services.Contains(typeof(IMailClient)))
         {
-            MailSteps.Add(step);
+            MailCalls.Add(step);
         }
 
         return base.VisitCall(node);
@@ -157,9 +156,9 @@ sealed class PlanFacts : PlanVisitor
 public sealed partial record RenameAndMail(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => Transaction(
-            from project in StageName(Id, Name)
-            where SendRenameMail(project)
+        => Operators.Transaction(
+            from project in Projects.Write.StageName(Id, Name)
+            from _ in Projects.SendRenameMail(project)
             select project);
 }
 
@@ -167,46 +166,58 @@ public sealed partial record RenameAndMail(int Id, string Name)
 public sealed partial record RenameThenMail(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => from project in Transaction(StageName(Id, Name))
-           where SendRenameMail(project)
+        => from project in Operators.Transaction(Projects.Write.StageName(Id, Name))
+           from _ in Projects.SendRenameMail(project)
            select project;
 }
 
-[Step]
-public sealed partial record Transaction<T>(IStep<T> Next)
+public static partial class Operators
 {
-    private IStep<T> Execute()
-        => Using(
-            Begin(),
-            lease =>
-                from value in Provide(Next, lease)
-                where Commit(lease)
-                select value);
+    [Step]
+    public sealed partial record Transaction<T>(IStep<T> Next)
+    {
+        private IStep<T> Execute()
+            => Using(
+                Transactions.Begin(),
+                lease =>
+                    from value in Provide(Next, lease)
+                    from _ in Transactions.Commit(lease)
+                    select value);
+    }
 }
 
-[Step]
-public readonly partial record struct SendRenameMail(Project Project)
+public static partial class Projects
 {
-    private async Task Execute(IMailClient mail, CancellationToken cancellationToken)
-        => await mail.SendAsync($"Renamed to {Project.Name}", cancellationToken);
+    [Step]
+    public readonly partial record struct SendRenameMail(Project Project)
+    {
+        private async Task Execute(IMailClient mail, CancellationToken cancellationToken)
+            => await mail.SendAsync($"Renamed to {Project.Name}", cancellationToken);
+    }
+
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct StageName(int Id, string Name)
+        {
+            private Project Execute([Scoped] Lease lease) => lease.Stage(new Project(Id, Name));
+        }
+    }
 }
 
-[Step]
-public readonly partial record struct StageName(int Id, string Name)
+public static partial class Transactions
 {
-    private Project Execute([Scoped] Lease lease) => lease.Stage(new Project(Id, Name));
-}
+    [Step]
+    public readonly partial record struct Begin
+    {
+        private Lease Execute() => new();
+    }
 
-[Step]
-public readonly partial record struct Begin
-{
-    private Lease Execute() => new();
-}
-
-[Step]
-public readonly partial record struct Commit(Lease Lease)
-{
-    private void Execute() => Lease.Commit();
+    [Step]
+    public readonly partial record struct Commit(Lease Lease)
+    {
+        private void Execute() => Lease.Commit();
+    }
 }
 
 public sealed record Project(int Id, string Name);
@@ -240,13 +251,13 @@ In a test, assert that `Violations` is empty for each operation in your applicat
 
 `PlanFacts.Read` starts a fresh visitor for each part of the plan. If an operation calls itself inside a transaction, the new visitor can enter the operation again to look for mail. The original visitor would skip it because it's already on the current path.
 
-The rule uses `Contract.StepType` to name the step because `TStep` can be `IStep<Unit>` for a step that returns no value. For a leaf from another project, `LeafPlan` supplies the plan that lists its services. If the service list is incomplete, the rule reports the step as `services unknown`.
+The rule prints the short name of `Contract.StepType` without the group because `TStep` can be `IStep<Unit>` for a step that returns no value. For a leaf from another project, the generator reads the contract from the compiled step record. `LeafPlan` supplies the plan that lists its services. If the service list is incomplete, the rule reports the step as `services unknown`.
 
 Keep these limits in mind:
 
 - The rule sees a step that asks for `IMailClient` directly. It can't see mail sent inside another service or steps a leaf starts in its own code.
 - The visitor checks every branch, not just the one a particular request takes. It checks generic operations such as `Transaction<T>` where another operation calls them.
-- The rule treats the whole `Using` body as a transaction, even after `Commit`. It also flags a mail step passed to a wrapper that opens a lease anywhere in its plan, even if the wrapper runs the step outside the lease.
+- The rule treats the whole `Using` body as a transaction, even after `Transactions.Commit`. It also flags a mail step passed to a wrapper that opens a lease anywhere in its plan, even if the wrapper runs the step outside the lease.
 
 ## Compiled methods
 
@@ -303,7 +314,6 @@ This console example increments `4` twice. The first rewrite doubles only the se
 using System;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 var original = IncrementTwice.Plan;
 var calls = new CountCalls();
@@ -311,39 +321,42 @@ calls.Visit(original.Root);
 Console.WriteLine($"Calls: {calls.Count}");
 
 // The outer Then prepares the first operand. Its continuation runs the two calls.
-var prepared = (ThenNode<IncrementTwice, Increment, int>)original.Root;
+var prepared = (ThenNode<IncrementTwice, Numbers.Increment, int>)original.Root;
 var sequence = (ThenNode<IncrementTwice, int, int>)prepared.Continuation.Body;
 var second = sequence.Continuation.Body;
 var input = sequence.Continuation.Parameter;
-var doubled = PlanNode.CallAsync<IncrementTwice, DoubleNumber, int>(
-    (ref _, scope) => DoubleNumber(scope.Get(input)),
+var doubled = PlanNode.CallAsync<IncrementTwice, Numbers.DoubleNumber, int>(
+    (ref _, scope) => Numbers.DoubleNumber(scope.Get(input)),
     [input],
     location: second.Location);
 
 var oneCall = original.Replace(second, doubled);
-var allCalls = original.ReplaceAsync<Increment, DoubleNumber, int>(static step => DoubleNumber(step.Value));
+var allCalls = original.ReplaceAsync<Numbers.Increment, Numbers.DoubleNumber, int>(static step => Numbers.DoubleNumber(step.Value));
 
-var request = IncrementTwice(4);
+var request = new IncrementTwice(4);
 Console.WriteLine($"Original: {(await StepRuntime.Default.RunAsync(original, request, default)).Value}");
 Console.WriteLine($"One call replaced: {(await StepRuntime.Default.RunAsync(oneCall, request, default)).Value}");
 Console.WriteLine($"Both calls replaced: {(await StepRuntime.Default.RunAsync(allCalls, request, default)).Value}");
 
-[Step]
-public readonly partial record struct Increment(int Value)
+public static partial class Numbers
 {
-    private Result<int> Execute() => Ok(Value + 1);
-}
+    [Step]
+    public readonly partial record struct Increment(int Value)
+    {
+        private Result<int> Execute() => Ok(Value + 1);
+    }
 
-[Step]
-public readonly partial record struct DoubleNumber(int Value)
-{
-    private Result<int> Execute() => Ok(Value * 2);
+    [Step]
+    public readonly partial record struct DoubleNumber(int Value)
+    {
+        private Result<int> Execute() => Ok(Value * 2);
+    }
 }
 
 [Step]
 public sealed partial record IncrementTwice(int Value)
 {
-    private IStep<int> Execute() => Increment(Value).Then(value => Increment(value));
+    private IStep<int> Execute() => Numbers.Increment(Value).Then(value => Numbers.Increment(value));
 }
 
 sealed class CountCalls : PlanVisitor

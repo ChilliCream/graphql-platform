@@ -1,10 +1,9 @@
 using Foam;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectMessaging;
 
 [Step]
 public sealed partial record RenameProject(int Id, string Name) : Mocha.Mediator.ICommand<RenameProject.Result>
 {
-    private IStep<Project> Execute() => GetProject(Id).Then(project => Rename(project, Name));
+    private IStep<Project> Execute() => new GetProject(Id).Then(project => Projects.Write.Rename(project, Name));
 }

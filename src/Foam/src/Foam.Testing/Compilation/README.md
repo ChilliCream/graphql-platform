@@ -8,10 +8,13 @@ using Foam.Testing.Compilation;
 var result = FoamCompilation.Verify("""
     using Foam;
 
-    [Step]
-    public sealed partial record ReadNumber(int Number)
+    public static partial class Numbers
     {
-        private Result<int> Execute() => Flow.Ok(Number);
+        [Step]
+        public sealed partial record Read(int Number)
+        {
+            private Result<int> Execute() => Flow.Ok(Number);
+        }
     }
     """);
 

@@ -59,8 +59,8 @@ public class ImportedWrapperGenerationTests
     [InlineData("NestedGeneric", false, "Wrappers.Steps.Guarded(new Read())", false, true)]
     [InlineData("Guarded", false, "Steps.Echo(42)", false, true)]
     [InlineData("Guarded", false, "new DoWork()", false, true, "Unit")]
-    [InlineData("Timeout", false, "Steps.Echo(42), System.TimeSpan.FromSeconds(5)", false, true, "int", true)]
-    [InlineData("Timeout", false, "new DoWork(), System.TimeSpan.FromSeconds(5)", false, true, "Unit", true)]
+    [InlineData("Timeout", false, "Steps.Echo(42)", false, true, "int", true)]
+    [InlineData("Timeout", false, "new DoWork()", false, true, "Unit", true)]
     public async Task Generate_Should_CompileTheOutput_When_AnImportedWrapperIsGenericOrNested(
         string factory,
         bool isQuerySource,
@@ -78,10 +78,10 @@ public class ImportedWrapperGenerationTests
             reference = reference.WithAliases(["external"]);
         }
 
-        var qualifier =
-            withResilience ? "Foam.Resilience"
-            : withAlias ? "external::Wrappers" : "Wrappers";
-        var call = $"{qualifier}.Steps.{factory}({child})";
+        var qualifier = withAlias ? "external::Wrappers" : "Wrappers";
+        var call = withResilience
+            ? $"{child}.{factory}(System.TimeSpan.FromSeconds(5))"
+            : $"{qualifier}.Steps.{factory}({child})";
         var expression =
             asRoot ? call
             : isQuerySource ? $"from value in {call} select value + 1" : $"new Forward<int>({call})";
@@ -89,6 +89,7 @@ public class ImportedWrapperGenerationTests
             $$"""
             {{(withAlias ? "extern alias external;" : "")}}
             using Foam;
+            {{(withResilience ? "using Foam.Resilience;" : "")}}
 
             namespace Application;
 
@@ -381,7 +382,7 @@ public class ImportedWrapperGenerationTests
         "int",
         false,
         false,
-        "Foam.Resilience.Steps.Timeout(CALL, System.TimeSpan.FromSeconds(5))",
+        "CALL.Timeout(System.TimeSpan.FromSeconds(5))",
         "new Read()",
         42,
         true)]
@@ -434,6 +435,11 @@ public class ImportedWrapperGenerationTests
         var reference = producer.EmitReference(metadataOnly: true);
         var expression = nested ? $"Wrappers.Steps.Pair<int>({call}, new Read())" : composition.Replace("CALL", call);
         var authored = source.Replace("CALL", expression).Replace("EXTRA", extra);
+        if (resilience)
+        {
+            authored = "using Foam.Resilience;\n" + authored;
+        }
+
         if (asynchronous)
         {
             authored = authored.Replace(
@@ -672,7 +678,8 @@ public class ImportedWrapperGenerationTests
     [InlineData("Wrappers.Steps.Pair<int>((CALL)!, new Read())", "InnerOpen", "int", "new Read()")]
     [InlineData("Wrappers.Steps.Pair<int>(CALL, new Read())", "InnerOpen", "int", "new ReadTask()")]
     [InlineData(
-        "Foam.Resilience.Steps.Timeout(Wrappers.Steps.Guarded(Wrappers.Steps.Pair<int>(CALL, new Read())), System.TimeSpan.FromSeconds(5))",
+        "Wrappers.Steps.Guarded(Wrappers.Steps.Pair<int>(CALL, new Read()))"
+            + ".Timeout(System.TimeSpan.FromSeconds(5))",
         "InnerOpen",
         "int",
         "new Read()",
@@ -705,6 +712,11 @@ public class ImportedWrapperGenerationTests
         var call = $"Wrappers.Steps.{factory}({arguments})";
         var explicitCall = $"Wrappers.Steps.{factory}<{typeArguments}>({arguments})";
         var original = source.Replace("COMPOSITION", composition.Replace("CALL", call));
+        if (resilience)
+        {
+            original = "using Foam.Resilience;\n" + original;
+        }
+
         var explicitlyTyped = original.Replace(call, explicitCall, StringComparison.Ordinal);
 
         // act
@@ -1104,11 +1116,11 @@ public class ImportedWrapperGenerationTests
     [InlineData("Wrappers.Steps.Pair(Wrappers.Steps.Guarded(new Read()) as IStep<int>, new Read())", 42)]
     [InlineData("Wrappers.Steps.Pair(Wrappers.Steps.Erred<int, Fails.Error>(new Fails(1)), new Read())", 1)]
     [InlineData(
-        "Wrappers.Steps.Pair(Foam.Resilience.Steps.Timeout(new Read(), System.TimeSpan.FromSeconds(5)), new Read())",
+        "Wrappers.Steps.Pair(new Read().Timeout<int>(System.TimeSpan.FromSeconds(5)), new Read())",
         42,
         false,
         true)]
-    [InlineData("Foam.Resilience.Steps.Timeout(Steps.Echo(42), System.TimeSpan.FromSeconds(5))", 42, false, true)]
+    [InlineData("Steps.Echo(42).Timeout(System.TimeSpan.FromSeconds(5))", 42, false, true)]
     [InlineData("Wrappers.Steps.NestedGeneric(Wrappers.Steps.Guarded(new Read()))", 42)]
     [InlineData("Wrappers.Steps.Guarded(Steps.Echo(42))", 42)]
     [InlineData("Wrappers.Steps.Guarded(Wrappers.Steps.Pair(new Read(), new Read()))", 42)]
@@ -1155,7 +1167,7 @@ public class ImportedWrapperGenerationTests
         null,
         "Extras")]
     [InlineData("Wrappers.Steps.Guarded(new DoWork())", null)]
-    [InlineData("Foam.Resilience.Steps.Timeout(new DoWork(), System.TimeSpan.FromSeconds(5))", null, false, true)]
+    [InlineData("new DoWork().Timeout(System.TimeSpan.FromSeconds(5))", null, false, true)]
     [InlineData("new Read().Nested()", 42)]
     [InlineData("from value in new Read().Nested() select value + 1", 43)]
     [InlineData("new Read().Nested()", 42, true)]
@@ -1200,12 +1212,12 @@ public class ImportedWrapperGenerationTests
     [InlineData("new Read().Then(Wrappers.Steps.Guarded(Steps.Echo(1)))", 1)]
     [InlineData("Flow.Using(Wrappers.Steps.Guarded(new OpenRes()), r => new Echo<int>(r.V))", 5)]
     [InlineData(
-        "new Read().Then(Foam.Resilience.Steps.Timeout(new Read(), System.TimeSpan.FromSeconds(5)))",
+        "new Read().Then(new Read().Timeout(System.TimeSpan.FromSeconds(5)))",
         42,
         false,
         true)]
     [InlineData(
-        "new Read().OrElse(Foam.Resilience.Steps.Timeout(new Read(), System.TimeSpan.FromSeconds(5)))",
+        "new Read().OrElse(new Read().Timeout(System.TimeSpan.FromSeconds(5)))",
         42,
         false,
         true,
@@ -1215,7 +1227,7 @@ public class ImportedWrapperGenerationTests
     [InlineData("Wrappers.Steps.Pair(new Read(), new Read()).Then(Wrappers.Steps.Guarded(new Read()))", 42)]
     [InlineData("new Read().Then(Wrappers.Steps.Guarded(new Read())).Map(v => v + 1)", 43)]
     [InlineData(
-        "new Read().Do(Foam.Resilience.Steps.Timeout(new DoWork(), System.TimeSpan.FromSeconds(5)))",
+        "new Read().Do(new DoWork().Timeout(System.TimeSpan.FromSeconds(5)))",
         42,
         false,
         true)]
@@ -1239,12 +1251,12 @@ public class ImportedWrapperGenerationTests
     [InlineData("new Read().NestedGeneric()", 42)]
     [InlineData("new Read().NestedGeneric<int>()", 42)]
     [InlineData(
-        "Flow.Provide(Foam.Resilience.Steps.Timeout(new Read(), System.TimeSpan.FromSeconds(5)), \"r\")",
+        "Flow.Provide(new Read().Timeout(System.TimeSpan.FromSeconds(5)), \"r\")",
         42,
         false,
         true)]
     [InlineData(
-        "new Read().Then(Foam.Resilience.Steps.Timeout(Wrappers.Steps.Guarded(new Read()), System.TimeSpan.FromSeconds(5)))",
+        "new Read().Then(Wrappers.Steps.Guarded(new Read()).Timeout(System.TimeSpan.FromSeconds(5)))",
         42,
         false,
         true)]
@@ -1257,7 +1269,7 @@ public class ImportedWrapperGenerationTests
         "Wrappers",
         "FOAM309")]
     [InlineData(
-        "new Read().Finally(Foam.Resilience.Steps.Timeout(new DoWork(), System.TimeSpan.FromSeconds(5)))",
+        "new Read().Finally(new DoWork().Timeout(System.TimeSpan.FromSeconds(5)))",
         42,
         false,
         true,
@@ -1265,7 +1277,7 @@ public class ImportedWrapperGenerationTests
         "Wrappers",
         "FOAM503")]
     [InlineData(
-        "new Read().Finally(Foam.Resilience.Steps.Timeout(new DoWork(), System.TimeSpan.FromSeconds(5)).OrElse(new DoWork()))",
+        "new Read().Finally(new DoWork().Timeout(System.TimeSpan.FromSeconds(5)).OrElse(new DoWork()))",
         42,
         false,
         true,
@@ -1294,6 +1306,7 @@ public class ImportedWrapperGenerationTests
             $$"""
             {{(withAlias ? "extern alias external; using external::Wrappers;" : $"using {producerName};")}}
             using Foam;
+            {{(withResilience ? "using Foam.Resilience;" : "")}}
 
             namespace Application;
 

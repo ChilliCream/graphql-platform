@@ -1,14 +1,13 @@
 using Foam;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record DeleteProject(int Id)
 {
     private IStep<Project> Execute()
-        => from project in GetProjectById(Id)
-           where CanWrite(project)
-           from removed in Remove(project)
+        => from project in Projects.GetById(Id)
+           where Projects.CanWrite(project)
+           from removed in Projects.Write.Remove(project)
            select removed;
 }

@@ -1,7 +1,7 @@
 using Foam;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectMessaging;
 
 [Step]
 public sealed partial record GetProject(int Id) : Mocha.Mediator.IQuery<GetProject.Result>

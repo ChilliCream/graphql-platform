@@ -9,7 +9,7 @@ description: "Unknown provided resource type: what this Foam build error means a
 # What you saw
 
 ```text wrap
-'Projects.RunJob' supplies resource 'Provide' with no known type. 'Flow.Provide(Steps.Read(), new { Id })' does not expose a concrete scoped resource type. Pass a value with the concrete resource type. Do not use dynamic for the resource. See https://chillicream.com/docs/foam/diagnostics/foam509 or docs/diagnostics/foam509.md in the Foam package.
+'Projects.RunJob' supplies resource 'Provide' with no known type. 'Flow.Provide(Jobs.Read(), new { Id })' does not expose a concrete scoped resource type. Pass a value with the concrete resource type. Do not use dynamic for the resource. See https://chillicream.com/docs/foam/diagnostics/foam509 or docs/diagnostics/foam509.md in the Foam package.
 ```
 
 The diagnostic points to the whole `Provide` call. It shows the resource reference name if Foam has one, or `Provide` otherwise.
@@ -22,47 +22,51 @@ The diagnostic points to the whole `Provide` call. It shows the resource referen
 
 ## The resource is an anonymous object
 
-`Read` requests a `ProjectScope`. An anonymous object with the same fields does not supply that type. Pass an instance of `ProjectScope` instead.
+`Jobs.Read` requests a `ProjectScope`. An anonymous object with the same fields does not supply that type. Pass an instance of `ProjectScope` instead.
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
 public sealed record ProjectScope(int Id);
 
-[Step]
-public sealed partial record Read
+public static partial class Jobs
 {
-    private Result<int> Execute([Scoped] ProjectScope scope) => Flow.Ok(scope.Id);
+    [Step]
+    public sealed partial record Read
+    {
+        private Result<int> Execute([Scoped] ProjectScope scope) => Flow.Ok(scope.Id);
+    }
 }
 
 [Step]
 public sealed partial record RunJob(int Id)
 {
-    private IStep<int> Execute() => Flow.Provide(Read(), new { Id });
+    private IStep<int> Execute() => Flow.Provide(Jobs.Read(), new { Id });
 }
 ```
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
 public sealed record ProjectScope(int Id);
 
-[Step]
-public sealed partial record Read
+public static partial class Jobs
 {
-    private Result<int> Execute([Scoped] ProjectScope scope) => Flow.Ok(scope.Id);
+    [Step]
+    public sealed partial record Read
+    {
+        private Result<int> Execute([Scoped] ProjectScope scope) => Flow.Ok(scope.Id);
+    }
 }
 
 [Step]
 public sealed partial record RunJob(int Id)
 {
-    private IStep<int> Execute() => Flow.Provide(Read(), new ProjectScope(Id));
+    private IStep<int> Execute() => Flow.Provide(Jobs.Read(), new ProjectScope(Id));
 }
 ```
 
@@ -72,40 +76,44 @@ If you intend to provide a delegate, specify its type. C# can infer a delegate f
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
-[Step]
-public sealed partial record Read
+public static partial class Jobs
 {
-    private Result<int> Execute() => Flow.Ok(1);
+    [Step]
+    public sealed partial record Read
+    {
+        private Result<int> Execute() => Flow.Ok(1);
+    }
 }
 
 [Step]
 public sealed partial record RunJob(int Id)
 {
-    private IStep<int> Execute() => Flow.Provide(Read(), () => Id);
+    private IStep<int> Execute() => Flow.Provide(Jobs.Read(), () => Id);
 }
 ```
 
 ```csharp
 using System;
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
-[Step]
-public sealed partial record Read
+public static partial class Jobs
 {
-    private Result<int> Execute() => Flow.Ok(1);
+    [Step]
+    public sealed partial record Read
+    {
+        private Result<int> Execute() => Flow.Ok(1);
+    }
 }
 
 [Step]
 public sealed partial record RunJob(int Id)
 {
-    private IStep<int> Execute() => Flow.Provide<int, Func<int>>(Read(), () => Id);
+    private IStep<int> Execute() => Flow.Provide<int, Func<int>>(Jobs.Read(), () => Id);
 }
 ```
 
@@ -117,43 +125,47 @@ The same edit works for a method group such as `GetProjectId`: pass it as `Func<
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
 public sealed record ProjectScope(int Id);
 
-[Step]
-public sealed partial record Read
+public static partial class Jobs
 {
-    private Result<int> Execute() => Flow.Ok(1);
+    [Step]
+    public sealed partial record Read
+    {
+        private Result<int> Execute() => Flow.Ok(1);
+    }
 }
 
 [Step]
 public sealed partial record RunJob(int Id)
 {
-    private IStep<int> Execute() => Flow.Provide<int, dynamic>(Read(), new ProjectScope(Id));
+    private IStep<int> Execute() => Flow.Provide<int, dynamic>(Jobs.Read(), new ProjectScope(Id));
 }
 ```
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
 public sealed record ProjectScope(int Id);
 
-[Step]
-public sealed partial record Read
+public static partial class Jobs
 {
-    private Result<int> Execute() => Flow.Ok(1);
+    [Step]
+    public sealed partial record Read
+    {
+        private Result<int> Execute() => Flow.Ok(1);
+    }
 }
 
 [Step]
 public sealed partial record RunJob(int Id)
 {
-    private IStep<int> Execute() => Flow.Provide<int, ProjectScope>(Read(), new ProjectScope(Id));
+    private IStep<int> Execute() => Flow.Provide<int, ProjectScope>(Jobs.Read(), new ProjectScope(Id));
 }
 ```
 
@@ -164,40 +176,44 @@ The list holds project IDs, so it does not need the wrapped child's result type 
 ```csharp
 using System.Collections.Generic;
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
-[Step]
-public sealed partial record Audit
+public static partial class Jobs
 {
-    private Result<Unit> Execute() => Flow.Ok();
+    [Step]
+    public sealed partial record Audit
+    {
+        private Result<Unit> Execute() => Flow.Ok();
+    }
 }
 
 [Step]
 public sealed partial record AuditAfter<T>(IStep<T> Next)
 {
-    private IStep<T> Execute() => Next.Do(_ => Flow.Provide(Audit(), new List<T>()));
+    private IStep<T> Execute() => Next.Do(_ => Flow.Provide(Jobs.Audit(), new List<T>()));
 }
 ```
 
 ```csharp
 using System.Collections.Generic;
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
-[Step]
-public sealed partial record Audit
+public static partial class Jobs
 {
-    private Result<Unit> Execute() => Flow.Ok();
+    [Step]
+    public sealed partial record Audit
+    {
+        private Result<Unit> Execute() => Flow.Ok();
+    }
 }
 
 [Step]
 public sealed partial record AuditAfter<T>(IStep<T> Next)
 {
-    private IStep<T> Execute() => Next.Do(_ => Flow.Provide(Audit(), new List<int>()));
+    private IStep<T> Execute() => Next.Do(_ => Flow.Provide(Jobs.Audit(), new List<int>()));
 }
 ```
 

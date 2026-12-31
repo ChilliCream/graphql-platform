@@ -27,7 +27,7 @@ const PARTS: readonly Part[] = [
     name: "Id",
     role: "goes in",
     color: FILM[1],
-    line: 2,
+    line: 4,
     state: "running",
     x: 42,
     y: 118,
@@ -37,7 +37,7 @@ const PARTS: readonly Part[] = [
     name: "Project",
     role: "comes out",
     color: OK,
-    line: 7,
+    line: 9,
     state: "succeeded",
     x: 392,
     y: 118,
@@ -47,7 +47,7 @@ const PARTS: readonly Part[] = [
     name: "ProjectNotFound",
     role: "or an error",
     color: BAD,
-    line: 8,
+    line: 11,
     state: "failed",
     x: 213,
     y: 276,
@@ -64,7 +64,7 @@ export function StepAnatomy() {
         <svg
           viewBox="0 0 440 304"
           role="img"
-          aria-label="Id goes into GetProjectById. Project comes out, or the error ProjectNotFound."
+          aria-label="Id goes into Projects.GetById. Project comes out, or the error ProjectNotFound."
           className="w-full max-w-[27.5rem]"
         >
           <BubbleArt x="117" y="22" width="192" height="192" state="running" />
@@ -74,7 +74,7 @@ export function StepAnatomy() {
             textAnchor="middle"
             className="fill-cc-heading font-mono text-[16px] font-semibold"
           >
-            GetProjectById
+            Projects.GetById
           </text>
           {PARTS.map((part) => (
             <g
@@ -121,7 +121,7 @@ export function StepAnatomy() {
       </div>
       <div className="border-cc-card-border min-w-0 border-t lg:border-t-0 lg:border-l">
         <CodePane
-          name="GetProjectById.cs"
+          name="Projects.GetById.cs"
           lines={toLines(LEAF)}
           states={active ? new Map([[active.line, active.state]]) : undefined}
         />

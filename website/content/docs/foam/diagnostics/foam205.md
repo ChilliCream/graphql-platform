@@ -9,7 +9,7 @@ description: "Step used as data: what this Foam build error means and how to fix
 # What you saw
 
 ```text wrap
-'Steps.ReadTitle(id)' creates an unexecuted step in 'PreviewProject'. 'Map' treats the 'ReadTitle' as data. Compose the step instead of returning it as data: 'Steps.FindProject(Id).Then(id => Steps.ReadTitle(id))'. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.
+'Projects.ReadTitle(id)' creates an unexecuted step in 'PreviewProject'. 'Map' treats the 'Projects.ReadTitle' as data. Compose the step instead of returning it as data: 'Projects.Find(Id).Then(id => Projects.ReadTitle(id))'. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.
 ```
 
 # Why it fires
@@ -28,28 +28,40 @@ public sealed record ProjectMissing(int Id);
 public sealed record TitleUnavailable(int Id);
 public sealed record TitleStyle(string Prefix);
 
-[Step]
-public sealed partial record FindProject(int Id)
+public static partial class Projects
 {
-    private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new ProjectMissing(Id));
+    [Step]
+    public sealed partial record Find(int Id)
+    {
+        private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new ProjectMissing(Id));
+    }
 }
 
-[Step]
-public sealed partial record ReadTitle(int Id)
+public static partial class Projects
 {
-    private Result<string> Execute() => Ok($"Project {Id}");
+    [Step]
+    public sealed partial record ReadTitle(int Id)
+    {
+        private Result<string> Execute() => Ok($"Project {Id}");
+    }
 }
 
-[Step]
-public sealed partial record LoadStyle
+public static partial class Projects
 {
-    private Result<TitleStyle> Execute() => Ok(new TitleStyle("Preview: "));
+    [Step]
+    public sealed partial record LoadStyle
+    {
+        private Result<TitleStyle> Execute() => Ok(new TitleStyle("Preview: "));
+    }
 }
 
-[Step]
-public sealed partial record FormatTitle(string Title)
+public static partial class Projects
 {
-    private Result<string> Execute([Scoped] TitleStyle style) => Ok(style.Prefix + Title);
+    [Step]
+    public sealed partial record FormatTitle(string Title)
+    {
+        private Result<string> Execute([Scoped] TitleStyle style) => Ok(style.Prefix + Title);
+    }
 }
 ```
 
@@ -59,12 +71,11 @@ public sealed partial record FormatTitle(string Title)
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
-    private IStep<ReadTitle> Execute() => FindProject(Id).Map(id => ReadTitle(id));
+    private IStep<Projects.ReadTitle> Execute() => Projects.Find(Id).Map(id => Projects.ReadTitle(id));
 }
 ```
 
@@ -72,18 +83,17 @@ Use `Then` to run the second step and return its result.
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
-    private IStep<string> Execute() => FindProject(Id).Then(id => ReadTitle(id));
+    private IStep<string> Execute() => Projects.Find(Id).Then(id => Projects.ReadTitle(id));
 }
 ```
 
 ## A `Map` wraps a step in `Ok`
 
-`FindProject(Id).Map(id => Ok(ReadTitle(id)))` fails because `Map` treats the result as data. Write `FindProject(Id).Then(id => ReadTitle(id))` to run `ReadTitle` and return the title.
+`Projects.Find(Id).Map(id => Ok(Projects.ReadTitle(id)))` fails because `Map` treats the result as data. Write `Projects.Find(Id).Then(id => Projects.ReadTitle(id))` to run `Projects.ReadTitle` and return the title.
 
 ## A `Map` or `select` returns a `Result<T>`
 
@@ -92,13 +102,12 @@ public sealed partial record PreviewProject(int Id)
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
     private IStep<Result<int>> Execute()
-        => FindProject(Id).Map(id => id == 1 ? Ok(id) : Error(new ProjectMissing(id)));
+        => Projects.Find(Id).Map(id => id == 1 ? Ok(id) : Error(new ProjectMissing(id)));
 }
 ```
 
@@ -107,13 +116,12 @@ FOAM205 says: “Use 'Then' instead of 'Map' to continue with the result.” The
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
     private IStep<int> Execute()
-        => FindProject(Id).Then(id => id == 1 ? Ok(id) : Error(new ProjectMissing(id)));
+        => Projects.Find(Id).Then(id => id == 1 ? Ok(id) : Error(new ProjectMissing(id)));
 }
 ```
 
@@ -125,12 +133,11 @@ Foam can see a step through a cast, an `as` conversion, or an arm of `??`, `?:`,
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
-    private IStep<object> Execute() => FindProject(Id).Map(id => id == 1 ? (object)ReadTitle(id) : "Preview");
+    private IStep<object> Execute() => Projects.Find(Id).Map(id => id == 1 ? (object)Projects.ReadTitle(id) : "Preview");
 }
 ```
 
@@ -139,12 +146,11 @@ Branch in `Then` instead. The title branch runs the step; the other branch retur
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
-    private IStep<string> Execute() => FindProject(Id).Then<int, string>(id => id == 1 ? ReadTitle(id) : Ok("Preview"));
+    private IStep<string> Execute() => Projects.Find(Id).Then<int, string>(id => id == 1 ? Projects.ReadTitle(id) : Ok("Preview"));
 }
 ```
 
@@ -154,12 +160,11 @@ public sealed partial record PreviewProject(int Id)
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
-    private IStep<int> Execute() => from id in FindProject(Id) let work = new ReadTitle(id) select id;
+    private IStep<int> Execute() => from id in Projects.Find(Id) let work = new Projects.ReadTitle(id) select id;
 }
 ```
 
@@ -167,18 +172,17 @@ Use `from` for the call even if the final `select` still returns the original va
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
-    private IStep<int> Execute() => from id in FindProject(Id) from title in ReadTitle(id) select id;
+    private IStep<int> Execute() => from id in Projects.Find(Id) from title in Projects.ReadTitle(id) select id;
 }
 ```
 
 ## A value contains a guarded step
 
-Foam cannot check a step's `[Requires]` condition when you create it or pass it on as data. For example, passing a stored `Rename` to a leaf passes on the step, not its result. The same rule applies to a delegate that returns `Rename` and to a call or method group for a helper that declares `Rename` as its return type. Reading an input such as `stored.Project`, testing the step, or formatting it does not pass it on.
+Foam cannot check a step's `[Requires]` condition when you create it or pass it on as data. For example, passing a stored `Projects.Write.Rename` to a leaf passes on the step, not its result. The same rule applies to a delegate that returns `Projects.Write.Rename` and to a call or method group for a helper that declares `Projects.Write.Rename` as its return type. Reading an input such as `stored.Project`, testing the step, or formatting it does not pass it on.
 
 Foam does not look inside a container that already holds a step, a helper that returns it as `object` or `IStep<T>`, or a cast from `object` back to the step type.
 
@@ -187,24 +191,32 @@ Establish the [condition](../conditions/index.md), call the step with `from` or 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 public sealed record Project(string Name, bool IsWritable);
 public sealed record WriteDenied;
 public sealed class Writable;
 
-[Step]
-public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+public static partial class Projects
 {
-    private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+    [Step]
+    public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+    {
+        private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
 
-    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new WriteDenied());
+        private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new WriteDenied());
+    }
 }
 
-[Step]
-public sealed partial record Rename([Requires<Writable>] Project Project, string Name)
+public static partial class Projects
 {
-    private Project Execute() => Project with { Name = Name };
+    public static partial class Write
+    {
+        [Step]
+        public sealed partial record Rename([Requires<Writable>] Project Project, string Name)
+        {
+            private Project Execute() => Project with { Name = Name };
+        }
+    }
 }
 
 [Step]
@@ -212,60 +224,57 @@ public sealed partial record RenameProject(Project Project, string Name)
 {
     private IStep<Project[]> Execute()
         => from project in Ok(Project)
-           let work = new IStep<Project>[] { Rename(project, Name) }
+           let work = new IStep<Project>[] { Projects.Write.Rename(project, Name) }
            from renamed in work[0]
            select new[] { renamed };
 }
 ```
 
-Keep the other declarations. Check the project, call `Rename` with `from` (or `Then` in fluent code), and put the returned project in the array instead of putting the step there:
+Keep the other declarations. Check the project, call `Projects.Write.Rename` with `from` (or `Then` in fluent code), and put the returned project in the array instead of putting the step there:
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 [Step]
 public sealed partial record RenameProject(Project Project, string Name)
 {
     private IStep<Project[]> Execute()
         => from project in Ok(Project)
-           where CanWrite(project)
-           from renamed in Rename(project, Name)
+           where Projects.CanWrite(project)
+           from renamed in Projects.Write.Rename(project, Name)
            select new[] { renamed };
 }
 ```
 
 ## A composition stores a step in a local
 
-A local initializer such as `var work = ReadTitle(Id);` also creates work without running it. A statement before the composition's return can be rejected first with FOAM211. Return the call as the composition expression, or put it in `Then` if another step must run first.
+A local initializer such as `var work = Projects.ReadTitle(Id);` also creates work without running it. A statement before the composition's return can be rejected first with FOAM211. Return the call as the composition expression, or put it in `Then` if another step must run first.
 
 ## An `Ok` outcome wraps a step
 
-`Ok(ReadTitle(Id))` needs a composition to run `ReadTitle`. In a leaf, the build reports FOAM205 because nothing runs the step.
+`Ok(Projects.ReadTitle(Id))` needs a composition to run `Projects.ReadTitle`. In a leaf, the build reports FOAM205 because nothing runs the step.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
-    private Result<string> Execute() => Ok(ReadTitle(Id));
+    private Result<string> Execute() => Ok(Projects.ReadTitle(Id));
 }
 ```
 
-Make `PreviewProject` a composition and return `ReadTitle(Id)` directly.
+Make `PreviewProject` a composition and return `Projects.ReadTitle(Id)` directly.
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
-    private IStep<string> Execute() => ReadTitle(Id);
+    private IStep<string> Execute() => Projects.ReadTitle(Id);
 }
 ```
 
@@ -280,7 +289,7 @@ using static Foam.Flow;
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
-    private Result<string> Execute() => Error(new ReadTitle(Id));
+    private Result<string> Execute() => Error(new Projects.ReadTitle(Id));
 }
 ```
 
@@ -336,12 +345,11 @@ public sealed partial record PreviewProject(int Id)
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
-    private IStep<string> Execute() => Provide<string, LoadStyle>(FormatTitle($"Project {Id}"), LoadStyle());
+    private IStep<string> Execute() => Provide<string, Projects.LoadStyle>(Projects.FormatTitle($"Project {Id}"), Projects.LoadStyle());
 }
 ```
 
@@ -350,12 +358,11 @@ Run the resource step first with `Then`, then pass the successful value to `Prov
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
-    private IStep<string> Execute() => LoadStyle().Then(style => Provide(FormatTitle($"Project {Id}"), style));
+    private IStep<string> Execute() => Projects.LoadStyle().Then(style => Provide(Projects.FormatTitle($"Project {Id}"), style));
 }
 ```
 

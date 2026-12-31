@@ -28,10 +28,13 @@ This declares a child but returns the result of running it instead of a plan:
 using System.Threading.Tasks;
 using Foam;
 
-[Step]
-public sealed partial record TrimTitle(IStep<string> Next)
+public static partial class Operators
 {
-    private ValueTask<Result<string>> Execute(StepContext context) => context.InvokeAsync(Next);
+    [Step]
+    public sealed partial record TrimTitle(IStep<string> Next)
+    {
+        private ValueTask<Result<string>> Execute(StepContext context) => context.InvokeAsync(Next);
+    }
 }
 ```
 
@@ -40,10 +43,13 @@ Return `Next` directly to forward it, or compose it with a fluent operation. Her
 ```csharp
 using Foam;
 
-[Step]
-public sealed partial record TrimTitle(IStep<string> Next)
+public static partial class Operators
 {
-    private IStep<string> Execute() => Next.Map(title => title.Trim());
+    [Step]
+    public sealed partial record TrimTitle(IStep<string> Next)
+    {
+        private IStep<string> Execute() => Next.Map(title => title.Trim());
+    }
 }
 ```
 
@@ -301,26 +307,31 @@ Give the message ordinary data inputs. Compose the child inside the message step
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
-[Step]
-public sealed partial record EchoTitle(string Title)
+public static partial class Titles
 {
-    private Result<string> Execute() => Flow.Ok(Title);
+    [Step]
+    public sealed partial record Echo(string Title)
+    {
+        private Result<string> Execute() => Flow.Ok(Title);
+    }
 }
 
-[Step]
-public sealed partial record TrimTitle(IStep<string> Next)
+public static partial class Operators
 {
-    private IStep<string> Execute() => Next.Map(title => title.Trim());
+    [Step]
+    public sealed partial record TrimTitle(IStep<string> Next)
+    {
+        private IStep<string> Execute() => Next.Map(title => title.Trim());
+    }
 }
 
 [Step]
 public sealed partial record ReadTitle(string Title) : Mocha.Mediator.IQuery<string>
 {
-    private IStep<string> Execute() => EchoTitle(Title).TrimTitle();
+    private IStep<string> Execute() => Titles.Echo(Title).TrimTitle();
 }
 ```
 
@@ -333,10 +344,13 @@ using Foam;
 
 namespace Projects;
 
-[Step]
-public sealed partial record GetTypeName<T> : Mocha.Mediator.IQuery<string>
+public static partial class Types
 {
-    private string Execute() => typeof(T).Name;
+    [Step]
+    public sealed partial record GetTypeName<T> : Mocha.Mediator.IQuery<string>
+    {
+        private string Execute() => typeof(T).Name;
+    }
 }
 ```
 
@@ -348,22 +362,24 @@ Declare the message on a composition that calls the leaf with a concrete type:
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
 public sealed record Project(int Id);
 
-[Step]
-public sealed partial record GetTypeName<T>
+public static partial class Types
 {
-    private string Execute() => typeof(T).Name;
+    [Step]
+    public sealed partial record GetTypeName<T>
+    {
+        private string Execute() => typeof(T).Name;
+    }
 }
 
 [Step]
 public sealed partial record GetProjectTypeName : Mocha.Mediator.IQuery<string>
 {
-    private IStep<string> Execute() => GetTypeName<Project>();
+    private IStep<string> Execute() => Types.GetTypeName<Project>();
 }
 ```
 

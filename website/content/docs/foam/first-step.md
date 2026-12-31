@@ -3,7 +3,7 @@ title: "Your First Step"
 description: "Write two Foam steps that load and rename a project, combine them into one operation, and run it for a project that exists and one that does not."
 ---
 
-On this page, you will write your first Foam operation and run it in a console app. The operation renames a project. In Foam, a step does one job, and you write it as a C# record. An operation is a step that combines other steps. Your operation will use two steps: the first loads a project by its ID, and the second saves it with a new name.
+A Foam step is a C# record that does one job. An operation combines steps. This page shows how to write two steps, one to load a project and one to save a new name, and run them together in a console app.
 
 # Set up the files
 
@@ -11,21 +11,18 @@ The examples need a .NET 11 console project that already references Foam and has
 
 The program also needs a package for dependency injection. Add it with `dotnet add package Microsoft.Extensions.DependencyInjection`.
 
-Create two files, `Steps.cs` and `Program.cs`. All the code goes into `Steps.cs`, below the namespace declaration, until you reach the section _Run the operation_, where you fill in `Program.cs`.
+Create two files, `Projects.cs` and `Program.cs`. All the code goes into `Projects.cs`, below the namespace declaration, until you reach the section _Run the operation_, where you fill in `Program.cs`.
 
-Start `Steps.cs` with these lines:
+Start `Projects.cs` with these lines:
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 ```
 
-The two `using static` directives let you call methods by name alone. A step uses `Ok` and `Error` from `Foam.Flow` to return a value or an expected error. `Projects.Steps` contains a method that Foam generates for each step you write.
-
-Your editor may mark the import of `Projects.Steps` as an error for now. Foam has nothing to generate until you write your first step.
+`using static Foam.Flow;` lets you call `Ok` and `Error` by name to return a value or an expected error.
 
 # Add the project and its store
 
@@ -58,20 +55,23 @@ When there is no project with the requested ID, `Find` returns `null`.
 
 You write a step as a `partial` record marked with the `[Step]` attribute and put its work in a private `Execute` method. A small step like this one can be a `readonly` record struct. [Writing Steps](./writing-steps.md#choose-a-record-struct-or-a-record-class) explains when to use a record class instead.
 
-The first step of the operation looks up a project by its ID:
+Group the steps that work with projects in a `partial` class called `Projects`. That way, other operations can find them under the same name. Start with the lookup:
 
 ```csharp
-[Step]
-public readonly partial record struct GetProjectById(int Id)
+public static partial class Projects
 {
-    private Result<Project> Execute(ProjectStore store)
-        => store.Find(Id) is { } project
-            ? Ok(project)
-            : Error(new ProjectNotFound(Id));
+    [Step]
+    public readonly partial record struct GetById(int Id)
+    {
+        private Result<Project> Execute(ProjectStore store)
+            => store.Find(Id) is { } project
+                ? Ok(project)
+                : Error(new ProjectNotFound(Id));
+    }
 }
 ```
 
-The record is `partial` because Foam generates the rest of it, along with a method named `GetProjectById` that creates the step.
+The record is `partial` because Foam generates the rest of it, along with a method named `Projects.GetById` that creates the step.
 
 The caller chooses which project to load, so `Id` is a parameter of the record. `ProjectStore` is a parameter of `Execute` because Foam gets it from your service provider when the step runs.
 
@@ -79,17 +79,23 @@ The return type `Result<Project>` means that the step returns either a project w
 
 # Save a new name
 
-The second step, `Rename`, saves a project under a new name. It takes the loaded project rather than its ID, so it does not have to load the project again or handle the case where the project is missing.
+The second step, `Projects.Write.Rename`, saves a project under a new name. Put it in a nested group called `Write` for steps that change a project. It takes the loaded project rather than its ID, so it does not have to load the project again or handle the case where the project is missing.
 
 ```csharp
-[Step]
-public readonly partial record struct Rename(Project Project, string Name)
+public static partial class Projects
 {
-    private Project Execute(ProjectStore store)
+    public static partial class Write
     {
-        var updated = Project with { Name = Name };
-        store.Save(updated);
-        return updated;
+        [Step]
+        public readonly partial record struct Rename(Project Project, string Name)
+        {
+            private Project Execute(ProjectStore store)
+            {
+                var updated = Project with { Name = Name };
+                store.Save(updated);
+                return updated;
+            }
+        }
     }
 }
 ```
@@ -98,7 +104,7 @@ The return type is `Project` rather than `Result<Project>` because saving to thi
 
 # Combine the steps
 
-`RenameProject` combines the two steps so that a caller can rename a project using only its ID and a new name. The two tabs show the same operation, once as a LINQ query and once with method calls. Add only one of these versions to `Steps.cs`.
+Declare `RenameProject` outside the group. This operation combines the two steps so that a caller can rename a project using only its ID and a new name. The two tabs show the same operation, once as a LINQ query and once with method calls. Add only one of these versions to `Projects.cs`.
 
 <SyntaxTabs>
 <Linq>
@@ -108,8 +114,8 @@ The return type is `Project` rather than `Result<Project>` because saving to thi
 public sealed partial record RenameProject(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => from project in GetProjectById(Id)
-           from renamed in Rename(project, Name)
+        => from project in Projects.GetById(Id)
+           from renamed in Projects.Write.Rename(project, Name)
            select renamed;
 }
 ```
@@ -122,31 +128,30 @@ public sealed partial record RenameProject(int Id, string Name)
 public sealed partial record RenameProject(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => GetProjectById(Id)
-            .Then(project => Rename(project, Name));
+        => Projects.GetById(Id)
+            .Then(project => Projects.Write.Rename(project, Name));
 }
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-Unlike the first two steps, this `Execute` method does no work itself. It returns an `IStep<Project>`, a description of the steps to run. Calling `GetProjectById(Id)` creates a step and does not load anything yet.
+Unlike the first two steps, this `Execute` method does no work itself. It returns an `IStep<Project>`, a description of the steps to run. Calling `Projects.GetById(Id)` creates a step and does not load anything yet.
 
 In the LINQ version, each `from` line adds a step and gives a name to the value it returns. In the fluent version, `Then` passes that value to the next step.
 
-When the operation runs, the lookup supplies the project to `Rename`. If the lookup returns an error instead, `Rename` does not run.
+When the operation runs, the lookup supplies the project to `Projects.Write.Rename`. If the lookup returns an error instead, the write does not run.
 
 # Run the operation
 
-To run an operation, pass it to the `ExecuteAsync` method of an executor. When you create a `StepExecutor`, you give it a service provider from which the steps can get the store.
+To run an operation, create it with `new` and pass it to the `ExecuteAsync` method of an executor. When you create a `StepExecutor`, you give it a service provider from which the steps can get the store.
 
 The following `Program.cs` saves one project with the ID `1` and then tries to rename the projects with the IDs `1` and `99`.
 
 ```csharp
 using Foam;
 using Microsoft.Extensions.DependencyInjection;
-using Projects;
-using static Projects.Steps;
+using ProjectTracker;
 
 var store = new ProjectStore();
 store.Save(new Project(1, "Draft", Writable: true));
@@ -159,7 +164,7 @@ var executor = new StepExecutor(services);
 foreach (var id in new[] { 1, 99 })
 {
     Console.WriteLine(
-        await executor.ExecuteAsync(RenameProject(id, "Launch")) switch
+        await executor.ExecuteAsync(new RenameProject(id, "Launch")) switch
         {
             Project project => $"Renamed to {project.Name}",
             ProjectNotFound missing => $"Cannot find {missing.Id}"
@@ -174,7 +179,7 @@ Renamed to Launch
 Cannot find 99
 ```
 
-Since there is no project with the ID `99`, `GetProjectById` returns a `ProjectNotFound` error.
+Since there is no project with the ID `99`, `Projects.GetById` returns a `ProjectNotFound` error.
 
 Foam works out at build time which expected errors can reach the caller and uses that information to generate a result type for `RenameProject`. This type is a C# union with two cases: `Project` and `ProjectNotFound`. The compiler knows both, so the `switch` needs no default case, even though `RenameProject` never mentions `ProjectNotFound` itself.
 
@@ -190,6 +195,6 @@ store.Save(new Project(1, "Draft", Writable: false));
 
 The first call still prints `Renamed to Launch` because no step reads the flag.
 
-[Conditions](./conditions/index.md) shows how to write a step that checks the flag and how to make `Rename` require that check. An operation that leaves it out then no longer builds.
+[Conditions](./conditions/index.md) shows how to write a step that checks the flag and how to make `Projects.Write.Rename` require that check. An operation that leaves it out then no longer builds.
 
 You can also learn how to [write an async step](./writing-steps.md) or explore more ways to [combine steps](./composition/index.md).

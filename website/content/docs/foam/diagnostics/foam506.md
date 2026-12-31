@@ -112,45 +112,56 @@ using Foam;
 using Foam.Resilience;
 using static Foam.Flow;
 
-[Step]
-public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+public static partial class Operators
 {
-    private IStep<T?> Execute()
-        => Next.Timeout(TimeSpan.FromSeconds(5)).Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+    [Step]
+    public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+    {
+        private IStep<T?> Execute()
+            => Next.Timeout(TimeSpan.FromSeconds(5)).Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+    }
 }
 ```
 
-Put the other operator in a wrapper of its own, and wrap that wrapper at the call. `OrNull` then handles `TimedOut` as an error of its child:
+Put the other operator in a wrapper of its own, and wrap that wrapper at the call. `Operators.OrNull` then handles `TimedOut` as an error of its child:
 
 ```csharp
 using System;
 using Foam;
 using Foam.Resilience;
 using static Foam.Flow;
-using static Steps;
 
-[Step]
-public sealed partial record Limited<T>(IStep<T> Next)
+public static partial class Operators
 {
-    private IStep<T> Execute() => Next.Timeout(TimeSpan.FromSeconds(5));
+    [Step]
+    public sealed partial record Limited<T>(IStep<T> Next)
+    {
+        private IStep<T> Execute() => Next.Timeout(TimeSpan.FromSeconds(5));
+    }
 }
 
-[Step]
-public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+public static partial class Operators
 {
-    private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+    [Step]
+    public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+    {
+        private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+    }
 }
 
-[Step]
-public sealed partial record GetTitle(int Id)
+public static partial class Titles
 {
-    private string Execute() => $"Project {Id}";
+    [Step]
+    public sealed partial record Get(int Id)
+    {
+        private string Execute() => $"Project {Id}";
+    }
 }
 
 [Step]
 public sealed partial record FindTitle(int Id)
 {
-    private IStep<string?> Execute() => OrNull(Limited(GetTitle(Id)));
+    private IStep<string?> Execute() => Operators.OrNull(Operators.Limited(Titles.Get(Id)));
 }
 ```
 

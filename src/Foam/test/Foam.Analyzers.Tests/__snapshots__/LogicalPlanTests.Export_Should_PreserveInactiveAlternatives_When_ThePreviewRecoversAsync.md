@@ -4,17 +4,16 @@
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
-namespace Projects.Inspection;
+namespace ProjectTracker.Inspection;
 
 [Step]
 internal sealed partial record PreviewProject(int Id, bool AllowPlaceholder)
 {
     private IStep<Project> Execute()
         => AllowPlaceholder
-            ? FindOrPreview(Id)
-            : FindOrPreview(Id).Then(project => GetProjectById(project.Id));
+            ? new FindOrPreview(Id)
+            : new FindOrPreview(Id).Then(project => Projects.GetById(project.Id));
 }
 
 ```
@@ -25,15 +24,26 @@ internal sealed partial record PreviewProject(int Id, bool AllowPlaceholder)
 using Foam;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
-[Step]
-public readonly partial record struct GetProjectById(int Id)
+public static partial class Projects
 {
-    private Result<Project> Execute(ProjectStore store)
-        => store.Find(Id) is { } project
-            ? Ok(project)
-            : Error(new ProjectNotFound(Id));
+    private sealed class Writable;
+
+    [Step]
+    public readonly partial record struct GetById(int Id)
+    {
+        private Result<Project> Execute(ProjectStore store)
+            => store.Find(Id) is { } project ? Ok(project) : Error(new ProjectNotFound(Id));
+    }
+
+    [Step]
+    public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+    {
+        private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
+
+        private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+    }
 }
 
 ```
@@ -45,7 +55,7 @@ public readonly partial record struct GetProjectById(int Id)
   "kind": "Conditional",
   "location": {
     "path": "PreviewProject.cs",
-    "line": 10,
+    "line": 9,
     "column": 12
   },
   "children": [
@@ -53,7 +63,7 @@ public readonly partial record struct GetProjectById(int Id)
       "kind": "Ok",
       "location": {
         "path": "PreviewProject.cs",
-        "line": 10,
+        "line": 9,
         "column": 12
       },
       "children": []
@@ -62,7 +72,7 @@ public readonly partial record struct GetProjectById(int Id)
       "kind": "Call",
       "location": {
         "path": "PreviewProject.cs",
-        "line": 11,
+        "line": 10,
         "column": 15
       },
       "name": "FindOrPreview",
@@ -84,7 +94,7 @@ public readonly partial record struct GetProjectById(int Id)
           "kind": "Then",
           "location": {
             "path": "FindOrPreview.cs",
-            "line": 11,
+            "line": 10,
             "column": 12
           },
           "children": [
@@ -92,7 +102,7 @@ public readonly partial record struct GetProjectById(int Id)
               "kind": "Ok",
               "location": {
                 "path": "FindOrPreview.cs",
-                "line": 11,
+                "line": 10,
                 "column": 12
               },
               "children": []
@@ -101,7 +111,7 @@ public readonly partial record struct GetProjectById(int Id)
               "kind": "Lambda",
               "location": {
                 "path": "FindOrPreview.cs",
-                "line": 11,
+                "line": 10,
                 "column": 12
               },
               "children": [
@@ -109,7 +119,7 @@ public readonly partial record struct GetProjectById(int Id)
                   "kind": "Parameter",
                   "location": {
                     "path": "FindOrPreview.cs",
-                    "line": 11,
+                    "line": 10,
                     "column": 12
                   },
                   "name": "__prepared",
@@ -119,7 +129,7 @@ public readonly partial record struct GetProjectById(int Id)
                   "kind": "OrElse",
                   "location": {
                     "path": "FindOrPreview.cs",
-                    "line": 11,
+                    "line": 10,
                     "column": 12
                   },
                   "children": [
@@ -127,13 +137,13 @@ public readonly partial record struct GetProjectById(int Id)
                       "kind": "Call",
                       "location": {
                         "path": "FindOrPreview.cs",
-                        "line": 11,
+                        "line": 10,
                         "column": 12
                       },
-                      "name": "GetProjectById",
+                      "name": "GetById",
                       "contract": {
                         "services": [
-                          "Projects.ProjectStore"
+                          "ProjectTracker.ProjectStore"
                         ],
                         "hasCompleteServices": true,
                         "dispatchedChildInput": -1,
@@ -145,7 +155,7 @@ public readonly partial record struct GetProjectById(int Id)
                         "inputConditions": []
                       },
                       "declaredErrors": [
-                        "Projects.ProjectNotFound"
+                        "ProjectTracker.ProjectNotFound"
                       ],
                       "parametersRead": [
                         "__prepared"
@@ -164,7 +174,7 @@ public readonly partial record struct GetProjectById(int Id)
                           "kind": "Parameter",
                           "location": {
                             "path": "FindOrPreview.cs",
-                            "line": 11,
+                            "line": 10,
                             "column": 12
                           },
                           "name": "error",
@@ -342,7 +352,7 @@ public readonly partial record struct GetProjectById(int Id)
       "kind": "Then",
       "location": {
         "path": "PreviewProject.cs",
-        "line": 12,
+        "line": 11,
         "column": 15
       },
       "children": [
@@ -350,7 +360,7 @@ public readonly partial record struct GetProjectById(int Id)
           "kind": "Ok",
           "location": {
             "path": "PreviewProject.cs",
-            "line": 12,
+            "line": 11,
             "column": 15
           },
           "children": []
@@ -359,7 +369,7 @@ public readonly partial record struct GetProjectById(int Id)
           "kind": "Lambda",
           "location": {
             "path": "PreviewProject.cs",
-            "line": 12,
+            "line": 11,
             "column": 15
           },
           "children": [
@@ -367,7 +377,7 @@ public readonly partial record struct GetProjectById(int Id)
               "kind": "Parameter",
               "location": {
                 "path": "PreviewProject.cs",
-                "line": 12,
+                "line": 11,
                 "column": 15
               },
               "name": "__prepared",
@@ -377,7 +387,7 @@ public readonly partial record struct GetProjectById(int Id)
               "kind": "Then",
               "location": {
                 "path": "PreviewProject.cs",
-                "line": 12,
+                "line": 11,
                 "column": 15
               },
               "children": [
@@ -385,7 +395,7 @@ public readonly partial record struct GetProjectById(int Id)
                   "kind": "Call",
                   "location": {
                     "path": "PreviewProject.cs",
-                    "line": 12,
+                    "line": 11,
                     "column": 15
                   },
                   "name": "FindOrPreview",
@@ -409,7 +419,7 @@ public readonly partial record struct GetProjectById(int Id)
                       "kind": "Then",
                       "location": {
                         "path": "FindOrPreview.cs",
-                        "line": 11,
+                        "line": 10,
                         "column": 12
                       },
                       "children": [
@@ -417,7 +427,7 @@ public readonly partial record struct GetProjectById(int Id)
                           "kind": "Ok",
                           "location": {
                             "path": "FindOrPreview.cs",
-                            "line": 11,
+                            "line": 10,
                             "column": 12
                           },
                           "children": []
@@ -426,7 +436,7 @@ public readonly partial record struct GetProjectById(int Id)
                           "kind": "Lambda",
                           "location": {
                             "path": "FindOrPreview.cs",
-                            "line": 11,
+                            "line": 10,
                             "column": 12
                           },
                           "children": [
@@ -434,7 +444,7 @@ public readonly partial record struct GetProjectById(int Id)
                               "kind": "Parameter",
                               "location": {
                                 "path": "FindOrPreview.cs",
-                                "line": 11,
+                                "line": 10,
                                 "column": 12
                               },
                               "name": "__prepared",
@@ -444,7 +454,7 @@ public readonly partial record struct GetProjectById(int Id)
                               "kind": "OrElse",
                               "location": {
                                 "path": "FindOrPreview.cs",
-                                "line": 11,
+                                "line": 10,
                                 "column": 12
                               },
                               "children": [
@@ -452,13 +462,13 @@ public readonly partial record struct GetProjectById(int Id)
                                   "kind": "Call",
                                   "location": {
                                     "path": "FindOrPreview.cs",
-                                    "line": 11,
+                                    "line": 10,
                                     "column": 12
                                   },
-                                  "name": "GetProjectById",
+                                  "name": "GetById",
                                   "contract": {
                                     "services": [
-                                      "Projects.ProjectStore"
+                                      "ProjectTracker.ProjectStore"
                                     ],
                                     "hasCompleteServices": true,
                                     "dispatchedChildInput": -1,
@@ -470,7 +480,7 @@ public readonly partial record struct GetProjectById(int Id)
                                     "inputConditions": []
                                   },
                                   "declaredErrors": [
-                                    "Projects.ProjectNotFound"
+                                    "ProjectTracker.ProjectNotFound"
                                   ],
                                   "parametersRead": [
                                     "__prepared"
@@ -489,7 +499,7 @@ public readonly partial record struct GetProjectById(int Id)
                                       "kind": "Parameter",
                                       "location": {
                                         "path": "FindOrPreview.cs",
-                                        "line": 11,
+                                        "line": 10,
                                         "column": 12
                                       },
                                       "name": "error",
@@ -667,15 +677,15 @@ public readonly partial record struct GetProjectById(int Id)
                   "kind": "Lambda",
                   "location": {
                     "path": "PreviewProject.cs",
-                    "line": 12,
-                    "column": 49
+                    "line": 11,
+                    "column": 53
                   },
                   "children": [
                     {
                       "kind": "Parameter",
                       "location": {
                         "path": "PreviewProject.cs",
-                        "line": 12,
+                        "line": 11,
                         "column": 15
                       },
                       "name": "project",
@@ -685,13 +695,13 @@ public readonly partial record struct GetProjectById(int Id)
                       "kind": "Call",
                       "location": {
                         "path": "PreviewProject.cs",
-                        "line": 12,
-                        "column": 49
+                        "line": 11,
+                        "column": 53
                       },
-                      "name": "GetProjectById",
+                      "name": "GetById",
                       "contract": {
                         "services": [
-                          "Projects.ProjectStore"
+                          "ProjectTracker.ProjectStore"
                         ],
                         "hasCompleteServices": true,
                         "dispatchedChildInput": -1,
@@ -703,7 +713,7 @@ public readonly partial record struct GetProjectById(int Id)
                         "inputConditions": []
                       },
                       "declaredErrors": [
-                        "Projects.ProjectNotFound"
+                        "ProjectTracker.ProjectNotFound"
                       ],
                       "parametersRead": [
                         "project"
@@ -737,7 +747,7 @@ flowchart TD
   n0_1_0_1_0["Parameter __prepared"]
   n0_1_0_1 --> n0_1_0_1_0
   n0_1_0_1_1["OrElse"]
-  n0_1_0_1_1_0["Call GetProjectById"]
+  n0_1_0_1_1_0["Call GetById"]
   n0_1_0_1_1 --> n0_1_0_1_1_0
   n0_1_0_1_1_1["Lambda"]
   n0_1_0_1_1_1_0["Parameter error"]
@@ -796,7 +806,7 @@ flowchart TD
   n0_2_1_1_0_0_1_0["Parameter __prepared"]
   n0_2_1_1_0_0_1 --> n0_2_1_1_0_0_1_0
   n0_2_1_1_0_0_1_1["OrElse"]
-  n0_2_1_1_0_0_1_1_0["Call GetProjectById"]
+  n0_2_1_1_0_0_1_1_0["Call GetById"]
   n0_2_1_1_0_0_1_1 --> n0_2_1_1_0_0_1_1_0
   n0_2_1_1_0_0_1_1_1["Lambda"]
   n0_2_1_1_0_0_1_1_1_0["Parameter error"]
@@ -843,7 +853,7 @@ flowchart TD
   n0_2_1_1_1["Lambda"]
   n0_2_1_1_1_0["Parameter project"]
   n0_2_1_1_1 --> n0_2_1_1_1_0
-  n0_2_1_1_1_1["Call GetProjectById"]
+  n0_2_1_1_1_1["Call GetById"]
   n0_2_1_1_1 --> n0_2_1_1_1_1
   n0_2_1_1 --> n0_2_1_1_1
   n0_2_1 --> n0_2_1_1
@@ -855,8 +865,8 @@ flowchart TD
 ## Output · checks
 
 ```text
-True at PreviewProject.cs:11:15 passes the ProjectNotFound rule.
-False at PreviewProject.cs:12:15 can return ProjectNotFound.
-Registered: Projects.ProjectStore
+True at PreviewProject.cs:10:15 passes the ProjectNotFound rule.
+False at PreviewProject.cs:11:15 can return ProjectNotFound.
+Registered: ProjectTracker.ProjectStore
 
 ```

@@ -4,6 +4,7 @@ import type { Ref } from "react";
 import { FOCUS_RING } from "@/src/components/focusRing";
 import { useReducedMotionPreference } from "@/src/nitro/lib/motion";
 
+import { Words } from "./Bubble";
 import { PopArrow } from "./PopArrow";
 
 interface PopBubbleProps {
@@ -13,7 +14,7 @@ interface PopBubbleProps {
 }
 
 /**
- * Lies over the bubble of `CanWrite` and pops it. Afterwards it is an empty
+ * Lies over the bubble of `Projects.CanWrite` and pops it. Afterwards it is an empty
  * bubble that brings the step back. The scene moves and sizes it.
  */
 export function PopBubble({ ref, popped, onToggle }: PopBubbleProps) {
@@ -34,7 +35,7 @@ export function PopBubble({ ref, popped, onToggle }: PopBubbleProps) {
           className="border-cc-ink-dim bg-cc-bg/80 group-hover:border-cc-heading absolute inset-0 flex flex-col items-center justify-center rounded-full border border-dashed transition-colors"
         >
           <span className="text-cc-heading font-mono text-[0.7rem] font-semibold sm:text-sm">
-            CanWrite
+            <Words text="Projects.CanWrite" />
           </span>
           <span className="text-cc-prose mt-0.5 text-[0.7rem] leading-tight sm:text-[0.8rem]">
             put it back
@@ -56,7 +57,10 @@ export function PopBubble({ ref, popped, onToggle }: PopBubbleProps) {
               Pop this bubble
             </span>
             <PopArrow className="text-cc-heading h-8 w-7 sm:h-11 sm:w-10" />
-            <span className="sr-only"> to delete the CanWrite check</span>
+            <span className="sr-only">
+              {" "}
+              to delete the Projects.CanWrite check
+            </span>
           </span>
         </>
       )}

@@ -1,5 +1,4 @@
 using Foam;
-using static Catalog.Steps;
 
 namespace Catalog;
 
@@ -13,7 +12,7 @@ public sealed partial record CreateProduct(string Name, int CategoryId)
     /// Builds the plan for looking up a category and inserting a product.
     /// </summary>
     private IStep<Product> Execute()
-        => from category in GetCategoryById(CategoryId)
-           from product in InsertProduct(Name, category)
+        => from category in Categories.GetById(CategoryId)
+           from product in Products.Write.Insert(Name, category)
            select product;
 }

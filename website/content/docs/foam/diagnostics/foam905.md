@@ -11,7 +11,7 @@ description: "Missing scoped resource: what this Foam runtime error means and ho
 The first example throws an `InvalidOperationException` with this message:
 
 ```text wrap
-[FOAM905] Step 'ReadLimit' at 'Program.cs(8,25)': Cannot resolve scoped resource 'int'. No enclosing scope provides that type. Enclose the call in 'Provide' with a resource of type 'int'. Do not provide the resource only to a sibling branch. See https://chillicream.com/docs/foam/diagnostics/foam905 or docs/diagnostics/foam905.md in the Foam package.
+[FOAM905] Step 'ReadLimit' at 'Program.cs(7,25)': Cannot resolve scoped resource 'int'. No enclosing scope provides that type. Enclose the call in 'Provide' with a resource of type 'int'. Do not provide the resource only to a sibling branch. See https://chillicream.com/docs/foam/diagnostics/foam905 or docs/diagnostics/foam905.md in the Foam package.
 ```
 
 # Why it fires
@@ -28,9 +28,8 @@ Running `ReadLimit` directly leaves its required `[Scoped]` parameter without a 
 
 ```csharp
 using Foam;
-using static Steps;
 
-await new StepExecutor().ExecuteAsync(ReadLimit());
+await new StepExecutor().ExecuteAsync(new ReadLimit());
 [Step]
 public sealed partial record ReadLimit
 {
@@ -43,9 +42,8 @@ Wrap the step in `Flow.Provide` so the resource is in scope while `ReadLimit` ru
 ```csharp
 using System;
 using Foam;
-using static Steps;
 
-var result = await new StepExecutor().ExecuteAsync(Flow.Provide(ReadLimit(), 42));
+var result = await new StepExecutor().ExecuteAsync(Flow.Provide(new ReadLimit(), 42));
 Console.WriteLine(result.IsOk ? "Read succeeded." : "Read failed.");
 
 [Step]

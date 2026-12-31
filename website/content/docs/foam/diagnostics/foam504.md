@@ -9,7 +9,7 @@ description: "Missing resource release: what this Foam build error means and how
 # What you saw
 
 ```text wrap
-'ReadFirstLine' does not release resource 'Steps.OpenReader(Path)' in Using. 'LegacyReader' implements neither IDisposable nor IAsyncDisposable. Declare an infallible 'Result<Unit>' leaf that releases 'LegacyReader'. Supply its call as the third argument to Using. See https://chillicream.com/docs/foam/diagnostics/foam504 or docs/diagnostics/foam504.md in the Foam package.
+'ReadFirstLine' does not release resource 'Readers.Open(Path)' in Using. 'LegacyReader' implements neither IDisposable nor IAsyncDisposable. Declare an infallible 'Result<Unit>' leaf that releases 'LegacyReader'. Supply its call as the third argument to Using. See https://chillicream.com/docs/foam/diagnostics/foam504 or docs/diagnostics/foam504.md in the Foam package.
 ```
 
 # Why it fires
@@ -26,7 +26,6 @@ With two arguments, `Using` relies on the acquire step's result type implementin
 using System.IO;
 using Foam;
 using static Foam.Flow;
-using static Imports.Steps;
 
 namespace Imports;
 
@@ -38,16 +37,19 @@ public sealed class LegacyReader(string path)
     public void Close() => _reader.Close();
 }
 
-[Step]
-public sealed partial record OpenReader(string Path)
+public static partial class Readers
 {
-    private Result<LegacyReader> Execute() => Ok(new LegacyReader(Path));
+    [Step]
+    public sealed partial record Open(string Path)
+    {
+        private Result<LegacyReader> Execute() => Ok(new LegacyReader(Path));
+    }
 }
 
 [Step]
 public sealed partial record ReadFirstLine(string Path)
 {
-    private IStep<string> Execute() => Using(OpenReader(Path), reader => Ok(reader.ReadLine()));
+    private IStep<string> Execute() => Using(Readers.Open(Path), reader => Ok(reader.ReadLine()));
 }
 ```
 
@@ -57,7 +59,6 @@ Put `Close` in an infallible `Result<Unit>` leaf and pass a release callback as 
 using System.IO;
 using Foam;
 using static Foam.Flow;
-using static Imports.Steps;
 
 namespace Imports;
 
@@ -69,19 +70,25 @@ public sealed class LegacyReader(string path)
     public void Close() => _reader.Close();
 }
 
-[Step]
-public sealed partial record OpenReader(string Path)
+public static partial class Readers
 {
-    private Result<LegacyReader> Execute() => Ok(new LegacyReader(Path));
+    [Step]
+    public sealed partial record Open(string Path)
+    {
+        private Result<LegacyReader> Execute() => Ok(new LegacyReader(Path));
+    }
 }
 
-[Step]
-public sealed partial record CloseReader(LegacyReader Reader)
+public static partial class Readers
 {
-    private Result<Unit> Execute()
+    [Step]
+    public sealed partial record Close(LegacyReader Reader)
     {
-        Reader.Close();
-        return Ok();
+        private Result<Unit> Execute()
+        {
+            Reader.Close();
+            return Ok();
+        }
     }
 }
 
@@ -89,7 +96,7 @@ public sealed partial record CloseReader(LegacyReader Reader)
 public sealed partial record ReadFirstLine(string Path)
 {
     private IStep<string> Execute()
-        => Using(OpenReader(Path), reader => Ok(reader.ReadLine()), reader => CloseReader(reader));
+        => Using(Readers.Open(Path), reader => Ok(reader.ReadLine()), reader => Readers.Close(reader));
 }
 ```
 
@@ -99,20 +106,22 @@ If you own the resource type, you can instead implement `IDisposable` or `IAsync
 using System.IO;
 using Foam;
 using static Foam.Flow;
-using static Imports.Steps;
 
 namespace Imports;
 
-[Step]
-public sealed partial record OpenReader(string Path)
+public static partial class Readers
 {
-    private Result<StreamReader> Execute() => Ok(File.OpenText(Path));
+    [Step]
+    public sealed partial record Open(string Path)
+    {
+        private Result<StreamReader> Execute() => Ok(File.OpenText(Path));
+    }
 }
 
 [Step]
 public sealed partial record ReadFirstLine(string Path)
 {
-    private IStep<string> Execute() => Using(OpenReader(Path), reader => Ok(reader.ReadLine() ?? ""));
+    private IStep<string> Execute() => Using(Readers.Open(Path), reader => Ok(reader.ReadLine() ?? ""));
 }
 ```
 

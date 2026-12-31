@@ -7,16 +7,19 @@ An expected error is an outcome that a step returns because the caller can handl
 
 # Expected errors and exceptions
 
-Return an expected error when the step knows what went wrong and the caller can act on it. The `GetProjectById` step, for example, looks for a project and knows when there is none:
+Return an expected error when the step knows what went wrong and the caller can act on it. The `Projects.GetById` step, for example, looks for a project and knows when there is none:
 
 ```csharp
-[Step]
-public readonly partial record struct GetProjectById(int Id)
+public static partial class Projects
 {
-    private Result<Project> Execute(ProjectStore store)
-        => store.Find(Id) is { } project
-            ? Ok(project)
-            : Error(new ProjectNotFound(Id));
+    [Step]
+    public readonly partial record struct GetById(int Id)
+    {
+        private Result<Project> Execute(ProjectStore store)
+            => store.Find(Id) is { } project
+                ? Ok(project)
+                : Error(new ProjectNotFound(Id));
+    }
 }
 ```
 
@@ -51,36 +54,42 @@ When a step throws an exception, the operation stops and the exception normally 
 
 Some libraries throw a specific exception for a situation that your caller can handle. When that happens, catch the exception in the step that calls the library and return an expected error instead.
 
-In this example, `SaveName` saves a project under a new name and returns the saved project. If the name is already taken, the database throws a `DuplicateNameException`. Both `ProjectDatabase` and `DuplicateNameException` stand for types from your own library.
+In this example, `Projects.Write.SaveName` saves a project under a new name and returns the saved project. If the name is already taken, the database throws a `DuplicateNameException`. Both `ProjectDatabase` and `DuplicateNameException` stand for types from your own library.
 
 ```csharp
 public sealed record NameTaken(string Name);
 
-[Step]
-public readonly partial record struct SaveName(
-    Project Project, string Name)
+public static partial class Projects
 {
-    private async ValueTask<Result<Project>> Execute(
-        ProjectDatabase database, CancellationToken cancellationToken)
+    public static partial class Write
     {
-        try
+        [Step]
+        public readonly partial record struct SaveName(
+            Project Project, string Name)
         {
-            return Ok(await database.RenameAsync(
-                Project.Id, Name, cancellationToken));
-        }
-        catch (DuplicateNameException)
-        {
-            return Error(new NameTaken(Name));
+            private async ValueTask<Result<Project>> Execute(
+                ProjectDatabase database, CancellationToken cancellationToken)
+            {
+                try
+                {
+                    return Ok(await database.RenameAsync(
+                        Project.Id, Name, cancellationToken));
+                }
+                catch (DuplicateNameException)
+                {
+                    return Error(new NameTaken(Name));
+                }
+            }
         }
     }
 }
 ```
 
-Foam now lists `NameTaken` as a possible error of the step, so the code that calls `SaveName` can handle it in a `switch` alongside the successful result:
+Foam now lists `NameTaken` as a possible error of the step, so the code that calls `Projects.Write.SaveName` can handle it in a `switch` alongside the successful result:
 
 ```csharp
 var message = await executor.ExecuteAsync(
-    SaveName(project, name), ct) switch
+    Projects.Write.SaveName(project, name), ct) switch
 {
     Project saved => $"Renamed to {saved.Name}",
     NameTaken taken => $"{taken.Name} is already in use"

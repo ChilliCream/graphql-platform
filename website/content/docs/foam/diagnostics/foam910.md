@@ -29,11 +29,10 @@ using System;
 using System.Collections;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 var call =
     PlanNode.Call<Unit, Confirm, Unit>(
-        static (ref _, _) => Confirm(),
+        static (ref _, _) => new Confirm(),
         plan: static () => null!,
         location: new SourceLocation("Program.cs", 6, 12));
 
@@ -66,11 +65,10 @@ Return `Confirm.Plan.Root` from the factory. This is the same shared root that a
 using System;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 var call =
     PlanNode.Call<Unit, Confirm, Unit>(
-        static (ref _, _) => Confirm(),
+        static (ref _, _) => new Confirm(),
         plan: static () => Confirm.Plan.Root,
         location: new SourceLocation("Program.cs", 5, 12));
 

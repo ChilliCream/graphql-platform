@@ -33,17 +33,20 @@ using Foam;
 public sealed record Missing;
 public sealed record Unavailable;
 
-[Step]
-public sealed partial record Wrap(IStep<int> Child)
+public static partial class Operators
 {
-    private IStep<int> Execute()
-        => Child.MapError(error =>
-            error switch
-            {
-                Missing => error,
-                _ => new Unavailable()
-            }
-        );
+    [Step]
+    public sealed partial record Wrap(IStep<int> Child)
+    {
+        private IStep<int> Execute()
+            => Child.MapError(error =>
+                error switch
+                {
+                    Missing => error,
+                    _ => new Unavailable()
+                }
+            );
+    }
 }
 ```
 
@@ -55,26 +58,28 @@ using Foam;
 public sealed record Busy;
 public sealed record Unavailable;
 
-[Step]
-public sealed partial record Wrap(IStep<int> Child)
+public static partial class Operators
 {
-    private IStep<int> Execute()
-        => Child.MapError(error =>
-            error switch
-            {
-                Busy => new Unavailable(),
-                _ => error
-            }
-        );
+    [Step]
+    public sealed partial record Wrap(IStep<int> Child)
+    {
+        private IStep<int> Execute()
+            => Child.MapError(error =>
+                error switch
+                {
+                    Busy => new Unavailable(),
+                    _ => error
+                }
+            );
+    }
 }
 ```
 
-If you cannot name the errors, let the wrapper pass them all through, and translate them after calling `Wrap` with a child that declares them.
+If you cannot name the errors, let the wrapper pass them all through, and translate them after calling `Operators.Wrap` with a child that declares them.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 public sealed record Missing;
 public sealed record Unavailable;
@@ -85,17 +90,20 @@ public sealed partial record Read(int? Value)
     private Result<int> Execute() => Value is { } value ? Ok(value) : Error(new Missing());
 }
 
-[Step]
-public sealed partial record Wrap(IStep<int> Child)
+public static partial class Operators
 {
-    private IStep<int> Execute() => Child;
+    [Step]
+    public sealed partial record Wrap(IStep<int> Child)
+    {
+        private IStep<int> Execute() => Child;
+    }
 }
 
 [Step]
 public sealed partial record ReadWrapped(int? Value)
 {
     private IStep<int> Execute()
-        => Wrap(Read(Value))
+        => Operators.Wrap(new Read(Value))
             .MapError(error =>
                 error switch
                 {
@@ -116,17 +124,20 @@ using static Foam.Flow;
 
 public sealed record Missing(bool IsOptional);
 
-[Step]
-public sealed partial record Wrap(IStep<int> Child)
+public static partial class Operators
 {
-    private IStep<int> Execute()
-        => Child.OrElse(error =>
-            error switch
-            {
-                Missing { IsOptional: true } => Ok(0),
-                _ => error
-            }
-        );
+    [Step]
+    public sealed partial record Wrap(IStep<int> Child)
+    {
+        private IStep<int> Execute()
+            => Child.OrElse(error =>
+                error switch
+                {
+                    Missing { IsOptional: true } => Ok(0),
+                    _ => error
+                }
+            );
+    }
 }
 ```
 
@@ -138,26 +149,28 @@ using static Foam.Flow;
 
 public sealed record OptionalMissing;
 
-[Step]
-public sealed partial record Wrap(IStep<int> Child)
+public static partial class Operators
 {
-    private IStep<int> Execute()
-        => Child.OrElse(error =>
-            error switch
-            {
-                OptionalMissing => Ok(0),
-                _ => error
-            }
-        );
+    [Step]
+    public sealed partial record Wrap(IStep<int> Child)
+    {
+        private IStep<int> Execute()
+            => Child.OrElse(error =>
+                error switch
+                {
+                    OptionalMissing => Ok(0),
+                    _ => error
+                }
+            );
+    }
 }
 ```
 
-If the condition is needed, move the handler to the caller, after `Wrap`.
+If the condition is needed, move the handler to the caller, after `Operators.Wrap`.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 public sealed record Missing(bool IsOptional);
 
@@ -167,17 +180,20 @@ public sealed partial record Read(int? Value, bool IsOptional)
     private Result<int> Execute() => Value is { } value ? Ok(value) : Error(new Missing(IsOptional));
 }
 
-[Step]
-public sealed partial record Wrap(IStep<int> Child)
+public static partial class Operators
 {
-    private IStep<int> Execute() => Child;
+    [Step]
+    public sealed partial record Wrap(IStep<int> Child)
+    {
+        private IStep<int> Execute() => Child;
+    }
 }
 
 [Step]
 public sealed partial record ReadWrapped(int? Value, bool IsOptional)
 {
     private IStep<int> Execute()
-        => Wrap(Read(Value, IsOptional))
+        => Operators.Wrap(new Read(Value, IsOptional))
             .OrElse(error =>
                 error switch
                 {
@@ -199,7 +215,6 @@ public sealed partial record ReadWrapped(int? Value, bool IsOptional)
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 public sealed record Missing;
 
@@ -209,19 +224,21 @@ public sealed partial record Read(int? Value)
     private Result<int> Execute() => Value is { } value ? Ok(value) : Error(new Missing());
 }
 
-[Step]
-public sealed partial record Wrap(IStep<int> Child)
+public static partial class Operators
 {
-    private IStep<int> Execute() => Validate(Child, Read(1)).Map((first, second) => first + second);
+    [Step]
+    public sealed partial record Wrap(IStep<int> Child)
+    {
+        private IStep<int> Execute() => Validate(Child, new Read(1)).Map((first, second) => first + second);
+    }
 }
 ```
 
-Let `Wrap` run the child outside `Validate`. Collect the errors at the call site, where the child's errors are known.
+Let `Operators.Wrap` run the child outside `Validate`. Collect the errors at the call site, where the child's errors are known.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
 public sealed record Missing;
 
@@ -231,17 +248,20 @@ public sealed partial record Read(int? Value)
     private Result<int> Execute() => Value is { } value ? Ok(value) : Error(new Missing());
 }
 
-[Step]
-public sealed partial record Wrap(IStep<int> Child)
+public static partial class Operators
 {
-    private IStep<int> Execute() => Child;
+    [Step]
+    public sealed partial record Wrap(IStep<int> Child)
+    {
+        private IStep<int> Execute() => Child;
+    }
 }
 
 [Step]
 public sealed partial record ReadBoth(int? Value)
 {
     private IStep<int> Execute()
-        => Validate(Wrap(Read(Value)), Read(1)).Map((first, second) => first + second);
+        => Validate(Operators.Wrap(new Read(Value)), new Read(1)).Map((first, second) => first + second);
 }
 ```
 

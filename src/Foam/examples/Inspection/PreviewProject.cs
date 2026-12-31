@@ -1,13 +1,12 @@
 using Foam;
-using static Projects.Steps;
 
-namespace Projects.Inspection;
+namespace ProjectTracker.Inspection;
 
 [Step]
 internal sealed partial record PreviewProject(int Id, bool AllowPlaceholder)
 {
     private IStep<Project> Execute()
         => AllowPlaceholder
-            ? FindOrPreview(Id)
-            : FindOrPreview(Id).Then(project => GetProjectById(project.Id));
+            ? new FindOrPreview(Id)
+            : new FindOrPreview(Id).Then(project => Projects.GetById(project.Id));
 }

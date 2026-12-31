@@ -1,6 +1,6 @@
 # Wrappers, generic steps and shared projects
 
-Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project. For depth, see the guide on [wrapping steps](../wrapping-steps.md).
+Read [SKILL.md](SKILL.md) first. This page adds files to its `ProjectTracker` project. For depth, see the guide on [wrapping steps](../wrapping-steps.md).
 
 Reuse in Foam comes from small steps. A leaf is reused by calling it from many compositions. A **wrapper** reuses what happens around a step: it is a composition that receives the work as an input of type `IStep<T>` and decides what runs before it, after it, or while it runs.
 
@@ -16,65 +16,66 @@ Reuse in Foam comes from small steps. A leaf is reused by calling it from many c
 
 ```csharp
 // Audited.cs
+global using static ProjectTracker.OperatorsExtensions;
 using Foam.Resilience;
 using static Foam.Resilience.Schedule;
-
-namespace Projects;
-
+namespace ProjectTracker;
 public sealed record StoreBusy;
-
 public sealed class AuditLog
 {
     public List<string> Entries { get; } = [];
 }
-
-[Step]
-public readonly partial record struct RecordAudit(string Action)
+public static partial class Audits
 {
-    private void Execute(AuditLog log) => log.Entries.Add(Action);
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct Record(string Action)
+        {
+            private void Execute(AuditLog log) => log.Entries.Add(Action);
+        }
+    }
 }
-
-[Step]
-public sealed partial record Audited<T>(IStep<T> Next, string Action)
+public static partial class Operators
 {
-    private IStep<T> Execute() => Next.Do(RecordAudit(Action));
+    [Step]
+    public sealed partial record Audited<T>(IStep<T> Next, string Action)
+    {
+        private IStep<T> Execute() => Next.Do(Audits.Write.Record(Action));
+    }
+    [Step]
+    public sealed partial record RetryWhenBusy<T>(IStep<T> Next)
+    {
+        private IStep<T> Execute() => Next.Retry(On<StoreBusy>(Recurs(2) & Spaced(TimeSpan.FromMilliseconds(10))));
+    }
+    [Step]
+    public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+    {
+        private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+    }
+    [Step]
+    public sealed partial record NameOf(IStep<Project> Next)
+    {
+        private IStep<string> Execute() => Next.Map(project => project.Name);
+    }
 }
-
-[Step]
-public sealed partial record RetryWhenBusy<T>(IStep<T> Next)
-{
-    private IStep<T> Execute() => Next.Retry(On<StoreBusy>(Recurs(2) & Spaced(TimeSpan.FromMilliseconds(10))));
-}
-
-[Step]
-public sealed partial record OrNull<T>(IStep<T> Next) where T : class
-{
-    private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
-}
-
-[Step]
-public sealed partial record NameOf(IStep<Project> Next)
-{
-    private IStep<string> Execute() => Next.Map(project => project.Name);
-}
-
 [Step]
 public sealed partial record RenameAudited(int Id, string Name)
 {
-    private IStep<string> Execute() => RenameProject(Id, Name).RetryWhenBusy().Audited($"rename {Id}").NameOf();
+    private IStep<string> Execute() => new RenameProject(Id, Name).RetryWhenBusy().Audited($"rename {Id}").NameOf();
 }
 ```
 
-Foam generates two ways to call a wrapper whose first input is the `IStep<T>`: the factory `Audited(work, "rename 1")`, and a method on the step, `work.Audited("rename 1")`. Both build the same plan. The method form is an extension method in the namespace of the wrapper, so a file outside of that namespace needs `using Projects;` for it.
+Foam generates two ways to call a wrapper whose first input is the `IStep<T>`: the factory `Audited(work, "rename 1")`, and a method on the step, `work.Audited("rename 1")`. Both build the same plan. The method form is an extension method in the namespace of the wrapper, so a file outside of that namespace needs `using ProjectTracker;` for it.
 
-| The wrapper adds                                          | Body of `Execute`                                                                                                 |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Work before the child                                     | `Before().Then(Next)`                                                                                             |
-| Work after the child succeeded                            | `Next.Do(After())`                                                                                                |
-| Cleanup after every outcome                               | `Next.Finally(Cleanup())`. The cleanup step returns no value and cannot fail.                                     |
-| A resource for the steps inside                           | `Provide(Next, resource)`, or `Using(Open(), resource => Provide(Next, resource))`, see [resources](resources.md) |
-| A retry or a deadline                                     | `Next.Retry(...)`, `Next.Timeout(...)`, see [recovery](recovery.md)                                               |
-| A changed value or type, in a wrapper that is not generic | `Next.Map(project => project.Name)`, as `NameOf` does                                                             |
+| The wrapper adds                                          | Body of `Execute`                                                                                                             |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Work before the child                                     | `Audits.Write.Record("start").Then(Next)`                                                                                     |
+| Work after the child succeeded                            | `Next.Do(Audits.Write.Record("done"))`                                                                                        |
+| Cleanup after every outcome                               | `Next.Finally(Audits.Write.Record("end"))`. The cleanup step returns no value and cannot fail.                                |
+| A resource for the steps inside                           | `Provide(Next, resource)`, or `Using(Connections.Open(), resource => Provide(Next, resource))`, see [resources](resources.md) |
+| A retry or a deadline                                     | `Next.Retry(...)`, `Next.Timeout(...)`, see [recovery](recovery.md)                                                           |
+| A changed value or type, in a wrapper that is not generic | `Next.Map(project => project.Name)`, as `NameOf` does                                                                         |
 
 Follow these rules. The build checks them:
 
@@ -89,20 +90,21 @@ Follow these rules. The build checks them:
 
 ```csharp
 // Wrong.cs
-namespace Projects;
-
-// Wrong: FOAM506. The path through Ok never runs Next. Return Next, or compose it.
-[Step]
-public sealed partial record Cached(IStep<int> Next, int? Known)
+namespace ProjectTracker;
+public static partial class Operators
 {
-    private IStep<int> Execute() => Known is { } value ? Ok(value) : Next;
-}
-
-// Wrong: FOAM505. Two children. Keep one IStep<T> input and pass other work as a second wrapper.
-[Step]
-public sealed partial record Both<T>(IStep<T> Next, IStep<T> Other)
-{
-    private IStep<T> Execute() => Next.Then(Other);
+    // Wrong: FOAM506. The path through Ok never runs Next. Return Next, or compose it.
+    [Step]
+    public sealed partial record Cached(IStep<int> Next, int? Known)
+    {
+        private IStep<int> Execute() => Known is { } value ? Ok(value) : Next;
+    }
+    // Wrong: FOAM505. Two children. Keep one IStep<T> input and pass other work as a second wrapper.
+    [Step]
+    public sealed partial record Both<T>(IStep<T> Next, IStep<T> Other)
+    {
+        private IStep<T> Execute() => Next.Then(Other);
+    }
 }
 ```
 
@@ -115,43 +117,41 @@ A step can have type parameters in two forms, and every other form is [FOAM505](
 
 ```csharp
 // RequirePermission.cs
-namespace Projects;
-
+namespace ProjectTracker;
 public interface IPermission { static abstract bool Allows(Project project); }
 public sealed class Printable : IPermission { public static bool Allows(Project project) => project.IsWritable; }
-
-[Step]
-public readonly partial record struct RequirePermission<TProof>([Proves(nameof(TProof))] Project Project)
-    where TProof : IPermission
+public static partial class Projects
 {
-    private Result<Unit> Execute() => TProof.Allows(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+    [Step]
+    public readonly partial record struct RequirePermission<TProof>([Proves(nameof(TProof))] Project Project)
+        where TProof : IPermission
+    {
+        private Result<Unit> Execute() => TProof.Allows(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+    }
+    [Step]
+    public readonly partial record struct Print([Requires<Printable>] Project Project)
+    {
+        private string Execute() => $"Printed {Project.Name}";
+    }
 }
-
-[Step]
-public readonly partial record struct Print([Requires<Printable>] Project Project)
-{
-    private string Execute() => $"Printed {Project.Name}";
-}
-
 [Step]
 public sealed partial record PrintProject(int Id)
 {
     private IStep<string> Execute()
-        => GetProjectById(Id).Do(project => RequirePermission<Printable>(project)).Then(project => Print(project));
+        => Projects.GetById(Id).Do(project => Projects.RequirePermission<Printable>(project)).Then(project => Projects.Print(project));
 }
 ```
 
-- **Write the type arguments when C# cannot infer them**, as in `RequirePermission<Printable>(...)`. `Audited(work, ...)` infers `T` from the work, also when the wrapper is in a referenced project. A few forms of a referenced wrapper still need the type argument, for example the method form after a `ForEach` whose body is `Ok(...)` of values of earlier steps. The build then reports [FOAM206](../diagnostics/foam206.md), which asks for it.
-- **Map a value that names a generated type inside the work**, as in `Transaction(GetErrors().Map(errors => errors.Count))`. A wrapper from a referenced project cannot take `List<GetProjectById.Error>` as `T`, not even as a written type argument, because the type exists only after generation.
+- **Write the type arguments when C# cannot infer them**, as in `Projects.RequirePermission<Printable>(...)`. `Audited(work, ...)` infers `T` from the work, also when the wrapper is in a referenced project. A few forms of a referenced wrapper still need the type argument, for example the method form after a `ForEach` whose body is `Ok(...)` of values of earlier steps. The build then reports [FOAM206](../diagnostics/foam206.md), which asks for it.
+- **Map a value that names a generated type inside the work**, as in `Transaction(Projects.GetErrors().Map(errors => errors.Count))`. A wrapper from a referenced project cannot take `List<Projects.GetById.Error>` as `T`, not even as a written type argument, because the type exists only after generation.
 - **To require a generic wrapper such as `Transaction<T>`, name the type that it provides:** `[Requires<TransactionScope>]` on the record, see [resources](resources.md). `[Requires<Wrapper>]` itself works only for a wrapper that is not generic.
 
 ## Share steps between projects
 
 Steps in a class library work like steps in the same project. Foam stores the contract of each step in the compiled assembly: its errors, its `[Requires]`, `[Ensures]` and `[Proves]` conditions and its `[Scoped]` resources. The build of the project that calls a step checks against that contract.
 
-- **Make the steps public, and every type they mention too:** inputs, values, errors, facts and resources. An error that is less visible than its step is [FOAM222](../diagnostics/foam222.md).
-- **Import the factories where you call them:** `global using static Billing.Steps;` in the calling project, next to the one for its own namespace. Add `using Billing;` for the types and for the method form of a wrapper.
-- **Two namespaces with the same step name:** qualify the call as `Billing.Steps.GetInvoiceById(id)`, or the build reports [FOAM202](../diagnostics/foam202.md).
+- **Expose the group, step, inputs, values and errors.** A less visible error is [FOAM222](../diagnostics/foam222.md). A condition may stay private: use the library's check step.
+- **Import the namespace**, for example `using Billing;` for `Invoices.GetById(id)` and chained wrappers. Import `Billing.OperatorsExtensions` statically only for shared operators. Avoid a group name that hides an imported group. A second project cannot extend a group.
 - **Register the services that the library's leaves need** in the host. `ValidateOnStart()` in the host also covers referenced projects, see [running](running.md).
 - **Put shared wrappers, such as `Transaction<T>`, in the project that owns the resource.** Every use case then opens it the same way.
 
@@ -160,7 +160,7 @@ Steps in a class library work like steps in the same project. Foam stores the co
 ```csharp
 // Program.cs
 using Microsoft.Extensions.DependencyInjection;
-using Projects;
+using ProjectTracker;
 
 var log = new AuditLog();
 await using var services = new ServiceCollection().AddSingleton<ProjectStore>().AddSingleton(log).BuildServiceProvider();
@@ -168,7 +168,7 @@ var executor = new StepExecutor(services);
 
 foreach (var id in new[] { 1, 2 })
 {
-    Console.WriteLine(await executor.ExecuteAsync(RenameAudited(id, "Launch")) switch
+    Console.WriteLine(await executor.ExecuteAsync(new RenameAudited(id, "Launch")) switch
     {
         string name => $"Renamed to {name}",
         ProjectNotFound missing => $"Project {missing.Id} is missing",
@@ -177,12 +177,12 @@ foreach (var id in new[] { 1, 2 })
 }
 
 Console.WriteLine($"Audit: {string.Join(", ", log.Entries)}");
-Console.WriteLine((await executor.ExecuteAsync(PrintProject(1))).Value);
-Console.WriteLine($"Project 2 printed: {(await executor.ExecuteAsync(PrintProject(2))).IsOk}");
+Console.WriteLine((await executor.ExecuteAsync(new PrintProject(1))).Value);
+Console.WriteLine($"Project 2 printed: {(await executor.ExecuteAsync(new PrintProject(2))).IsOk}");
 
-var direct = await executor.ExecuteAsync(Audited(RenameProject(2, "Launch"), "direct"));
+var direct = await executor.ExecuteAsync(Audited(new RenameProject(2, "Launch"), "direct"));
 Console.WriteLine(direct.IsOk ? direct.Value.Name : $"Failed: {direct.Error.Value}");
-Console.WriteLine(await executor.ExecuteAsync(NameOf(GetProjectById(3))) switch
+Console.WriteLine(await executor.ExecuteAsync(NameOf(Projects.GetById(3))) switch
 {
     string name => name,
     Failure failure => $"Failed: {failure.Value}"

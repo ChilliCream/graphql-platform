@@ -5,13 +5,13 @@ description: "Run a Foam step for every item of a collection, or write an operat
 
 `ForEach` runs a step for every item of a collection, one after the other.
 
-In this example, `Lines` contains the lines of an order. The `Reserve` step reserves stock for one line and returns its SKU, the code that identifies the product.
+In this example, `Lines` contains the lines of an order. The `Orders.Write.Reserve` step reserves stock for one line and returns its SKU, the code that identifies the product.
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from skus in ForEach(Lines, line => Reserve(line))
+from skus in ForEach(Lines, line => Orders.Write.Reserve(line))
 select skus
 ```
 
@@ -19,7 +19,7 @@ select skus
 <Fluent>
 
 ```csharp
-ForEach(Lines, line => Reserve(line))
+ForEach(Lines, line => Orders.Write.Reserve(line))
 ```
 
 </Fluent>
@@ -35,7 +35,7 @@ To let the items overlap, for example when each one waits for an HTTP call, use 
 
 # Run several steps for each item
 
-The lambda you pass to `ForEach` can combine steps in the same way as an operation. In this example, `NotifyOwners` loads each project by its ID and passes the project to `NotifyOwner`, which sends a message to the owner of that project.
+The lambda you pass to `ForEach` can combine steps in the same way as an operation. In this example, `NotifyOwners` loads each project by its ID and passes the project to `Projects.NotifyOwner`, which sends a message to the owner of that project.
 
 <SyntaxTabs>
 <Linq>
@@ -46,8 +46,8 @@ public sealed partial record NotifyOwners(ImmutableArray<int> Ids)
 {
     private IStep<Unit> Execute()
         => ForEach(Ids, id =>
-            from project in GetProjectById(id)
-            from sent in NotifyOwner(project)
+            from project in Projects.GetById(id)
+            from sent in Projects.NotifyOwner(project)
             select sent);
 }
 ```
@@ -60,15 +60,15 @@ public sealed partial record NotifyOwners(ImmutableArray<int> Ids)
 public sealed partial record NotifyOwners(ImmutableArray<int> Ids)
 {
     private IStep<Unit> Execute()
-        => ForEach(Ids, id => GetProjectById(id)
-            .Then(project => NotifyOwner(project)));
+        => ForEach(Ids, id => Projects.GetById(id)
+            .Then(project => Projects.NotifyOwner(project)));
 }
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-`NotifyOwner` returns no value, so there is nothing for `ForEach` to collect and the operation returns `IStep<Unit>`. The query can also end with `select NotifyOwner(project)` to run that step without naming its result.
+`Projects.NotifyOwner` returns no value, so there is nothing for `ForEach` to collect and the operation returns `IStep<Unit>`. The query can also end with `select Projects.NotifyOwner(project)` to run that step without naming its result.
 
 If a step in the loop requires a condition, [check each item inside the loop](../conditions/branches-and-loops.md#check-each-item-in-a-loop).
 
@@ -96,9 +96,9 @@ public sealed record Folder(
 public sealed partial record NotifyFolder(Folder Folder)
 {
     private IStep<Unit> Execute()
-        => from own in NotifyOwners(Folder.ProjectIds)
+        => from own in new NotifyOwners(Folder.ProjectIds)
            from nested in ForEach(
-               Folder.Folders, child => NotifyFolder(child))
+               Folder.Folders, child => new NotifyFolder(child))
            select nested;
 }
 ```
@@ -111,9 +111,9 @@ public sealed partial record NotifyFolder(Folder Folder)
 public sealed partial record NotifyFolder(Folder Folder)
 {
     private IStep<Unit> Execute()
-        => NotifyOwners(Folder.ProjectIds)
+        => new NotifyOwners(Folder.ProjectIds)
             .Then(_ => ForEach(
-                Folder.Folders, child => NotifyFolder(child)));
+                Folder.Folders, child => new NotifyFolder(child)));
 }
 ```
 

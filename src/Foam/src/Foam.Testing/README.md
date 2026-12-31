@@ -6,43 +6,42 @@ To run a function instead of a step, you do not need this package. Every generat
 
 ## Record the steps that ran
 
-`CallLog` is a listener. Pass it to the runtime of the test, with replacements if the test needs them. If your steps live in `YourNamespace` and `Load` declares the error `Missing`:
+`CallLog` is a listener. Pass it to the runtime of the test, with replacements if the test needs them. Here the query `GetProject` calls `Projects.GetById`, which can return `ProjectNotFound`:
 
 ```csharp
 using Foam;
 using Foam.Testing;
-using YourNamespace;
-using static YourNamespace.Steps;
+using ProjectTracker;
 
-var missing = YourNamespace.Load.Replace((step, _) => new(new Missing(step.Id)));
+var missing = Projects.GetById.Replace((step, _) => new(new ProjectNotFound(step.Id)));
 var log = new CallLog();
 var executor = new StepExecutor(new StepRuntime([log], [missing]));
 
-var result = await executor.ExecuteAsync(Lookup(42));
+var result = await executor.ExecuteAsync(new GetProject(42));
 ```
 
-`log.Calls` then holds `Lookup(42)` and `Load(42)`. The steps are in the order in which they started, each with its inputs:
+`log.Calls` then holds `new GetProject(42)` and `Projects.GetById(42)`. The steps are in the order in which they started, each with its inputs:
 
 - The step given to the executor comes first. If a test runs a plan itself, the step of that plan is not in the log.
 - A replaced step is in the log. A retried step is there once for each attempt.
-- An operator step such as `Retry` or `Timeout` is in the log too. A test cannot write it in an expected list, because it holds steps that Foam generates. Compare only the steps you care about, such as `log.Calls.OfType<Load>()`.
+- An operator step such as `Retry` or `Timeout` is in the log too. A test cannot write it in an expected list, because it holds steps that Foam generates. Compare only the steps you care about, such as `log.Calls.OfType<Projects.GetById>()`.
 - Steps that Foam builds for itself, such as those of `Then` and `WhenAll`, are not in the log. The steps they call are.
 - Reference inputs are not copied, so a later change to such an object shows in the log.
 - A log records every run of its runtime. Use a new log and a new runtime for each test.
 
 ## Pause a run
 
-`Pause` holds a run inside a replacement until the test releases it. With the same imports as above, an xUnit test can hold the run before `Load` executes:
+`Pause` holds a run inside a replacement until the test releases it. With the same imports as above, an xUnit test can hold the run before `Projects.GetById` executes:
 
 ```csharp
 var pause = new Pause();
-var held = YourNamespace.Load.Replace(async (step, context) =>
+var held = Projects.GetById.Replace(async (step, context) =>
 {
     await pause.WaitAsync(context.CancellationToken);
-    return YourNamespace.Load.Result.From(await step.RunAsync(context));
+    return Projects.GetById.Result.From(await step.RunAsync(context));
 });
 var executor = new StepExecutor(new StepRuntime(held));
-var run = executor.ExecuteAsync(Lookup(42), TestContext.Current.CancellationToken).AsTask();
+var run = executor.ExecuteAsync(new GetProject(42), TestContext.Current.CancellationToken).AsTask();
 try
 {
     await pause.Reached.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
@@ -61,21 +60,21 @@ Await `Reached` with a timeout in case the run never calls the replacement. Pass
 
 ## Run a step without its checks
 
-A step with `[Requires<Writable>]` relies on a check that runs before it. In a test that runs the step on its own, name each condition that the test takes for granted:
+A step with `[Requires<Writable>]` relies on a check that runs before it. If the condition is private to the group, test through the operation instead. In a test that runs the step on its own, name each condition that the test takes for granted:
 
 ```csharp
-// Rename has [Requires<Writable>, Requires<Active>] Project
+// Projects.Write.Rename has [Requires<Writable>, Requires<Active>] Project
 var result = await executor.ExecuteAsync(
-    Rename(project, "Launch").Assume<Writable>().Assume<Active>());
+    Projects.Write.Rename(project, "Launch").Assume<Writable>().Assume<Active>());
 ```
 
-`Assume` returns the step itself, so the result keeps its type and `log.Calls` holds `Rename(project, "Launch")`. One call covers the condition on all inputs of the step, or on its record.
+`Assume` returns the step itself, so the result keeps its type and `log.Calls` holds `Projects.Write.Rename(project, "Launch")`. One call covers the condition on all inputs of the step, or on its record.
 
 - Foam generates `Assume` only in projects that reference `Foam.Testing` and only for steps that require a condition. Without that reference, your project can still see `Assume` if a project that uses the package shares its internals with yours.
 - `Assume` does not build in a composition. Run the check there.
-- Write `Assume` on the step, not on a chain: `Rename(project, "Launch").Assume<Writable>().Map(...)`.
+- Write `Assume` on the step, not on a chain: `Projects.Write.Rename(project, "Launch").Assume<Writable>().Map(...)`.
 - Call `Assume` on the step: `step.Assume<Writable>()`, or `step?.Assume<Writable>()` if the step can be null. Foam does not follow assumptions through delegates.
-- For a generic step or wrapper from another project, write the type argument if C# infers it from something Foam cannot see yet. This includes a step from the test project, a variable that holds the result of `Assume`, or a value from running such a step: `Echo<Project>(a.Value).Assume<Writable>()`.
+- For a generic step or wrapper from another project, write the type argument if C# infers it from something Foam cannot see yet. This includes a step from the test project, a variable that holds the result of `Assume`, or a value from running such a step: `Projects.Echo<Project>(a.Value).Assume<Writable>()`.
 - A generic step from another project has no `Assume` if its type argument is a type parameter or a private type of the test.
 
 ## Print a plan

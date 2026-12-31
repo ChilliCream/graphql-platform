@@ -24,11 +24,11 @@ interface View {
 }
 
 const LOOKUP: PlannedStep = {
-  name: "GetProjectById",
+  name: "Projects.GetById",
   note: "can fail with ProjectNotFound",
 };
 const CHECK: PlannedStep = {
-  name: "CanWrite",
+  name: "Projects.CanWrite",
   note: "can fail with AccessDenied",
 };
 
@@ -37,7 +37,11 @@ const VIEWS: readonly View[] = [
     title: "Read it",
     planned: true,
     text: "See every step, what it needs, and how it can fail.",
-    steps: [LOOKUP, CHECK, { name: "Rename", note: "needs a checked project" }],
+    steps: [
+      LOOKUP,
+      CHECK,
+      { name: "Projects.Write.Rename", note: "needs a checked project" },
+    ],
   },
   {
     title: "Replace a step",
@@ -45,7 +49,11 @@ const VIEWS: readonly View[] = [
     steps: [
       LOOKUP,
       CHECK,
-      { name: "Rename", note: "runs your function", state: "done" },
+      {
+        name: "Projects.Write.Rename",
+        note: "runs your function",
+        state: "done",
+      },
     ],
   },
 ];

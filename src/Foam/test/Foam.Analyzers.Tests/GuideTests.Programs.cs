@@ -22,7 +22,7 @@ public partial class GuideTests
             .AddComposition(
                 "ReserveOrder(ImmutableArray<Line> Lines)",
                 "ImmutableArray<string>",
-                Example(page, syntax, "Reserve(line)"));
+                Example(page, syntax, "Orders.Write.Reserve(line)"));
 
         // act
         var output = await RunAsync(
@@ -32,12 +32,12 @@ public partial class GuideTests
             {
                 var log = new CallLog();
                 var executor = new StepExecutor(new StepRuntime(log));
-                var message = await executor.ExecuteAsync(ReserveOrder([.. skus.Select(sku => new Line(sku))])) switch
+                var message = await executor.ExecuteAsync(new ReserveOrder([.. skus.Select(sku => new Line(sku))])) switch
                 {
                     ImmutableArray<string> reserved => string.Join(", ", reserved),
                     OutOfStock missing => $"{missing.Sku} is out of stock"
                 };
-                Console.WriteLine($"{message} ({string.Join(", ", log.Calls.OfType<Reserve>().Select(step => step.Line.Sku))})");
+                Console.WriteLine($"{message} ({string.Join(", ", log.Calls.OfType<Orders.Write.Reserve>().Select(step => step.Line.Sku))})");
             }
             """);
 
@@ -52,7 +52,7 @@ public partial class GuideTests
         // arrange
         const string page = "composition/when-all";
         var project = CreateGuideProject(page, syntax)
-            .AddComposition("Summarize(int Id)", "string", Example(page, syntax, "CountMembers(Id)"));
+            .AddComposition("Summarize(int Id)", "string", Example(page, syntax, "Projects.CountMembers(Id)"));
 
         // act
         var output = await RunAsync(
@@ -63,7 +63,7 @@ public partial class GuideTests
             using var services = new ServiceCollection().AddSingleton(store).AddSingleton<ProjectApi>().BuildServiceProvider();
             foreach (var id in new[] { 4, 99 })
             {
-                Console.WriteLine(await new StepExecutor(services).ExecuteAsync(Summarize(id)) switch
+                Console.WriteLine(await new StepExecutor(services).ExecuteAsync(new Summarize(id)) switch
                 {
                     string summary => summary,
                     ProjectNotFound missing => $"Cannot find {missing.Id}"
@@ -73,7 +73,7 @@ public partial class GuideTests
             // Each step continues only after the other one has started.
             var fetching = new TaskCompletionSource();
             var counting = new TaskCompletionSource();
-            var fetch = Projects.FetchProject.Replace(async (step, _) =>
+            var fetch = Projects.Fetch.Replace(async (step, _) =>
             {
                 fetching.SetResult();
                 await counting.Task.WaitAsync(TimeSpan.FromSeconds(30));
@@ -85,7 +85,7 @@ public partial class GuideTests
                 await fetching.Task.WaitAsync(TimeSpan.FromSeconds(30));
                 return 2;
             });
-            var overlapping = await new StepExecutor(new StepRuntime(fetch, count)).ExecuteAsync(Summarize(1));
+            var overlapping = await new StepExecutor(new StepRuntime(fetch, count)).ExecuteAsync(new Summarize(1));
             Console.WriteLine(overlapping.Value);
             """);
 
@@ -112,7 +112,7 @@ public partial class GuideTests
             var running = 0;
             var highest = 0;
             var full = new TaskCompletionSource();
-            var fetch = Projects.FetchProject.Replace(async (step, _) =>
+            var fetch = Projects.Fetch.Replace(async (step, _) =>
             {
                 var current = Interlocked.Increment(ref running);
                 highest = Math.Max(highest, current);
@@ -129,7 +129,7 @@ public partial class GuideTests
             var executor = new StepExecutor(new StepRuntime(fetch));
             foreach (var ids in new int[][] { [.. Enumerable.Range(1, 12)], [1, 99, 3] })
             {
-                Console.WriteLine(await executor.ExecuteAsync(FetchProjects([.. ids])) switch
+                Console.WriteLine(await executor.ExecuteAsync(new FetchProjects([.. ids])) switch
                 {
                     ImmutableArray<Project> projects => string.Join(" ", projects.Select(project => project.Name)),
                     ProjectNotFound missing => $"Cannot find {missing.Id}"
@@ -150,7 +150,10 @@ public partial class GuideTests
         // arrange
         const string page = "errors/handling-errors";
         var project = CreateGuideProject(page, syntax)
-            .AddComposition("NewProject(string Name, string Owner)", "Project", Example(page, syntax, "AddProject(Name, Owner)"));
+            .AddComposition(
+                "NewProject(string Name, string Owner)",
+                "Project",
+                Example(page, syntax, "Projects.Write.Add(Name, Owner)"));
 
         // act
         var output = await RunAsync(
@@ -168,7 +171,9 @@ public partial class GuideTests
 
         // assert
         Assert.Contains("With `Ab` as the name and `ada` as the owner", Read(page), StringComparison.Ordinal);
-        Assert.Equal($"{Assert.Single(OutputBlock().Matches(Read(page))).Groups["text"].Value}Created Launch\n", output);
+        Assert.Equal(
+            $"{Assert.Single(OutputBlock().Matches(Read(page))).Groups["text"].Value}Created Launch\n",
+            output);
     }
 
     [Fact]
@@ -177,19 +182,26 @@ public partial class GuideTests
         // arrange
         const string page = "errors/handling-errors";
         var project = CreateGuideProject(page, "Fluent")
-            .AddComposition("Flat(string Name, string Contact, string Owner)", "int",
-                "Validate(CanUseName(Name), Validate(CanUseName(Contact), CanUseEmail(Owner))).Map((_, _) => 1)")
-            .AddComposition("CheckContact(string Contact, string Owner)", "(Unit, Unit)", Example(page, "", "new ContactRejected"))
-            .AddComposition("Grouped(string Name, string Contact, string Owner)", "int",
-                "Validate(CanUseName(Name), CheckContact(Contact, Owner)).Map((_, _) => 1)");
+            .AddComposition(
+                "Flat(string Name, string Contact, string Owner)",
+                "int",
+                "Validate(Projects.CanUseName(Name), Validate(Projects.CanUseName(Contact), Projects.CanUseEmail(Owner))).Map((_, _) => 1)")
+            .AddComposition(
+                "CheckContact(string Contact, string Owner)",
+                "(Unit, Unit)",
+                Example(page, "", "new ContactRejected"))
+            .AddComposition(
+                "Grouped(string Name, string Contact, string Owner)",
+                "int",
+                "Validate(Projects.CanUseName(Name), new CheckContact(Contact, Owner)).Map((_, _) => 1)");
 
         // act
         var output = await RunAsync(
             project,
             """
             var executor = new StepExecutor();
-            var flat = await executor.ExecuteAsync(Flat("Ab", "Cd", "ada"));
-            var grouped = await executor.ExecuteAsync(Grouped("Ab", "Cd", "ada"));
+            var flat = await executor.ExecuteAsync(new Flat("Ab", "Cd", "ada"));
+            var grouped = await executor.ExecuteAsync(new Grouped("Ab", "Cd", "ada"));
             Console.WriteLine(flat is ValidationFailed all ? string.Join(", ", all.Errors.Select(error => error.GetType().Name)) : "");
             Console.WriteLine(grouped is ValidationFailed groups ? string.Join(", ", groups.Errors.Select(error => error.GetType().Name)) : "");
             """);
@@ -205,7 +217,10 @@ public partial class GuideTests
         // arrange
         const string page = "errors/handling-errors";
         var project = CreateGuideProject(page, syntax)
-            .AddComposition("EnsureProject(int Id)", "Project", Example(page, syntax, "CreateProject(missing.Id)"));
+            .AddComposition(
+                "EnsureProject(int Id)",
+                "Project",
+                Example(page, syntax, "Projects.Write.Create(missing.Id)"));
 
         // act
         var output = await RunAsync(
@@ -217,13 +232,13 @@ public partial class GuideTests
             foreach (var id in new[] { 1, 2 })
             {
                 var log = new CallLog();
-                var result = await new StepExecutor(new StepRuntime(log), services).ExecuteAsync(EnsureProject(id));
+                var result = await new StepExecutor(new StepRuntime(log), services).ExecuteAsync(new EnsureProject(id));
                 Console.WriteLine($"{result.Value.Name} ({string.Join(", ", log.Calls.Select(step => step.GetType().Name))})");
             }
             """);
 
         // assert
-        Assert.Equal("Draft (EnsureProject, GetProjectById)\nNew (EnsureProject, GetProjectById, CreateProject)\n", output);
+        Assert.Equal("Draft (EnsureProject, GetById)\nNew (EnsureProject, GetById, Create)\n", output);
     }
 
     [Theory]
@@ -233,7 +248,7 @@ public partial class GuideTests
         // arrange
         const string page = "errors/retry";
         var project = CreateGuideProject(page, syntax)
-            .AddComposition("Open", "Lease", Example(page, syntax, "Begin()"));
+            .AddComposition("Open", "Lease", Example(page, syntax, "Transactions.Begin()"));
 
         // act
         var output = await RunAsync(
@@ -244,7 +259,7 @@ public partial class GuideTests
                 var store = new LeaseStore { BusyTries = busy };
                 var clock = new FakeTimeProvider();
                 using var services = new ServiceCollection().AddSingleton(store).BuildServiceProvider();
-                var run = new StepExecutor(services).ExecuteAsync(Provide(Open(), (TimeProvider)clock)).AsTask();
+                var run = new StepExecutor(services).ExecuteAsync(Provide(new Open(), (TimeProvider)clock)).AsTask();
                 while (!run.IsCompleted)
                 {
                     clock.Advance(TimeSpan.FromSeconds(1));
@@ -278,7 +293,7 @@ public partial class GuideTests
                 source.Errors.Enqueue(new RateLimited(isTransient, TimeSpan.Zero));
                 source.Errors.Enqueue(new RateLimited(isTransient, TimeSpan.Zero));
                 using var services = new ServiceCollection().AddSingleton(source).BuildServiceProvider();
-                var result = await new StepExecutor(services).ExecuteAsync(Import(1));
+                var result = await new StepExecutor(services).ExecuteAsync(new Import(1));
                 Console.WriteLine($"{result.IsOk} {source.Calls}");
             }
             """);
@@ -307,12 +322,15 @@ public partial class GuideTests
             }
 
             using var services = new ServiceCollection().AddSingleton(source).BuildServiceProvider();
-            var result = await new StepExecutor(services).ExecuteAsync(Import(1));
+            var result = await new StepExecutor(services).ExecuteAsync(new Import(1));
             Console.WriteLine($"{result.IsOk} {source.Calls}");
             """);
 
         // assert
-        Assert.Contains("This example can call `ImportProject` up to six times.", Read(page), StringComparison.Ordinal);
+        Assert.Contains(
+            "This example can call `Projects.Write.Import` up to six times.",
+            Read(page),
+            StringComparison.Ordinal);
         Assert.Equal("False 6\n", output);
     }
 
@@ -331,7 +349,7 @@ public partial class GuideTests
         var output = await RunAsync(
             project,
             """
-            foreach (var step in new IStep<Lease>[] { CountAttempts(), CountOnce() })
+            foreach (var step in new IStep<Lease>[] { new CountAttempts(), new CountOnce() })
             {
                 var counter = new Counter();
                 using var services = new ServiceCollection()
@@ -348,9 +366,9 @@ public partial class GuideTests
     }
 
     [Theory]
-    [InlineData("LoadProjects([1, 2, 3, 4])")]
-    [InlineData("LoadProjectsAtOnce([1, 2, 3, 4])")]
-    [InlineData("LoadProjects([1, 2]).Then(_ => LoadProjectsAtOnce([3, 4]))")]
+    [InlineData("new LoadProjects([1, 2, 3, 4])")]
+    [InlineData("new LoadProjectsAtOnce([1, 2, 3, 4])")]
+    [InlineData("new LoadProjects([1, 2]).Then(_ => new LoadProjectsAtOnce([3, 4]))")]
     public async Task LimitCalls_Should_ReturnTheLimitError_When_ALoopMakesTooManyCalls(string expression)
     {
         // arrange
@@ -376,9 +394,9 @@ public partial class GuideTests
             using var scope = provider.CreateScope();
             var log = new CallLog();
             var executor = new StepExecutor(new StepRuntime(log), scope.ServiceProvider);
-            IStep<ImmutableArray<Project>> step = LoadAll();
+            IStep<ImmutableArray<Project>> step = new LoadAll();
             var result = await executor.ExecuteAsync(step);
-            Console.WriteLine($"{result.Error.Value}: {log.Calls.OfType<FetchProject>().Count()}");
+            Console.WriteLine($"{result.Error.Value}: {log.Calls.OfType<Projects.Fetch>().Count()}");
             """);
 
         // assert
@@ -399,7 +417,7 @@ public partial class GuideTests
         var output = await RunAsync(
             project,
             """
-            foreach (var step in new IStep<Lease>[] { LimitAttempts(), LimitOnce() })
+            foreach (var step in new IStep<Lease>[] { new LimitAttempts(), new LimitOnce() })
             {
                 var store = new LeaseStore { BusyTries = int.MaxValue };
                 using var services = new ServiceCollection()
@@ -410,7 +428,7 @@ public partial class GuideTests
                 var log = new CallLog();
                 var executor = new StepExecutor(new StepRuntime(log), scope.ServiceProvider);
                 var result = await executor.ExecuteAsync(step);
-                var checks = log.Calls.OfType<UseCall>().Count();
+                var checks = log.Calls.OfType<Calls.Use>().Count();
                 Console.WriteLine($"{result.Error.Value.GetType().Name}: calls={store.Tries}, checks={checks}");
             }
             """);
@@ -426,7 +444,7 @@ public partial class GuideTests
         // arrange
         const string page = "wrapping-steps";
         var project = CreateGuideProject(page, syntax)
-            .AddComposition("Find(int Id)", "Project", Example(page, syntax, "CountMiss(missing.Id)"));
+            .AddComposition("Find(int Id)", "Project", Example(page, syntax, "Projects.CountMiss(missing.Id)"));
 
         // act
         var output = await RunAsync(
@@ -438,7 +456,7 @@ public partial class GuideTests
             using var services = new ServiceCollection().AddSingleton(store).AddSingleton(counter).BuildServiceProvider();
             foreach (var id in new[] { 1, 99 })
             {
-                var message = await new StepExecutor(services).ExecuteAsync(Find(id)) switch
+                var message = await new StepExecutor(services).ExecuteAsync(new Find(id)) switch
                 {
                     Project project => project.Name,
                     ProjectNotFound missing => $"Cannot find {missing.Id}"
@@ -458,37 +476,41 @@ public partial class GuideTests
         // arrange
         const string page = "resources/transactions";
         var project = CreateGuideProject(page, syntax)
-            .AddComposition("RenameInTransaction(int Id, string Name)", "Project", Example(page, "", "Transaction(StageRename(Id, Name))"));
-        Assert.True(project.TryAddDeclarations(
-            """
-            public sealed class Lease(LeaseStore store) : IDisposable
-            {
-                public Lease Join() => throw new NotSupportedException();
-
-                public void Stage(Project project) => store.Trace.Add("stage");
-
-                public bool Commit()
+            .AddComposition(
+                "RenameInTransaction(int Id, string Name)",
+                "Project",
+                Example(page, "", "Transaction(new StageRename(Id, Name))"));
+        Assert.True(
+            project.TryAddDeclarations(
+                """
+                public sealed class Lease(LeaseStore store) : IDisposable
                 {
-                    store.Trace.Add("commit");
-                    return store.FailedCommits-- <= 0;
+                    public Lease Join() => throw new NotSupportedException();
+
+                    public void Stage(Project project) => store.Trace.Add("stage");
+
+                    public bool Commit()
+                    {
+                        store.Trace.Add("commit");
+                        return store.FailedCommits-- <= 0;
+                    }
+
+                    public void Dispose() => store.Trace.Add("release");
                 }
 
-                public void Dispose() => store.Trace.Add("release");
-            }
-
-            public sealed class LeaseStore
-            {
-                public int FailedCommits { get; set; }
-
-                public List<string> Trace { get; } = [];
-
-                public Lease? TryOpen()
+                public sealed class LeaseStore
                 {
-                    Trace.Add("begin");
-                    return new Lease(this);
+                    public int FailedCommits { get; set; }
+
+                    public List<string> Trace { get; } = [];
+
+                    public Lease? TryOpen()
+                    {
+                        Trace.Add("begin");
+                        return new Lease(this);
+                    }
                 }
-            }
-            """));
+                """));
 
         // act
         var output = await RunAsync(
@@ -501,7 +523,7 @@ public partial class GuideTests
             {
                 var leases = new LeaseStore { FailedCommits = failures };
                 using var services = new ServiceCollection().AddSingleton(projects).AddSingleton(leases).BuildServiceProvider();
-                var message = await new StepExecutor(services).ExecuteAsync(RenameInTransaction(id, "Launch")) switch
+                var message = await new StepExecutor(services).ExecuteAsync(new RenameInTransaction(id, "Launch")) switch
                 {
                     Project project => project.Name,
                     var other => other.Error switch
@@ -575,7 +597,7 @@ public partial class GuideTests
                 """;
 
         // act
-        var output = await RunAsync(project, $"{program}\nawait executor.ExecuteAsync(FindProject(99));");
+        var output = await RunAsync(project, $"{program}\nawait executor.ExecuteAsync(new FindProject(99));");
 
         // assert
         var expected = OutputBlock()
@@ -588,15 +610,22 @@ public partial class GuideTests
     [Theory]
     [InlineData(
         "WithTracing",
-        "FetchProject in NotifyRename: ok\nSendRenameMail in NotifyRename: ok\nNotifyRename in no span: ok\n"
-            + "FetchProject in NotifyRename: Projects.ProjectNotFound\nNotifyRename in no span: Projects.ProjectNotFound\n")]
-    [InlineData("step => step.Type == typeof(FetchProject)", "FetchProject in no span: ok\nFetchProject in no span: Projects.ProjectNotFound\n")]
-    public async Task Tracing_Should_RecordTheDescribedSpans_When_UsingTheDocumentedRegistration(string registration, string expected)
+        "Projects.Fetch in NotifyRename: ok\nProjects.SendRenameMail in NotifyRename: ok\nNotifyRename in no span: ok\n"
+            + "Projects.Fetch in NotifyRename: ProjectTracker.ProjectNotFound\nNotifyRename in no span: ProjectTracker.ProjectNotFound\n")]
+    [InlineData(
+        "step => step.Type == typeof(Projects.Fetch)",
+        "Projects.Fetch in no span: ok\nProjects.Fetch in no span: ProjectTracker.ProjectNotFound\n")]
+    public async Task Tracing_Should_RecordTheDescribedSpans_When_UsingTheDocumentedRegistration(
+        string registration,
+        string expected)
     {
         // arrange
         const string page = "observing-steps";
         var project = CreateGuideProject(page, "Fluent")
-            .AddComposition("NotifyRename(int Id)", "Unit", "FetchProject(Id).Then(project => SendRenameMail(project))");
+            .AddComposition(
+                "NotifyRename(int Id)",
+                "Unit",
+                "Projects.Fetch(Id).Then(project => Projects.SendRenameMail(project))");
 
         // act
         var output = await RunAsync(
@@ -619,8 +648,8 @@ public partial class GuideTests
             using var provider = services.BuildServiceProvider();
             using var scope = provider.CreateScope();
             var executor = scope.ServiceProvider.GetRequiredService<IStepExecutor>();
-            await executor.ExecuteAsync(NotifyRename(1));
-            await executor.ExecuteAsync(NotifyRename(99));
+            await executor.ExecuteAsync(new NotifyRename(1));
+            await executor.ExecuteAsync(new NotifyRename(99));
             """);
 
         // assert
@@ -636,7 +665,7 @@ public partial class GuideTests
             .AddComposition(
                 "NotifyRename(int Id)",
                 "Unit",
-                "FetchProject(Id).Then(project => SendRenameMail(project))");
+                "Projects.Fetch(Id).Then(project => Projects.SendRenameMail(project))");
 
         // act
         var output = await RunAsync(
@@ -674,8 +703,8 @@ public partial class GuideTests
             });
             listener.Start();
             collecting.Value = true;
-            await executor.ExecuteAsync(NotifyRename(1));
-            await executor.ExecuteAsync(NotifyRename(99));
+            await executor.ExecuteAsync(new NotifyRename(1));
+            await executor.ExecuteAsync(new NotifyRename(99));
             collecting.Value = false;
             foreach (var (outcome, count) in runs.CountBy(run => run).OrderBy(pair => pair.Key, StringComparer.Ordinal))
             {
@@ -685,11 +714,11 @@ public partial class GuideTests
 
         // assert
         Assert.Equal(
-            "Projects.FetchProject: Projects.ProjectNotFound: 1\n"
-                + "Projects.FetchProject: ok: 1\n"
-                + "Projects.NotifyRename: Projects.ProjectNotFound: 1\n"
-                + "Projects.NotifyRename: ok: 1\n"
-                + "Projects.SendRenameMail: ok: 1\n",
+            "ProjectTracker.NotifyRename: ProjectTracker.ProjectNotFound: 1\n"
+                + "ProjectTracker.NotifyRename: ok: 1\n"
+                + "ProjectTracker.Projects.Fetch: ProjectTracker.ProjectNotFound: 1\n"
+                + "ProjectTracker.Projects.Fetch: ok: 1\n"
+                + "ProjectTracker.Projects.SendRenameMail: ok: 1\n",
             output);
     }
 
@@ -734,16 +763,15 @@ public partial class GuideTests
     {
         // arrange
         var project = CreateGuideProject("testing", "Fluent");
-        // The short form that the page describes for a namespace below that of the steps.
         var test = project
             .AddExample(
                 $$"""
-                using Projects;
+                using ProjectTracker;
 
                 {{Example("testing", "", "Task.Delay(TimeSpan.FromSeconds(30)")}}
                 {{Example("testing", "", "new Pause()")}}
-                var lookup = Projects.GetProjectById.Replace((step, _) => new(new Project(step.Id, "Draft", Writable: false)));
-                var run = new StepExecutor(new StepRuntime(held, lookup)).ExecuteAsync(RenameProject(1, "Launch")).AsTask();
+                var lookup = Projects.GetById.Replace((step, _) => new(new Project(step.Id, "Draft", Writable: false)));
+                var run = new StepExecutor(new StepRuntime(held, lookup)).ExecuteAsync(new RenameProject(1, "Launch")).AsTask();
                 try
                 {
                     await pause.Reached.WaitAsync(TimeSpan.FromSeconds(30));
@@ -757,7 +785,7 @@ public partial class GuideTests
 
                 using var cancellation = new CancellationTokenSource();
                 var waiting = new StepExecutor(new StepRuntime(slow, lookup))
-                    .ExecuteAsync(RenameProject(1, "Launch"), cancellation.Token)
+                    .ExecuteAsync(new RenameProject(1, "Launch"), cancellation.Token)
                     .AsTask();
                 cancellation.Cancel();
                 Console.WriteLine($"{await Task.WhenAny(waiting) == waiting && waiting.IsCanceled}");
@@ -765,16 +793,16 @@ public partial class GuideTests
             .Compile();
         test.Add(
             """
-            namespace Projects.Tests;
+            namespace ProjectTracker.Tests;
 
-            public static class ShortNames
+            public static class ProjectChecks
             {
-                public static StepReplacement Denied { get; } = CanWrite.Replace((step, _) => new(new AccessDenied(step.Project.Id)));
+                public static StepReplacement Denied { get; } = Projects.CanWrite.Replace((step, _) => new(new AccessDenied(step.Project.Id)));
 
-                public static IStep<Project> Work => GetProjectById(1);
+                public static IStep<Project> Work => Projects.GetById(1);
             }
             """,
-            "ShortNames.cs");
+            "ProjectChecks.cs");
 
         // act
         var output = await RunProgramAsync(test);
@@ -784,7 +812,7 @@ public partial class GuideTests
     }
 
     private static Task<string> RunAsync(GuideProject project, string program)
-        => RunProgramAsync(project.AddExample($"using Projects;\n\n{program}").Compile());
+        => RunProgramAsync(project.AddExample($"using ProjectTracker;\n\n{program}").Compile());
 
     /// <summary>
     /// Runs the xUnit tests that the compilation declares, and returns their number.

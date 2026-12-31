@@ -6,6 +6,7 @@ import { ButtonRow } from "@/src/components/ButtonRow";
 import { useElementRegistry } from "@/src/components/mocha/useElementRegistry";
 import { OutlineButton, SolidButton } from "@/src/design-system/Button";
 
+import { Words } from "./Bubble";
 import { Comparison } from "./Comparison";
 import { HeroScene, type StepId } from "./HeroScene";
 import { BAD, FILM_GRADIENT, OK } from "./palette";
@@ -18,16 +19,20 @@ const STEPS: readonly {
   readonly name: string;
   readonly role: string;
 }[] = [
-  { id: "get", name: "GetProjectById", role: "loads the project" },
-  { id: "check", name: "CanWrite", role: "checks write access" },
+  { id: "get", name: "Projects.GetById", role: "loads the project" },
+  { id: "check", name: "Projects.CanWrite", role: "checks write access" },
   { id: "copy", name: "copy", role: "is an unchecked copy" },
-  { id: "rename", name: "Rename", role: "needs a checked project" },
+  {
+    id: "rename",
+    name: "Projects.Write.Rename",
+    role: "needs a checked project",
+  },
 ];
 
 /**
  * The Foam hero: a foam in which each step of `RenameProject` is a bubble, above
  * the handler it replaces. Popping the bubble of the check deletes it from the code,
- * and the wall in front of `Rename` shows whether its requirement is met.
+ * and the wall in front of `Projects.Write.Rename` shows whether its requirement is met.
  */
 export function FoamHero() {
   const [variant, setVariant] = useState<ProofVariant>("written");
@@ -96,19 +101,19 @@ export function FoamHero() {
           <div
             key={id}
             ref={label(id)}
-            className="invisible absolute top-0 left-0 w-max max-w-28 text-center opacity-0 sm:max-w-44"
+            className="invisible absolute top-0 left-0 w-max max-w-28 text-center opacity-0"
           >
             <span className="text-cc-heading block font-mono text-[0.7rem] font-semibold sm:text-sm">
-              {name}
+              <Words text={name} />
             </span>
-            <span className="text-cc-prose mt-1 block text-[0.8rem] leading-tight max-sm:hidden">
+            <span className="text-cc-prose mt-1 block text-[0.8rem] leading-tight text-balance max-sm:hidden">
               {role}
             </span>
           </div>
         ))}
         <span
           ref={label("contract")}
-          className="bg-cc-bg/85 absolute top-0 left-0 rounded-full border px-2.5 py-1 text-[0.7rem] font-semibold whitespace-nowrap opacity-0 sm:text-xs"
+          className="bg-cc-bg/85 absolute top-0 left-0 translate-y-1 rounded-full border px-2.5 py-1 text-[0.7rem] font-semibold whitespace-nowrap opacity-0 sm:translate-y-5 sm:text-xs"
           style={{
             color: holds ? OK : BAD,
             borderColor: holds ? `${OK}66` : `${BAD}88`,

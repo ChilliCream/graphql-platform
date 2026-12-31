@@ -25,7 +25,7 @@ const PARTS: readonly {
     title: "How to fix it",
     text: "The step that does the check, as code to paste.",
     message:
-      "Check the same value before the call using 'CanWrite': 'global::Projects.Steps.CanWrite(project)'.",
+      "Check the same value before the call using 'ProjectTracker.Projects.CanWrite': 'global::ProjectTracker.Projects.CanWrite(project)'.",
     color: FILM[0],
   },
   {
@@ -50,7 +50,11 @@ const PARTS: readonly {
  */
 export function AgentMessage() {
   const [active, setActive] = useState<string | null>(null);
-  const lines = BROKEN.code[useSyntax()];
+  const lines = [
+    { text: "namespace ProjectTracker;" },
+    { text: "" },
+    ...BROKEN.code[useSyntax()],
+  ];
   const kept = lines.filter(({ change }) => change !== "removed");
   const row = kept.findIndex(({ error }) => error);
   const column = (kept[row].error?.start ?? 0) + 1;

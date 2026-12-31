@@ -75,34 +75,40 @@ public sealed class ProjectLocks
 }
 ```
 
-`WaitForProject` does nothing but wait for the lock. It passes the cancellation token through to `WaitAsync` so that the caller can stop waiting.
+`Projects.Wait` does nothing but wait for the lock. It passes the cancellation token through to `WaitAsync` so that the caller can stop waiting.
 
 ```csharp
-[Step]
-public readonly partial record struct WaitForProject(int Id)
+public static partial class Projects
 {
-    private ValueTask<IDisposable> Execute(
-        ProjectLocks locks, CancellationToken cancellationToken)
-        => locks.LockAsync(Id, cancellationToken);
+    [Step]
+    public readonly partial record struct Wait(int Id)
+    {
+        private ValueTask<IDisposable> Execute(
+            ProjectLocks locks, CancellationToken cancellationToken)
+            => locks.LockAsync(Id, cancellationToken);
+    }
 }
 ```
 
 # Limit the wait, not the work
 
-`WithProjectLock` is a [wrapper](../wrapping-steps.md#write-a-wrapper) that holds the lock while `Next` runs. It applies [`Timeout`](../errors/timeout.md) to `WaitForProject` alone, so the one-second limit does not apply to `Next`.
+`WithProjectLock` is a [wrapper](../wrapping-steps.md#write-a-wrapper) that holds the lock while `Next` runs. It applies [`Timeout`](../errors/timeout.md) to `Projects.Wait` alone, so the one-second limit does not apply to `Next`.
 
 ```csharp
-[Step]
-public sealed partial record WithProjectLock<T>(IStep<T> Next, int Id)
+public static partial class Operators
 {
-    private IStep<T> Execute()
-        => Using(
-            WaitForProject(Id).Timeout(TimeSpan.FromSeconds(1)),
-            _ => Next);
+    [Step]
+    public sealed partial record WithProjectLock<T>(IStep<T> Next, int Id)
+    {
+        private IStep<T> Execute()
+            => Using(
+                Projects.Wait(Id).Timeout(TimeSpan.FromSeconds(1)),
+                _ => Next);
+    }
 }
 ```
 
-After one second, `Timeout` requests cancellation and waits for `WaitForProject` to finish. If `WaitAsync` stops because of the time limit, the caller gets `TimedOut`. If it stops because the caller canceled, the cancellation reaches the caller instead. In both cases the wait ended without acquiring the lock.
+After one second, `Timeout` requests cancellation and waits for `Projects.Wait` to finish. If `WaitAsync` stops because of the time limit, the caller gets `TimedOut`. If it stops because the caller canceled, the cancellation reaches the caller instead. In both cases the wait ended without acquiring the lock.
 
 The lock can become available just as the time runs out. If `WaitAsync` succeeds, `Timeout` keeps the successful result. [`Using`](./index.md#using) gets the handle and disposes it when the work ends, whether the work succeeds, returns an error, throws an exception or is canceled.
 
@@ -115,7 +121,7 @@ The lock can become available just as the time runs out. If `WaitAsync` succeeds
 public sealed partial record RenameLocked(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => Transaction(StageRename(Id, Name))
+        => Transaction(new StageRename(Id, Name))
             .Retry(On<CommitFailed>(Recurs(2)))
             .WithProjectLock(Id);
 }

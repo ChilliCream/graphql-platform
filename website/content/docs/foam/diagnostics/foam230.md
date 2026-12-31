@@ -9,7 +9,7 @@ description: "Why C# needs a common type for the branches of a step and how to g
 # What you saw
 
 ```text wrap
-C# finds no common type for 'GetProjectById(Id)' and 'Error(new Archived())' in 'Projects.ReadProject'. Wrap the step in Ok: 'Ok(GetProjectById(Id))'. See https://chillicream.com/docs/foam/diagnostics/foam230 or docs/diagnostics/foam230.md in the Foam package.
+C# finds no common type for 'Projects.GetById(Id)' and 'Error(new Archived())' in 'ProjectTracker.ReadProject'. Wrap the step in Ok: 'Ok(Projects.GetById(Id))'. See https://chillicream.com/docs/foam/diagnostics/foam230 or docs/diagnostics/foam230.md in the Foam package.
 ```
 
 # Why it fires
@@ -23,49 +23,53 @@ Wrap the step named in the message in `Ok(...)`. This gives C# a common `Result<
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id);
 public sealed record Archived;
 
-[Step]
-public sealed partial record GetProjectById(int Id)
+public static partial class Projects
 {
-    private Project Execute() => new(Id);
+    [Step]
+    public sealed partial record GetById(int Id)
+    {
+        private Project Execute() => new(Id);
+    }
 }
 
 [Step]
 public sealed partial record ReadProject(int Id)
 {
-    private IStep<Project> Execute() => Id > 0 ? GetProjectById(Id) : Error(new Archived());
+    private IStep<Project> Execute() => Id > 0 ? Projects.GetById(Id) : Error(new Archived());
 }
 ```
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id);
 public sealed record Archived;
 
-[Step]
-public sealed partial record GetProjectById(int Id)
+public static partial class Projects
 {
-    private Project Execute() => new(Id);
+    [Step]
+    public sealed partial record GetById(int Id)
+    {
+        private Project Execute() => new(Id);
+    }
 }
 
 [Step]
 public sealed partial record ReadProject(int Id)
 {
-    private IStep<Project> Execute() => Id > 0 ? Ok(GetProjectById(Id)) : Error(new Archived());
+    private IStep<Project> Execute() => Id > 0 ? Ok(Projects.GetById(Id)) : Error(new Archived());
 }
 ```
 
-If one arm already gives C# the common type, leave the step as it is. For example, `Id > 0 ? GetProjectById(Id) : Ok(new Project(0))` needs no extra `Ok(...)`.
+If one arm already gives C# the common type, leave the step as it is. For example, `Id > 0 ? Projects.GetById(Id) : Ok(new Project(0))` needs no extra `Ok(...)`.
 
 When several branches in one chain, query or call need `Ok(...)`, C# can report only its own error, such as CS0411, without FOAM230. A nullable warning in a branch can hide FOAM230 too. In each of these branches, wrap one step in `Ok(...)`.

@@ -9,19 +9,18 @@ FOAM410 reports uses of a step with `Requires` outside a composition's `Execute`
 # What you saw
 
 ```text wrap
-'Rename(project, name)' requires 'Projects.Writable' on input 'Project'. Foam verifies this only in the Execute of a composition. Call 'Rename' in a [Step] that establishes 'Projects.Writable' first, and run that step. Do not remove the condition from 'Rename'. See https://chillicream.com/docs/foam/diagnostics/foam410 or docs/diagnostics/foam410.md in the Foam package.
+'Projects.Write.Rename(project, name)' requires 'ProjectTracker.Writable' on input 'Project'. Foam verifies this only in the Execute of a composition. Call 'Rename' in a [Step] that establishes 'ProjectTracker.Writable' first, and run that step. Do not remove the condition from 'Rename'. See https://chillicream.com/docs/foam/diagnostics/foam410 or docs/diagnostics/foam410.md in the Foam package.
 ```
 
 # A single step passed to the executor
 
-`Rename` requires `Writable` on its `Project` input. Passing `Rename` straight to the executor would bypass the [permission check](../conditions/index.md#run-the-check-before-the-write).
+`Projects.Write.Rename` requires `Writable` on its `Project` input. Passing `Projects.Write.Rename` straight to the executor would bypass the [permission check](../conditions/index.md#run-the-check-before-the-write).
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, string Name, bool Writable);
 public sealed record AccessDenied(int Id);
@@ -32,32 +31,40 @@ public interface IProjectStore
     Project Get(int id);
 }
 
-[Step]
-public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+public static partial class Projects
 {
-    private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
+    [Step]
+    public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+    {
+        private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
 
-    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+        private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+    }
 }
 
-[Step]
-public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+public static partial class Projects
 {
-    private Project Execute() => Project with { Name = Name };
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+        {
+            private Project Execute() => Project with { Name = Name };
+        }
+    }
 }
 ```
 
 ```csharp
 using System.Threading.Tasks;
 using Foam;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public static class Example
 {
     public static Task Run(IStepExecutor executor, Project project, string name)
-        => executor.ExecuteAsync(Rename(project, name)).AsTask();
+        => executor.ExecuteAsync(Projects.Write.Rename(project, name)).AsTask();
 }
 ```
 
@@ -66,21 +73,20 @@ Put the check and the write in a composition. Pass that composition to the execu
 ```csharp
 using System.Threading.Tasks;
 using Foam;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record RenameProject(Project Project, string Name)
 {
     private IStep<Project> Execute()
-        => CanWrite(Project).Then(_ => Rename(Project, Name));
+        => Projects.CanWrite(Project).Then(_ => Projects.Write.Rename(Project, Name));
 }
 
 public static class Example
 {
     public static Task Run(IStepExecutor executor, Project project, string name)
-        => executor.ExecuteAsync(RenameProject(project, name)).AsTask();
+        => executor.ExecuteAsync(new RenameProject(project, name)).AsTask();
 }
 ```
 
@@ -93,14 +99,13 @@ A chain built outside a composition's `Execute` is not checked, even if it start
 ```csharp
 using System.Threading.Tasks;
 using Foam;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public static class Example
 {
     public static Task Run(IStepExecutor executor, Project project, string name)
-        => executor.ExecuteAsync(CanWrite(project).Then(_ => Rename(project, name))).AsTask();
+        => executor.ExecuteAsync(Projects.CanWrite(project).Then(_ => Projects.Write.Rename(project, name))).AsTask();
 }
 ```
 
@@ -111,15 +116,20 @@ A leaf's `Execute` is ordinary C#. Foam cannot verify the conditions of the step
 ```csharp
 using System.Threading.Tasks;
 using Foam;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
-[Step]
-public readonly partial record struct Save(Project Project, string Name)
+public static partial class Projects
 {
-    private async Task<Project> Execute(StepContext context)
-        => (await context.InvokeAsync(Rename(Project, Name))).Value;
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct Save(Project Project, string Name)
+        {
+            private async Task<Project> Execute(StepContext context)
+                => (await context.InvokeAsync(Projects.Write.Rename(Project, Name))).Value;
+        }
+    }
 }
 ```
 
@@ -131,14 +141,13 @@ Reference `Foam.Testing` and call `Assume<TCondition>()` once for each condition
 using System.Threading.Tasks;
 using Foam;
 using Foam.Testing;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public static class Example
 {
     public static Task Run(IStepExecutor executor, Project project, string name)
-        => executor.ExecuteAsync(Rename(project, name).Assume<Writable>()).AsTask();
+        => executor.ExecuteAsync(Projects.Write.Rename(project, name).Assume<Writable>()).AsTask();
 }
 ```
 
@@ -151,43 +160,41 @@ Hot Chocolate runs the step a resolver returns. If the step declares `Requires`,
 ```csharp
 using HotChocolate;
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [MutationType]
 internal static partial class ProjectMutations
 {
-    public static Rename RenameProject([Service] IProjectStore store, int id, string name)
-        => Rename(store.Get(id), name);
+    public static Projects.Write.Rename RenameProject([Service] IProjectStore store, int id, string name)
+        => Projects.Write.Rename(store.Get(id), name);
 }
 ```
 
 ```text wrap
-'ProjectMutations.RenameProject' returns 'Rename', which requires 'Projects.Writable' on input 'Project'. Hot Chocolate runs the step without proving it. Return a [Step] whose Execute establishes 'Projects.Writable' first and then calls 'Rename'. Do not remove the condition from 'Rename'. See https://chillicream.com/docs/foam/diagnostics/foam410 or docs/diagnostics/foam410.md in the Foam package.
+'ProjectMutations.RenameProject' returns 'Rename', which requires 'ProjectTracker.Writable' on input 'Project'. Hot Chocolate runs the step without proving it. Return a [Step] whose Execute establishes 'ProjectTracker.Writable' first and then calls 'Rename'. Do not remove the condition from 'Rename'. See https://chillicream.com/docs/foam/diagnostics/foam410 or docs/diagnostics/foam410.md in the Foam package.
 ```
 
-Return a composition instead. It establishes the condition before it calls `Rename`:
+Return a composition instead. It establishes the condition before it calls `Projects.Write.Rename`:
 
 ```csharp
 using Foam;
 using HotChocolate;
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record RenameAfterCheck(Project Project, string Name)
 {
-    private IStep<Project> Execute() => CanWrite(Project).Then(_ => Rename(Project, Name));
+    private IStep<Project> Execute() => Projects.CanWrite(Project).Then(_ => Projects.Write.Rename(Project, Name));
 }
 
 [MutationType]
 internal static partial class ProjectMutations
 {
     public static RenameAfterCheck RenameProject([Service] IProjectStore store, int id, string name)
-        => RenameAfterCheck(store.Get(id), name);
+        => new RenameAfterCheck(store.Get(id), name);
 }
 ```
 

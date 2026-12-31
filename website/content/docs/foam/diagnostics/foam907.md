@@ -9,7 +9,7 @@ description: "Null scoped resource: what this Foam runtime error means and how t
 # What you saw
 
 ```text wrap
-[FOAM907] Step 'Projects.FindTitle' at 'FindTitle.cs(17,40)': Cannot provide scoped resource 'Projects.ProjectSession'. The resource is null. Supply a non-null resource before entering 'Provide'. See https://chillicream.com/docs/foam/diagnostics/foam907 or docs/diagnostics/foam907.md in the Foam package.
+[FOAM907] Step 'Projects.FindTitle' at 'FindTitle.cs(16,40)': Cannot provide scoped resource 'Projects.ProjectSession'. The resource is null. Supply a non-null resource before entering 'Provide'. See https://chillicream.com/docs/foam/diagnostics/foam907 or docs/diagnostics/foam907.md in the Foam package.
 ```
 
 # Why it fires
@@ -20,12 +20,11 @@ When a plan's `Provide` node computes a successful resource result whose value i
 
 ## The resource is null when `Provide` runs
 
-Save this example as `FindTitle.cs` in a project with the Foam generator and, with `using static Projects.Steps;` in the caller, run `await new StepExecutor().ExecuteAsync(FindTitle(null))`. The `!` suppresses the C# nullability warning but does not change the missing session passed to `Provide`.
+Save this example as `FindTitle.cs` in a project with the Foam generator and, with `using Projects;` in the caller, run `await new StepExecutor().ExecuteAsync(new FindTitle(null))`. The `!` suppresses the C# nullability warning but does not change the missing session passed to `Provide`.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -39,7 +38,7 @@ public sealed partial record ReadTitle
 [Step]
 public sealed partial record FindTitle(ProjectSession? Session)
 {
-    private IStep<string> Execute() => Provide(ReadTitle(), Session!);
+    private IStep<string> Execute() => Provide(new ReadTitle(), Session!);
 }
 ```
 
@@ -48,7 +47,6 @@ Check for a session before entering `Provide`. If a missing session is expected,
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -70,7 +68,7 @@ public sealed partial record RequireSession(ProjectSession? Session)
 [Step]
 public sealed partial record FindTitle(ProjectSession? Session)
 {
-    private IStep<string> Execute() => RequireSession(Session).Then(session => Provide(ReadTitle(), session));
+    private IStep<string> Execute() => new RequireSession(Session).Then(session => Provide(new ReadTitle(), session));
 }
 ```
 

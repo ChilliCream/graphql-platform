@@ -9,7 +9,7 @@ description: "Unsupported Using callback: what this Foam build error means and h
 # What you saw
 
 ```text wrap
-'App.Job' cannot compose the 'body' callback for Using. Found 'Steps.Measure'. Use a single-parameter expression lambda that calls a declared step. See https://chillicream.com/docs/foam/diagnostics/foam510 or docs/diagnostics/foam510.md in the Foam package.
+'App.Job' cannot compose the 'body' callback for Using. Found 'Measure'. Use a single-parameter expression lambda that calls a declared step. See https://chillicream.com/docs/foam/diagnostics/foam510 or docs/diagnostics/foam510.md in the Foam package.
 ```
 
 # Why it fires
@@ -31,19 +31,23 @@ The two-argument overload disposes the `MemoryStream` automatically. Each repair
 ```csharp
 using System.IO;
 using Foam;
+using static App.StreamsExtensions;
 
 namespace App;
 
-[Step]
-public sealed partial record Measure(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<long> Execute() => Flow.Ok(Stream.Length);
+    [Step]
+    public sealed partial record Measure(MemoryStream Stream)
+    {
+        private Result<long> Execute() => Flow.Ok(Stream.Length);
+    }
 }
 
 [Step]
 public sealed partial record Job
 {
-    private IStep<long> Execute() => Flow.Using<MemoryStream, long>(Flow.Ok(new MemoryStream()), Steps.Measure);
+    private IStep<long> Execute() => Flow.Using<MemoryStream, long>(Flow.Ok(new MemoryStream()), Measure);
 }
 ```
 
@@ -52,21 +56,23 @@ Call the factory from inside the lambda.
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Measure(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<long> Execute() => Flow.Ok(Stream.Length);
+    [Step]
+    public sealed partial record Measure(MemoryStream Stream)
+    {
+        private Result<long> Execute() => Flow.Ok(Stream.Length);
+    }
 }
 
 [Step]
 public sealed partial record Job
 {
     private IStep<long> Execute()
-        => Flow.Using<MemoryStream, long>(Flow.Ok(new MemoryStream()), stream => Measure(stream));
+        => Flow.Using<MemoryStream, long>(Flow.Ok(new MemoryStream()), stream => Streams.Measure(stream));
 }
 ```
 
@@ -75,14 +81,16 @@ public sealed partial record Job
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Measure(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<long> Execute() => Flow.Ok(Stream.Length);
+    [Step]
+    public sealed partial record Measure(MemoryStream Stream)
+    {
+        private Result<long> Execute() => Flow.Ok(Stream.Length);
+    }
 }
 
 [Step]
@@ -93,7 +101,7 @@ public sealed partial record Job
             Flow.Ok(new MemoryStream()),
             stream =>
             {
-                return Measure(stream);
+                return Streams.Measure(stream);
             });
 }
 ```
@@ -103,21 +111,23 @@ Return the step directly as an expression. If the block does work before returni
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Measure(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<long> Execute() => Flow.Ok(Stream.Length);
+    [Step]
+    public sealed partial record Measure(MemoryStream Stream)
+    {
+        private Result<long> Execute() => Flow.Ok(Stream.Length);
+    }
 }
 
 [Step]
 public sealed partial record Job
 {
     private IStep<long> Execute()
-        => Flow.Using<MemoryStream, long>(Flow.Ok(new MemoryStream()), stream => Measure(stream));
+        => Flow.Using<MemoryStream, long>(Flow.Ok(new MemoryStream()), stream => Streams.Measure(stream));
 }
 ```
 
@@ -126,28 +136,33 @@ public sealed partial record Job
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Open
+public static partial class Streams
 {
-    private Result<MemoryStream> Execute() => Flow.Ok(new MemoryStream());
+    [Step]
+    public sealed partial record Open
+    {
+        private Result<MemoryStream> Execute() => Flow.Ok(new MemoryStream());
+    }
 }
 
-[Step]
-public sealed partial record Measure(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<long> Execute() => Flow.Ok(Stream.Length);
+    [Step]
+    public sealed partial record Measure(MemoryStream Stream)
+    {
+        private Result<long> Execute() => Flow.Ok(Stream.Length);
+    }
 }
 
 [Step]
 public sealed partial record Job
 {
-    private static readonly System.Func<MemoryStream, IStep<long>> s_measure = stream => Measure(stream);
+    private static readonly System.Func<MemoryStream, IStep<long>> s_measure = stream => Streams.Measure(stream);
 
-    private IStep<long> Execute() => Flow.Using<MemoryStream, long>(Open(), s_measure);
+    private IStep<long> Execute() => Flow.Using<MemoryStream, long>(Streams.Open(), s_measure);
 }
 ```
 
@@ -156,26 +171,31 @@ Put the lambda directly in the `body` argument instead of passing the field.
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Open
+public static partial class Streams
 {
-    private Result<MemoryStream> Execute() => Flow.Ok(new MemoryStream());
+    [Step]
+    public sealed partial record Open
+    {
+        private Result<MemoryStream> Execute() => Flow.Ok(new MemoryStream());
+    }
 }
 
-[Step]
-public sealed partial record Measure(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<long> Execute() => Flow.Ok(Stream.Length);
+    [Step]
+    public sealed partial record Measure(MemoryStream Stream)
+    {
+        private Result<long> Execute() => Flow.Ok(Stream.Length);
+    }
 }
 
 [Step]
 public sealed partial record Job
 {
-    private IStep<long> Execute() => Flow.Using<MemoryStream, long>(Open(), stream => Measure(stream));
+    private IStep<long> Execute() => Flow.Using<MemoryStream, long>(Streams.Open(), stream => Streams.Measure(stream));
 }
 ```
 
@@ -184,14 +204,16 @@ public sealed partial record Job
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Measure(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<long> Execute() => Flow.Ok(Stream.Length);
+    [Step]
+    public sealed partial record Measure(MemoryStream Stream)
+    {
+        private Result<long> Execute() => Flow.Ok(Stream.Length);
+    }
 }
 
 [Step]
@@ -202,7 +224,7 @@ public sealed partial record Job
             Flow.Ok(new MemoryStream()),
             delegate(MemoryStream stream)
             {
-                return Measure(stream);
+                return Streams.Measure(stream);
             });
 }
 ```
@@ -212,21 +234,23 @@ Replace the `delegate` block with an expression lambda.
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Measure(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<long> Execute() => Flow.Ok(Stream.Length);
+    [Step]
+    public sealed partial record Measure(MemoryStream Stream)
+    {
+        private Result<long> Execute() => Flow.Ok(Stream.Length);
+    }
 }
 
 [Step]
 public sealed partial record Job
 {
     private IStep<long> Execute()
-        => Flow.Using<MemoryStream, long>(Flow.Ok(new MemoryStream()), stream => Measure(stream));
+        => Flow.Using<MemoryStream, long>(Flow.Ok(new MemoryStream()), stream => Streams.Measure(stream));
 }
 ```
 
@@ -239,16 +263,20 @@ The three-argument overload runs the release step instead of automatic disposal.
 ```csharp
 using System.IO;
 using Foam;
+using static App.StreamsExtensions;
 
 namespace App;
 
-[Step]
-public sealed partial record Close(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<Unit> Execute()
+    [Step]
+    public sealed partial record Close(MemoryStream Stream)
     {
-        Stream.Dispose();
-        return Flow.Ok();
+        private Result<Unit> Execute()
+        {
+            Stream.Dispose();
+            return Flow.Ok();
+        }
     }
 }
 
@@ -257,7 +285,7 @@ public sealed partial record Job
 {
     private IStep<long> Execute()
         => Flow.Using(Flow.Ok(new MemoryStream()),
-            stream => Flow.Ok(stream.Length), Steps.Close);
+            stream => Flow.Ok(stream.Length), Close);
 }
 ```
 
@@ -266,17 +294,19 @@ Call the release factory from inside the lambda.
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Close(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<Unit> Execute()
+    [Step]
+    public sealed partial record Close(MemoryStream Stream)
     {
-        Stream.Dispose();
-        return Flow.Ok();
+        private Result<Unit> Execute()
+        {
+            Stream.Dispose();
+            return Flow.Ok();
+        }
     }
 }
 
@@ -284,7 +314,7 @@ public sealed partial record Close(MemoryStream Stream)
 public sealed partial record Job
 {
     private IStep<long> Execute()
-        => Flow.Using(Flow.Ok(new MemoryStream()), stream => Flow.Ok(stream.Length), stream => Close(stream));
+        => Flow.Using(Flow.Ok(new MemoryStream()), stream => Flow.Ok(stream.Length), stream => Streams.Close(stream));
 }
 ```
 
@@ -293,17 +323,19 @@ public sealed partial record Job
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Close(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<Unit> Execute()
+    [Step]
+    public sealed partial record Close(MemoryStream Stream)
     {
-        Stream.Dispose();
-        return Flow.Ok();
+        private Result<Unit> Execute()
+        {
+            Stream.Dispose();
+            return Flow.Ok();
+        }
     }
 }
 
@@ -316,7 +348,7 @@ public sealed partial record Job
             stream => Flow.Ok(stream.Length),
             stream =>
             {
-                return Close(stream);
+                return Streams.Close(stream);
             });
 }
 ```
@@ -326,17 +358,19 @@ Make the factory call the lambda's expression. Put cleanup statements in the rel
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Close(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<Unit> Execute()
+    [Step]
+    public sealed partial record Close(MemoryStream Stream)
     {
-        Stream.Dispose();
-        return Flow.Ok();
+        private Result<Unit> Execute()
+        {
+            Stream.Dispose();
+            return Flow.Ok();
+        }
     }
 }
 
@@ -344,7 +378,7 @@ public sealed partial record Close(MemoryStream Stream)
 public sealed partial record Job
 {
     private IStep<long> Execute()
-        => Flow.Using(Flow.Ok(new MemoryStream()), stream => Flow.Ok(stream.Length), stream => Close(stream));
+        => Flow.Using(Flow.Ok(new MemoryStream()), stream => Flow.Ok(stream.Length), stream => Streams.Close(stream));
 }
 ```
 
@@ -353,32 +387,37 @@ public sealed partial record Job
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Open
+public static partial class Streams
 {
-    private Result<MemoryStream> Execute() => Flow.Ok(new MemoryStream());
+    [Step]
+    public sealed partial record Open
+    {
+        private Result<MemoryStream> Execute() => Flow.Ok(new MemoryStream());
+    }
 }
 
-[Step]
-public sealed partial record Close(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<Unit> Execute()
+    [Step]
+    public sealed partial record Close(MemoryStream Stream)
     {
-        Stream.Dispose();
-        return Flow.Ok();
+        private Result<Unit> Execute()
+        {
+            Stream.Dispose();
+            return Flow.Ok();
+        }
     }
 }
 
 [Step]
 public sealed partial record Job
 {
-    private static readonly System.Func<MemoryStream, IStep<Unit>> s_close = stream => Close(stream);
+    private static readonly System.Func<MemoryStream, IStep<Unit>> s_close = stream => Streams.Close(stream);
 
-    private IStep<long> Execute() => Flow.Using(Open(), stream => Flow.Ok(stream.Length), s_close);
+    private IStep<long> Execute() => Flow.Using(Streams.Open(), stream => Flow.Ok(stream.Length), s_close);
 }
 ```
 
@@ -387,30 +426,35 @@ Put the lambda directly in the `release` argument instead of passing the field.
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Open
+public static partial class Streams
 {
-    private Result<MemoryStream> Execute() => Flow.Ok(new MemoryStream());
+    [Step]
+    public sealed partial record Open
+    {
+        private Result<MemoryStream> Execute() => Flow.Ok(new MemoryStream());
+    }
 }
 
-[Step]
-public sealed partial record Close(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<Unit> Execute()
+    [Step]
+    public sealed partial record Close(MemoryStream Stream)
     {
-        Stream.Dispose();
-        return Flow.Ok();
+        private Result<Unit> Execute()
+        {
+            Stream.Dispose();
+            return Flow.Ok();
+        }
     }
 }
 
 [Step]
 public sealed partial record Job
 {
-    private IStep<long> Execute() => Flow.Using(Open(), stream => Flow.Ok(stream.Length), stream => Close(stream));
+    private IStep<long> Execute() => Flow.Using(Streams.Open(), stream => Flow.Ok(stream.Length), stream => Streams.Close(stream));
 }
 ```
 
@@ -419,17 +463,19 @@ public sealed partial record Job
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Close(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<Unit> Execute()
+    [Step]
+    public sealed partial record Close(MemoryStream Stream)
     {
-        Stream.Dispose();
-        return Flow.Ok();
+        private Result<Unit> Execute()
+        {
+            Stream.Dispose();
+            return Flow.Ok();
+        }
     }
 }
 
@@ -442,7 +488,7 @@ public sealed partial record Job
             stream => Flow.Ok(stream.Length),
             delegate(MemoryStream stream)
             {
-                return Close(stream);
+                return Streams.Close(stream);
             });
 }
 ```
@@ -452,17 +498,19 @@ Replace the `delegate` block with an expression lambda.
 ```csharp
 using System.IO;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
-[Step]
-public sealed partial record Close(MemoryStream Stream)
+public static partial class Streams
 {
-    private Result<Unit> Execute()
+    [Step]
+    public sealed partial record Close(MemoryStream Stream)
     {
-        Stream.Dispose();
-        return Flow.Ok();
+        private Result<Unit> Execute()
+        {
+            Stream.Dispose();
+            return Flow.Ok();
+        }
     }
 }
 
@@ -470,7 +518,7 @@ public sealed partial record Close(MemoryStream Stream)
 public sealed partial record Job
 {
     private IStep<long> Execute()
-        => Flow.Using(Flow.Ok(new MemoryStream()), stream => Flow.Ok(stream.Length), stream => Close(stream));
+        => Flow.Using(Flow.Ok(new MemoryStream()), stream => Flow.Ok(stream.Length), stream => Streams.Close(stream));
 }
 ```
 

@@ -9,7 +9,7 @@ description: "Steps that never run: what this Foam build warning means and how t
 # What you saw
 
 ```text wrap
-'Lines.Select(line => Reserve(line))' in 'Stock.ReserveOrder' creates steps that never run. 'Select' returns the steps as data. Use 'ForEach(Lines, ...)' to run a step for every item. See https://chillicream.com/docs/foam/diagnostics/foam220 or docs/diagnostics/foam220.md in the Foam package.
+'Lines.Select(line => Orders.Write.Reserve(line))' in 'Stock.ReserveOrder' creates steps that never run. 'Select' returns the steps as data. Use 'ForEach(Lines, ...)' to run a step for every item. See https://chillicream.com/docs/foam/diagnostics/foam220 or docs/diagnostics/foam220.md in the Foam package.
 ```
 
 # Why it fires
@@ -23,18 +23,23 @@ using System.Collections.Generic;
 using System.Linq;
 using Foam;
 using static Foam.Flow;
-using static Stock.Steps;
 
 namespace Stock;
 
-[Step] public sealed partial record Reserve(int Line)
+public static partial class Orders
 {
-    private int Execute() => Line;
+    public static partial class Write
+    {
+        [Step] public sealed partial record Reserve(int Line)
+        {
+            private int Execute() => Line;
+        }
+    }
 }
 
 [Step] public sealed partial record ReserveOrder(List<int> Lines)
 {
-    private IStep<IEnumerable<Reserve>> Execute() => Ok(Lines.Select(line => Reserve(line)));
+    private IStep<IEnumerable<Orders.Write.Reserve>> Execute() => Ok(Lines.Select(line => Orders.Write.Reserve(line)));
 }
 ```
 
@@ -47,18 +52,23 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using Foam;
 using static Foam.Flow;
-using static Stock.Steps;
 
 namespace Stock;
 
-[Step] public sealed partial record Reserve(int Line)
+public static partial class Orders
 {
-    private int Execute() => Line;
+    public static partial class Write
+    {
+        [Step] public sealed partial record Reserve(int Line)
+        {
+            private int Execute() => Line;
+        }
+    }
 }
 
 [Step] public sealed partial record ReserveOrder(List<int> Lines)
 {
-    private IStep<ImmutableArray<int>> Execute() => ForEach(Lines, line => Reserve(line));
+    private IStep<ImmutableArray<int>> Execute() => ForEach(Lines, line => Orders.Write.Reserve(line));
 }
 ```
 

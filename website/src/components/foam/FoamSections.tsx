@@ -152,9 +152,9 @@ export function ProofSection() {
       </div>
       <div className="mt-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
         <p className="text-cc-ink text-body max-w-2xl text-pretty">
-          Foam checks the steps you combine in an operation. Running Rename on
-          its own bypasses that check. Test CanWrite to make sure it makes the
-          right decision.
+          Foam checks the steps you combine in an operation. Run RenameProject
+          rather than calling Rename directly. Test CanWrite to make sure it
+          makes the right decision.
         </p>
         <ArrowLink href="/docs/foam/conditions" className="shrink-0">
           Require a check

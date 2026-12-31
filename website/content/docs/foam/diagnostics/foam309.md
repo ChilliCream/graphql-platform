@@ -55,17 +55,19 @@ using static Foam.Flow;
 
 `Remove the wrapper if it does nothing else.`
 
-A [wrapper](../wrapping-steps.md#handle-the-errors-of-the-child) can handle errors of its child. Foam warns at a call whose child cannot fail with any of them. Here, `GetTitle` never fails, so `OrNull` never returns `null`:
+A [wrapper](../wrapping-steps.md#handle-the-errors-of-the-child) can handle errors of its child. Foam warns at a call whose child cannot fail with any of them. Here, `GetTitle` never fails, so `Operators.OrNull` never returns `null`:
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
-[Step]
-public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+public static partial class Operators
 {
-    private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+    [Step]
+    public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+    {
+        private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+    }
 }
 
 [Step]
@@ -77,15 +79,14 @@ public sealed partial record GetTitle
 [Step]
 public sealed partial record FindTitle
 {
-    private IStep<string?> Execute() => OrNull(GetTitle());
+    private IStep<string?> Execute() => Operators.OrNull(new GetTitle());
 }
 ```
 
-`OrNull` does nothing else, so call the child directly:
+`Operators.OrNull` does nothing else, so call the child directly:
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public sealed partial record GetTitle
@@ -96,6 +97,6 @@ public sealed partial record GetTitle
 [Step]
 public sealed partial record FindTitle
 {
-    private IStep<string> Execute() => GetTitle();
+    private IStep<string> Execute() => new GetTitle();
 }
 ```

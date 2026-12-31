@@ -9,7 +9,7 @@ description: "Method that calls itself: what this Foam build error means and how
 # What you saw
 
 ```text wrap
-'ProjectMutations.RenameProject' calls itself and never creates the step 'RenameProject'. Give the method another name, such as 'Rename', or write 'Projects.Steps.RenameProject(id, name)'. See https://chillicream.com/docs/foam/diagnostics/foam604 or docs/diagnostics/foam604.md in the Foam package.
+'ProjectMutations.RenameProject' calls itself and never creates the step 'RenameProject'. Give the method another name, such as 'Rename', or write 'global::ProjectTracker.Projects.Write.RenameProject(id, name)'. See https://chillicream.com/docs/foam/diagnostics/foam604 or docs/diagnostics/foam604.md in the Foam package.
 ```
 
 # Why it fires
@@ -19,25 +19,29 @@ The method has the same name as the step it returns:
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
+using static ProjectTracker.Projects_WriteExtensions;
 
-namespace Projects;
+namespace ProjectTracker;
 
-[Step]
-public sealed partial record RenameProject(int Id, string Name)
+public static partial class Projects
 {
-    private Result<string> Execute() => Ok($"Project {Id} is now called {Name}");
+    public static partial class Write
+    {
+        [Step]
+        public sealed partial record RenameProject(int Id, string Name)
+        {
+            private Result<string> Execute() => Ok($"Project {Id} is now called {Name}");
+        }
+    }
 }
 
 public static class ProjectMutations
 {
-    public static RenameProject RenameProject(int id, string name) => RenameProject(id, name);
+    public static Projects.Write.RenameProject RenameProject(int id, string name) => RenameProject(id, name);
 }
 ```
 
-The call on the right is meant to create the step. For that, Foam generates a method `RenameProject` in the class `Projects.Steps`, called the factory, and `using static Projects.Steps;` lets you call it by its short name.
-
-But C# looks for a name in the class around the call first, and only then in the `using static` imports. The class has a method `RenameProject`, so C# picks that one: the method calls itself, again and again, and never returns. C# accepts this code. Without FOAM604, the first call would end the process with a stack overflow.
+The method on `ProjectMutations` hides the imported factory. The call on the right invokes the method itself. It never creates the step. C# accepts this code, but calling the method would cause a stack overflow.
 
 Foam reports this for methods outside of a step. That includes a method that returns the interface `IStep<T>`, but if Foam cannot tell which step you meant, the message names no factory.
 
@@ -45,50 +49,61 @@ Foam reports this for methods outside of a step. That includes a method that ret
 
 ## Give the method another name
 
-No other member is called `RenameProject` now, so the short name means the factory.
-
-```csharp
-using Foam;
-using static Foam.Flow;
-using static Projects.Steps;
-
-namespace Projects;
-
-[Step]
-public sealed partial record RenameProject(int Id, string Name)
-{
-    private Result<string> Execute() => Ok($"Project {Id} is now called {Name}");
-}
-
-public static class ProjectMutations
-{
-    public static RenameProject Rename(int id, string name) => RenameProject(id, name);
-}
-```
-
-## Keep the name and call the factory by its full name
-
-`Projects` is the namespace of the step, and `Steps` is the generated class that holds its factory.
+Give the method a distinct name and call the step through its group.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
-[Step]
-public sealed partial record RenameProject(int Id, string Name)
+public static partial class Projects
 {
-    private Result<string> Execute() => Ok($"Project {Id} is now called {Name}");
+    public static partial class Write
+    {
+        [Step]
+        public sealed partial record RenameProject(int Id, string Name)
+        {
+            private Result<string> Execute() => Ok($"Project {Id} is now called {Name}");
+        }
+    }
 }
 
 public static class ProjectMutations
 {
-    public static RenameProject RenameProject(int id, string name) => Projects.Steps.RenameProject(id, name);
+    public static Projects.Write.RenameProject Rename(int id, string name) => Projects.Write.RenameProject(id, name);
 }
 ```
 
-If the method returns a `Task<RenameProject>` and is not `async`, the message also puts the factory call into `Task.FromResult(...)`.
+## Keep the name and qualify the call
+
+Use the group name to distinguish the factory call from the method on `ProjectMutations`.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+
+namespace ProjectTracker;
+
+public static partial class Projects
+{
+    public static partial class Write
+    {
+        [Step]
+        public sealed partial record RenameProject(int Id, string Name)
+        {
+            private Result<string> Execute() => Ok($"Project {Id} is now called {Name}");
+        }
+    }
+}
+
+public static class ProjectMutations
+{
+    public static Projects.Write.RenameProject RenameProject(int id, string name) => Projects.Write.RenameProject(id, name);
+}
+```
+
+If the method returns a `Task<RenameProject>` and is not `async`, the message also puts the suggested expression into `Task.FromResult(...)`.
 
 ## Rename a Hot Chocolate resolver and keep its field
 
@@ -99,21 +114,26 @@ using Foam;
 using HotChocolate;
 using HotChocolate.Types;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
-[Step]
-public sealed partial record RenameProject(int Id, string Name)
+public static partial class Projects
 {
-    private Result<string> Execute() => Ok($"Project {Id} is now called {Name}");
+    public static partial class Write
+    {
+        [Step]
+        public sealed partial record RenameProject(int Id, string Name)
+        {
+            private Result<string> Execute() => Ok($"Project {Id} is now called {Name}");
+        }
+    }
 }
 
 [MutationType]
 public static partial class ProjectMutations
 {
     [GraphQLName("renameProject")]
-    public static RenameProject Rename(int id, string name) => RenameProject(id, name);
+    public static Projects.Write.RenameProject Rename(int id, string name) => Projects.Write.RenameProject(id, name);
 }
 ```
 

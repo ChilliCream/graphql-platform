@@ -39,7 +39,6 @@ Pass the IDs to one declared leaf. The leaf adds them and returns the total inst
 ```csharp
 using System.Linq;
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -52,7 +51,7 @@ public sealed partial record SumIds(int[] Ids)
 [Step]
 public sealed partial record TotalProjectIds(int[] Ids)
 {
-    private IStep<int> Execute() => SumIds(Ids);
+    private IStep<int> Execute() => new SumIds(Ids);
 }
 ```
 
@@ -76,7 +75,6 @@ If the caller supplies either a plain-title step or an uppercase-title step, pas
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -89,76 +87,86 @@ public sealed partial record FormatTitle(string Title, bool Uppercase)
 [Step]
 public sealed partial record PreviewTitle(string Title, bool Uppercase)
 {
-    private IStep<string> Execute() => FormatTitle(Title, Uppercase);
+    private IStep<string> Execute() => new FormatTitle(Title, Uppercase);
 }
 ```
 
 ## A loop passes a `dynamic` value to a step
 
-C# binds a call with a `dynamic` argument at run time, so the result of `FormatSetting(item.Name, item.Value)` is `dynamic` and not a step. The error also occurs when the item itself is `dynamic`.
+The input `Value` of `Settings.Format` is `object`, but `item.Value` is `dynamic`. C# reports CS1973 because it cannot dispatch the group's extension method dynamically. Foam also reports FOAM213 because it cannot determine the step at compile time.
 
 ```csharp
 using System.Collections.Generic;
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
 public sealed record Setting(string Name, dynamic Value);
 
-[Step]
-public sealed partial record GetSettings(int ProjectId)
+public static partial class Settings
 {
-    private List<Setting> Execute() => [new("Limit", ProjectId), new("Title", "Board")];
+    [Step]
+    public sealed partial record Get(int ProjectId)
+    {
+        private List<Setting> Execute() => [new("Limit", ProjectId), new("Title", "Board")];
+    }
 }
 
-[Step]
-public sealed partial record FormatSetting(string Name, object Value)
+public static partial class Settings
 {
-    private string Execute() => $"{Name}: {Value}";
+    [Step]
+    public sealed partial record Format(string Name, object Value)
+    {
+        private string Execute() => $"{Name}: {Value}";
+    }
 }
 
 [Step]
 public sealed partial record ListSettings(int ProjectId)
 {
     private IStep<string> Execute()
-        => GetSettings(ProjectId)
-            .Then(settings => ForEach(settings, item => FormatSetting(item.Name, item.Value)))
+        => Settings.Get(ProjectId)
+            .Then(settings => ForEach(settings, item => Settings.Format(item.Name, item.Value)))
             .Map(lines => string.Join(", ", lines));
 }
 ```
 
-Convert the value to the static type of the input:
+Cast `item.Value` to `object`, the declared input type, to fix both errors:
 
 ```csharp
 using System.Collections.Generic;
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
 public sealed record Setting(string Name, dynamic Value);
 
-[Step]
-public sealed partial record GetSettings(int ProjectId)
+public static partial class Settings
 {
-    private List<Setting> Execute() => [new("Limit", ProjectId), new("Title", "Board")];
+    [Step]
+    public sealed partial record Get(int ProjectId)
+    {
+        private List<Setting> Execute() => [new("Limit", ProjectId), new("Title", "Board")];
+    }
 }
 
-[Step]
-public sealed partial record FormatSetting(string Name, object Value)
+public static partial class Settings
 {
-    private string Execute() => $"{Name}: {Value}";
+    [Step]
+    public sealed partial record Format(string Name, object Value)
+    {
+        private string Execute() => $"{Name}: {Value}";
+    }
 }
 
 [Step]
 public sealed partial record ListSettings(int ProjectId)
 {
     private IStep<string> Execute()
-        => GetSettings(ProjectId)
-            .Then(settings => ForEach(settings, item => FormatSetting(item.Name, (object)item.Value)))
+        => Settings.Get(ProjectId)
+            .Then(settings => ForEach(settings, item => Settings.Format(item.Name, (object)item.Value)))
             .Map(lines => string.Join(", ", lines));
 }
 ```

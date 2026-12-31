@@ -3,7 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Mocha;
 using Mocha.Mediator;
 using Mocha.Transport.InMemory;
-using Projects;
+using ProjectMessaging;
 
 namespace Foam.Mocha.Tests;
 

@@ -9,14 +9,14 @@ A C# conditional expression (`?:`) or a `switch` expression chooses which step r
 
 `When` runs a step only if a condition is true. The condition comes first, as in an `if`.
 
-In this example, `NotifyOwner` is a step that sends a message to the project's owner. The operation has a `bool` input called `Notify` that controls whether the message is sent:
+In this example, `Projects.NotifyOwner` is a step that sends a message to the project's owner. The operation has a `bool` input called `Notify` that controls whether the message is sent:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-where When(Notify, NotifyOwner(project))
+from project in Projects.GetById(Id)
+from _ in When(Notify, Projects.NotifyOwner(project))
 select project
 ```
 
@@ -24,8 +24,8 @@ select project
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Do(project => When(Notify, NotifyOwner(project)))
+Projects.GetById(Id)
+    .Do(project => When(Notify, Projects.NotifyOwner(project)))
 ```
 
 </Fluent>
@@ -51,45 +51,45 @@ This example skips the save when the project already has the requested name:
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-where CanWrite(project)
+from project in Projects.GetById(Id)
+where Projects.CanWrite(project)
 select project.Name == Name
     ? Ok(project)
-    : Rename(project, Name)
+    : Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Do(project => CanWrite(project))
+Projects.GetById(Id)
+    .Do(project => Projects.CanWrite(project))
     .Then(project => project.Name == Name
         ? Ok(project)
-        : Rename(project, Name))
+        : Projects.Write.Rename(project, Name))
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-`Ok(project)` is a step that does no work and returns `project` as its value. `Rename(project, Name)` returns a `Project` too, so C# accepts both branches.
+`Ok(project)` is a step that does no work and returns `project` as its value. `Projects.Write.Rename(project, Name)` returns a `Project` too, so C# accepts both branches.
 
 # Choose between several steps
 
 Use a C# `switch` expression to choose between more than two steps.
 
-In this example, the operation has an input named `Change`, an enum with three possible values: `Rename`, `Archive` and `Keep`. The step `Archive(project)` saves the project as archived and returns it. For `Keep`, the operation returns the project unchanged.
+In this example, the operation has an input named `Change`, an enum with three possible values: `Projects.Write.Rename`, `Projects.Write.Archive` and `Keep`. The step `Projects.Write.Archive(project)` saves the project as archived and returns it. For `Keep`, the operation returns the project unchanged.
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-where CanWrite(project)
+from project in Projects.GetById(Id)
+where Projects.CanWrite(project)
 select Change switch
 {
-    Change.Rename => Rename(project, Name),
-    Change.Archive => Archive(project),
+    Change.Rename => Projects.Write.Rename(project, Name),
+    Change.Archive => Projects.Write.Archive(project),
     _ => Ok(project)
 }
 ```
@@ -98,12 +98,12 @@ select Change switch
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Do(project => CanWrite(project))
+Projects.GetById(Id)
+    .Do(project => Projects.CanWrite(project))
     .Then(project => Change switch
     {
-        Change.Rename => Rename(project, Name),
-        Change.Archive => Archive(project),
+        Change.Rename => Projects.Write.Rename(project, Name),
+        Change.Archive => Projects.Write.Archive(project),
         _ => Ok(project)
     })
 ```
@@ -113,7 +113,7 @@ GetProjectById(Id)
 
 # Return an error from a branch
 
-Return `Error(...)` from a branch to stop the operation with an expected error. Here `HasWriteAccess` checks whether the project is writable. If it answers `false`, the operation returns `ProjectLocked` instead of running `Rename`:
+Return `Error(...)` from a branch to stop the operation with an expected error. Here `Projects.HasWriteAccess` checks whether the project is writable. If it answers `false`, the operation returns `ProjectLocked` instead of running `Projects.Write.Rename`:
 
 ```csharp
 public sealed record ProjectLocked(int Id);
@@ -123,10 +123,10 @@ public sealed record ProjectLocked(int Id);
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-from allowed in HasWriteAccess(project)
+from project in Projects.GetById(Id)
+from allowed in Projects.HasWriteAccess(project)
 select allowed
-    ? Ok(Rename(project, Name))
+    ? Ok(Projects.Write.Rename(project, Name))
     : Error(new ProjectLocked(project.Id))
 ```
 
@@ -134,10 +134,10 @@ select allowed
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Then(project => HasWriteAccess(project)
+Projects.GetById(Id)
+    .Then(project => Projects.HasWriteAccess(project)
         .Then(allowed => allowed
-            ? Ok(Rename(project, Name))
+            ? Ok(Projects.Write.Rename(project, Name))
             : Error(new ProjectLocked(project.Id))))
 ```
 
@@ -146,21 +146,24 @@ GetProjectById(Id)
 
 C# needs one type for all branches. In [Choose between two steps](#choose-between-two-steps), `Ok(project)` provides it: `Result<Project>`. A generated step that returns a `Project` converts to that type.
 
-If the branches have different types and none returns a value with `Ok(...)`, wrap one step: `Ok(Rename(project, Name))` runs the step and takes its result. You do not have to remember this, because the build reports [FOAM230](../diagnostics/foam230.md) and offers the fix.
+If the branches have different types and none returns a value with `Ok(...)`, wrap one step: `Ok(Projects.Write.Rename(project, Name))` runs the step and takes its result. You do not have to remember this, because the build reports [FOAM230](../diagnostics/foam230.md) and offers the fix.
 
 Use `Ok(step)` only in a branch or as the result of an operation. In `Map` or `let`, nothing would run the step, so the build fails with [FOAM205](../diagnostics/foam205.md).
 
 # Handle a missing value
 
-A step that returns `Project?` passes either a project or `null` to the next step. If every caller needs the project, return an error in the leaf, as `GetProjectById` does. If callers handle a missing project differently, let each operation decide what to do with `null`.
+A step that returns `Project?` passes either a project or `null` to the next step. If every caller needs the project, return an error in the leaf, as `Projects.GetById` does. If callers handle a missing project differently, let each operation decide what to do with `null`.
 
 This lookup returns `null` when the store has no project with the given ID:
 
 ```csharp
-[Step]
-public readonly partial record struct FindProjectById(int Id)
+public static partial class Projects
 {
-    private Project? Execute(ProjectStore store) => store.Find(Id);
+    [Step]
+    public readonly partial record struct FindById(int Id)
+    {
+        private Project? Execute(ProjectStore store) => store.Find(Id);
+    }
 }
 ```
 
@@ -172,8 +175,8 @@ public readonly partial record struct FindProjectById(int Id)
 <Linq>
 
 ```csharp
-from project in FindProjectById(Id).IfNull(() => Error(new ProjectNotFound(Id)))
-from members in CountMembers(project.Id)
+from project in Projects.FindById(Id).IfNull(() => Error(new ProjectNotFound(Id)))
+from members in Projects.CountMembers(project.Id)
 select members
 ```
 
@@ -181,9 +184,9 @@ select members
 <Fluent>
 
 ```csharp
-FindProjectById(Id)
+Projects.FindById(Id)
     .IfNull(() => Error(new ProjectNotFound(Id)))
-    .Then(project => CountMembers(project.Id))
+    .Then(project => Projects.CountMembers(project.Id))
 ```
 
 </Fluent>
@@ -198,7 +201,7 @@ Use `IfNull` when `null` is the only problem. If the operation also needs to dis
 public sealed partial record OpenProject(int Id)
 {
     private IStep<Project> Execute()
-        => FindProjectById(Id).Then(project => project switch
+        => Projects.FindById(Id).Then(project => project switch
         {
             null => Error(new ProjectNotFound(Id)),
             { Writable: false } => Error(new ProjectLocked(Id)),
@@ -216,7 +219,7 @@ When the caller supplies a fallback project, use `??` to return it in place of `
 public sealed partial record FindProjectOrDefault(int Id, Project Unknown)
 {
     private IStep<Project> Execute()
-        => FindProjectById(Id).Map(project => project ?? Unknown);
+        => Projects.FindById(Id).Map(project => project ?? Unknown);
 }
 ```
 
@@ -225,27 +228,33 @@ public sealed partial record FindProjectOrDefault(int Id, Project Unknown)
 If the fallback takes work, put that work in a step. This leaf creates a project and saves it in the store:
 
 ```csharp
-[Step]
-public readonly partial record struct CreateProject(int Id, string Name)
+public static partial class Projects
 {
-    private Project Execute(ProjectStore store)
+    public static partial class Write
     {
-        var project = new Project(Id, Name, Writable: true);
-        store.Save(project);
-        return project;
+        [Step]
+        public readonly partial record struct Create(int Id, string Name)
+        {
+            private Project Execute(ProjectStore store)
+            {
+                var project = new Project(Id, Name, Writable: true);
+                store.Save(project);
+                return project;
+            }
+        }
     }
 }
 ```
 
-Run `CreateProject` only when the lookup returns `null`. Otherwise, keep the existing project without saving it again:
+Run `Projects.Write.Create` only when the lookup returns `null`. Otherwise, keep the existing project without saving it again:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from found in FindProjectById(Id)
+from found in Projects.FindById(Id)
 select found is null
-    ? CreateProject(Id, Name)
+    ? Projects.Write.Create(Id, Name)
     : Ok(found)
 ```
 
@@ -253,9 +262,9 @@ select found is null
 <Fluent>
 
 ```csharp
-FindProjectById(Id)
+Projects.FindById(Id)
     .Then(project => project is null
-        ? CreateProject(Id, Name)
+        ? Projects.Write.Create(Id, Name)
         : Ok(project))
 ```
 

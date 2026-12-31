@@ -1,6 +1,6 @@
 # Branches, loops, groups and recursion
 
-A [composition](../composition/index.md) returns one expression from `Execute`. Keep calls to other steps there, not in a helper that builds part of the plan ([FOAM212](../diagnostics/foam212.md)). The examples use the `Projects` model from [SKILL.md](SKILL.md).
+A [composition](../composition/index.md) returns one expression from `Execute`. Keep calls to other steps there, not in a helper that builds part of the plan ([FOAM212](../diagnostics/foam212.md)). The examples use the `ProjectTracker` model from [SKILL.md](SKILL.md).
 
 ## Pick the shape
 
@@ -21,99 +21,93 @@ A C# conditional or `switch` chooses which step runs. Put it in the lambda of `T
 
 ```csharp
 // Branches.cs
-namespace Projects;
-
+namespace ProjectTracker;
 public sealed class Outbox
 {
     public List<string> Messages { get; } = [];
 }
-
-[Step]
-public readonly partial record struct NotifyOwner(Project Project)
+public static partial class Projects
 {
-    private void Execute(Outbox outbox) => outbox.Messages.Add($"{Project.Name} was renamed");
+    [Step]
+    public readonly partial record struct NotifyOwner(Project Project)
+    {
+        private void Execute(Outbox outbox) => outbox.Messages.Add($"{Project.Name} was renamed");
+    }
 }
-
 [Step]
 public sealed partial record RenameIfNeeded(int Id, string Name, bool Notify)
 {
     private IStep<Project> Execute()
-        => GetProjectById(Id)
+        => Projects.GetById(Id)
             .Then(project => project.Name == Name
                 ? Ok(project)
-                : CanWrite(project)
-                    .Then(_ => Rename(project, Name))
-                    .Do(renamed => When(Notify, NotifyOwner(renamed))));
+                : Projects.CanWrite(project)
+                    .Then(_ => Projects.Write.Rename(project, Name))
+                    .Do(renamed => When(Notify, Projects.NotifyOwner(renamed))));
 }
-
 [Step]
 public sealed partial record RenameIfNeededQuery(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => from project in GetProjectById(Id)
+        => from project in Projects.GetById(Id)
            select project.Name == Name
                ? Ok(project)
-               : CanWrite(project).Then(_ => Rename(project, Name));
+               : Projects.CanWrite(project).Then(_ => Projects.Write.Rename(project, Name));
 }
 ```
 
-- **Write the branches of `?:` and `switch` as plain steps.** A step can stand next to `Ok(value)`. If the arms have different types and none is an `Ok(value)`, wrap one step in `Ok(...)`, as [FOAM230](../diagnostics/foam230.md) says: `null => Ok(CreateProject(Id, Name)), _ => Error(new X())`.
+- **Write the branches of `?:` and `switch` as plain steps.** A step can stand next to `Ok(value)`. If the arms have different types and none is an `Ok(value)`, wrap one step in `Ok(...)`, as [FOAM230](../diagnostics/foam230.md) says: `null => Ok(Projects.Write.Create(Id, Name)), _ => Error(new X())`.
 - **When only `null` should fail, use `step.IfNull(() => Error(new X()))`.** Write the lambda inline and call `Error` directly. To choose between different errors, use a `switch` with `Ok(value)` to pass the value on and `Error(new X())` to fail.
 - **A check in one arm proves nothing for the code after the branch.** A write after the branch needs the check on every arm, or after the branch. See [conditions](conditions.md).
 - **`When(false, step)` skips the step and succeeds, but its inputs can still be computed.** It exists for steps that return no value, such as a notification. Never use it on a check.
 
-## Use one step name in several namespaces
+## Call a grouped step
 
-Name the check `CanWrite` in `Projects` and in `Initiatives`. C# picks the step by its arguments, and only the errors and conditions of that step apply: `CanWrite(project)` runs the check of `Projects`, `CanWrite(initiative)` the one of `Initiatives`. Put all `using static` lines in one place, best as `global using static` in one file, because a nearer import hides the others. For two steps with the same inputs, qualify the call ([FOAM202](../diagnostics/foam202.md)): `Projects.Steps.CanWrite(project)`.
+Use the group name even if only one group has that step: `Projects.CanWrite(project)` or `Initiatives.CanWrite(initiative)`. In `.Then(Projects.GetById)`, C# sees a nested type, not a method group (CS0119). Write `.Then(id => Projects.GetById(id))`.
 
 ## Run a step for each item, overlap steps, collect all errors
 
 ```csharp
 // Groups.cs
 using System.Collections.Immutable;
-
-namespace Projects;
-
+namespace ProjectTracker;
 public sealed record InvalidId(string Text);
 public sealed record InvalidName(string Text);
-
-[Step]
-public readonly partial record struct ParseId(string Text)
+public static partial class Fields
 {
-    private Result<int> Execute() => int.TryParse(Text, out var id) ? Ok(id) : Error(new InvalidId(Text));
+    [Step]
+    public readonly partial record struct ParseId(string Text)
+    {
+        private Result<int> Execute() => int.TryParse(Text, out var id) ? Ok(id) : Error(new InvalidId(Text));
+    }
+    [Step]
+    public readonly partial record struct ParseName(string Text)
+    {
+        private Result<string> Execute() => Text.Trim() is { Length: > 0 } name ? Ok(name) : Error(new InvalidName(Text));
+    }
 }
-
-[Step]
-public readonly partial record struct ParseName(string Text)
-{
-    private Result<string> Execute() => Text.Trim() is { Length: > 0 } name ? Ok(name) : Error(new InvalidName(Text));
-}
-
 [Step]
 public sealed partial record RenameFromForm(string Id, string Name)
 {
     private IStep<Project> Execute()
-        => Validate(ParseId(Id), ParseName(Name)).Then((id, name) => RenameProject(id, name));
+        => Validate(Fields.ParseId(Id), Fields.ParseName(Name)).Then((id, name) => new RenameProject(id, name));
 }
-
 [Step]
 public sealed partial record GetProjects(int[] Ids)
 {
-    private IStep<ImmutableArray<Project>> Execute() => ForEach(Ids, id => GetProjectById(id));
+    private IStep<ImmutableArray<Project>> Execute() => ForEach(Ids, id => Projects.GetById(id));
 }
-
 [Step]
 public sealed partial record RenameAll(int[] Ids, string Name)
 {
     private IStep<ImmutableArray<Project>> Execute()
-        => ParallelForEach(Ids, id => RenameProject(id, Name), maxDegreeOfParallelism: 4);
+        => ParallelForEach(Ids, id => new RenameProject(id, Name), maxDegreeOfParallelism: 4);
 }
-
 [Step]
 public sealed partial record HaveSameName(int First, int Second)
 {
     private IStep<bool> Execute()
-        => WhenAll(GetProjectById(First), GetProjectById(Second)).Map((first, second) => first.Name == second.Name);
+        => WhenAll(Projects.GetById(First), Projects.GetById(Second)).Map((first, second) => first.Name == second.Name);
 }
 ```
 
@@ -128,28 +122,26 @@ public sealed partial record HaveSameName(int First, int Second)
 
 ```csharp
 // Folders.cs
-namespace Projects;
-
+namespace ProjectTracker;
 public sealed record Folder(string Name, Folder? Parent = null);
-
 [Step]
 public sealed partial record GetPath(Folder Folder)
 {
     private IStep<string> Execute()
-        => ParseName(Folder.Name)
-            .Then(name => Folder.Parent is null ? Ok(name) : GetPath(Folder.Parent).Map(path => $"{path}/{name}"));
+        => Fields.ParseName(Folder.Name)
+            .Then(name => Folder.Parent is null ? Ok(name) : new GetPath(Folder.Parent).Map(path => $"{path}/{name}"));
 }
 ```
 
-- **Give the recursion a branch that returns without the call.** The build reports [FOAM203](../diagnostics/foam203.md) only when no path of the cycle can return or fail. `GetPath` without its `null` branch still builds, because `ParseName` can fail. So a clean build does not prove that a recursion ends: check the branch yourself. Foam finds the errors of the cycle, here `InvalidName`.
+- **Give the recursion a branch that returns without the call.** The build reports [FOAM203](../diagnostics/foam203.md) only when no path of the cycle can return or fail. `GetPath` without its `null` branch still builds, because `Fields.ParseName` can fail. So a clean build does not prove that a recursion ends: check the branch yourself. Foam finds the errors of the cycle, here `InvalidName`.
 - **Data with a cycle or a very deep tree ends in the exception [FOAM927](../diagnostics/foam927.md).** When the data can be read as a flat list, prefer a leaf that loops.
 
 ## Know when a step is created
 
 A factory call creates a step, and creating runs nothing. What differs is when the arguments are read:
 
-- `source.Do(Save(name))` creates `Save` when the composition starts, with the `name` of that moment.
-- `source.Do(_ => Save(name))` creates `Save` after `source` succeeded. A query clause after the first does the same: `from saved in Save(name)` and `where Save(name)` create `Save` when the clause is reached.
+- `source.Do(Projects.Write.Save(name))` creates `Projects.Write.Save` when the composition starts, with the `name` of that moment.
+- `source.Do(_ => Projects.Write.Save(name))` creates `Projects.Write.Save` after `source` succeeded. A query clause after the first does the same: `from _ in Projects.Write.Save(name)` creates `Projects.Write.Save` when the clause is reached.
 - An arm of a branch or of an error handler creates its step only when the arm is chosen.
 
 So keep I/O out of arguments and constructors, and put it in the `Execute` of a leaf.
@@ -160,31 +152,31 @@ So keep I/O out of arguments and constructors, and put it in the `Execute` of a 
 // Program.cs
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
-using Projects;
+using ProjectTracker;
 
 var outbox = new Outbox();
 await using var services = new ServiceCollection().AddSingleton<ProjectStore>().AddSingleton(outbox).BuildServiceProvider();
 var executor = new StepExecutor(services);
 
-Console.WriteLine(await executor.ExecuteAsync(RenameFromForm("one", " ")) switch
+Console.WriteLine(await executor.ExecuteAsync(new RenameFromForm("one", " ")) switch
 {
     Project project => $"Renamed to {project.Name}",
     ValidationFailed failed => string.Join(" and ", failed.Errors),
     ProjectNotFound or AccessDenied => "Not renamed"
 });
-await executor.ExecuteAsync(RenameIfNeeded(1, "Draft", notify: true));
-await executor.ExecuteAsync(RenameIfNeeded(1, "Launch", notify: true));
+await executor.ExecuteAsync(new RenameIfNeeded(1, "Draft", Notify: true));
+await executor.ExecuteAsync(new RenameIfNeeded(1, "Launch", Notify: true));
 Console.WriteLine($"Messages: {string.Join(", ", outbox.Messages)}");
-var projects = await executor.ExecuteAsync(GetProjects([1, 2]));
+var projects = await executor.ExecuteAsync(new GetProjects([1, 2]));
 Console.WriteLine(string.Join(", ", projects.Value.Select(project => project.Name)));
-Console.WriteLine(await executor.ExecuteAsync(RenameAll([1, 2], "Plan")) switch
+Console.WriteLine(await executor.ExecuteAsync(new RenameAll([1, 2], "Plan")) switch
 {
     ImmutableArray<Project> all => $"Renamed {all.Length}",
     ProjectNotFound missing => $"Project {missing.Id} is missing",
     AccessDenied denied => $"Project {denied.Id} is read-only"
 });
-Console.WriteLine($"Same name: {(await executor.ExecuteAsync(HaveSameName(1, 2))).Value}");
-Console.WriteLine((await executor.ExecuteAsync(GetPath(new Folder("specs", new Folder("docs"))))).Value);
+Console.WriteLine($"Same name: {(await executor.ExecuteAsync(new HaveSameName(1, 2))).Value}");
+Console.WriteLine((await executor.ExecuteAsync(new GetPath(new Folder("specs", new Folder("docs"))))).Value);
 ```
 
 ```text

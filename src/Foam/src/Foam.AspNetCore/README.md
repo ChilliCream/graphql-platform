@@ -7,13 +7,12 @@ Create a web project with `dotnet new web` and the .NET 11 SDK. Add `Foam.AspNet
 ```csharp
 using Catalog;
 using Foam;
-using static Catalog.Steps;
 using static Foam.Flow;
 
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
-app.MapGet("/products/{id:int}", (int id) => GetProductById(id))
+app.MapGet("/products/{id:int}", (int id) => Products.GetById(id))
     .MapError((ProductNotFound error) => TypedResults.NotFound(error));
 
 app.Run();
@@ -23,13 +22,16 @@ namespace Catalog
     public sealed record Product(int Id, string Name);
     public sealed record ProductNotFound(int Id);
 
-    [Step]
-    public readonly partial record struct GetProductById(int Id)
+    public static partial class Products
     {
-        private Result<Product> Execute()
-            => Id == 1
-                ? Ok(new Product(Id, "Desk"))
-                : Error(new ProductNotFound(Id));
+        [Step]
+        public readonly partial record struct GetById(int Id)
+        {
+            private Result<Product> Execute()
+                => Id == 1
+                    ? Ok(new Product(Id, "Desk"))
+                    : Error(new ProductNotFound(Id));
+        }
     }
 }
 ```

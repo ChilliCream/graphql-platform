@@ -1,5 +1,4 @@
 using Foam;
-using static Catalog.Steps;
 
 namespace Catalog;
 
@@ -13,7 +12,7 @@ public sealed partial record GetProductDetails(int Id)
     /// Builds the plan for reading both records and projecting their details.
     /// </summary>
     private IStep<ProductDetails> Execute()
-        => from product in GetProductById(Id)
-           from category in GetCategoryById(product.CategoryId)
+        => from product in Products.GetById(Id)
+           from category in Categories.GetById(product.CategoryId)
            select new ProductDetails(product.Id, product.Name, category.Id, category.Name, product.IsWritable);
 }

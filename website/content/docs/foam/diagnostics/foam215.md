@@ -40,11 +40,10 @@ public sealed partial record SaveOrder(int Original, int Replacement)
 }
 ```
 
-Pass the value the step should use directly to its factory.
+Pass the value the step should use directly to its constructor.
 
 ```csharp
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -57,7 +56,7 @@ public sealed partial record Save(int Quantity)
 [Step]
 public sealed partial record SaveOrder(int Original, int Replacement)
 {
-    private IStep<int> Execute() => Save(Replacement);
+    private IStep<int> Execute() => new Save(Replacement);
 }
 ```
 
@@ -83,11 +82,10 @@ public sealed partial record SaveOrder(int Quantity)
 }
 ```
 
-Pass `Quantity` to the factory instead of setting it in braces.
+Pass `Quantity` to the constructor instead of setting it in braces.
 
 ```csharp
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -100,7 +98,7 @@ public readonly partial record struct Save(int Quantity)
 [Step]
 public sealed partial record SaveOrder(int Quantity)
 {
-    private IStep<int> Execute() => Save(Quantity);
+    private IStep<int> Execute() => new Save(Quantity);
 }
 ```
 
@@ -126,11 +124,10 @@ public sealed partial record SaveOrder(int Quantity)
 }
 ```
 
-Pass the intended value to the factory without an initializer.
+Pass the intended value to the constructor without an initializer.
 
 ```csharp
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -143,7 +140,7 @@ public sealed partial record Save(int Quantity)
 [Step]
 public sealed partial record SaveOrder(int Quantity)
 {
-    private IStep<int> Execute() => Save(Quantity);
+    private IStep<int> Execute() => new Save(Quantity);
 }
 ```
 

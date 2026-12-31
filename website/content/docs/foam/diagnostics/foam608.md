@@ -9,7 +9,7 @@ description: "Resolver type that Foam cannot use: what this Foam build warning m
 # What you saw
 
 ```text wrap
-When the step 'GetProjectById' of 'ProjectQueries.GetProject' fails with 'ProjectLocked', the client only gets its code and the text 'The step failed.' The error type 'ProjectLocked' is in the assembly 'Projects.Errors', which this project does not reference. Reference that assembly. See https://chillicream.com/docs/foam/diagnostics/foam608 or docs/diagnostics/foam608.md in the Foam package.
+When the step 'GetById' of 'ProjectQueries.GetProject' fails with 'ProjectLocked', the client only gets its code and the text 'The step failed.' The error type 'ProjectLocked' is in the assembly 'Projects.Errors', which this project does not reference. Reference that assembly. See https://chillicream.com/docs/foam/diagnostics/foam608 or docs/diagnostics/foam608.md in the Foam package.
 ```
 
 The message names the step, the type and the reason. If the type belongs to the value of the step, the message starts with `Foam cannot run the step`.
@@ -40,7 +40,7 @@ Foam reports each type once per resolver. If it cannot use the value, it does no
 The examples use three projects. `Projects.Errors` declares the error:
 
 ```csharp
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record ProjectLocked(string Message);
 ```
@@ -51,15 +51,18 @@ public sealed record ProjectLocked(string Message);
 using Foam;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id);
 
-[Step]
-public readonly partial record struct GetProjectById(int Id)
+public static partial class Projects
 {
-    private Result<Project> Execute()
-        => Id == 1 ? Ok(new Project(Id)) : Error(new ProjectLocked($"Project {Id} is locked."));
+    [Step]
+    public readonly partial record struct GetById(int Id)
+    {
+        private Result<Project> Execute()
+            => Id == 1 ? Ok(new Project(Id)) : Error(new ProjectLocked($"Project {Id} is locked."));
+    }
 }
 ```
 
@@ -67,14 +70,13 @@ The third project has the resolver and references only `Projects.Domain`:
 
 ```csharp
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects.Api;
+namespace ProjectTracker.Api;
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static GetProjectById GetProject(int id) => GetProjectById(id);
+    public static Projects.GetById GetProject(int id) => Projects.GetById(id);
 }
 ```
 
@@ -104,15 +106,14 @@ For an error, the code and the short text can be all that a client needs. Suppre
 
 ```csharp
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects.Api;
+namespace ProjectTracker.Api;
 
 [QueryType]
 public static partial class ProjectQueries
 {
 #pragma warning disable FOAM608 // The client only needs the code.
-    public static GetProjectById GetProject(int id) => GetProjectById(id);
+    public static Projects.GetById GetProject(int id) => Projects.GetById(id);
 #pragma warning restore FOAM608
 }
 ```

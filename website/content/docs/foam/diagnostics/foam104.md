@@ -38,7 +38,6 @@ Remove the extra constructor. If the conversion belongs to the caller, compute t
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public sealed partial record Measure(int Length)
@@ -49,7 +48,7 @@ public sealed partial record Measure(int Length)
 [Step]
 public sealed partial record MeasureText(string Text)
 {
-    private IStep<int> Execute() => Measure(Text.Length);
+    private IStep<int> Execute() => new Measure(Text.Length);
 }
 ```
 

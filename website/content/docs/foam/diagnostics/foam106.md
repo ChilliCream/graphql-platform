@@ -14,7 +14,7 @@ Inputs 'projectId' and 'ProjectId' of 'CheckProjectMatch' collide. Both generate
 
 # Why it fires
 
-Foam names each generated `Steps` factory parameter by lowercasing only the first character of its positional input name and escaping a C# keyword if needed. When two inputs produce the same name, the factory cannot declare a distinct parameter for each input. The C# compiler can also report `CS0100` on the duplicate parameter in the generated factory.
+Foam names each generated factory parameter by lowercasing only the first character of its positional input name and escaping a C# keyword if needed. When two inputs produce the same name, the factory cannot declare a distinct parameter for each input. The C# compiler can also report `CS0100` on the duplicate parameter in the generated factory.
 
 # How to fix it
 
@@ -26,12 +26,15 @@ Foam names each generated `Steps` factory parameter by lowercasing only the firs
 using Foam;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
-[Step]
-public sealed partial record CheckProjectMatch(int ProjectId, int projectId)
+public static partial class Projects
 {
-    private Result<bool> Execute() => Ok(ProjectId == projectId);
+    [Step]
+    public sealed partial record CheckProjectMatch(int ProjectId, int projectId)
+    {
+        private Result<bool> Execute() => Ok(ProjectId == projectId);
+    }
 }
 ```
 
@@ -41,12 +44,15 @@ Rename the second input to `ExpectedProjectId` and update its use in `Execute`. 
 using Foam;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
-[Step]
-public sealed partial record CheckProjectMatch(int ProjectId, int ExpectedProjectId)
+public static partial class Projects
 {
-    private Result<bool> Execute() => Ok(ProjectId == ExpectedProjectId);
+    [Step]
+    public sealed partial record CheckProjectMatch(int ProjectId, int ExpectedProjectId)
+    {
+        private Result<bool> Execute() => Ok(ProjectId == ExpectedProjectId);
+    }
 }
 ```
 

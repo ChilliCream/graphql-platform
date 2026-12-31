@@ -9,7 +9,7 @@ description: "Condition without an establishing step: what this Foam build error
 # What you saw
 
 ```text wrap
-'Save(project)' requires 'Writable' on input 'Project' with value 'project'. No visible step establishes it on 'Project'. Add a leaf check with '[Proves<Writable>] Project Project' that fails when the check fails. Start with '[Step] partial record CheckWritable([Proves<Writable>] Project Project)'. Compose it before 'Save(project)'. Do not declare Proves without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.
+'Projects.Write.Save(project)' requires 'Writable' on input 'Project' with value 'project'. No visible step establishes it on 'Project'. Add a leaf check with '[Proves<Writable>] Project Project' that fails when the check fails. Start with '[Step] partial record CheckWritable([Proves<Writable>] Project Project)'. Compose it before 'Projects.Write.Save(project)'. Do not declare Proves without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.
 ```
 
 # Why it fires
@@ -26,45 +26,49 @@ Use these declarations for the first two examples:
 using Foam;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(bool IsWritable);
 public sealed class Writable;
 public sealed record AccessDenied;
 
-[Step]
-public sealed partial record Save([Requires<Writable>] Project Project)
+public static partial class Projects
 {
-    private Result<Project> Execute() => Ok(Project);
+    public static partial class Write
+    {
+        [Step]
+        public sealed partial record Save([Requires<Writable>] Project Project)
+        {
+            private Result<Project> Execute() => Ok(Project);
+        }
+    }
 }
 ```
 
 ## No step declares the fact
 
-`Save` requires `Writable`, but there is no step that checks it.
+`Projects.Write.Save` requires `Writable`, but there is no step that checks it.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record SaveProject(Project Project)
 {
-    private IStep<Project> Execute() => Ok(Project).Then(project => Save(project));
+    private IStep<Project> Execute() => Ok(Project).Then(project => Projects.Write.Save(project));
 }
 ```
 
-Add a `CheckWritable` composition with `[Ensures<Writable>]` on its input. Foam trusts a `true` answer from `IsWritable` because of `[Proves<Writable>]` and checks that `CheckWritable` succeeds only on that answer. Run the check with `Do` so that `Save` receives the same project and runs only if the check succeeds.
+Add a `CheckWritable` composition with `[Ensures<Writable>]` on its input. Foam trusts a `true` answer from `IsWritable` because of `[Proves<Writable>]` and checks that `CheckWritable` succeeds only on that answer. Run the check with `Do` so that `Projects.Write.Save` receives the same project and runs only if the check succeeds.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record CheckWritable([Ensures<Writable>] Project Project)
@@ -78,20 +82,19 @@ public sealed partial record CheckWritable([Ensures<Writable>] Project Project)
 public sealed partial record SaveProject(Project Project)
 {
     private IStep<Project> Execute()
-        => Ok(Project).Do(project => CheckWritable(project)).Then(project => Save(project));
+        => Ok(Project).Do(project => new CheckWritable(project)).Then(project => Projects.Write.Save(project));
 }
 ```
 
 ## A step declares the fact on a different type
 
-`CheckFolderWritable` can establish `Writable` on a `Folder`. That does not establish it on the `Project` passed to `Save`.
+`CheckFolderWritable` can establish `Writable` on a `Folder`. That does not establish it on the `Project` passed to `Projects.Write.Save`.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Folder(bool IsWritable);
 
@@ -106,7 +109,7 @@ public sealed partial record CheckFolderWritable([Ensures<Writable>] Folder Fold
 [Step]
 public sealed partial record SaveProject(Project Project)
 {
-    private IStep<Project> Execute() => Ok(Project).Then(project => Save(project));
+    private IStep<Project> Execute() => Ok(Project).Then(project => Projects.Write.Save(project));
 }
 ```
 
@@ -115,9 +118,8 @@ If the check was meant for projects, change its input and check the project's pe
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record CheckProjectWritable([Ensures<Writable>] Project Project)
@@ -131,7 +133,7 @@ public sealed partial record CheckProjectWritable([Ensures<Writable>] Project Pr
 public sealed partial record SaveProject(Project Project)
 {
     private IStep<Project> Execute()
-        => Ok(Project).Do(project => CheckProjectWritable(project)).Then(project => Save(project));
+        => Ok(Project).Do(project => new CheckProjectWritable(project)).Then(project => Projects.Write.Save(project));
 }
 ```
 
@@ -148,10 +150,16 @@ namespace Orders;
 public sealed class Positive;
 public sealed record InvalidQuantity(int Quantity);
 
-[Step]
-public sealed partial record Reserve([Requires<Positive>] int Quantity = 1)
+public static partial class Orders
 {
-    private Result<int> Execute() => Ok(Quantity);
+    public static partial class Write
+    {
+        [Step]
+        public sealed partial record Reserve([Requires<Positive>] int Quantity = 1)
+        {
+            private Result<int> Execute() => Ok(Quantity);
+        }
+    }
 }
 ```
 
@@ -159,23 +167,21 @@ Omitting the quantity supplies `1`, but it does not establish `Positive`. No ste
 
 ```csharp
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
 [Step]
 public sealed partial record ReserveDefault
 {
-    private IStep<int> Execute() => Reserve();
+    private IStep<int> Execute() => Orders.Write.Reserve();
 }
 ```
 
-Add the check, bind `1` to a name, and pass the checked quantity explicitly to `Reserve`.
+Add the check, bind `1` to a name, and pass the checked quantity explicitly to `Orders.Write.Reserve`.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -190,7 +196,7 @@ public sealed partial record CheckPositive([Ensures<Positive>] int Quantity)
 [Step]
 public sealed partial record ReserveDefault
 {
-    private IStep<int> Execute() => Ok(1).Do(quantity => CheckPositive(quantity)).Then(quantity => Reserve(quantity));
+    private IStep<int> Execute() => Ok(1).Do(quantity => new CheckPositive(quantity)).Then(quantity => Orders.Write.Reserve(quantity));
 }
 ```
 

@@ -12,7 +12,7 @@ An ASP.NET Core Minimal API handler can return a step. The `Foam.AspNetCore` pac
 Add the package to your web project. This endpoint looks up a project by ID and returns 404 if the project is missing:
 
 ```csharp
-app.MapGet("/projects/{id:int}", (int id) => GetProjectById(id))
+app.MapGet("/projects/{id:int}", (int id) => Projects.GetById(id))
     .MapError((ProjectNotFound error) => TypedResults.NotFound(error));
 ```
 
@@ -31,8 +31,8 @@ app.MapError((ProjectNotFound error) => TypedResults.NotFound());
 
 var projects = app.MapGroup("/projects");
 projects.MapError((AccessDenied error) => TypedResults.StatusCode(403));
-projects.MapGet("/{id:int}", (int id) => GetProjectById(id));
-projects.MapPut("/{id:int}", (int id, string name) => RenameProject(id, name))
+projects.MapGet("/{id:int}", (int id) => Projects.GetById(id));
+projects.MapPut("/{id:int}", (int id, string name) => new RenameProject(id, name))
     .MapError((AccessDenied error) => TypedResults.NotFound());
 ```
 
@@ -43,7 +43,7 @@ A mapping for a base type covers derived errors too. Foam looks at the actual er
 Foam checks that every expected error has a response before the server starts listening. Remove `MapError` from the first example and [FOAM931](./diagnostics/foam931.md) names the route and the missing mapping:
 
 ```text wrap
-[FOAM931] An endpoint has no response for an error of its step. 'GET /projects/{id:int}' has no MapError for 'Projects.ProjectNotFound'. Call 'MapError((ProjectNotFound error) => ...)' on the app, the route group or the route. See https://chillicream.com/docs/foam/diagnostics/foam931 or docs/diagnostics/foam931.md in the Foam package.
+[FOAM931] An endpoint has no response for an error of its step. 'GET /projects/{id:int}' has no MapError for 'ProjectTracker.ProjectNotFound'. Call 'MapError((ProjectNotFound error) => ...)' on the app, the route group or the route. See https://chillicream.com/docs/foam/diagnostics/foam931 or docs/diagnostics/foam931.md in the Foam package.
 ```
 
 If all your step endpoints are in route groups and the app itself has no `MapError`, the check runs just after the server starts. A missing mapping then stops the app with exit code 1.
@@ -55,7 +55,7 @@ OpenAPI shows the step's value, not the step record. Write the error type on the
 For `TypedResults.Json` and `TypedResults.Problem`, the status is a value you choose at run time. Describe it on the route. This version of the rename endpoint returns the error as JSON for 403 and problem details for 404:
 
 ```csharp
-app.MapPut("/projects/{id:int}", (int id, string name) => RenameProject(id, name))
+app.MapPut("/projects/{id:int}", (int id, string name) => new RenameProject(id, name))
     .MapError((AccessDenied error) => TypedResults.Json(error, statusCode: 403))
     .MapError((ProjectNotFound error) => TypedResults.Problem(statusCode: 404))
     .Produces<AccessDenied>(403)
@@ -64,13 +64,13 @@ app.MapPut("/projects/{id:int}", (int id, string name) => RenameProject(id, name
 
 ## Choose a different success response
 
-Keep an ordinary handler with `IStepExecutor` when you need to set the success status or headers yourself. Register the executor with `builder.Services.AddFoam()` before building the app. Here `CreateProject` takes a name and returns the saved project with its new ID. The handler returns 201 with the project's URL in the `Location` header:
+Keep an ordinary handler with `IStepExecutor` when you need to set the success status or headers yourself. Register the executor with `builder.Services.AddFoam()` before building the app. Here `Projects.Write.Create` takes a name and returns the saved project with its new ID. The handler returns 201 with the project's URL in the `Location` header:
 
 ```csharp
 app.MapPost("/projects", async (
     string name, IStepExecutor executor, CancellationToken ct) =>
 {
-    var result = await executor.ExecuteAsync(CreateProject(name), ct);
+    var result = await executor.ExecuteAsync(Projects.Write.Create(name), ct);
     return TypedResults.Created($"/projects/{result.Value.Id}", result.Value);
 });
 ```
@@ -81,21 +81,21 @@ If the step can fail, [switch on its result](./running-steps.md) to choose the r
 
 Foam reports these handlers as build errors.
 
-| What doesn't work                                  | What to write instead                                                                         | Diagnostic                          |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------- |
-| A method group                                     | Pass a lambda. Repeat attributes such as `[Authorize]` and any default values on the lambda.  | [FOAM605](./diagnostics/foam605.md) |
-| An `async` handler or a `Task` that returns a step | Return the step directly. Put asynchronous work in a leaf.                                    | [FOAM605](./diagnostics/foam605.md) |
-| A chain or wrapper                                 | Put the expression in a named `[Step]` and return that step.                                  | [FOAM605](./diagnostics/foam605.md) |
-| More than eight parameters                         | Group related inputs in one parameter marked `[AsParameters]`.                                | [FOAM605](./diagnostics/foam605.md) |
-| `Map`, `MapMethods` or `MapFallback`               | Use `MapGet`, `MapPost`, `MapPut`, `MapPatch` or `MapDelete`.                                 | [FOAM605](./diagnostics/foam605.md) |
-| A step with `Requires`                             | Return the operation that runs the check first, such as `RenameProject` rather than `Rename`. | [FOAM410](./diagnostics/foam410.md) |
+| What doesn't work                                  | What to write instead                                                                                        | Diagnostic                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| A method group                                     | Pass a lambda. Repeat attributes such as `[Authorize]` and any default values on the lambda.                 | [FOAM605](./diagnostics/foam605.md) |
+| An `async` handler or a `Task` that returns a step | Return the step directly. Put asynchronous work in a leaf.                                                   | [FOAM605](./diagnostics/foam605.md) |
+| A chain or wrapper                                 | Put the expression in a named `[Step]` and return that step.                                                 | [FOAM605](./diagnostics/foam605.md) |
+| More than eight parameters                         | Group related inputs in one parameter marked `[AsParameters]`.                                               | [FOAM605](./diagnostics/foam605.md) |
+| `Map`, `MapMethods` or `MapFallback`               | Use `MapGet`, `MapPost`, `MapPut`, `MapPatch` or `MapDelete`.                                                | [FOAM605](./diagnostics/foam605.md) |
+| A step with `Requires`                             | Return the operation that runs the check first, such as `RenameProject` rather than `Projects.Write.Rename`. | [FOAM410](./diagnostics/foam410.md) |
 
 ## Publish with Native AOT
 
 Step endpoints work with Native AOT.
 
 - Register a `JsonSerializerContext` for request bodies, success values and errors.
-- Call `GetProjectById(id)` instead of `new GetProjectById(id)` to avoid CS9144 when the step is in the same project.
+- Call `Projects.GetById(id)` instead of `new Projects.GetById(id)` to avoid CS9144 when the step is in the same project.
 - Use a class instead of a struct for `BindAsync` or `IEndpointParameterMetadataProvider` ([FOAM609](./diagnostics/foam609.md)).
 - Bind individual form values instead of a whole form class ([FOAM609](./diagnostics/foam609.md)).
 
@@ -118,11 +118,11 @@ using Mocha.Mediator;
 public sealed partial record GetProject(int Id)
     : IQuery<GetProject.Result>
 {
-    private IStep<Project> Execute() => GetProjectById(Id);
+    private IStep<Project> Execute() => Projects.GetById(Id);
 }
 ```
 
-`GetProject` only calls `GetProjectById`. This way, the lookup itself does not depend on Mocha, and other operations can keep using it.
+`GetProject` only calls `Projects.GetById`. This way, the lookup itself does not depend on Mocha, and other operations can keep using it.
 
 To make `RenameProject` a command, add `ICommand<TResponse>` to its record. Its `Execute` method stays the same.
 
@@ -137,9 +137,9 @@ public sealed partial record RenameProject(int Id, string Name)
     : ICommand<RenameProject.Result>
 {
     private IStep<Project> Execute()
-        => from project in GetProjectById(Id)
-           where CanWrite(project)
-           from renamed in Rename(project, Name)
+        => from project in Projects.GetById(Id)
+           where Projects.CanWrite(project)
+           from renamed in Projects.Write.Rename(project, Name)
            select renamed;
 }
 ```
@@ -155,9 +155,9 @@ public sealed partial record RenameProject(int Id, string Name)
     : ICommand<RenameProject.Result>
 {
     private IStep<Project> Execute()
-        => GetProjectById(Id)
-            .Do(project => CanWrite(project))
-            .Then(project => Rename(project, Name));
+        => Projects.GetById(Id)
+            .Do(project => Projects.CanWrite(project))
+            .Then(project => Projects.Write.Rename(project, Name));
 }
 ```
 
@@ -169,7 +169,7 @@ public sealed partial record RenameProject(int Id, string Name)
 Use the generated `Result` as the response whenever a step can return an expected error. A response of type `Project`, for example, has no place for a `ProjectNotFound` error. Declaring `GetProject` as `IQuery<Project>` therefore fails the build with [FOAM601](./diagnostics/foam601.md):
 
 ```text wrap
-error FOAM601: Message 'GetProject' cannot expose response 'Projects.Project'. Execute produces 'global::Projects.Project' and can fail with 'global::Projects.ProjectNotFound'. Use the generated result as the response: 'IQuery<GetProject.Result>'.
+error FOAM601: Message 'GetProject' cannot expose response 'ProjectTracker.Project'. Execute produces 'global::ProjectTracker.Project' and can fail with 'global::ProjectTracker.ProjectNotFound'. Use the generated result as the response: 'IQuery<GetProject.Result>'.
 ```
 
 If a step has no expected errors, you can use the type of its value instead, for example `IQuery<Project>`. The type must match exactly, including whether it is nullable. If the step does not return a value either, use `ICommand` without a type argument.
@@ -204,14 +204,14 @@ To send a query through Mocha, inject `ISender` and pass the step to `QueryAsync
 ```csharp
 app.MapGet("/projects/{id:int}", async (
     int id, ISender sender, CancellationToken ct)
-    => await sender.QueryAsync(GetProject(id), ct) switch
+    => await sender.QueryAsync(new GetProject(id), ct) switch
     {
         Project project => Results.Ok(project),
         ProjectNotFound => Results.NotFound()
     });
 ```
 
-For a command, call `SendAsync` instead, for example `sender.SendAsync(RenameProject(id, name), ct)`.
+For a command, call `SendAsync` instead, for example `sender.SendAsync(new RenameProject(id, name), ct)`.
 
 The result is the same as when you run the step with an [executor](./running-steps.md). The steps get their services from the service scope that Mocha supplies. Exceptions, including those from cancellation, go back to the code that sent the message.
 

@@ -5,13 +5,13 @@ description: "Set a time limit for a Foam step, make the step react to cancellat
 
 `Timeout` sets a time limit for a step and requests cancellation when that time is up. It comes from `Foam.Resilience`, a separate package from `Foam`, so you need `using Foam.Resilience;`. The examples with `Retry` also need `using static Foam.Resilience.Schedule;`.
 
-In this example, `FetchProject` loads a project over HTTP and has two seconds to do so:
+In this example, `Projects.Fetch` loads a project over HTTP and has two seconds to do so:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from project in FetchProject(Id)
+from project in Projects.Fetch(Id)
     .Timeout(TimeSpan.FromSeconds(2))
 select project
 ```
@@ -20,7 +20,7 @@ select project
 <Fluent>
 
 ```csharp
-FetchProject(Id)
+Projects.Fetch(Id)
     .Timeout(TimeSpan.FromSeconds(2))
 ```
 
@@ -33,17 +33,20 @@ When the step stops because of the request, the caller gets the expected error `
 
 # Make the step react to cancellation
 
-Foam passes a cancellation token to `Execute`. Pass it on to every call that accepts one. Here, `FetchProject` hands it to `ProjectApi`, a class of your own that wraps `HttpClient`:
+Foam passes a cancellation token to `Execute`. Pass it on to every call that accepts one. Here, `Projects.Fetch` hands it to `ProjectApi`, a class of your own that wraps `HttpClient`:
 
 ```csharp
-[Step]
-public readonly partial record struct FetchProject(int Id)
+public static partial class Projects
 {
-    private async ValueTask<Result<Project>> Execute(
-        ProjectApi api, CancellationToken cancellationToken)
-        => await api.FindAsync(Id, cancellationToken) is { } project
-            ? Ok(project)
-            : Error(new ProjectNotFound(Id));
+    [Step]
+    public readonly partial record struct Fetch(int Id)
+    {
+        private async ValueTask<Result<Project>> Execute(
+            ProjectApi api, CancellationToken cancellationToken)
+            => await api.FindAsync(Id, cancellationToken) is { } project
+                ? Ok(project)
+                : Error(new ProjectNotFound(Id));
+    }
 }
 ```
 
@@ -59,10 +62,10 @@ When the time is up but the step ends in any other way, the caller gets somethin
 
 The caller handles `TimedOut` in the same `switch` expression as any other expected error.
 
-`FindProject` is your own operation that runs `FetchProject` with a timeout of two seconds, using the call shown at the top of this page.
+`FindProject` is your own operation that runs `Projects.Fetch` with a timeout of two seconds, using the call shown at the top of this page.
 
 ```csharp
-var message = await executor.ExecuteAsync(FindProject(id), ct) switch
+var message = await executor.ExecuteAsync(new FindProject(id), ct) switch
 {
     Project project => $"Found {project.Name}",
     ProjectNotFound missing => $"Cannot find {missing.Id}",
@@ -81,14 +84,14 @@ The order of `Retry` and `Timeout` decides what the time limit covers. Each meth
 
 ```csharp
 // One limit for all tries and all waits.
-from lease in Begin()
+from lease in Transactions.Begin()
     .Retry(On<StoreBusy>(
         Recurs(3) & Spaced(TimeSpan.FromSeconds(1))))
     .Timeout(TimeSpan.FromSeconds(5))
 select lease
 
 // A new limit for each try. At most 3 tries.
-from project in FetchProject(Id)
+from project in Projects.Fetch(Id)
     .Timeout(TimeSpan.FromSeconds(2))
     .Retry(On<TimedOut>(Recurs(2)))
 select project
@@ -99,13 +102,13 @@ select project
 
 ```csharp
 // One limit for all tries and all waits.
-Begin()
+Transactions.Begin()
     .Retry(On<StoreBusy>(
         Recurs(3) & Spaced(TimeSpan.FromSeconds(1))))
     .Timeout(TimeSpan.FromSeconds(5))
 
 // A new limit for each try. At most 3 tries.
-FetchProject(Id)
+Projects.Fetch(Id)
     .Timeout(TimeSpan.FromSeconds(2))
     .Retry(On<TimedOut>(Recurs(2)))
 ```

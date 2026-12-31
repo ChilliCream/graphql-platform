@@ -1,6 +1,5 @@
 using Foam;
 using Transactions;
-using static Transactions.Steps;
 
 var store = new ProjectStore();
 var executor = new StepExecutor(store);
@@ -16,7 +15,7 @@ Console.WriteLine($"Project 4 persisted: {store.Find(4) is not null}");
 async Task EnsureAsync(int id, string name)
 {
     store.Trace.Clear();
-    var outcome = await executor.ExecuteAsync(EnsureProject(id, name)) switch
+    var outcome = await executor.ExecuteAsync(new EnsureProject(id, name)) switch
     {
         Project project => project.Name,
         InvalidName => "invalid name",

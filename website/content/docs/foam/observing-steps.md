@@ -28,15 +28,15 @@ services.AddOpenTelemetry()
 
 The span of a step is nested inside the span of the operation that calls it.
 
-The operation `NotifyRename` runs two async steps: `FetchProject`, which loads a project over HTTP, and `SendRenameMail`, which sends an email about the rename. A tracing tool shows one run of this operation roughly like this:
+The operation `NotifyRename` runs two async steps: `Projects.Fetch`, which loads a project over HTTP, and `Projects.SendRenameMail`, which sends an email about the rename. A tracing tool shows one run of this operation roughly like this:
 
 ```text wrap
-NotifyRename          182 ms
-├─ FetchProject        64 ms
-└─ SendRenameMail     117 ms
+NotifyRename                 182 ms
+├─ Projects.Fetch             64 ms
+└─ Projects.SendRenameMail   117 ms
 ```
 
-The 182 ms for `NotifyRename` already include the time spent in `FetchProject` and `SendRenameMail`.
+The 182 ms for `NotifyRename` already include the time spent in `Projects.Fetch` and `Projects.SendRenameMail`.
 
 By default, Foam selects steps that do async work for both traces and metrics, along with the operations that contain such a step. Steps without async work are left out because recording a span can cost more than running a short step.
 
@@ -61,16 +61,16 @@ Foam never records the inputs or the result of a step because they can contain p
 
 The same filter selects the steps for spans and for the duration histogram described below. An async step in a loop over 1,000 items can add up to 1,000 spans of the same step, making the rest of the trace hard to read.
 
-Pass the filter to your existing `AddInstrumentation()` call. If you add a second call instead, Foam keeps the first one and ignores your filter. This example filters by step type to trace only `FetchProject`, the step that loads a project over HTTP:
+Pass the filter to your existing `AddInstrumentation()` call. If you add a second call instead, Foam keeps the first one and ignores your filter. This example filters by step type to trace only `Projects.Fetch`, the step that loads a project over HTTP:
 
 ```csharp
 services.AddFoam().AddInstrumentation(
-    step => step.Type == typeof(FetchProject));
+    step => step.Type == typeof(Projects.Fetch));
 ```
 
-The filter replaces the default selection, so Foam traces `FetchProject` but not the operations that call it.
+The filter replaces the default selection, so Foam traces `Projects.Fetch` but not the operations that call it.
 
-To leave out a single step and keep the rest of the default selection, use a condition such as `!step.IsSynchronous && step.Type != typeof(SendRenameMail)`. Without the first part of the condition, Foam would also trace steps that do no async work.
+To leave out a single step and keep the rest of the default selection, use a condition such as `!step.IsSynchronous && step.Type != typeof(Projects.SendRenameMail)`. Without the first part of the condition, Foam would also trace steps that do no async work.
 
 # Measure with OpenTelemetry
 
@@ -89,7 +89,7 @@ Each run of a selected step adds one value. The tag `foam.step.type` holds the f
 
 To find the **number of runs**, choose one step type and read the count of all its values over the period you're interested in. There's no separate counter. For the **error rate**, divide the count of values with `error.type` by that total. A canceled run counts toward the total but has no `error.type`. With [`Retry`](./errors/retry.md), each attempt counts as a run of the step.
 
-For example, suppose `NotifyRename` runs twice. The first time it sends the email. The second time `FetchProject` returns `ProjectNotFound`, so `SendRenameMail` never runs. `FetchProject` has one error in two runs, an error rate of 50%. `SendRenameMail` has no errors in one run.
+For example, suppose `NotifyRename` runs twice. The first time it sends the email. The second time `Projects.Fetch` returns `ProjectNotFound`, so `Projects.SendRenameMail` never runs. `Projects.Fetch` has one error in two runs, an error rate of 50%. `Projects.SendRenameMail` has no errors in one run.
 
 `NotifyRename` also has one error in two runs. An unhandled error counts for the step that returned it and for each operation it passes through. Each operation's duration also includes the time spent in its steps. Compare runs of the same step type rather than adding up different types.
 
@@ -97,14 +97,14 @@ For example, suppose `NotifyRename` runs twice. The first time it sends the emai
 
 A listener lets you run your own code when a step starts, fails or ends, for example to write a log entry or record a custom metric.
 
-The `FetchProject` step loads a project over HTTP and returns the expected error `ProjectNotFound` when the project does not exist. The listener below measures how long `FetchProject` takes to run and logs a warning whenever it returns an expected error.
+The `Projects.Fetch` step loads a project over HTTP and returns the expected error `ProjectNotFound` when the project does not exist. The listener below measures how long `Projects.Fetch` takes to run and logs a warning whenever it returns an expected error.
 
 ```csharp
 public sealed class FetchListener(ILogger<FetchListener> logger)
     : StepListener
 {
     public override bool CanHandle(StepInfo step)
-        => step.Type == typeof(FetchProject);
+        => step.Type == typeof(Projects.Fetch);
 
     public override IDisposable Execute(StepInfo step)
         => new Timing(step.Name, logger);
@@ -137,16 +137,16 @@ Add `FetchListener` where you register Foam:
 services.AddFoam().AddDiagnosticEventListener<FetchListener>();
 ```
 
-When `FetchProject` runs for a project that does not exist, the listener writes the following log entries:
+When `Projects.Fetch` runs for a project that does not exist, the listener writes the following log entries:
 
 ```text wrap
-warn: Projects.FetchListener[0]
-      FetchProject failed: ProjectNotFound
-info: Projects.FetchListener[0]
-      FetchProject took 00:00:00.0641870
+warn: ProjectTracker.FetchListener[0]
+      Projects.Fetch failed: ProjectNotFound
+info: ProjectTracker.FetchListener[0]
+      Projects.Fetch took 00:00:00.0641870
 ```
 
-The warning comes first because Foam reports the error before it disposes the object returned by `Execute`. When you retry `FetchProject` with [`Retry`](./errors/retry.md), Foam calls the listener for every attempt, so each attempt is timed and logged separately.
+The warning comes first because Foam reports the error before it disposes the object returned by `Execute`. When you retry `Projects.Fetch` with [`Retry`](./errors/retry.md), Foam calls the listener for every attempt, so each attempt is timed and logged separately.
 
 ## Methods you can override
 

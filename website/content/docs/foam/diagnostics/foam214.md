@@ -22,7 +22,7 @@ Foam can build a plan from a direct step expression or run the child declared as
 
 ## A query selects a stored step
 
-A `select` can run a step, but Foam must be able to include that step in the plan. If the query selects a property that holds a step Foam cannot resolve, use a direct step factory call instead. For example, write `select ReadTitle(project.Title)` instead of `select project.ReadTitleStep`.
+A `select` can run a step, but Foam must be able to include that step in the plan. If the query selects a property that holds a step Foam cannot resolve, use a direct step factory call instead. For example, write `select Titles.Read(project.Title)` instead of `select project.ReadTitleStep`.
 
 ## A wrapper call receives a stored step
 
@@ -31,56 +31,66 @@ The argument `Cached` names a field, not a direct step expression or a child dec
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
-[Step]
-public sealed partial record ReadTitle(string Title)
+public static partial class Titles
 {
-    private Result<string> Execute() => Ok(Title);
+    [Step]
+    public sealed partial record Read(string Title)
+    {
+        private Result<string> Execute() => Ok(Title);
+    }
 }
 
-[Step]
-public sealed partial record KeepTitle(IStep<string> Child)
+public static partial class Operators
 {
-    private IStep<string> Execute() => Child.Map(title => title);
+    [Step]
+    public sealed partial record KeepTitle(IStep<string> Child)
+    {
+        private IStep<string> Execute() => Child.Map(title => title);
+    }
 }
 
 [Step]
 public sealed partial record PreviewTitle
 {
-    private static readonly IStep<string> Cached = ReadTitle("Preview");
+    private static readonly IStep<string> Cached = Titles.Read("Preview");
 
-    private IStep<string> Execute() => KeepTitle(Cached);
+    private IStep<string> Execute() => Operators.KeepTitle(Cached);
 }
 ```
 
-Pass the factory call as the argument. Inside `KeepTitle`, `Child` remains a declared wrapper input.
+Pass the factory call as the argument. Inside `Operators.KeepTitle`, `Child` remains a declared wrapper input.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
-[Step]
-public sealed partial record ReadTitle(string Title)
+public static partial class Titles
 {
-    private Result<string> Execute() => Ok(Title);
+    [Step]
+    public sealed partial record Read(string Title)
+    {
+        private Result<string> Execute() => Ok(Title);
+    }
 }
 
-[Step]
-public sealed partial record KeepTitle(IStep<string> Child)
+public static partial class Operators
 {
-    private IStep<string> Execute() => Child.Map(title => title);
+    [Step]
+    public sealed partial record KeepTitle(IStep<string> Child)
+    {
+        private IStep<string> Execute() => Child.Map(title => title);
+    }
 }
 
 [Step]
 public sealed partial record PreviewTitle
 {
-    private IStep<string> Execute() => KeepTitle(ReadTitle("Preview"));
+    private IStep<string> Execute() => Operators.KeepTitle(Titles.Read("Preview"));
 }
 ```
 
@@ -91,22 +101,24 @@ The pattern binds `step` to a stored `IStep<string>`. Returning that variable do
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
-[Step]
-public sealed partial record ReadTitle(string Title)
+public static partial class Titles
 {
-    private Result<string> Execute() => Ok(Title);
+    [Step]
+    public sealed partial record Read(string Title)
+    {
+        private Result<string> Execute() => Ok(Title);
+    }
 }
 
 [Step]
 public sealed partial record PreviewTitle(string DefaultTitle)
 {
-    private static readonly IStep<string>? Cached = ReadTitle("Preview");
+    private static readonly IStep<string>? Cached = Titles.Read("Preview");
 
-    private IStep<string> Execute() => Cached is { } step ? step : ReadTitle(DefaultTitle);
+    private IStep<string> Execute() => Cached is { } step ? step : Titles.Read(DefaultTitle);
 }
 ```
 
@@ -115,14 +127,16 @@ Store the title instead of the step. Select the title as data and pass it to the
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace Projects;
 
-[Step]
-public sealed partial record ReadTitle(string Title)
+public static partial class Titles
 {
-    private Result<string> Execute() => Ok(Title);
+    [Step]
+    public sealed partial record Read(string Title)
+    {
+        private Result<string> Execute() => Ok(Title);
+    }
 }
 
 [Step]
@@ -130,7 +144,7 @@ public sealed partial record PreviewTitle(string DefaultTitle)
 {
     private static readonly string? CachedTitle = "Preview";
 
-    private IStep<string> Execute() => ReadTitle(CachedTitle ?? DefaultTitle);
+    private IStep<string> Execute() => Titles.Read(CachedTitle ?? DefaultTitle);
 }
 ```
 

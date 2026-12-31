@@ -17,7 +17,7 @@ For a recursive composition with no path that returns:
 For a wrapper in a cycle:
 
 ```text wrap
-Wrapper 'AddOne' calls itself. Move the recursion into a step without a child input. See https://chillicream.com/docs/foam/diagnostics/foam203 or docs/diagnostics/foam203.md in the Foam package.
+Wrapper 'Operators.AddOne' calls itself. Move the recursion into a step without a child input. See https://chillicream.com/docs/foam/diagnostics/foam203 or docs/diagnostics/foam203.md in the Foam package.
 ```
 
 # Why it fires
@@ -34,12 +34,11 @@ Foam does not report endless recursion through `Timeout` or an imported handwrit
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public sealed partial record Countdown(int Remaining)
 {
-    private IStep<int> Execute() => Countdown(Remaining - 1);
+    private IStep<int> Execute() => new Countdown(Remaining - 1);
 }
 ```
 
@@ -49,30 +48,31 @@ Add a base case that returns without recursing. Each recursive call moves toward
 using System;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
-var result = await new StepExecutor().ExecuteAsync(Countdown(3));
+var result = await new StepExecutor().ExecuteAsync(new Countdown(3));
 Console.WriteLine(result.Value);
 
 [Step]
 public sealed partial record Countdown(int Remaining)
 {
-    private IStep<int> Execute() => Remaining <= 0 ? Ok(0) : Countdown(Remaining - 1);
+    private IStep<int> Execute() => Remaining <= 0 ? Ok(0) : new Countdown(Remaining - 1);
 }
 ```
 
 ## A wrapper is part of the cycle
 
-`AddOne` has a base case and can stop, but it calls itself while forwarding its child input. Foam reports FOAM203 on the wrapper:
+`Operators.AddOne` has a base case and can stop, but it calls itself while forwarding its child input. Foam reports FOAM203 on the wrapper:
 
 ```csharp
 using Foam;
-using static Steps;
 
-[Step]
-public sealed partial record AddOne(IStep<int> Child, bool Stop)
+public static partial class Operators
 {
-    private IStep<int> Execute() => Stop ? Child.Map(value => value + 1) : AddOne(Child, true);
+    [Step]
+    public sealed partial record AddOne(IStep<int> Child, bool Stop)
+    {
+        private IStep<int> Execute() => Stop ? Child.Map(value => value + 1) : Operators.AddOne(Child, true);
+    }
 }
 ```
 
@@ -82,21 +82,23 @@ Keep the wrapper outside the cycle. Put recursive calls in a composition with or
 using System;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
-var result = await new StepExecutor().ExecuteAsync(AddOne(Countdown(3)));
+var result = await new StepExecutor().ExecuteAsync(Operators.AddOne(new Countdown(3)));
 Console.WriteLine(result.Value);
 
-[Step]
-public sealed partial record AddOne(IStep<int> Child)
+public static partial class Operators
 {
-    private IStep<int> Execute() => Child.Map(value => value + 1);
+    [Step]
+    public sealed partial record AddOne(IStep<int> Child)
+    {
+        private IStep<int> Execute() => Child.Map(value => value + 1);
+    }
 }
 
 [Step]
 public sealed partial record Countdown(int Remaining)
 {
-    private IStep<int> Execute() => Remaining <= 0 ? Ok(0) : Countdown(Remaining - 1);
+    private IStep<int> Execute() => Remaining <= 0 ? Ok(0) : new Countdown(Remaining - 1);
 }
 ```
 

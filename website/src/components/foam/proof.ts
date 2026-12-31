@@ -20,13 +20,19 @@ const HEAD: readonly CodeText[] = [
   { text: "{" },
   { text: "    private IStep<Project> Execute()" },
 ];
-const LOAD: Record<Syntax, CodeText> = {
-  linq: { text: "        => from project in GetProjectById(Id)" },
-  fluent: { text: "        => GetProjectById(Id)" },
+const LOAD: Record<Syntax, readonly CodeText[]> = {
+  linq: [
+    { text: "        => from project in" },
+    { text: "               Projects.GetById(Id)" },
+  ],
+  fluent: [{ text: "        => Projects.GetById(Id)" }],
 };
-const CHECK: Record<Syntax, string> = {
-  linq: "           where CanWrite(project)",
-  fluent: "            .Do(project => CanWrite(project))",
+const CHECK = {
+  linq: "           where Projects.CanWrite(project)",
+  fluent: [
+    "            .Do(project =>",
+    "                Projects.CanWrite(project))",
+  ],
 };
 const END: CodeText = { text: "}" };
 
@@ -35,11 +41,13 @@ function linq(
   argument = "project",
   fails = true,
 ): readonly CodeText[] {
-  const start = "           from renamed in Rename(";
+  const start = "                   ";
   return [
     ...HEAD,
-    LOAD.linq,
+    ...LOAD.linq,
     ...middle,
+    { text: "           from renamed in" },
+    { text: "               Projects.Write.Rename(" },
     {
       text: `${start}${argument}, Name)`,
       error: fails
@@ -56,11 +64,13 @@ function fluent(
   argument = "project",
   fails = true,
 ): readonly CodeText[] {
-  const start = `            .Then(${argument} => Rename(`;
+  const start = "                    ";
   return [
     ...HEAD,
-    LOAD.fluent,
+    ...LOAD.fluent,
     ...middle,
+    { text: `            .Then(${argument} =>` },
+    { text: "                Projects.Write.Rename(" },
     {
       text: `${start}${argument}, Name));`,
       error: fails
@@ -72,7 +82,7 @@ function fluent(
 }
 
 const REQUIRES_PROJECT =
-  "'Rename(project, Name)' requires 'Writable' on input 'Project' with value 'project'.";
+  "'Projects.Write.Rename(project, Name)' requires 'Writable' on input 'Project' with value 'project'.";
 
 export const PROOFS: readonly Proof[] = [
   {
@@ -80,19 +90,25 @@ export const PROOFS: readonly Proof[] = [
     label: "As written",
     code: {
       linq: linq([{ text: CHECK.linq }], "project", false),
-      fluent: fluent([{ text: CHECK.fluent }], "project", false),
+      fluent: fluent(
+        CHECK.fluent.map((text) => ({ text })),
+        "project",
+        false,
+      ),
     },
-    explanation: "Rename gets the same project that passed CanWrite.",
+    explanation:
+      "Projects.Write.Rename gets the same project that passed Projects.CanWrite.",
   },
   {
     id: "removed",
     label: "Remove the check",
     code: {
       linq: linq([{ text: CHECK.linq, change: "removed" }]),
-      fluent: fluent([{ text: CHECK.fluent, change: "removed" }]),
+      fluent: fluent(CHECK.fluent.map((text) => ({ text, change: "removed" }))),
     },
     error: REQUIRES_PROJECT,
-    explanation: "This path reaches Rename without calling CanWrite.",
+    explanation:
+      "This path reaches Projects.Write.Rename without calling Projects.CanWrite.",
   },
   {
     id: "swapped",
@@ -110,7 +126,7 @@ export const PROOFS: readonly Proof[] = [
       ),
       fluent: fluent(
         [
-          { text: CHECK.fluent },
+          ...CHECK.fluent.map((text) => ({ text })),
           {
             text: "            .Map(project => project with { Id = 7 })",
             change: "added",
@@ -120,9 +136,9 @@ export const PROOFS: readonly Proof[] = [
       ),
     },
     error:
-      "'Rename(copy, Name)' requires 'Writable' on input 'Project' with value 'copy'.",
+      "'Projects.Write.Rename(copy, Name)' requires 'Writable' on input 'Project' with value 'copy'.",
     explanation:
-      "CanWrite checked the original. Rename gets an unchecked copy.",
+      "Projects.CanWrite checked the original. Projects.Write.Rename gets an unchecked copy.",
   },
   {
     id: "ignored",
@@ -140,7 +156,8 @@ export const PROOFS: readonly Proof[] = [
         { text: "               })", change: "added" },
       ]),
       fluent: fluent([
-        { text: "            .Do(project => CanWrite(project)" },
+        { text: CHECK.fluent[0] },
+        { text: "                Projects.CanWrite(project)" },
         {
           text: "                .OrElse(error => error switch",
           change: "added",
@@ -151,8 +168,8 @@ export const PROOFS: readonly Proof[] = [
         { text: "                }))", change: "added" },
       ]),
     },
-    error: `${REQUIRES_PROJECT} The path 'Ok() at line 10' reaches the call without that fact.`,
+    error: `${REQUIRES_PROJECT} The path 'Ok() at line 11' reaches the call without that fact.`,
     explanation:
-      "Treating AccessDenied as success opens a path to Rename even when the check fails.",
+      "Treating AccessDenied as success opens a path to Projects.Write.Rename even when the check fails.",
   },
 ];

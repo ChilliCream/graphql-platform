@@ -20,20 +20,23 @@ description: "Proof ignores the answer: what this Foam build warning means and h
 
 ## The answer is the result of the check
 
-`HasWriteAccess` returns `false` for a read-only project, but its attribute proves `Writable` for that project too:
+`Projects.HasWriteAccess` returns `false` for a read-only project, but its attribute proves `Writable` for that project too:
 
 ```csharp
 using Foam;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, bool IsWritable);
 public sealed class Writable;
 
-[Step]
-public readonly partial record struct HasWriteAccess([Proves<Writable>] Project Project)
+public static partial class Projects
 {
-    private bool Execute() => Project.IsWritable;
+    [Step]
+    public readonly partial record struct HasWriteAccess([Proves<Writable>] Project Project)
+    {
+        private bool Execute() => Project.IsWritable;
+    }
 }
 ```
 
@@ -42,25 +45,27 @@ Write `When = true`. A composition then has to test the answer in a conditional 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id, bool IsWritable);
 public sealed record AccessDenied(int Id);
 public sealed class Writable;
 
-[Step]
-public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+public static partial class Projects
 {
-    private bool Execute() => Project.IsWritable;
+    [Step]
+    public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+    {
+        private bool Execute() => Project.IsWritable;
+    }
 }
 
 [Step]
 public sealed partial record CanWrite([Ensures<Writable>] Project Project)
 {
     private IStep<Unit> Execute()
-        => HasWriteAccess(Project)
+        => Projects.HasWriteAccess(Project)
             .Then(allowed => allowed ? Ok() : Error(new AccessDenied(Project.Id)));
 }
 ```
@@ -77,7 +82,7 @@ The `bool` can also say something else. `LockProject` locks the project in any c
 using System.Collections.Generic;
 using Foam;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id);
 public sealed class Locked;
@@ -100,7 +105,7 @@ Success really is the proof here, so suppress the warning for this step:
 using System.Collections.Generic;
 using Foam;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id);
 public sealed class Locked;

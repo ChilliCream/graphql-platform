@@ -1,6 +1,6 @@
 # Trace, measure and log steps
 
-Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project. For depth, see the guide on [observing steps](../observing-steps.md).
+Read [SKILL.md](SKILL.md) first. This page adds files to its `ProjectTracker` project. For depth, see the guide on [observing steps](../observing-steps.md).
 
 | To                                                      | Use                                                                                                 |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -14,14 +14,14 @@ Tracing, metrics and listeners require no changes to steps or calls. Do not add 
 
 ## Write a listener
 
-`WriteListener` times every `Rename` and reports every failed `CanWrite`.
+`WriteListener` times every `Projects.Write.Rename` and reports every failed `Projects.CanWrite`.
 
 ```csharp
 // WriteListener.cs
 using System.Collections.Concurrent;
 using System.Diagnostics;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed class WriteTimings
 {
@@ -34,9 +34,9 @@ public sealed class WriteTimings
 
 public sealed class WriteListener(WriteTimings timings) : StepListener
 {
-    public override bool CanHandle(StepInfo step) => step.Type == typeof(Rename) || step.Type == typeof(CanWrite);
+    public override bool CanHandle(StepInfo step) => step.Type == typeof(Projects.Write.Rename) || step.Type == typeof(Projects.CanWrite);
 
-    public override IDisposable Execute(StepInfo step) => step.Type == typeof(Rename) ? new Measurement(timings) : EmptyScope;
+    public override IDisposable Execute(StepInfo step) => step.Type == typeof(Projects.Write.Rename) ? new Measurement(timings) : EmptyScope;
 
     public override void StepError(StepInfo step, Failure failure) => Console.WriteLine($"{step.Name} failed: {failure.Type.Name}");
 
@@ -78,7 +78,7 @@ A success calls no outcome method: it is a disposed scope without a call before 
 | A leaf or composition in which nothing waits                   | No. A span around a short calculation costs more than the calculation.                         |
 | `Retry` or `Timeout` around such a step                        | Yes: one span of the `Retry` or `Timeout`, and inside it one span of the step for each attempt |
 
-To choose yourself, pass a selection: `AddInstrumentation(step => step.Type == typeof(Rename))`. It replaces the default. A second `AddInstrumentation` call adds nothing, so the selection of the first call stays.
+To choose yourself, pass a selection: `AddInstrumentation(step => step.Type == typeof(Projects.Write.Rename))`. It replaces the default. A second `AddInstrumentation` call adds nothing, so the selection of the first call stays.
 
 A span has the name of the step, the tag `foam.step.type` with the full type name and, when a composition writes the call, `code.file.path` and `code.line.number`. It never holds the inputs or the value of a step.
 
@@ -94,7 +94,7 @@ The program registers both listeners and prints each span when it ends, where an
 // Program.cs
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Projects;
+using ProjectTracker;
 
 using var spans = new ActivityListener
 {
@@ -112,26 +112,26 @@ await using var provider = services.BuildServiceProvider();
 await using var scope = provider.CreateAsyncScope();
 var executor = scope.ServiceProvider.GetRequiredService<IStepExecutor>();
 
-await executor.ExecuteAsync(RenameProject(1, "Launch"));
-await executor.ExecuteAsync(RenameProject(2, "Launch"));
+await executor.ExecuteAsync(new RenameProject(1, "Launch"));
+await executor.ExecuteAsync(new RenameProject(2, "Launch"));
 Console.WriteLine($"Timed writes: {provider.GetRequiredService<WriteTimings>().Count}");
 
 // Without a container, pass the listeners to the runtime and the runtime to the executor.
 var timings = new WriteTimings();
 var plain = new StepExecutor(new StepRuntime(new WriteListener(timings)), provider);
-await plain.ExecuteAsync(RenameProject(2, "Launch"));
+await plain.ExecuteAsync(new RenameProject(2, "Launch"));
 ```
 
 ```text
-Span Rename in RenameProject: ok
+Span Projects.Write.Rename in RenameProject: ok
 Span RenameProject in no span: ok
-CanWrite failed: AccessDenied
-Span RenameProject in no span: Projects.AccessDenied
+Projects.CanWrite failed: AccessDenied
+Span RenameProject in no span: ProjectTracker.AccessDenied
 Timed writes: 1
-CanWrite failed: AccessDenied
+Projects.CanWrite failed: AccessDenied
 ```
 
-`GetProjectById` and `CanWrite` have no span, because nothing waits in them. `Rename` returns a `Task`, so it has one, and so has `RenameProject`, which calls it.
+`Projects.GetById` and `Projects.CanWrite` have no span, because nothing waits in them. `Projects.Write.Rename` returns a `Task`, so it has one, and so has `RenameProject`, which calls it.
 
 ## Measure with OpenTelemetry
 

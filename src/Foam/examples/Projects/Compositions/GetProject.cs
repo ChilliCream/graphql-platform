@@ -1,10 +1,9 @@
 using Foam;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record GetProject(int Id)
 {
-    private IStep<Project> Execute() => GetProjectById(Id);
+    private IStep<Project> Execute() => Projects.GetById(Id);
 }

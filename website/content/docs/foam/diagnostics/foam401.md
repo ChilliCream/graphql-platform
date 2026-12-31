@@ -6,29 +6,29 @@ description: "FOAM401 means that Foam cannot verify a required condition on ever
 
 The build error FOAM401 means that Foam cannot verify a required [condition](../conditions/index.md) on every path to a step call.
 
-In these examples, `Rename` requires `Writable` on the project it saves. `CanWrite` guarantees that condition on success (`Ensures`). Foam verifies that `CanWrite` tests the answer from `IsWritable` and trusts a `true` answer (`Proves`).
+In these examples, `Projects.Write.Rename` requires `Writable` on the project it saves. `Projects.CanWrite` guarantees that condition on success (`Ensures`). Foam verifies that `Projects.CanWrite` tests the answer from `IsWritable` and trusts a `true` answer (`Proves`).
 
 The error message begins like this:
 
 ```text wrap
-error FOAM401: 'Rename(project, Name)' requires 'Writable' on input 'Project' with value 'project'.
+error FOAM401: 'Projects.Write.Rename(project, Name)' requires 'Writable' on input 'Project' with value 'project'.
 ```
 
-`Project` is the name of the input of `Rename`, while `project` is the value that the operation passes to that input.
+`Project` is the name of the input of `Projects.Write.Rename`, while `project` is the value that the operation passes to that input.
 
-Follow `project` back from the call to `Rename`. `CanWrite` has to succeed for that same value on every path to the call. The sections below show what can be wrong.
+Follow `project` back from the call to `Projects.Write.Rename`. `Projects.CanWrite` has to succeed for that same value on every path to the call. The sections below show what can be wrong.
 
 # The check is missing
 
-If your operation passes the project straight from `GetProjectById` to `Rename`, run `CanWrite` between the two, as in this example:
+If your operation passes the project straight from `Projects.GetById` to `Projects.Write.Rename`, run `Projects.CanWrite` between the two, as in this example:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-where CanWrite(project)
-from renamed in Rename(project, Name)
+from project in Projects.GetById(Id)
+where Projects.CanWrite(project)
+from renamed in Projects.Write.Rename(project, Name)
 select renamed
 ```
 
@@ -36,9 +36,9 @@ select renamed
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Do(project => CanWrite(project))
-    .Then(project => Rename(project, Name))
+Projects.GetById(Id)
+    .Do(project => Projects.CanWrite(project))
+    .Then(project => Projects.Write.Rename(project, Name))
 ```
 
 </Fluent>
@@ -46,35 +46,33 @@ GetProjectById(Id)
 
 Both `where` and `Do` run a check and continue with the same project if it succeeds.
 
-If the project is read-only, `CanWrite` returns an `AccessDenied` error to the caller, and `Rename` does not run.
+If the project is read-only, `Projects.CanWrite` returns an `AccessDenied` error to the caller, and `Projects.Write.Rename` does not run.
 
 # The composition does not call the step
 
-Foam checks the conditions of a step only where the composition calls it. A stored `Rename` from another project does not show the call. Even if the composition runs `CanWrite`, it cannot show that the check applies to that `Rename`.
+Foam checks the conditions of a step only where the composition calls it. A stored `Projects.Write.Rename` from another project does not show the call. Even if the composition runs `Projects.CanWrite`, it cannot show that the check applies to that `Projects.Write.Rename`.
 
 ```csharp
 using Foam;
-using Projects;
-using static Projects.Steps;
+using ProjectTracker;
 
 namespace App;
 
 [Step]
 public sealed partial record RenameStored(Project Project, string Name)
 {
-    private readonly Rename _pending = Rename(Project, Name);
+    private readonly Projects.Write.Rename _pending = Projects.Write.Rename(Project, Name);
 
     private IStep<Project> Execute() => _pending; // FOAM401
 }
 ```
 
-Call `Rename` in the composition itself and check the project you pass to it. If the condition is not visible from your project, Foam reports [FOAM205](./foam205.md) instead. Put the checked composition in the project that can see the condition, and call that composition.
+Call `Projects.Write.Rename` in the composition itself and check the project you pass to it. If the condition is not visible from your project, Foam reports [FOAM205](./foam205.md) instead. Put the checked composition in the project that can see the condition, and call that composition.
 
 ```csharp
 using Foam;
-using Projects;
+using ProjectTracker;
 using static Foam.Flow;
-using static Projects.Steps;
 
 namespace App;
 
@@ -83,23 +81,23 @@ public sealed partial record RenameStored(Project Project, string Name)
 {
     private IStep<Project> Execute()
         => Ok(Project)
-            .Do(project => CanWrite(project))
-            .Then(project => Rename(project, Name));
+            .Do(project => Projects.CanWrite(project))
+            .Then(project => Projects.Write.Rename(project, Name));
 }
 ```
 
 # The check ran on a different project
 
-A check establishes a condition only for the exact value it receives. In this example, `CanWrite` checks the loaded `project`. The operation then creates a copy with the ID `7` and passes `copy` to `Rename`:
+A check establishes a condition only for the exact value it receives. In this example, `Projects.CanWrite` checks the loaded `project`. The operation then creates a copy with the ID `7` and passes `copy` to `Projects.Write.Rename`:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-where CanWrite(project)
+from project in Projects.GetById(Id)
+where Projects.CanWrite(project)
 let copy = project with { Id = 7 }
-from renamed in Rename(copy, Name) // FOAM401
+from renamed in Projects.Write.Rename(copy, Name) // FOAM401
 select renamed
 ```
 
@@ -107,10 +105,10 @@ select renamed
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Do(project => CanWrite(project))
+Projects.GetById(Id)
+    .Do(project => Projects.CanWrite(project))
     .Map(project => project with { Id = 7 })
-    .Then(copy => Rename(copy, Name)) // FOAM401
+    .Then(copy => Projects.Write.Rename(copy, Name)) // FOAM401
 ```
 
 </Fluent>
@@ -126,10 +124,10 @@ Make the copy first, then check it under its own name. This operation builds:
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
+from project in Projects.GetById(Id)
 let copy = project with { Id = 7 }
-where CanWrite(copy)
-from renamed in Rename(copy, Name)
+where Projects.CanWrite(copy)
+from renamed in Projects.Write.Rename(copy, Name)
 select renamed
 ```
 
@@ -137,16 +135,16 @@ select renamed
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
+Projects.GetById(Id)
     .Map(project => project with { Id = 7 })
-    .Do(copy => CanWrite(copy))
-    .Then(copy => Rename(copy, Name))
+    .Do(copy => Projects.CanWrite(copy))
+    .Then(copy => Projects.Write.Rename(copy, Name))
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-`IsWritable` reads the flag copied from the original project. It does not look in the store, so the check tells you nothing about whether a stored project with the ID `7` may be changed. If you want to rename that project, load it with `GetProjectById` and check it instead.
+`IsWritable` reads the flag copied from the original project. It does not look in the store, so the check tells you nothing about whether a stored project with the ID `7` may be changed. If you want to rename that project, load it with `Projects.GetById` and check it instead.
 
 ## Compute the value once
 
@@ -164,16 +162,16 @@ public sealed record ProjectDraft(int Id, string Name)
 }
 ```
 
-`CanWrite` and `Rename` both receive a project made from `draft`, but C# creates a separate one for each call. The project that `Rename` receives has not been checked:
+`Projects.CanWrite` and `Projects.Write.Rename` both receive a project made from `draft`, but C# creates a separate one for each call. The project that `Projects.Write.Rename` receives has not been checked:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
+from project in Projects.GetById(Id)
 let draft = new ProjectDraft(project.Id, "Draft")
-where CanWrite(draft)
-from renamed in Rename(draft, Name) // FOAM401
+where Projects.CanWrite(draft)
+from renamed in Projects.Write.Rename(draft, Name) // FOAM401
 select renamed
 ```
 
@@ -181,10 +179,10 @@ select renamed
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
+Projects.GetById(Id)
     .Map(project => new ProjectDraft(project.Id, "Draft"))
-    .Do(draft => CanWrite(draft))
-    .Then(draft => Rename(draft, Name)) // FOAM401
+    .Do(draft => Projects.CanWrite(draft))
+    .Then(draft => Projects.Write.Rename(draft, Name)) // FOAM401
 ```
 
 </Fluent>
@@ -196,10 +194,10 @@ Convert the value once, before the check. Both steps then receive the same proje
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
+from project in Projects.GetById(Id)
 let draft = (Project)new ProjectDraft(project.Id, "Draft")
-where CanWrite(draft)
-from renamed in Rename(draft, Name)
+where Projects.CanWrite(draft)
+from renamed in Projects.Write.Rename(draft, Name)
 select renamed
 ```
 
@@ -207,10 +205,10 @@ select renamed
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
+Projects.GetById(Id)
     .Map(project => (Project)new ProjectDraft(project.Id, "Draft"))
-    .Do(draft => CanWrite(draft))
-    .Then(draft => Rename(draft, Name))
+    .Do(draft => Projects.CanWrite(draft))
+    .Then(draft => Projects.Write.Rename(draft, Name))
 ```
 
 </Fluent>
@@ -226,16 +224,16 @@ In a call to a generic wrapper such as `Guarded<T>([Requires<Writable>] T Value,
 
 # The denial is turned into a success
 
-`OrElse` lets you handle an expected error from a step. In this example, it turns the `AccessDenied` error from `CanWrite` into a success by returning `Ok()`:
+`OrElse` lets you handle an expected error from a step. In this example, it turns the `AccessDenied` error from `Projects.CanWrite` into a success by returning `Ok()`:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-where CanWrite(project)
+from project in Projects.GetById(Id)
+where Projects.CanWrite(project)
     .OrElse(error => error switch { AccessDenied => Ok(), _ => error })
-from renamed in Rename(project, Name) // FOAM401
+from renamed in Projects.Write.Rename(project, Name) // FOAM401
 select renamed
 ```
 
@@ -243,28 +241,28 @@ select renamed
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Do(project => CanWrite(project)
+Projects.GetById(Id)
+    .Do(project => Projects.CanWrite(project)
         .OrElse(error => error switch { AccessDenied => Ok(), _ => error }))
-    .Then(project => Rename(project, Name)) // FOAM401
+    .Then(project => Projects.Write.Rename(project, Name)) // FOAM401
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-A read-only project could now reach `Rename`, so Foam rejects the operation. Remove the `OrElse` call so that the caller receives `AccessDenied` and `Rename` does not run.
+A read-only project could now reach `Projects.Write.Rename`, so Foam rejects the operation. Remove the `OrElse` call so that the caller receives `AccessDenied` and `Projects.Write.Rename` does not run.
 
 # The check does not always run
 
-The function `When` runs a step only if its condition is true. In this example, it runs `CanWrite` only if `IsExternal`, a `bool` input of the operation, is true:
+The function `When` runs a step only if its condition is true. In this example, it runs `Projects.CanWrite` only if `IsExternal`, a `bool` input of the operation, is true:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-where When(IsExternal, CanWrite(project))
-from renamed in Rename(project, Name) // FOAM401
+from project in Projects.GetById(Id)
+where When(IsExternal, Projects.CanWrite(project))
+from renamed in Projects.Write.Rename(project, Name) // FOAM401
 select renamed
 ```
 
@@ -272,25 +270,28 @@ select renamed
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Do(project => When(IsExternal, CanWrite(project)))
-    .Then(project => Rename(project, Name)) // FOAM401
+Projects.GetById(Id)
+    .Do(project => When(IsExternal, Projects.CanWrite(project)))
+    .Then(project => Projects.Write.Rename(project, Name)) // FOAM401
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-If `IsExternal` is false, `CanWrite` does not run and `Rename` would receive an unchecked project. To fix the error, remove `When` so that the check always runs.
+If `IsExternal` is false, `Projects.CanWrite` does not run and `Projects.Write.Rename` would receive an unchecked project. To fix the error, remove `When` so that the check always runs.
 
 # The answer of the check is not tested
 
-A check can return a `bool` instead of failing. `HasWriteAccess` marks its input with `When = true`, so the project is `Writable` only when the answer is `true`:
+A check can return a `bool` instead of failing. `Projects.HasWriteAccess` marks its input with `When = true`, so the project is `Writable` only when the answer is `true`:
 
 ```csharp
-[Step]
-public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+public static partial class Projects
 {
-    private bool Execute() => Project.Writable;
+    [Step]
+    public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+    {
+        private bool Execute() => Project.Writable;
+    }
 }
 ```
 
@@ -300,9 +301,9 @@ This operation runs the check but ignores its answer:
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-from allowed in HasWriteAccess(project)
-from renamed in Rename(project, Name) // FOAM401
+from project in Projects.GetById(Id)
+from allowed in Projects.HasWriteAccess(project)
+from renamed in Projects.Write.Rename(project, Name) // FOAM401
 select renamed
 ```
 
@@ -310,15 +311,15 @@ select renamed
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Then(project => HasWriteAccess(project)
-        .Then(allowed => Rename(project, Name))) // FOAM401
+Projects.GetById(Id)
+    .Then(project => Projects.HasWriteAccess(project)
+        .Then(allowed => Projects.Write.Rename(project, Name))) // FOAM401
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-The message then names the check and the answer it needs: `'HasWriteAccess(project)' proves 'Writable' only when its answer is 'true'. Test the answer in a conditional, alone or as an operand of '&&'.`
+The message then names the check and the answer it needs: `'Projects.HasWriteAccess(project)' proves 'Writable' only when its answer is 'true'. Test the answer in a conditional, alone or as an operand of '&&'.`
 
 Test the answer and return an error when it is `false`:
 
@@ -326,10 +327,10 @@ Test the answer and return an error when it is `false`:
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
-from allowed in HasWriteAccess(project)
+from project in Projects.GetById(Id)
+from allowed in Projects.HasWriteAccess(project)
 where allowed ? Ok() : Error(new AccessDenied(project.Id))
-from renamed in Rename(project, Name)
+from renamed in Projects.Write.Rename(project, Name)
 select renamed
 ```
 
@@ -337,10 +338,10 @@ select renamed
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Do(project => HasWriteAccess(project)
+Projects.GetById(Id)
+    .Do(project => Projects.HasWriteAccess(project)
         .Then(allowed => allowed ? Ok() : Error(new AccessDenied(project.Id))))
-    .Then(project => Rename(project, Name))
+    .Then(project => Projects.Write.Rename(project, Name))
 ```
 
 </Fluent>
@@ -350,7 +351,7 @@ Foam follows `allowed`, `!allowed` and conditions that combine them with `&&`, `
 
 A comparison such as `allowed == true`, a pattern such as `allowed is true`, a `switch` and the operators `&` and `|` do not count. If the type of an operand is not known to be `bool`, test the answer in a conditional of its own.
 
-The same rules apply to a [method with `Proves` on an input](../conditions/index.md#check-with-a-method). Test the call itself, as in `project.IsWritable() ? ... : ...`, or name its answer with `let`. The call proves nothing if the method that C# calls does not have the attribute, if you pass another value than the one `Rename` receives, or if C# could still pick another overload. In the last case, [state the type](#foam-cannot-be-sure-of-the-type) of the argument.
+The same rules apply to a [method with `Proves` on an input](../conditions/index.md#check-with-a-method). Test the call itself, as in `project.IsWritable() ? ... : ...`, or name its answer with `let`. The call proves nothing if the method that C# calls does not have the attribute, if you pass another value than the one `Projects.Write.Rename` receives, or if C# could still pick another overload. In the last case, [state the type](#foam-cannot-be-sure-of-the-type) of the argument.
 
 The answer also has to be the one that the check gave. A `bool` that `Map` computes, that `OrElse` returns in place of an error, or that another operation returns does not count. A wrapper that returns the value of its child, such as a transaction around the check, keeps the answer, so you can test its `bool`.
 
@@ -360,7 +361,7 @@ If the input of the check has the type `object` or an interface and you pass a s
 
 If you want one check to accept several types, use a type parameter instead of `object` for its input. That way, you can pass a struct to the check without boxing it.
 
-Here `ProjectKey` is a struct. Before you can pass a key to `RemoveProject`, you need to establish `Deletable` for that key:
+Here `ProjectKey` is a struct. Before you can pass a key to `Projects.Write.Remove`, you need to establish `Deletable` for that key:
 
 ```csharp
 public readonly record struct ProjectKey(int Id);
@@ -375,15 +376,21 @@ public sealed class Deletable : IPermissionProof
     public static string Permission => "project:delete";
 }
 
-[Step]
-public readonly partial record struct RemoveProject(
-    [Requires<Deletable>] ProjectKey Key)
+public static partial class Projects
 {
-    private void Execute(ProjectStore store) => store.Remove(Key.Id);
+    public static partial class Write
+    {
+        [Step]
+        public readonly partial record struct Remove(
+            [Requires<Deletable>] ProjectKey Key)
+        {
+            private void Execute(ProjectStore store) => store.Remove(Key.Id);
+        }
+    }
 }
 ```
 
-`RequirePermission` takes the value as `T`. Its second type parameter, `TProof`, lets the caller [choose the condition to prove](../conditions/index.md#use-one-check-for-many-conditions).
+`Projects.RequirePermission` takes the value as `T`. Its second type parameter, `TProof`, lets the caller [choose the condition to prove](../conditions/index.md#use-one-check-for-many-conditions).
 
 ```csharp
 public interface ICurrentUser
@@ -393,27 +400,30 @@ public interface ICurrentUser
 
 public sealed record PermissionDenied(string Permission);
 
-[Step]
-public readonly partial record struct RequirePermission<T, TProof>(
-    [Proves(nameof(TProof))] T Resource)
-    where TProof : IPermissionProof
+public static partial class Projects
 {
-    private Result<Unit> Execute(ICurrentUser user)
-        => user.Has(TProof.Permission, Resource)
-            ? Ok()
-            : Error(new PermissionDenied(TProof.Permission));
+    [Step]
+    public readonly partial record struct RequirePermission<T, TProof>(
+        [Proves(nameof(TProof))] T Resource)
+        where TProof : IPermissionProof
+    {
+        private Result<Unit> Execute(ICurrentUser user)
+            => user.Has(TProof.Permission, Resource)
+                ? Ok()
+                : Error(new PermissionDenied(TProof.Permission));
+    }
 }
 ```
 
-Write both types at the call: `ProjectKey` for the input and `Deletable` for the condition. `RequirePermission<object, Deletable>(key)` would box the key again. With `ProjectKey`, the check proves `Deletable` for the same key that `RemoveProject` receives, and the operation builds:
+Write both types at the call: `ProjectKey` for the input and `Deletable` for the condition. `Projects.RequirePermission<object, Deletable>(key)` would box the key again. With `ProjectKey`, the check proves `Deletable` for the same key that `Projects.Write.Remove` receives, and the operation builds:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
 from key in Ok(new ProjectKey(Id))
-where RequirePermission<ProjectKey, Deletable>(key)
-from removed in RemoveProject(key)
+where Projects.RequirePermission<ProjectKey, Deletable>(key)
+from removed in Projects.Write.Remove(key)
 select removed
 ```
 
@@ -422,8 +432,8 @@ select removed
 
 ```csharp
 Ok(new ProjectKey(Id))
-    .Do(key => RequirePermission<ProjectKey, Deletable>(key))
-    .Then(key => RemoveProject(key))
+    .Do(key => Projects.RequirePermission<ProjectKey, Deletable>(key))
+    .Then(key => Projects.Write.Remove(key))
 ```
 
 </Fluent>
@@ -451,14 +461,14 @@ Foam does not notice when a property getter or an indexer getter changes the str
 
 # An optional input is left out
 
-Suppose `Reserve` declares the input `[Requires<Positive>] int Quantity = 1`. Calling `Reserve()` uses the default value `1`, but no step has established `Positive` for it, so Foam reports FOAM401 for the whole call. Passing the number yourself with `Reserve(1)` does not establish the condition either.
+Suppose `Items.Write.Reserve` declares the input `[Requires<Positive>] int Quantity = 1`. Calling `Items.Write.Reserve()` uses the default value `1`, but no step has established `Positive` for it, so Foam reports FOAM401 for the whole call. Passing the number yourself with `Items.Write.Reserve(1)` does not establish the condition either.
 
-If `CheckQuantity` establishes `Positive`, give the number a name and check it:
+If `Items.CheckQuantity` establishes `Positive`, give the number a name and check it:
 
 ```csharp
 Ok(1)
-    .Do(quantity => CheckQuantity(quantity))
-    .Then(quantity => Reserve(quantity))
+    .Do(quantity => Items.CheckQuantity(quantity))
+    .Then(quantity => Items.Write.Reserve(quantity))
 ```
 
 If no step establishes the condition, Foam reports [FOAM403](./foam403.md) instead.

@@ -9,7 +9,7 @@ description: "Untyped error fallback: what this Foam build warning means and how
 # What you saw
 
 ```text wrap
-Fallback 'Steps.DefaultTitle()' in 'Projects.PreviewTitle' handles every declared error. 'Steps.ReadTitle(StoredTitle, StoreAvailable)' can produce 'Projects.MissingTitle, Projects.TitleStoreUnavailable'. Select one intended error with a switch arm: 'Steps.ReadTitle(StoredTitle, StoreAvailable).OrElse(error => error switch { global::Projects.MissingTitle => Steps.DefaultTitle(), _ => error })' or 'Steps.ReadTitle(StoredTitle, StoreAvailable).OrElse(error => error switch { global::Projects.TitleStoreUnavailable => Steps.DefaultTitle(), _ => error })'. Do not recover unrelated errors by default. See https://chillicream.com/docs/foam/diagnostics/foam304 or docs/diagnostics/foam304.md in the Foam package.
+Fallback 'Titles.Default()' in 'Projects.PreviewTitle' handles every declared error. 'Titles.Read(StoredTitle, StoreAvailable)' can produce 'Projects.MissingTitle, Projects.TitleStoreUnavailable'. Select one intended error with a switch arm: 'Titles.Read(StoredTitle, StoreAvailable).OrElse(error => error switch { global::Projects.MissingTitle => Titles.Default(), _ => error })' or 'Titles.Read(StoredTitle, StoreAvailable).OrElse(error => error switch { global::Projects.TitleStoreUnavailable => Titles.Default(), _ => error })'. Do not recover unrelated errors by default. See https://chillicream.com/docs/foam/diagnostics/foam304 or docs/diagnostics/foam304.md in the Foam package.
 ```
 
 # Why it fires
@@ -33,18 +33,24 @@ namespace Projects;
 public sealed record MissingTitle;
 public sealed record TitleStoreUnavailable;
 
-[Step]
-public sealed partial record ReadTitle(string? StoredTitle, bool StoreAvailable)
+public static partial class Titles
 {
-    private Result<string> Execute()
-        => !StoreAvailable ? Error(new TitleStoreUnavailable())
-            : StoredTitle is { } title ? Ok(title) : Error(new MissingTitle());
+    [Step]
+    public sealed partial record Read(string? StoredTitle, bool StoreAvailable)
+    {
+        private Result<string> Execute()
+            => !StoreAvailable ? Error(new TitleStoreUnavailable())
+                : StoredTitle is { } title ? Ok(title) : Error(new MissingTitle());
+    }
 }
 
-[Step]
-public sealed partial record DefaultTitle
+public static partial class Titles
 {
-    private Result<string> Execute() => Ok("Untitled");
+    [Step]
+    public sealed partial record Default
+    {
+        private Result<string> Execute() => Ok("Untitled");
+    }
 }
 ```
 
@@ -52,14 +58,13 @@ This composition returns `Untitled` both when the title is missing and when the 
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
 [Step]
 public sealed partial record PreviewTitle(string? StoredTitle, bool StoreAvailable)
 {
-    private IStep<string> Execute() => ReadTitle(StoredTitle, StoreAvailable).OrElse(DefaultTitle());
+    private IStep<string> Execute() => Titles.Read(StoredTitle, StoreAvailable).OrElse(Titles.Default());
 }
 ```
 
@@ -69,7 +74,6 @@ Use a switch arm for `MissingTitle` so the preview still reports `TitleStoreUnav
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
 namespace Projects;
 
@@ -77,11 +81,11 @@ namespace Projects;
 public sealed partial record PreviewTitle(string? StoredTitle, bool StoreAvailable)
 {
     private IStep<string> Execute()
-        => ReadTitle(StoredTitle, StoreAvailable)
+        => Titles.Read(StoredTitle, StoreAvailable)
             .OrElse(error =>
                 error switch
                 {
-                    MissingTitle => DefaultTitle(),
+                    MissingTitle => Titles.Default(),
                     _ => error
                 }
             );

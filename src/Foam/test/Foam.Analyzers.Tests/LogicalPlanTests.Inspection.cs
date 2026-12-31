@@ -3,8 +3,8 @@ using System.Text.Json;
 using CookieCrumble;
 using Microsoft.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
-using Projects;
-using Projects.Inspection;
+using ProjectTracker;
+using ProjectTracker.Inspection;
 
 namespace Foam.Analyzers.Tests;
 
@@ -34,7 +34,7 @@ public sealed partial class LogicalPlanTests
         await new Snapshot()
             .Add(ReadExample("Inspection", "PreviewProject.cs"),
                 "Input · preview composition", MarkdownLanguages.CSharp)
-            .Add(ReadExample("Projects", "GetProjectById.cs"), "Input · project lookup", MarkdownLanguages.CSharp)
+            .Add(ReadExample("Projects", "Projects.cs"), "Input · project lookup", MarkdownLanguages.CSharp)
             .Add(json, "Output · plan JSON", MarkdownLanguages.Json)
             .Add(mermaid, "Output · plan diagram", "mermaid")
             .Add(check.ToString().ReplaceLineEndings("\n"), "Output · checks")
@@ -42,8 +42,8 @@ public sealed partial class LogicalPlanTests
     }
 
     [Theory]
-    [InlineData(true, "Registered: Projects.ProjectStore")]
-    [InlineData(false, "Missing: Projects.ProjectStore")]
+    [InlineData(true, "Registered: ProjectTracker.ProjectStore")]
+    [InlineData(false, "Missing: ProjectTracker.ProjectStore")]
     public void Inspection_Should_CheckRegistration_When_AFactoryMayBeRegistered(bool isRegistered, string message)
     {
         // arrange
@@ -67,7 +67,7 @@ public sealed partial class LogicalPlanTests
         var reference = MetadataReference.CreateFromFile(typeof(PreviewProject).Assembly.Location);
         var test = new CompilationTest("""
             using Foam;
-            using Projects;
+            using ProjectTracker;
             namespace Consumer;
 
             [Step]
@@ -79,7 +79,7 @@ public sealed partial class LogicalPlanTests
             [Step]
             public partial record Caller
             {
-                private IStep<int> Execute() => new FindOrPreview(1).Then(_ => new GetProjectById(1)).Then(_ => new Read());
+                private IStep<int> Execute() => new FindOrPreview(1).Then(_ => Projects.GetById(1)).Then(_ => new Read());
             }
             """, reference: reference);
 
@@ -92,7 +92,7 @@ public sealed partial class LogicalPlanTests
         Assert.Contains("\"hasCompleteServices\": false", json);
         // The imported composition links its plan and contributes the store key. A direct call of an imported leaf
         // never claims complete services, because only validation follows the plan of the leaf.
-        Assert.Equal(["Missing: Projects.ProjectStore", "Missing: System.IServiceProvider",
+        Assert.Equal(["Missing: ProjectTracker.ProjectStore", "Missing: System.IServiceProvider",
             "Unknown: service metadata is incomplete."],
             messages);
     }
@@ -101,16 +101,16 @@ public sealed partial class LogicalPlanTests
     public void Validate_Should_ReportTheMissingServiceAtTheCall_When_TheChildIsAnImportedGeneratedLeaf()
     {
         // arrange
-        var reference = MetadataReference.CreateFromFile(typeof(GetProjectById).Assembly.Location);
+        var reference = MetadataReference.CreateFromFile(typeof(Projects.GetById).Assembly.Location);
         var test = new CompilationTest("""
             using Foam;
-            using Projects;
+            using ProjectTracker;
             namespace Consumer;
 
             [Step]
             public partial record Caller
             {
-                private IStep<Project> Execute() => new GetProjectById(1);
+                private IStep<Project> Execute() => Projects.GetById(1);
 
                 public static PlanValidationResult Check(System.IServiceProvider services) => Plan.Validate(services);
             }
@@ -127,7 +127,7 @@ public sealed partial class LogicalPlanTests
         var missing = Assert.Single(result.MissingServices);
         Assert.Equal(typeof(ProjectStore), missing.ServiceType);
         var site = Assert.Single(missing.Steps);
-        Assert.Equal(typeof(GetProjectById), site.StepType);
+        Assert.Equal(typeof(Projects.GetById), site.StepType);
         Assert.Equal(new SourceLocation("Steps.cs", 8, 41), site.Location);
         Assert.Throws<InvalidOperationException>(result.ThrowIfInvalid);
     }

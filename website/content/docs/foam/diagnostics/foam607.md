@@ -9,7 +9,7 @@ description: "Resolver that hides its step: what this Foam build error means and
 # What you saw
 
 ```text wrap
-Foam cannot generate the field of 'ProjectQueries.GetProject'. 'IStep<Project>' does not list the errors of the step. Return the step record itself, such as 'GetProjectById'. See https://chillicream.com/docs/foam/diagnostics/foam607 or docs/diagnostics/foam607.md in the Foam package.
+Foam cannot generate the field of 'ProjectQueries.GetProject'. 'IStep<Project>' does not list the errors of the step. Return the step record itself, such as 'GetById'. See https://chillicream.com/docs/foam/diagnostics/foam607 or docs/diagnostics/foam607.md in the Foam package.
 ```
 
 The first sentence is always the same. The rest names the cause and the edit for your resolver.
@@ -31,34 +31,45 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record Project(int Id);
 
-[Step]
-public readonly partial record struct GetProjectById(int Id)
+public static partial class Projects
 {
-    private Project Execute() => new(Id);
+    [Step]
+    public readonly partial record struct GetById(int Id)
+    {
+        private Project Execute() => new(Id);
+    }
 }
 
-[Step]
-public sealed partial record GetProjects
+public static partial class Projects
 {
-    private List<Project> Execute() => [new(1), new(2)];
+    [Step]
+    public sealed partial record GetAll
+    {
+        private List<Project> Execute() => [new(1), new(2)];
+    }
 }
 
-[Step]
-public sealed partial record Transaction<T>(IStep<T> Next)
+public static partial class Operators
 {
-    private IStep<T> Execute() => Next;
+    [Step]
+    public sealed partial record Transaction<T>(IStep<T> Next)
+    {
+        private IStep<T> Execute() => Next;
+    }
 }
 
-[Step]
-public sealed partial record LoadAll<T>
+public static partial class Projects
 {
-    private List<T> Execute() => [];
+    [Step]
+    public sealed partial record LoadAll<T>
+    {
+        private List<T> Execute() => [];
+    }
 }
 ```
 
@@ -69,14 +80,13 @@ public sealed partial record LoadAll<T>
 ```csharp
 using Foam;
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static IStep<Project> GetProject(int id) => GetProjectById(id);
+    public static IStep<Project> GetProject(int id) => Projects.GetById(id);
 }
 ```
 
@@ -84,14 +94,13 @@ Return the step record itself:
 
 ```csharp
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static GetProjectById GetProject(int id) => GetProjectById(id);
+    public static Projects.GetById GetProject(int id) => Projects.GetById(id);
 }
 ```
 
@@ -101,14 +110,13 @@ public static partial class ProjectQueries
 
 ```csharp
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static Transaction<Project> GetProject(int id) => Transaction(GetProjectById(id));
+    public static Operators.Transaction<Project> GetProject(int id) => Operators.Transaction(Projects.GetById(id));
 }
 ```
 
@@ -117,20 +125,19 @@ Move the expression into a step of its own, and return that step:
 ```csharp
 using Foam;
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record GetProjectInTransaction(int Id)
 {
-    private IStep<Project> Execute() => Transaction(GetProjectById(Id));
+    private IStep<Project> Execute() => Operators.Transaction(Projects.GetById(Id));
 }
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static GetProjectInTransaction GetProject(int id) => GetProjectInTransaction(id);
+    public static GetProjectInTransaction GetProject(int id) => new GetProjectInTransaction(id);
 }
 ```
 
@@ -140,14 +147,13 @@ Foam does not generate a field for a step with type parameters, even if it runs 
 
 ```csharp
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static LoadAll<Project> GetAllProjects() => LoadAll<Project>();
+    public static Projects.LoadAll<Project> GetAllProjects() => Projects.LoadAll<Project>();
 }
 ```
 
@@ -157,37 +163,35 @@ Give the expression a step without type parameters:
 using System.Collections.Generic;
 using Foam;
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record LoadProjects
 {
-    private IStep<List<Project>> Execute() => LoadAll<Project>();
+    private IStep<List<Project>> Execute() => Projects.LoadAll<Project>();
 }
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static LoadProjects GetAllProjects() => LoadProjects();
+    public static LoadProjects GetAllProjects() => new LoadProjects();
 }
 ```
 
 ## The step can be null
 
-`GetProjectById` is a struct, so `GetProjectById?` is another type, and there may be no step to run:
+`Projects.GetById` is a struct, so `Projects.GetById?` is another type, and there may be no step to run:
 
 ```csharp
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static GetProjectById? GetProject(int id) => id > 0 ? GetProjectById(id) : null;
+    public static Projects.GetById? GetProject(int id) => id > 0 ? Projects.GetById(id) : null;
 }
 ```
 
@@ -196,20 +200,22 @@ Always return a step, and let the step decide that there is no value:
 ```csharp
 using Foam;
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
-[Step]
-public readonly partial record struct FindProjectById(int Id)
+public static partial class Projects
 {
-    private Project? Execute() => Id > 0 ? new Project(Id) : null;
+    [Step]
+    public readonly partial record struct FindById(int Id)
+    {
+        private Project? Execute() => Id > 0 ? new Project(Id) : null;
+    }
 }
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static FindProjectById GetProject(int id) => FindProjectById(id);
+    public static Projects.FindById GetProject(int id) => Projects.FindById(id);
 }
 ```
 
@@ -223,14 +229,13 @@ A field runs one step, not a list of them:
 using System.Collections.Generic;
 using System.Linq;
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static List<GetProjectById> GetProjectsByIds(int[] ids) => [.. ids.Select(id => GetProjectById(id))];
+    public static List<Projects.GetById> GetProjectsByIds(int[] ids) => [.. ids.Select(id => Projects.GetById(id))];
 }
 ```
 
@@ -241,20 +246,19 @@ using System.Collections.Immutable;
 using Foam;
 using HotChocolate.Types;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record LoadProjectsByIds(ImmutableArray<int> Ids)
 {
-    private IStep<ImmutableArray<Project>> Execute() => ForEach(Ids, id => GetProjectById(id));
+    private IStep<ImmutableArray<Project>> Execute() => ForEach(Ids, id => Projects.GetById(id));
 }
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static LoadProjectsByIds GetProjectsByIds(int[] ids) => LoadProjectsByIds([.. ids]);
+    public static LoadProjectsByIds GetProjectsByIds(int[] ids) => new LoadProjectsByIds([.. ids]);
 }
 ```
 
@@ -264,14 +268,13 @@ Foam runs a step only from a method:
 
 ```csharp
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static GetProjects AllProjects => GetProjects();
+    public static Projects.GetAll AllProjects => Projects.GetAll();
 }
 ```
 
@@ -279,14 +282,13 @@ Write a method. Hot Chocolate leaves out the `Get` at the start of its name, so 
 
 ```csharp
 using HotChocolate.Types;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static GetProjects GetAllProjects() => GetProjects();
+    public static Projects.GetAll GetAllProjects() => Projects.GetAll();
 }
 ```
 

@@ -3,7 +3,7 @@ title: "Composition"
 description: "Combine Foam steps into an operation, and find the function that runs steps in order, in a loop, at the same time or after an error."
 ---
 
-Composition means combining steps into an operation, where you describe which step comes next and which values it receives. A call such as `GetProjectById(Id)` looks like a normal method call, but it creates a step and does not load anything yet. The steps run when you pass the operation to an executor.
+Composition means combining steps into an operation, where you describe which step comes next and which values it receives. A call such as `Projects.GetById(Id)` looks like a normal method call, but it creates a step and does not load anything yet. The steps run when you pass the operation to an executor.
 
 You can write operations as LINQ queries or as chains of method calls (the Fluent style).
 
@@ -11,7 +11,7 @@ You can write operations as LINQ queries or as chains of method calls (the Fluen
 
 The `Execute` method of an operation returns a single expression that describes the steps in the order they run.
 
-Here, `GetProjectById` loads a project, `CanWrite` checks whether it can be edited, and `Rename` saves the new name and returns the updated project.
+Here, `Projects.GetById` loads a project, `Projects.CanWrite` checks whether it can be edited, and `Projects.Write.Rename` saves the new name and returns the updated project.
 
 <SyntaxTabs>
 <Linq>
@@ -21,9 +21,9 @@ Here, `GetProjectById` loads a project, `CanWrite` checks whether it can be edit
 public sealed partial record RenameProject(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => from project in GetProjectById(Id)
-           where CanWrite(project)
-           from renamed in Rename(project, Name)
+        => from project in Projects.GetById(Id)
+           where Projects.CanWrite(project)
+           from renamed in Projects.Write.Rename(project, Name)
            select renamed;
 }
 ```
@@ -36,53 +36,53 @@ public sealed partial record RenameProject(int Id, string Name)
 public sealed partial record RenameProject(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => GetProjectById(Id)
-            .Do(project => CanWrite(project))
-            .Then(project => Rename(project, Name));
+        => Projects.GetById(Id)
+            .Do(project => Projects.CanWrite(project))
+            .Then(project => Projects.Write.Rename(project, Name));
 }
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-Both `where` and `Do` run the check and keep the loaded project so that it can be passed to `Rename`. Unlike in other LINQ queries, `where` does not filter a collection here. It expects a step such as `CanWrite(project)`, not a Boolean expression such as `project.Writable`.
+Both `where` and `Do` run the check and keep the loaded project so that it can be passed to `Projects.Write.Rename`. Unlike in other LINQ queries, `where` does not filter a collection here. It expects a step such as `Projects.CanWrite(project)`, not a Boolean expression such as `project.Writable`.
 
-The first error stops the operation and becomes its result unless you [handle it](../errors/index.md) within the operation. If `CanWrite` returns `AccessDenied`, for example, `Rename` never runs.
+The first error stops the operation and becomes its result unless you [handle it](../errors/index.md) within the operation. If `Projects.CanWrite` returns `AccessDenied`, for example, `Projects.Write.Rename` never runs.
 
-<FoamVisual name="then" caption="If CanWrite denies access, Rename never runs." />
+<FoamVisual name="then" caption="If Projects.CanWrite denies access, Projects.Write.Rename never runs." />
 
 ## LINQ and method calls
 
 You can mix LINQ and fluent method calls in the same operation.
 
-| What you want                                                              | LINQ                                                                               | Fluent                                                             |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Run a step and use its value                                               | `from renamed in Rename(project, Name)`                                            | `.Then(x => Rename(x, Name))`                                      |
-| Run a check and keep the value                                             | `where CanWrite(project)`                                                          | `.Do(x => CanWrite(x))`                                            |
-| [Turn a missing value into an error](./when-and-switch.md#return-an-error) | `from project in FindProjectById(Id).IfNull(() => Error(new ProjectNotFound(Id)))` | `FindProjectById(Id).IfNull(() => Error(new ProjectNotFound(Id)))` |
-| Compute a value                                                            | `select project.Name`                                                              | `.Map(x => x.Name)`                                                |
+| What you want                                                              | LINQ                                                                                 | Fluent                                                               |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Run a step and use its value                                               | `from renamed in Projects.Write.Rename(project, Name)`                               | `.Then(x => Projects.Write.Rename(x, Name))`                         |
+| Run a check and keep the value                                             | `where Projects.CanWrite(project)`                                                   | `.Do(x => Projects.CanWrite(x))`                                     |
+| [Turn a missing value into an error](./when-and-switch.md#return-an-error) | `from project in Projects.FindById(Id).IfNull(() => Error(new ProjectNotFound(Id)))` | `Projects.FindById(Id).IfNull(() => Error(new ProjectNotFound(Id)))` |
+| Compute a value                                                            | `select project.Name`                                                                | `.Map(x => x.Name)`                                                  |
 
-`select project.Name` computes a value, just like `Map`. A `select` that holds a step, such as `select Rename(project, Name)`, runs it and returns its value.
+`select project.Name` computes a value, just like `Map`. A `select` that holds a step, such as `select Projects.Write.Rename(project, Name)`, runs it and returns its value.
 
-The examples on the pages of this section leave out the record and its `Execute` method and show only the expression it returns. They use `using static Foam.Flow;` for Foam's own methods and `using static Projects.Steps;` for the steps. Foam generates the `Steps` class in the namespace of your steps, so replace `Projects` with that namespace in your own project.
+The examples on the pages of this section leave out the record and its `Execute` method and show only the expression it returns. Use `using static Foam.Flow;` for Foam's own methods. Call a shared step through its group. To pass a step to `Then`, use a lambda such as `project => Projects.NotifyOwner(project)`. A nested type on its own is not a C# method group.
 
 # Steps with the same name
 
-Steps in different namespaces can have the same name. C# picks one by the types of the arguments, as it does for overloaded methods. It does not matter whether the steps are in your project or in a referenced one. The operation gets the errors and conditions of that step only.
-
-Here, `Projects` and `Initiatives` each have a `CanWrite` step for their own type:
+Two groups can each have a `CanWrite` step. The group name tells you which check runs. Within a group, give each step its own name.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Initiatives.Steps;
-using static Projects.Steps;
 
-namespace Projects
+namespace ProjectTracker;
+
+public sealed record Project(int Id, bool Writable);
+public sealed record ProjectLocked(int Id);
+public sealed record Initiative(int Id, bool Writable);
+public sealed record InitiativeLocked(int Id);
+
+public static partial class Projects
 {
-    public sealed record Project(int Id, bool Writable);
-    public sealed record ProjectLocked(int Id);
-
     [Step]
     public readonly partial record struct CanWrite(Project Project)
     {
@@ -91,11 +91,8 @@ namespace Projects
     }
 }
 
-namespace Initiatives
+public static partial class Initiatives
 {
-    public sealed record Initiative(int Id, bool Writable);
-    public sealed record InitiativeLocked(int Id);
-
     [Step]
     public readonly partial record struct CanWrite(Initiative Initiative)
     {
@@ -104,22 +101,15 @@ namespace Initiatives
     }
 }
 
-namespace Planning
+[Step]
+public sealed partial record CanLink(Project Project, Initiative Initiative)
 {
-    [Step]
-    public sealed partial record CanLink(Projects.Project Project, Initiatives.Initiative Initiative)
-    {
-        private IStep<Unit> Execute()
-            => CanWrite(Project).Then(_ => CanWrite(Initiative));
-    }
+    private IStep<Unit> Execute()
+        => Projects.CanWrite(Project).Then(_ => Initiatives.CanWrite(Initiative));
 }
 ```
 
-The first call runs the check of `Projects` and the second one the check of `Initiatives`, so `CanLink` can return `ProjectLocked` or `InitiativeLocked`.
-
-Put all `using static` lines for steps in one place, best as `global using static` in one file. If you import `Projects.Steps` at the top of the file and `Initiatives.Steps` inside the namespace, the closer import hides the other one, and `CanWrite(Project)` no longer compiles.
-
-If two steps also take the same inputs, name the namespace in the call, as in `Projects.Steps.CanWrite(project)`. A call that fits both steps fails the build with [FOAM202](../diagnostics/foam202.md).
+`CanLink` can return `ProjectLocked` from the first check or `InitiativeLocked` from the second.
 
 # All functions
 

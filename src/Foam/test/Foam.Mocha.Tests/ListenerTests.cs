@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Mediator;
-using Projects;
+using ProjectMessaging;
 
 namespace Foam.Mocha.Tests;
 
@@ -32,8 +32,8 @@ public class ListenerTests
                 "start RenameProject",
                 "start GetProject",
                 "end GetProject",
-                "start Rename",
-                "end Rename",
+                "start Projects.Write.Rename",
+                "end Projects.Write.Rename",
                 "end RenameProject"
             ],
             listener.Calls);

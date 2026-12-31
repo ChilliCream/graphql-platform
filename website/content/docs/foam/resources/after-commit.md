@@ -12,13 +12,16 @@ This page shows how to clear a cache entry after a [transaction](./transactions.
 
 # Clear a cache entry
 
-`ClearProjectCache` removes one project from `ProjectCache`, a class in your application. The next read loads the project from the database again.
+`Projects.ClearCache` removes one project from `ProjectCache`, a class in your application. The next read loads the project from the database again.
 
 ```csharp
-[Step]
-public readonly partial record struct ClearProjectCache(int Id)
+public static partial class Projects
 {
-    private void Execute(ProjectCache cache) => cache.Remove(Id);
+    [Step]
+    public readonly partial record struct ClearCache(int Id)
+    {
+        private void Execute(ProjectCache cache) => cache.Remove(Id);
+    }
 }
 ```
 
@@ -31,9 +34,9 @@ Put the clear after the [outermost transaction](./transactions.md#nest-operation
 public sealed partial record RenameAndClear(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => Transaction(StageRename(Id, Name))
+        => Transaction(new StageRename(Id, Name))
             .Retry(On<CommitFailed>(Recurs(2)))
-            .Finally(ClearProjectCache(Id));
+            .Finally(Projects.ClearCache(Id));
 }
 ```
 
@@ -47,19 +50,22 @@ Give cache entries an expiry time too. The process can stop between the commit a
 
 If another system relies on a message, you cannot afford to lose it between the commit and the send. An **outbox** is a table in the same database as the change. You write the message to that table in the same transaction. A background process sends it after the commit.
 
-`AddToOutbox` uses the open transaction's `Lease` to store a message with the project's ID and new name. Here, `AddMessage` writes to your application's outbox table.
+`Outbox.Add` uses the open transaction's `Lease` to store a message with the project's ID and new name. Here, `AddMessage` writes to your application's outbox table.
 
 ```csharp
 public sealed record ProjectRenamed(int Id, string Name);
 
-[Step]
-public readonly partial record struct AddToOutbox(ProjectRenamed Message)
+public static partial class Outbox
 {
-    private void Execute([Scoped] Lease lease) => lease.AddMessage(Message);
+    [Step]
+    public readonly partial record struct Add(ProjectRenamed Message)
+    {
+        private void Execute([Scoped] Lease lease) => lease.AddMessage(Message);
+    }
 }
 ```
 
-`RenameAndAnnounce` calls `StageRename` and `AddToOutbox` inside one `Transaction`, so the database saves both the new name and the message or neither:
+`RenameAndAnnounce` calls `StageRename` and `Outbox.Add` inside one `Transaction`, so the database saves both the new name and the message or neither:
 
 <SyntaxTabs>
 <Linq>
@@ -70,8 +76,8 @@ public sealed partial record RenameAndAnnounce(int Id, string Name)
 {
     private IStep<Project> Execute()
         => Transaction(
-            from project in StageRename(Id, Name)
-            where AddToOutbox(new ProjectRenamed(project.Id, project.Name))
+            from project in new StageRename(Id, Name)
+            from _ in Outbox.Add(new ProjectRenamed(project.Id, project.Name))
             select project);
 }
 ```
@@ -85,8 +91,8 @@ public sealed partial record RenameAndAnnounce(int Id, string Name)
 {
     private IStep<Project> Execute()
         => Transaction(
-            StageRename(Id, Name)
-                .Do(project => AddToOutbox(new ProjectRenamed(project.Id, project.Name))));
+            new StageRename(Id, Name)
+                .Do(project => Outbox.Add(new ProjectRenamed(project.Id, project.Name))));
 }
 ```
 

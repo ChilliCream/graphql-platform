@@ -28,9 +28,8 @@ The lookup succeeds, but the caller reads `Error` without checking the result.
 using System;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
-IStep<string> lookup = FindInvoiceReference(1);
+IStep<string> lookup = new FindInvoiceReference(1);
 var result = await new StepExecutor().ExecuteAsync(lookup);
 Console.WriteLine(result.Error.Type);
 
@@ -49,9 +48,8 @@ Check `IsOk` first. Read `Value` on success and `Error` on the failure path. Wit
 using System;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
-IStep<string> lookup = FindInvoiceReference(args.Length == 0 ? 1 : 2);
+IStep<string> lookup = new FindInvoiceReference(args.Length == 0 ? 1 : 2);
 var result = await new StepExecutor().ExecuteAsync(lookup);
 if (result.IsOk)
 {

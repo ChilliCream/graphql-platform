@@ -1,12 +1,11 @@
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [ObjectType<Project>]
 public static partial class ProjectNode
 {
     [NodeResolver]
-    public static GetProjectById GetProject(int id) => GetProjectById(id);
+    public static Projects.GetById GetProject(int id) => Projects.GetById(id);
 
-    public static GetProjectTasks GetTasks([Parent] Project project) => GetProjectTasks(project.Id);
+    public static Projects.GetTasks GetTasks([Parent] Project project) => Projects.GetTasks(project.Id);
 }

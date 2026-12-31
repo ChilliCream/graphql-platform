@@ -184,43 +184,44 @@ public partial class GuideTests
     }
 
     [Theory]
-    [InlineData("IStep<int>", "Own().Map(project => project.Id)", "FOAM201")]
-    [InlineData("IStep<Project>", "Own()", "FOAM201,FOAM212")]
-    [InlineData("IStep<int>", "BuildLookup(Id).Map(project => project.Id)", "FOAM201")]
-    [InlineData("IStep<Project>", "BuildLookup(Id)", "FOAM201,FOAM212")]
-    [InlineData("IStep<int>", "ProjectQueries.BuildLookup(Id).Map(project => project.Id)", "FOAM212")]
-    [InlineData("IStep<Project>", "ProjectQueries.BuildLookup(Id)", "FOAM212")]
+    [InlineData("IStep<int>", "Own().Map(project => project.Id)")]
+    [InlineData("IStep<Project>", "Own()")]
+    [InlineData("IStep<int>", "BuildLookup(Id).Map(project => project.Id)")]
+    [InlineData("IStep<Project>", "BuildLookup(Id)")]
+    [InlineData("IStep<int>", "ProjectQueries.BuildLookup(Id).Map(project => project.Id)")]
+    [InlineData("IStep<Project>", "ProjectQueries.BuildLookup(Id)")]
     public async Task StepReturningHelper_Should_ReportTheDocumentedIds_When_TheBuildRuns(
         string type,
-        string expression,
-        string expected)
+        string expression)
     {
         // arrange
         var test = new CompilationTest(
             $$"""
             using Foam;
-            using static Projects.ProjectQueries;
-            using static Projects.Steps;
+            using static ProjectTracker.ProjectQueries;
 
-            namespace Projects;
+            namespace ProjectTracker;
 
             public sealed record Project(int Id);
 
             public static class ProjectQueries
             {
-                public static IStep<Project> BuildLookup(int id) => Steps.LoadProject(id);
+                public static IStep<Project> BuildLookup(int id) => Projects.GetById(id);
             }
 
-            [Step]
-            public sealed partial record LoadProject(int Id)
+            public static partial class Projects
             {
-                private Result<Project> Execute() => Flow.Ok(new Project(Id));
+                [Step]
+                public sealed partial record GetById(int Id)
+                {
+                    private Result<Project> Execute() => Flow.Ok(new Project(Id));
+                }
             }
 
             [Step]
             public sealed partial record ReadProject(int Id)
             {
-                private IStep<Project> Own() => Steps.LoadProject(Id);
+                private IStep<Project> Own() => Projects.GetById(Id);
 
                 private {{type}} Execute() => {{expression}};
             }
@@ -230,7 +231,7 @@ public partial class GuideTests
         var run = test.Run();
 
         // assert
-        Assert.Equal(expected.Split(','), run.GeneratorDiagnostics.Select(d => d.Id).Order(StringComparer.Ordinal));
+        Assert.Equal("FOAM212", Assert.Single(run.GeneratorDiagnostics).Id);
         Assert.Single(await run.AnalyzeAsync(), d => d.Id == "FOAM206");
     }
 

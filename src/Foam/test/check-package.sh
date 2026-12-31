@@ -36,7 +36,7 @@ package="$NUGET_PACKAGES/foam/0.1.0"
 docs="$package/docs"
 for entry in index.md diagnostics/foam401.md \
     agents/{SKILL,composition,conditions,diagnostics,endpoints,hotchocolate,mocha,observing}.md \
-    agents/{recovery,resources,running,testing,wrappers}.md \
+    agents/{recovery,refactoring,resources,running,testing,wrappers}.md \
     composition/when-all.md observing-steps.md testing.md architecture.md llms.txt; do
     if [[ ! -f "$docs/$entry" ]]; then
         echo "Missing package entry: docs/$entry"

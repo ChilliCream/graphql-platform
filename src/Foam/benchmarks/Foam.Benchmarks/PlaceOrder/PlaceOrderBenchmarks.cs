@@ -21,7 +21,9 @@ public class PlaceOrderBenchmarks
         _request = new PlaceOrder(7, 3, 5, WaitMode);
         var original = PlaceOrder.Plan;
         _rewritten =
-            original.ReplaceAsync<FormatNumber, ReplacementFormatNumber, string>(static step => new(step.Payment));
+            original.ReplaceAsync<OrderParts.FormatNumber, OrderParts.ReplacementFormatNumber, string>(static step =>
+                new(step.Payment)
+            );
         if (!original.Root.HasCompiledMethod || _rewritten.Root.HasCompiledMethod)
         {
             throw new InvalidOperationException("Only the original plan should have a compiled root.");

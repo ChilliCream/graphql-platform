@@ -29,21 +29,25 @@ public class CompilerBenchmarks
                 using System.Collections.Immutable;
                 using Foam;
                 using static Foam.Flow;
-                using static BenchLoops.Steps;
                 namespace BenchLoops;
                 public record Order(List<int> Lines);
-                [Step] public readonly partial record struct ReadOrder
+                public static partial class Reads
                 {
-                    private Order Execute() => new([1, 2, 3]);
+                    [Step] public readonly partial record struct ReadOrder
+                    {
+                        private Order Execute() => new([1, 2, 3]);
+                    }
+
+                    [Step] public readonly partial record struct ReadItem(int Item)
+                    {
+                        private int Execute() => Item;
+                    }
                 }
-                [Step] public readonly partial record struct ReadItem(int Item)
-                {
-                    private int Execute() => Item;
-                }
+
                 [Step] public readonly partial record struct ReadItems
                 {
                     private IStep<ImmutableArray<int>> Execute()
-                        => ReadOrder().Then(order => ForEach(order.Lines, item => ReadItem(item)));
+                        => Reads.ReadOrder().Then(order => ForEach(order.Lines, item => Reads.ReadItem(item)));
                 }
                 """,
                 (CSharpParseOptions)_input.SyntaxTrees.First().Options,
@@ -61,21 +65,26 @@ public class CompilerBenchmarks
                 using System.Collections.Immutable;
                 using Foam;
                 using static Foam.Flow;
-                using static BenchParallel.Steps;
                 namespace BenchParallel;
                 public record Order(List<int> Lines);
-                [Step] public readonly partial record struct ReadOrder
+                public static partial class Reads
                 {
-                    private Order Execute() => new([1, 2, 3]);
+                    [Step] public readonly partial record struct ReadOrder
+                    {
+                        private Order Execute() => new([1, 2, 3]);
+                    }
+
+                    [Step] public readonly partial record struct ReadItem(int Item)
+                    {
+                        private int Execute() => Item;
+                    }
                 }
-                [Step] public readonly partial record struct ReadItem(int Item)
-                {
-                    private int Execute() => Item;
-                }
+
                 [Step] public readonly partial record struct ReadItems
                 {
                     private IStep<ImmutableArray<int>> Execute()
-                        => ReadOrder().Then(order => ParallelForEach(order.Lines, item => ReadItem(item), 2));
+                        => Reads.ReadOrder()
+                            .Then(order => ParallelForEach(order.Lines, item => Reads.ReadItem(item), 2));
                 }
                 """,
                 (CSharpParseOptions)_input.SyntaxTrees.First().Options,
@@ -96,16 +105,22 @@ public class CompilerBenchmarks
                 """
                 using Foam;
                 using static Foam.Flow;
-                using static BenchGroups.Steps;
                 namespace BenchGroups;
-                [Step] public readonly partial record struct ReadItem(int Item)
+                public static partial class Reads
                 {
-                    private int Execute() => Item;
+                    [Step] public readonly partial record struct ReadItem(int Item)
+                    {
+                        private int Execute() => Item;
+                    }
                 }
+
                 [Step] public readonly partial record struct ReadGroup
                 {
                     private IStep<int> Execute()
-                        => WhenAll(ReadItem(1), WhenAll(ReadItem(2), ReadItem(3)).Map((a, b) => a + b), ReadItem(4))
+                        => WhenAll(
+                            Reads.ReadItem(1),
+                            WhenAll(Reads.ReadItem(2), Reads.ReadItem(3)).Map((a, b) => a + b),
+                            Reads.ReadItem(4))
                             .Map((a, b, c) => a + b + c);
                 }
                 """,
@@ -122,17 +137,23 @@ public class CompilerBenchmarks
                 """
                 using Foam;
                 using static Foam.Flow;
-                using static BenchValidation.Steps;
                 namespace BenchValidation;
                 public sealed record Rejected;
-                [Step] public readonly partial record struct ReadItem(int Value)
+                public static partial class Reads
                 {
-                    private Result<int> Execute() => Value > 0 ? Ok(Value) : Error(new Rejected());
+                    [Step] public readonly partial record struct ReadItem(int Value)
+                    {
+                        private Result<int> Execute() => Value > 0 ? Ok(Value) : Error(new Rejected());
+                    }
                 }
+
                 [Step] public readonly partial record struct ReadGroup
                 {
                     private IStep<int> Execute()
-                        => Validate(ReadItem(1), Validate(ReadItem(2), ReadItem(3)).Map((a, b) => a + b), ReadItem(4))
+                        => Validate(
+                            Reads.ReadItem(1),
+                            Validate(Reads.ReadItem(2), Reads.ReadItem(3)).Map((a, b) => a + b),
+                            Reads.ReadItem(4))
                             .Map((a, b, c) => a + b + c);
                 }
                 """,
@@ -360,23 +381,31 @@ public class RecursiveErrorRingBenchmarks
 
     private CSharpCompilation CreateInput()
     {
-        var source = new StringBuilder("using Foam;\nusing static Foam.Flow;\nnamespace Ring;\n");
+        var source = new StringBuilder(
+            "using Foam;\nusing static Foam.Flow;\nnamespace Ring;\npublic static partial class Members\n{\n");
         for (var i = 0; i < MemberCount; i++)
         {
             var next = (i + 1) % MemberCount;
             var parameter = i == 0 ? "value" : "v";
             source.AppendLine(
                 $$"""
-                public record E{{i}};
                 [Step] public partial record F{{i}}(int N)
                 {
                     private Result<int> Execute() => N == {{i}} ? Error(new E{{i}}()) : Ok(N);
                 }
                 [Step] public partial record R{{i}}(int N)
                 {
-                    private IStep<int> Execute() => N <= 0 ? Steps.F{{i}}(N) : Steps.R{{next}}(N - 1).Map({{parameter}} => {{parameter}} + 1);
+                    private IStep<int> Execute() => N <= 0
+                        ? Members.F{{i}}(N)
+                        : Members.R{{next}}(N - 1).Map({{parameter}} => {{parameter}} + 1);
                 }
                 """);
+        }
+
+        source.AppendLine("}");
+        for (var i = 0; i < MemberCount; i++)
+        {
+            source.AppendLine($"public record E{i};");
         }
 
         var template = CompilerWorkload.Create(10);

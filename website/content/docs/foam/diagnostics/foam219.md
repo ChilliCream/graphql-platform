@@ -42,7 +42,6 @@ Sort the array in a leaf, then select the sorted result.
 using System;
 using System.Linq;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
@@ -55,7 +54,7 @@ public sealed partial record OrderTitles(string[] Titles)
 [Step]
 public sealed partial record SortTitles(string[] Titles)
 {
-    private IStep<string[]> Execute() => from sorted in OrderTitles(Titles) select sorted;
+    private IStep<string[]> Execute() => from sorted in new OrderTitles(Titles) select sorted;
 }
 ```
 
@@ -83,7 +82,6 @@ Match the order IDs against the invoice order IDs in a leaf.
 ```csharp
 using System.Linq;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
@@ -99,7 +97,7 @@ public sealed partial record MatchOrderIds(int[] Orders, int[] Invoices)
 [Step]
 public sealed partial record FindBilledOrders(int[] Orders, int[] Invoices)
 {
-    private IStep<int[]> Execute() => from matches in MatchOrderIds(Orders, Invoices) select matches;
+    private IStep<int[]> Execute() => from matches in new MatchOrderIds(Orders, Invoices) select matches;
 }
 ```
 
@@ -127,7 +125,6 @@ Group the matching invoice IDs in a leaf and return one count per order.
 ```csharp
 using System.Linq;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
@@ -143,7 +140,7 @@ public sealed partial record CountInvoiceMatches(int[] Orders, int[] Invoices)
 [Step]
 public sealed partial record CountOrderInvoices(int[] Orders, int[] Invoices)
 {
-    private IStep<int[]> Execute() => from counts in CountInvoiceMatches(Orders, Invoices) select counts;
+    private IStep<int[]> Execute() => from counts in new CountInvoiceMatches(Orders, Invoices) select counts;
 }
 ```
 
@@ -169,7 +166,6 @@ Build the lookup in a leaf and return it as one value.
 ```csharp
 using System.Linq;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
@@ -182,7 +178,7 @@ public sealed partial record GroupTitles(string[] Titles)
 [Step]
 public sealed partial record IndexTitles(string[] Titles)
 {
-    private IStep<ILookup<int, string>> Execute() => from groups in GroupTitles(Titles) select groups;
+    private IStep<ILookup<int, string>> Execute() => from groups in new GroupTitles(Titles) select groups;
 }
 ```
 
@@ -210,7 +206,6 @@ Group and project the keys in the same leaf.
 ```csharp
 using System.Linq;
 using Foam;
-using static App.Steps;
 
 namespace App;
 
@@ -226,7 +221,7 @@ public sealed partial record GetLengthKeys(string[] Titles)
 [Step]
 public sealed partial record FindTitleLengths(string[] Titles)
 {
-    private IStep<int[]> Execute() => from lengths in GetLengthKeys(Titles) select lengths;
+    private IStep<int[]> Execute() => from lengths in new GetLengthKeys(Titles) select lengths;
 }
 ```
 

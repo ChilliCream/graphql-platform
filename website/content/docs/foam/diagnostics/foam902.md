@@ -26,9 +26,8 @@ The lookup returns a failure. The caller reads `Value` without checking the resu
 using System;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
-IStep<string> lookup = GetProjectName(2);
+IStep<string> lookup = new GetProjectName(2);
 var result = await new StepExecutor().ExecuteAsync(lookup);
 Console.WriteLine(result.Value);
 
@@ -47,9 +46,8 @@ Check `IsOk` first. Read `Value` on success and handle `Error` on the other path
 using System;
 using Foam;
 using static Foam.Flow;
-using static Steps;
 
-IStep<string> lookup = GetProjectName(2);
+IStep<string> lookup = new GetProjectName(2);
 var result = await new StepExecutor().ExecuteAsync(lookup);
 if (result.IsOk)
 {

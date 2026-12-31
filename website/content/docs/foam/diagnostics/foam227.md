@@ -23,23 +23,25 @@ using System.Collections.Immutable;
 using System.Threading.Tasks;
 using Foam;
 using static Foam.Flow;
-using static Stock.Steps;
 
 namespace Stock;
 
-[Step] public sealed partial record GetPrice(int Line)
+public static partial class Products
 {
-    private async ValueTask<int> Execute()
+    [Step] public sealed partial record GetPrice(int Line)
     {
-        await Task.Yield();
-        return Line * 10;
+        private async ValueTask<int> Execute()
+        {
+            await Task.Yield();
+            return Line * 10;
+        }
     }
 }
 
 [Step] public sealed partial record PriceOrder(int[] Lines)
 {
     private IStep<ImmutableArray<int>> Execute()
-        => ParallelForEach(Lines, line => GetPrice(line), maxDegreeOfParallelism: 0);
+        => ParallelForEach(Lines, line => Products.GetPrice(line), maxDegreeOfParallelism: 0);
 }
 ```
 
@@ -50,23 +52,25 @@ using System.Collections.Immutable;
 using System.Threading.Tasks;
 using Foam;
 using static Foam.Flow;
-using static Stock.Steps;
 
 namespace Stock;
 
-[Step] public sealed partial record GetPrice(int Line)
+public static partial class Products
 {
-    private async ValueTask<int> Execute()
+    [Step] public sealed partial record GetPrice(int Line)
     {
-        await Task.Yield();
-        return Line * 10;
+        private async ValueTask<int> Execute()
+        {
+            await Task.Yield();
+            return Line * 10;
+        }
     }
 }
 
 [Step] public sealed partial record PriceOrder(int[] Lines)
 {
     private IStep<ImmutableArray<int>> Execute()
-        => ParallelForEach(Lines, line => GetPrice(line), maxDegreeOfParallelism: 8);
+        => ParallelForEach(Lines, line => Products.GetPrice(line), maxDegreeOfParallelism: 8);
 }
 ```
 

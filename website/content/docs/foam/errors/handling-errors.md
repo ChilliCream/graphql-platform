@@ -13,10 +13,10 @@ With `OrElse`, you choose which expected errors of a step lead to another step. 
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
+from project in Projects.GetById(Id)
     .OrElse(error => error switch
     {
-        ProjectNotFound missing => CreateProject(missing.Id),
+        ProjectNotFound missing => Projects.Write.Create(missing.Id),
         _ => error
     })
 select project
@@ -26,10 +26,10 @@ select project
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
+Projects.GetById(Id)
     .OrElse(error => error switch
     {
-        ProjectNotFound missing => CreateProject(missing.Id),
+        ProjectNotFound missing => Projects.Write.Create(missing.Id),
         _ => error
     })
 ```
@@ -37,13 +37,13 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-The switch returns the `CreateProject` step, which the executor then runs as part of the operation. Both steps must produce a value of the same type, here a `Project`, so the rest of the operation can continue with either result.
+The switch returns the `Projects.Write.Create` step, which the executor then runs as part of the operation. Both steps must produce a value of the same type, here a `Project`, so the rest of the operation can continue with either result.
 
 The last arm of the switch, `_ => error`, passes every other expected error on unchanged.
 
-The caller no longer needs to handle `ProjectNotFound` from the lookup, but it must handle any expected errors that `CreateProject` itself can return.
+The caller no longer needs to handle `ProjectNotFound` from the lookup, but it must handle any expected errors that `Projects.Write.Create` itself can return.
 
-<FoamVisual name="orelse" caption="CreateProject only runs when the project is missing." />
+<FoamVisual name="orelse" caption="Projects.Write.Create only runs when the project is missing." />
 
 To try the same step again, use [`Retry`](./retry.md).
 
@@ -55,8 +55,8 @@ To try the same step again, use [`Retry`](./retry.md).
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id) // FOAM304
-    .OrElse(CreateProject(Id))
+from project in Projects.GetById(Id) // FOAM304
+    .OrElse(Projects.Write.Create(Id))
 select project
 ```
 
@@ -64,14 +64,14 @@ select project
 <Fluent>
 
 ```csharp
-GetProjectById(Id) // FOAM304
-    .OrElse(CreateProject(Id))
+Projects.GetById(Id) // FOAM304
+    .OrElse(Projects.Write.Create(Id))
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-If `GetProjectById` later also returns `AccessDenied`, the operation will try to create the project even when the user does not have permission to access it.
+If `Projects.GetById` later also returns `AccessDenied`, the operation will try to create the project even when the user does not have permission to access it.
 
 For this reason, Foam reports the build warning [FOAM304](../diagnostics/foam304.md) even when `ProjectNotFound` is the only expected error of the lookup today.
 
@@ -80,11 +80,11 @@ Keep the `switch` with the `_ => error` arm, so that any new expected error reac
 If you leave out that arm, the switch has to name every expected error. This operation can return `AccessDenied` as well, so the build fails with [FOAM310](../diagnostics/foam310.md):
 
 ```csharp
-GetProjectById(Id)
-    .Do(project => CanWrite(project))
+Projects.GetById(Id)
+    .Do(project => Projects.CanWrite(project))
     .OrElse(error => error switch // FOAM310
     {
-        ProjectNotFound missing => CreateProject(missing.Id)
+        ProjectNotFound missing => Projects.Write.Create(missing.Id)
     })
 ```
 
@@ -98,9 +98,9 @@ The following operation renames a project. Returning `AccessDenied` would tell t
 <Linq>
 
 ```csharp
-(from project in GetProjectById(Id)
- where CanWrite(project)
- from renamed in Rename(project, Name)
+(from project in Projects.GetById(Id)
+ where Projects.CanWrite(project)
+ from renamed in Projects.Write.Rename(project, Name)
  select renamed)
     .MapError(error => error switch
     {
@@ -113,9 +113,9 @@ The following operation renames a project. Returning `AccessDenied` would tell t
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
-    .Do(project => CanWrite(project))
-    .Then(project => Rename(project, Name))
+Projects.GetById(Id)
+    .Do(project => Projects.CanWrite(project))
+    .Then(project => Projects.Write.Rename(project, Name))
     .MapError(error => error switch
     {
         AccessDenied denied => new ProjectNotFound(denied.Id),
@@ -126,7 +126,7 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-`MapError` comes after the whole operation because `AccessDenied` comes from the `CanWrite` check. In the LINQ version, the parentheses around the query make `MapError` apply to the whole operation.
+`MapError` comes after the whole operation because `AccessDenied` comes from the `Projects.CanWrite` check. In the LINQ version, the parentheses around the query make `MapError` apply to the whole operation.
 
 Inside `MapError`, you return the new error itself. There is no need to wrap it in `Error(...)`.
 
@@ -136,31 +136,34 @@ Inside `MapError`, you return the new error itself. There is no need to wrap it 
 
 An operation normally stops at the first expected error. `Validate` runs all its steps and collects their errors instead. This way, a user who enters both an invalid name and an invalid email address learns about both problems at once.
 
-The steps have to be independent, so none of them can use the result of another. The `CanUseName` step checks that the name is at least three characters long:
+The steps have to be independent, so none of them can use the result of another. The `Projects.CanUseName` step checks that the name is at least three characters long:
 
 ```csharp
 public sealed record NameTooShort(int Minimum);
 
-[Step]
-public readonly partial record struct CanUseName(string Name)
+public static partial class Projects
 {
-    private Result<Unit> Execute()
-        => Name.Length >= 3
-            ? Ok()
-            : Error(new NameTooShort(3));
+    [Step]
+    public readonly partial record struct CanUseName(string Name)
+    {
+        private Result<Unit> Execute()
+            => Name.Length >= 3
+                ? Ok()
+                : Error(new NameTooShort(3));
+    }
 }
 ```
 
-The `CanUseEmail` step is written in the same way. It checks `Owner`, the email address of the owner, and returns `InvalidEmail` when the text is not an email address.
+The `Projects.CanUseEmail` step is written in the same way. It checks `Owner`, the email address of the owner, and returns `InvalidEmail` when the text is not an email address.
 
-The `NewProject` operation runs both checks and then saves the new project with `AddProject`:
+The `NewProject` operation runs both checks and then saves the new project with `Projects.Write.Add`:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from _ in Validate(CanUseName(Name), CanUseEmail(Owner))
-from project in AddProject(Name, Owner)
+from _ in Validate(Projects.CanUseName(Name), Projects.CanUseEmail(Owner))
+from project in Projects.Write.Add(Name, Owner)
 select project
 ```
 
@@ -168,14 +171,14 @@ select project
 <Fluent>
 
 ```csharp
-Validate(CanUseName(Name), CanUseEmail(Owner))
-    .Then((_, _) => AddProject(Name, Owner))
+Validate(Projects.CanUseName(Name), Projects.CanUseEmail(Owner))
+    .Then((_, _) => Projects.Write.Add(Name, Owner))
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-`Validate` accepts two to eight steps and runs them one after the other, in the order you write them. If at least one of the checks fails, `AddProject` does not run.
+`Validate` accepts two to eight steps and runs them one after the other, in the order you write them. If at least one of the checks fails, `Projects.Write.Add` does not run.
 
 When the steps in `Validate` return values, the next step receives all of them, as in `.Then((name, email) => ...)`.
 
@@ -187,7 +190,7 @@ This example runs `NewProject` and uses `Describe` to turn each collected error 
 
 ```csharp
 var message = await executor.ExecuteAsync(
-    NewProject(name, owner), ct) switch
+    new NewProject(name, owner), ct) switch
 {
     Project project => $"Created {project.Name}",
     ValidationFailed failed => string.Join(
@@ -212,12 +215,12 @@ The first switch needs no default case because Foam knows that `NewProject` retu
 
 ## Handle errors inside or after Validate
 
-An `OrElse` attached to `CanUseEmail` inside `Validate` receives an `InvalidEmail`. An `OrElse` attached after `Validate` receives a single `ValidationFailed` containing all the errors. The same applies to `MapError` and `Retry`.
+An `OrElse` attached to `Projects.CanUseEmail` inside `Validate` receives an `InvalidEmail`. An `OrElse` attached after `Validate` receives a single `ValidationFailed` containing all the errors. The same applies to `MapError` and `Retry`.
 
 When one `Validate` is inside another, the errors of the inner group join the list of the outer one. To keep them together, replace the `ValidationFailed` of the inner group with an error of your own, such as `record ContactRejected(ImmutableArray<object> Errors)`:
 
 ```csharp
-Validate(CanUseName(Contact), CanUseEmail(Owner))
+Validate(Projects.CanUseName(Contact), Projects.CanUseEmail(Owner))
     .MapError(error => error switch
     {
         ValidationFailed failed => new ContactRejected(failed.Errors),

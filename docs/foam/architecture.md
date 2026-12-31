@@ -10,6 +10,16 @@ A `[Step]` is data plus a private `Execute()` method. Put the caller's inputs on
 | Check   | Resolve step calls and analyze paths for conditions, outcomes, and resource requirements. A join keeps a required fact only if every successful path establishes it. Referenced steps supply contracts through generated metadata. | [Step generator](../../src/Foam/src/Foam.Analyzers/Generators/StepGenerator.cs), [plan analysis](../../src/Foam/src/Foam.Analyzers/Analysis/PlanAnalysis.cs)                                                                                                |
 | Emit    | Generate partial records, factories, error conversion, and a static typed plan. A separate usage analyzer checks the final C# program with generated source present.                                                               | [Step file emission](../../src/Foam/src/Foam.Analyzers/FileBuilders/StepFileBuilder.cs), [usage analyzer](../../src/Foam/src/Foam.Analyzers/Analyzers/StepUsageAnalyzer.cs)                                                                                 |
 
+### Groups and factories
+
+A step's path includes its namespace and every containing class. For `ProjectTracker.Projects.Write.Rename`, the namespace is `ProjectTracker` and the group path is `Projects.Write`. The generator reopens both partial classes to complete the `Rename` record. A scope required on `Write` applies to every step inside it. A permission on an input applies only to that input.
+
+In the same namespace, the generator emits `Projects_WriteExtensions` with an `extension(Projects.Write)` block. The static factory `Projects.Write.Rename(project, name)` constructs the nested record. Private steps have no public factory: construct them with `new` within the group. Create top-level commands and queries with `new RenameProject(id, name)`. For wrappers in `Operators`, `OperatorsExtensions` supplies the factories and `OperatorsStepExtensions` supplies the chained calls.
+
+A group belongs to one project. In a consuming project, [ImportedStepContracts](../../src/Foam/src/Foam.Analyzers/Binding/ImportedStepContracts.cs) identifies a generated factory by `StepFactoryAttribute` and reads the contract from the returned record's `StepContractAttribute`. It can check a call without the producer's source.
+
+### Plan construction
+
 The generator emits an immutable tree built with public factories on `PlanNode`. Execution and plan shape are internal details that can change between versions; code that uses only supported APIs keeps compiling when rebuilt against a new version. The same tree serves execution, inspection, and rewriting. It doesn't hold a specific request or store its intermediate results. Each continuation binds its `ParameterNode<T>` to the argument in an immutable heap link. The `Scope` passed to a running node points to those links. A node uses `scope.Get(variable)` to read by identity, regardless of how many other bindings surround it. A walk of the tree allocates one link per binding.
 
 Each `CallNode` has one function that constructs the step from the request and current scope. Its `ParametersRead` lists which continuation parameters that function uses. When the target is a composition, the call lazily references the callee's shared immutable tree. A handwritten `IStep<T>` can appear as a call whose internals the plan cannot inspect. A wrapper's supplied child can be visible as an `InvokeNode`: the wrapper controls when to call it, and the runtime runs its tree.
@@ -25,7 +35,7 @@ A copied branch stands apart from its condition, so Foam states the condition ag
 Foam leaves the condition out when a pattern names a constant or type through a `using` alias and the copied expression uses a variable with the name of that alias. If the expression relies on the null check, the copy then gets a warning such as CS8604. With `using Names = Shop.ProductNames;`, this happens here:
 
 ```csharp
-Title is Names.Unknown ? ReadCount(Id).Then(Names => Label(Title, Names)) : Ok("")
+Title is Names.Unknown ? Products.ReadCount(Id).Then(Names => Products.Label(Title, Names)) : Ok("")
 ```
 
 Write the full name in the pattern, `Title is Shop.ProductNames.Unknown`, or rename the variable.
@@ -51,59 +61,61 @@ The [Native AOT smoke test](../../src/Foam/test/Foam.AotTests/README.md) checks 
 
 ### Follow a checked write
 
-In the [generated write snapshot](../../src/Foam/test/Foam.Analyzers.Plans.Tests/__snapshots__/PlanTests.Generate_Should_EmitCheckedCommands_When_TheSamePlanUsesQueriesAndMethods.md), `WriteWithMethods` loads an item, checks permission, and saves it. The fluent expression uses `Load(Id).Do(x => Authorize(x)).Then(x => Save(x))`.
+In the [generated write snapshot](../../src/Foam/test/Foam.Analyzers.Plans.Tests/__snapshots__/PlanTests.Generate_Should_EmitCheckedCommands_When_TheSamePlanUsesQueriesAndMethods.md), `WriteWithMethods` loads an item, checks permission, and saves it. With the steps grouped by entity, the expression is `Items.Load(Id).Do(x => Items.Authorize(x)).Then(x => Items.Write.Save(x))`.
 
-1. The plan prepares `Load(Id)` from the request and supplies the constructed step to the call that runs it.
-2. On success, `DoNode` passes the loaded item in a typed scope to `Authorize`. If authorization fails, `DoNode` returns that failure. If it succeeds, `DoNode` keeps the original item.
-3. `ThenNode` supplies that item to the `Save` factory only on success. The result of `Save` becomes the result of the plan. A failed load bypasses both authorization and the save.
+1. The plan prepares `Items.Load(Id)` from the request and supplies the constructed step to the call that runs it.
+2. On success, `DoNode` passes the loaded item in a typed scope to `Items.Authorize`. If authorization fails, `DoNode` returns that failure. If it succeeds, `DoNode` keeps the original item.
+3. `ThenNode` supplies that item to the `Items.Write.Save` factory only on success. The result of `Items.Write.Save` becomes the result of the plan. A failed load bypasses both authorization and the save.
 
-The compiler verifies that `Authorize` establishes `Writable` on the item before `Save` uses it. At execution time, a declared failure travels as a `Result<T>`; a thrown exception unwinds the operation instead. See [runtime plans](runtime-plans.md) to inspect or replace nodes and [resources](https://chillicream.com/docs/foam/resources) for cleanup and scoping semantics.
+The compiler verifies that `Items.Authorize` establishes `Writable` on the item before `Items.Write.Save` uses it. At execution time, a declared failure travels as a `Result<T>`; a thrown exception unwinds the operation instead. See [runtime plans](runtime-plans.md) to inspect or replace nodes and [resources](https://chillicream.com/docs/foam/resources) for cleanup and scoping semantics.
 
 ### Compare a plan before and after a rewrite
 
-In a console project that references `Foam` and `Foam.Testing`, print the plan before and after replacing `AddOne` with `AddTwo`. The `Then` at the root loses its `(compiled)` marker. The linked `CurrentTotal` plan keeps its compiled method on its root, `Call ReadTotal`.
+In a console project that references `Foam` and `Foam.Testing`, print the plan before and after replacing `Totals.AddOne` with `Totals.AddTwo`. The `Then` at the root loses its `(compiled)` marker. The linked `CurrentTotal` plan keeps its compiled method on its root, `Call Totals+ReadTotal`.
 
 ```csharp
 using Foam;
 using Foam.Testing;
-using static Steps;
 
 var original = NextTotal.Plan;
-var rewritten = original.Replace<AddOne, AddTwo, int>(step => AddTwo(step.Value));
+var rewritten = original.ReplaceAsync<Totals.AddOne, Totals.AddTwo, int>(step => Totals.AddTwo(step.Value));
 
 Console.WriteLine("Before:");
 Console.Write(original.ToText());
 Console.WriteLine("After:");
 Console.Write(rewritten.ToText());
 
-[Step]
-public readonly partial record struct ReadTotal(int Value)
+public static partial class Totals
 {
-    private int Execute() => Value;
-}
+    [Step]
+    public readonly partial record struct ReadTotal(int Value)
+    {
+        private int Execute() => Value;
+    }
 
-[Step]
-public readonly partial record struct AddOne(int Value)
-{
-    private int Execute() => Value + 1;
-}
+    [Step]
+    public readonly partial record struct AddOne(int Value)
+    {
+        private int Execute() => Value + 1;
+    }
 
-[Step]
-public readonly partial record struct AddTwo(int Value)
-{
-    private int Execute() => Value + 2;
+    [Step]
+    public readonly partial record struct AddTwo(int Value)
+    {
+        private int Execute() => Value + 2;
+    }
 }
 
 [Step]
 public sealed partial record CurrentTotal(int Value)
 {
-    private IStep<int> Execute() => ReadTotal(Value);
+    private IStep<int> Execute() => Totals.ReadTotal(Value);
 }
 
 [Step]
 public sealed partial record NextTotal(int Value)
 {
-    private IStep<int> Execute() => CurrentTotal(Value).Then(total => AddOne(total));
+    private IStep<int> Execute() => new CurrentTotal(Value).Then(total => Totals.AddOne(total));
 }
 ```
 
@@ -115,10 +127,10 @@ Then (compiled)
     Parameter __prepared: CurrentTotal
     Then
       Call CurrentTotal (reads: __prepared)
-        Call ReadTotal (compiled)
+        Call Totals+ReadTotal (compiled)
       Lambda
         Parameter total: System.Int32
-        Call AddOne (reads: total)
+        Call Totals+AddOne (reads: total)
 After:
 Then
   Ok
@@ -126,10 +138,10 @@ Then
     Parameter __prepared: CurrentTotal
     Then
       Call CurrentTotal (reads: __prepared)
-        Call ReadTotal (compiled)
+        Call Totals+ReadTotal (compiled)
       Lambda
         Parameter total: System.Int32
-        Call AddTwo (reads: total)
+        Call Totals+AddTwo (reads: total)
 ```
 
 ## Develop and test Foam

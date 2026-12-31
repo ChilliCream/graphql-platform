@@ -23,21 +23,19 @@ In `Program.cs`, the example calls `AddProjectTypes()` after `AddGraphQLServer()
 
 # Query fields
 
-`GetProjectById` looks up a project by its integer ID. It can return a `Project` or fail with `ProjectNotFound`. To expose the lookup as a query, return the step record from the resolver:
+`Projects.GetById` looks up a project by its integer ID. It can return a `Project` or fail with `ProjectNotFound`. To expose the lookup as a query, return the step record from the resolver:
 
 ```csharp
-using static Projects.Steps;
-
-namespace Projects;
+namespace ProjectTracker;
 
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static GetProjectById GetProject([ID<Project>] int id) => GetProjectById(id);
+    public static Projects.GetById GetProject([ID<Project>] int id) => Projects.GetById(id);
 }
 ```
 
-The first `GetProjectById` is the return type. The second is a call to the [factory](./writing-steps.md) that creates the step. Hot Chocolate runs it when the client asks for `project`. The client sees the value type, `Project!`, not the step record.
+The first `Projects.GetById` is the return type. The second is a call to the [factory](./writing-steps.md) that creates the step. Hot Chocolate runs it when the client asks for `project`. The client sees the value type, `Project!`, not the step record.
 
 `[ID<Project>]` lets Hot Chocolate turn the global ID in the request into the integer that the lookup expects. In the example, the following ID identifies project 1, which starts out with the name `Draft`:
 
@@ -59,21 +57,19 @@ The first `GetProjectById` is the return type. The second is a call to the [fact
 The lookup returns just the project. To load its tasks only when a client asks for them, give `tasks` its own resolver. Hot Chocolate passes the project to the parameter marked `[Parent]`, so the second step can use its ID.
 
 ```csharp
-using static Projects.Steps;
-
-namespace Projects;
+namespace ProjectTracker;
 
 [ObjectType<Project>]
 public static partial class ProjectNode
 {
     [NodeResolver]
-    public static GetProjectById GetProject(int id) => GetProjectById(id);
+    public static Projects.GetById GetProject(int id) => Projects.GetById(id);
 
-    public static GetProjectTasks GetTasks([Parent] Project project) => GetProjectTasks(project.Id);
+    public static Projects.GetTasks GetTasks([Parent] Project project) => Projects.GetTasks(project.Id);
 }
 ```
 
-Here is the answer to the query above. `GetProjectTasks` returns an array of tasks, so the client can select fields on each task.
+Here is the answer to the query above. `Projects.GetTasks` returns an array of tasks, so the client can select fields on each task.
 
 ```json
 {
@@ -114,14 +110,14 @@ The other method, marked `[NodeResolver]`, reuses the original lookup. A client 
 
 A step can take a DataLoader as a parameter of `Execute`, like any other service. A DataLoader collects the keys that several fields ask for so it can load them in one call.
 
-A query for 50 projects and their tasks runs `GetProjectTasks` 50 times. If the step calls a task service directly, that's 50 calls. With a DataLoader, each step still asks for the tasks of one project, but the service gets a list of project IDs.
+A query for 50 projects and their tasks runs `Projects.GetTasks` 50 times. If the step calls a task service directly, that's 50 calls. With a DataLoader, each step still asks for the tasks of one project, but the service gets a list of project IDs.
 
 Here, `ITaskClient` fetches the tasks for a list of IDs and returns them grouped by project. Hot Chocolate generates `ITasksByProjectIdDataLoader` from the method marked `[DataLoader]`. You can put that method in the same project as the step.
 
 ```csharp
 using GreenDonut;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public interface ITaskClient
 {
@@ -140,20 +136,23 @@ public static class TaskLoaders
 }
 ```
 
-`AddProjectTypes()` registers the DataLoader. Register your own implementation of `ITaskClient`, then have `GetProjectTasks` pass the project ID to the loader. The resolver stays the same.
+`AddProjectTypes()` registers the DataLoader. Register your own implementation of `ITaskClient`, then have `Projects.GetTasks` pass the project ID to the loader. The resolver stays the same.
 
 ```csharp
 using Foam;
 
-namespace Projects;
+namespace ProjectTracker;
 
-[Step]
-public readonly partial record struct GetProjectTasks(int ProjectId)
+public static partial class Projects
 {
-    private async Task<ProjectTask[]> Execute(
-        ITasksByProjectIdDataLoader tasks,
-        CancellationToken cancellationToken)
-        => await tasks.LoadAsync(ProjectId, cancellationToken) ?? [];
+    [Step]
+    public readonly partial record struct GetTasks(int ProjectId)
+    {
+        private async Task<ProjectTask[]> Execute(
+            ITasksByProjectIdDataLoader tasks,
+            CancellationToken cancellationToken)
+            => await tasks.LoadAsync(ProjectId, cancellationToken) ?? [];
+    }
 }
 ```
 
@@ -188,38 +187,35 @@ Renaming a project starts with the same lookup, but finding the project isn't en
 
 ```csharp
 using Foam;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record RenameProject(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => from project in GetProjectById(Id)
-           where CanWrite(project)
-           from updated in Rename(project, Name)
+        => from project in Projects.GetById(Id)
+           where Projects.CanWrite(project)
+           from updated in Projects.Write.Rename(project, Name)
            select updated;
 }
 ```
 
 `Execute` returns a plan of type `IStep<Project>`. The resolver returns `RenameProject` itself. That distinction matters because the record tells Foam which errors the operation can return. The lookup can fail with `ProjectNotFound`, and the check can fail with `AccessDenied`. The resolver doesn't need to list either one.
 
-Return the composition rather than `Rename`: returning a step that declares `Requires` directly from a resolver reports [FOAM410](./diagnostics/foam410.md#a-hot-chocolate-resolver-returns-a-guarded-step).
+Return the composition rather than `Projects.Write.Rename`: returning a step that declares `Requires` directly from a resolver reports [FOAM410](./diagnostics/foam410.md#a-hot-chocolate-resolver-returns-a-guarded-step).
 
 ```csharp
-using static Projects.Steps;
-
-namespace Projects;
+namespace ProjectTracker;
 
 [MutationType]
 public static partial class ProjectMutations
 {
     [GraphQLName("renameProject")]
-    public static RenameProject Rename([ID<Project>] int id, string name) => RenameProject(id, name);
+    public static RenameProject Rename([ID<Project>] int id, string name) => new RenameProject(id, name);
 
     [GraphQLName("deleteProject")]
-    public static DeleteProject Delete([ID<Project>] int id) => DeleteProject(id);
+    public static DeleteProject Delete([ID<Project>] int id) => new DeleteProject(id);
 }
 ```
 
@@ -322,7 +318,7 @@ Without mutation conventions, a failed mutation field reports a GraphQL error ju
 
 # Names of resolvers
 
-Give the resolver and the step different names. In the query, `GetProject` calls `GetProjectById(id)`. In the mutation, a method named `RenameProject` could call itself instead of the factory. Calling the method `Rename` avoids that mistake, and `[GraphQLName("renameProject")]` keeps the field name that clients use. See [FOAM604](./diagnostics/foam604.md#rename-a-hot-chocolate-resolver-and-keep-its-field).
+Qualify grouped factories and use `new` for top-level steps. In the query, `GetProject` calls `Projects.GetById(id)`. In the mutation, `new RenameProject(id, name)` creates the step instead of calling the resolver. `[GraphQLName("renameProject")]` keeps the field name that clients use. See [FOAM604](./diagnostics/foam604.md#rename-a-hot-chocolate-resolver-and-keep-its-field).
 
 # Limits
 

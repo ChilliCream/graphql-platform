@@ -1,7 +1,33 @@
-# Return a step from a Hot Chocolate resolver
+# Run a step from a Hot Chocolate resolver
 
 Read [SKILL.md](SKILL.md) first. Use this page when a GraphQL query, mutation, object field or node lookup runs a step.
-Return the step record from the resolver. Hot Chocolate runs it, so do not inject `IStepExecutor`.
+If `Result<T>` is ambiguous (CS0104, sometimes with FOAM103), qualify `Foam.Result<T>`. When the ASP.NET Core package imports `GreenDonut` implicitly, set `<HotChocolateGreenDonutImplicitUsings>disable</HotChocolateGreenDonutImplicitUsings>` in the project to disable just that import.
+
+## Without support for returning steps
+
+If your Hot Chocolate generator does not recognize Foam steps, register Foam with `services.AddFoam()`, inject `IStepExecutor` into the resolver and map each result. Keep the schema’s existing error contract. This example uses GraphQL errors and the model and steps from `src/Foam/examples/HotChocolate`:
+
+```csharp
+using HotChocolate;
+namespace ProjectTracker;
+
+public sealed class ProjectMutation
+{
+    public async Task<Project> RenameAsync(
+        int id,
+        string name,
+        [Service] IStepExecutor executor,
+        CancellationToken cancellationToken)
+        => await executor.ExecuteAsync(new RenameProject(id, name), cancellationToken) switch
+        {
+            Project project => project,
+            ProjectNotFound => throw new GraphQLException("The project was not found."),
+            AccessDenied => throw new GraphQLException("You cannot change this project.")
+        };
+}
+```
+
+The rest of this page requires a generator that supports Foam. Return the step record from the resolver and let Hot Chocolate run it instead of injecting `IStepExecutor`.
 
 ## Set up both generators
 
@@ -19,11 +45,10 @@ global using HotChocolate;
 global using HotChocolate.Types;
 global using HotChocolate.Types.Relay;
 using Microsoft.Extensions.DependencyInjection;
-using static Projects.Steps;
 
 [assembly: Module("ProjectTypes")]
 
-namespace Projects;
+namespace ProjectTracker;
 
 public static class ProjectRegistration
 {
@@ -41,23 +66,23 @@ public static class ProjectRegistration
 [QueryType]
 public static partial class ProjectQueries
 {
-    public static GetProjectById GetProject([ID<Project>] int id) => GetProjectById(id);
+    public static Projects.GetById GetProject([ID<Project>] int id) => Projects.GetById(id);
 }
 
 [MutationType]
 public static partial class ProjectMutations
 {
     [GraphQLName("renameProject")]
-    public static RenameProject Rename([ID<Project>] int id, string name) => RenameProject(id, name);
+    public static RenameProject Rename([ID<Project>] int id, string name) => new RenameProject(id, name);
 }
 
 [ObjectType<Project>]
 public static partial class ProjectNode
 {
     [NodeResolver]
-    public static GetProjectById GetProject(int id) => GetProjectById(id);
+    public static Projects.GetById GetProject(int id) => Projects.GetById(id);
 
-    public static GetProjectTasks GetTasks([Parent] Project project) => GetProjectTasks(project.Id);
+    public static Projects.GetTasks GetTasks([Parent] Project project) => Projects.GetTasks(project.Id);
 }
 ```
 
@@ -74,8 +99,8 @@ Use a class that Hot Chocolate's source generator handles. A plain class alone d
 
 - With global object identification, mark ID arguments with `[ID<T>]` to decode the client's global ID.
   The node resolver already receives the local ID. Keep one `[NodeResolver]` per class: only the last one runs.
-- Keep the lookup and the check separate in `RenameProject`: `from project in GetProjectById(Id)` then
-  `where CanWrite(project)`. Declare errors in the leaf where they happen, not with `[Error<...>]` on the resolver.
+- Keep the lookup and the check separate in `RenameProject`: `from project in Projects.GetById(Id)` then
+  `where Projects.CanWrite(project)`. Declare errors in the leaf where they happen, not with `[Error<...>]` on the resolver.
   With mutation conventions, Foam adds `ProjectNotFound` and `AccessDenied` to the `RenameProjectError` union.
 
 ## Find a failure
@@ -97,7 +122,7 @@ Write a public, readable `string Message` for the client. If absent, null or bla
 
 ## Fix the resolver
 
-- **[FOAM604](../diagnostics/foam604.md):** name the method `Rename` so it calls the factory, not itself.
+- **[FOAM604](../diagnostics/foam604.md):** use `new RenameProject(id, name)` instead of calling the resolver itself.
   Keep the field name with `[GraphQLName("renameProject")]`.
 - **[FOAM606](../diagnostics/foam606.md):** return a value, not `Unit`. Return the changed project or its ID.
 - **[FOAM607](../diagnostics/foam607.md):** return one non-generic step record from a method. Wrap a generic step
@@ -107,9 +132,7 @@ Write a public, readable `string Message` for the client. If absent, null or bla
   drops out of the payload and gives a GraphQL error with its code and `The step failed.`
 
 ```csharp
-using static Projects.Steps;
-
-namespace Projects;
+namespace ProjectTracker;
 
 [MutationType]
 public static partial class InvalidMutations
@@ -118,7 +141,7 @@ public static partial class InvalidMutations
     public static RenameProject RenameProject(int id, string name) => RenameProject(id, name);
 
     // Wrong: FOAM606
-    public static CanWrite Check(Project project) => CanWrite(project);
+    public static Projects.CanWrite Check(Project project) => Projects.CanWrite(project);
 }
 
 [Step]
@@ -131,20 +154,20 @@ public sealed partial record LoadAll<T>
 public static partial class InvalidQueries
 {
     // Wrong: FOAM607
-    public static IStep<Project> GetById(int id) => GetProjectById(id);
+    public static IStep<Project> GetById(int id) => Projects.GetById(id);
 
     // Wrong: FOAM607
-    public static LoadAll<Project> GetAll() => LoadAll<Project>();
+    public static LoadAll<Project> GetAll() => new LoadAll<Project>();
 
     // Wrong: FOAM607
-    public static GetProjectById[] GetPair() => [GetProjectById(1), GetProjectById(2)];
+    public static Projects.GetById[] GetPair() => [Projects.GetById(1), Projects.GetById(2)];
 
     // Wrong: FOAM607
-    public static GetProjectById First => GetProjectById(1);
+    public static Projects.GetById First => Projects.GetById(1);
 
     // Wrong: FOAM608
     [Obsolete]
-    public static FindProject Find(int id) => FindProject(id);
+    public static FindProject Find(int id) => new FindProject(id);
 }
 
 [Obsolete]

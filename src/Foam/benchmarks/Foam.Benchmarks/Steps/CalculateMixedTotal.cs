@@ -1,5 +1,3 @@
-using static Foam.Benchmarks.Steps;
-
 namespace Foam.Benchmarks;
 
 [Step]
@@ -13,8 +11,9 @@ internal sealed partial record CalculateMixedTotal(
     BenchmarkCompletionSignal LastSignal)
 {
     private IStep<int> Execute()
-        => ScaleAmountAfterSignal(Subtotal, FirstFactor, FirstSignal)
-            .Then(value => AddAmount(value, Charge))
-            .Then(value => MultiplyAmount(value, Factor))
-            .Then(value => ScaleAmountAfterSignal(value, FinalFactor, LastSignal));
+        => Calculations
+            .ScaleAmountAfterSignal(Subtotal, FirstFactor, FirstSignal)
+            .Then(value => Calculations.AddAmount(value, Charge))
+            .Then(value => Calculations.MultiplyAmount(value, Factor))
+            .Then(value => Calculations.ScaleAmountAfterSignal(value, FinalFactor, LastSignal));
 }

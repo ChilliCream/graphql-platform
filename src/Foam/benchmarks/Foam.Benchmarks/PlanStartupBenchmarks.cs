@@ -6,8 +6,13 @@ namespace Foam.Benchmarks;
 public class PlanStartupBenchmarks
 {
     private const int BatchSize = 32;
-    private readonly PlanNode<PlainIncrement, int>[] _roots = new PlanNode<PlainIncrement, int>[BatchSize];
-    private readonly Plan<PlainIncrement, int>[] _plans = new Plan<PlainIncrement, int>[BatchSize];
+    private readonly PlanNode<Calculations.PlainIncrement, int>[] _roots = new PlanNode<
+        Calculations.PlainIncrement,
+        int
+    >[BatchSize];
+    private readonly Plan<Calculations.PlainIncrement, int>[] _plans = new Plan<Calculations.PlainIncrement, int>[
+        BatchSize
+    ];
 
     // Fresh roots prevent older runtimes' per-node caches from hiding validation cost.
     [IterationSetup(Target = nameof(Small))]
@@ -15,7 +20,7 @@ public class PlanStartupBenchmarks
     {
         for (var i = 0; i < BatchSize; i++)
         {
-            var constant = PlanNode.Ok<PlainIncrement, int>(0);
+            var constant = PlanNode.Ok<Calculations.PlainIncrement, int>(0);
             _roots[i] = PlanNode.Ok(PlanNode.Ok(constant));
         }
     }
@@ -47,12 +52,14 @@ public class PlanStartupBenchmarks
     {
         for (var i = 0; i < BatchSize; i++)
         {
-            PlanNode<PlainIncrement, int> root = PlanNode.Ok<PlainIncrement, int>(0);
+            PlanNode<Calculations.PlainIncrement, int> root = PlanNode.Ok<Calculations.PlainIncrement, int>(0);
             for (var j = 0; j < length; j++)
             {
                 var value = PlanNode.Parameter<int>("value");
                 var read =
-                    PlanNode.Ok<PlainIncrement, int>((ref _, scope) => scope.Get(value), parametersRead: [value]);
+                    PlanNode.Ok<Calculations.PlainIncrement, int>(
+                        (ref _, scope) => scope.Get(value),
+                        parametersRead: [value]);
                 root = PlanNode.Then(root, PlanNode.Lambda(value, read));
             }
 

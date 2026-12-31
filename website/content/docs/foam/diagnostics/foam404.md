@@ -9,7 +9,7 @@ description: "Unnamed postcondition argument: what this Foam build error means a
 # What you saw
 
 ```text wrap
-'CheckQuantity(Requested + Reserved)' establishes 'Positive' on input 'Quantity', but there is no named value. Found 'Requested + Reserved' for 'Quantity'. Bind the value before the call. Pass the same name to 'Orders.CheckQuantity'. See https://chillicream.com/docs/foam/diagnostics/foam404 or docs/diagnostics/foam404.md in the Foam package.
+'Quantities.CheckQuantity(Requested + Reserved)' establishes 'Positive' on input 'Quantity', but there is no named value. Found 'Requested + Reserved' for 'Quantity'. Bind the value before the call. Pass the same name to 'Orders.Quantities.CheckQuantity'. See https://chillicream.com/docs/foam/diagnostics/foam404 or docs/diagnostics/foam404.md in the Foam package.
 ```
 
 # Why it fires
@@ -18,7 +18,7 @@ A check establishes a condition for the exact value it receives. With `[Proves<T
 
 # How to fix it
 
-The examples use `CheckQuantity`. Its `[Ensures<Positive>]` guarantee applies to `Quantity` when the composition succeeds. Foam checks that `CheckQuantity` tests `IsPositive` and trusts a `true` answer because of `[Proves<Positive>]`:
+The examples use `Quantities.CheckQuantity`. Its `[Ensures<Positive>]` guarantee applies to `Quantity` when the composition succeeds. Foam checks that `Quantities.CheckQuantity` tests `IsPositive` and trusts a `true` answer because of `[Proves<Positive>]`:
 
 ```csharp
 using Foam;
@@ -29,12 +29,15 @@ namespace Orders;
 public sealed class Positive;
 public sealed record InvalidQuantity(int Quantity);
 
-[Step]
-public sealed partial record CheckQuantity([Ensures<Positive>] int Quantity = 1)
+public static partial class Quantities
 {
-    private static bool IsPositive([Proves<Positive>] int quantity) => quantity > 0;
+    [Step]
+    public sealed partial record CheckQuantity([Ensures<Positive>] int Quantity = 1)
+    {
+        private static bool IsPositive([Proves<Positive>] int quantity) => quantity > 0;
 
-    private IStep<Unit> Execute() => IsPositive(Quantity) ? Ok() : Error(new InvalidQuantity(Quantity));
+        private IStep<Unit> Execute() => IsPositive(Quantity) ? Ok() : Error(new InvalidQuantity(Quantity));
+    }
 }
 ```
 
@@ -44,14 +47,13 @@ The check receives the sum, not either of the two inputs on its own.
 
 ```csharp
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
 [Step]
 public sealed partial record ValidateOrder(int Requested, int Reserved)
 {
-    private IStep<Unit> Execute() => CheckQuantity(Requested + Reserved);
+    private IStep<Unit> Execute() => Quantities.CheckQuantity(Requested + Reserved);
 }
 ```
 
@@ -60,14 +62,13 @@ Compute the sum once. Use the `Then` parameter to name it and pass that same val
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
 [Step]
 public sealed partial record ValidateOrder(int Requested, int Reserved)
 {
-    private IStep<Unit> Execute() => Ok(Requested + Reserved).Then(quantity => CheckQuantity(quantity));
+    private IStep<Unit> Execute() => Ok(Requested + Reserved).Then(quantity => Quantities.CheckQuantity(quantity));
 }
 ```
 
@@ -77,14 +78,13 @@ C# supplies `1`, but the composition has no name for that value.
 
 ```csharp
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
 [Step]
 public sealed partial record ValidateDefaultOrder
 {
-    private IStep<Unit> Execute() => CheckQuantity();
+    private IStep<Unit> Execute() => Quantities.CheckQuantity();
 }
 ```
 
@@ -93,14 +93,13 @@ Bind the declared default in the continuation and pass it explicitly.
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
 [Step]
 public sealed partial record ValidateDefaultOrder
 {
-    private IStep<Unit> Execute() => Ok(1).Then(quantity => CheckQuantity(quantity));
+    private IStep<Unit> Execute() => Ok(1).Then(quantity => Quantities.CheckQuantity(quantity));
 }
 ```
 

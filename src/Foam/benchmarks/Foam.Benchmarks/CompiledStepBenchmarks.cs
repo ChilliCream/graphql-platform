@@ -134,15 +134,15 @@ internal readonly partial record struct IncrementThree
     internal async ValueTask<Result<int>> HandwrittenEmittedShape(StepContext context)
     {
         context.CancellationToken.ThrowIfCancellationRequested();
-        var first = new PlainIncrement(Value);
+        var first = new Calculations.PlainIncrement(Value);
         context.CancellationToken.ThrowIfCancellationRequested();
         var result1 = await first.RunAsync(context).ConfigureAwait(false);
         var value1 = result1.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
-        var result2 = await new PlainIncrement(value1).RunAsync(context).ConfigureAwait(false);
+        var result2 = await new Calculations.PlainIncrement(value1).RunAsync(context).ConfigureAwait(false);
         var value2 = result2.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
-        var result3 = await new PlainIncrement(value2).RunAsync(context).ConfigureAwait(false);
+        var result3 = await new Calculations.PlainIncrement(value2).RunAsync(context).ConfigureAwait(false);
         var value3 = result3.Value;
         return Flow.Ok(value3);
     }
@@ -151,11 +151,11 @@ internal readonly partial record struct IncrementThree
     internal Result<int> HandwrittenExecute(StepContext context)
     {
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value1 = PlainIncrement.Increment(Value);
+        var value1 = Calculations.PlainIncrement.Increment(Value);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value2 = PlainIncrement.Increment(value1);
+        var value2 = Calculations.PlainIncrement.Increment(value1);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value3 = PlainIncrement.Increment(value2);
+        var value3 = Calculations.PlainIncrement.Increment(value2);
         return Flow.Ok(value3);
     }
 }
@@ -166,36 +166,36 @@ internal readonly partial record struct IncrementTen
     internal async ValueTask<Result<int>> HandwrittenEmittedShape(StepContext context)
     {
         context.CancellationToken.ThrowIfCancellationRequested();
-        var first = new PlainIncrement(Value);
+        var first = new Calculations.PlainIncrement(Value);
         context.CancellationToken.ThrowIfCancellationRequested();
         var result1 = await first.RunAsync(context).ConfigureAwait(false);
         var value1 = result1.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
-        var result2 = await new PlainIncrement(value1).RunAsync(context).ConfigureAwait(false);
+        var result2 = await new Calculations.PlainIncrement(value1).RunAsync(context).ConfigureAwait(false);
         var value2 = result2.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
-        var result3 = await new PlainIncrement(value2).RunAsync(context).ConfigureAwait(false);
+        var result3 = await new Calculations.PlainIncrement(value2).RunAsync(context).ConfigureAwait(false);
         var value3 = result3.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
-        var result4 = await new PlainIncrement(value3).RunAsync(context).ConfigureAwait(false);
+        var result4 = await new Calculations.PlainIncrement(value3).RunAsync(context).ConfigureAwait(false);
         var value4 = result4.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
-        var result5 = await new PlainIncrement(value4).RunAsync(context).ConfigureAwait(false);
+        var result5 = await new Calculations.PlainIncrement(value4).RunAsync(context).ConfigureAwait(false);
         var value5 = result5.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
-        var result6 = await new PlainIncrement(value5).RunAsync(context).ConfigureAwait(false);
+        var result6 = await new Calculations.PlainIncrement(value5).RunAsync(context).ConfigureAwait(false);
         var value6 = result6.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
-        var result7 = await new PlainIncrement(value6).RunAsync(context).ConfigureAwait(false);
+        var result7 = await new Calculations.PlainIncrement(value6).RunAsync(context).ConfigureAwait(false);
         var value7 = result7.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
-        var result8 = await new PlainIncrement(value7).RunAsync(context).ConfigureAwait(false);
+        var result8 = await new Calculations.PlainIncrement(value7).RunAsync(context).ConfigureAwait(false);
         var value8 = result8.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
-        var result9 = await new PlainIncrement(value8).RunAsync(context).ConfigureAwait(false);
+        var result9 = await new Calculations.PlainIncrement(value8).RunAsync(context).ConfigureAwait(false);
         var value9 = result9.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
-        var result10 = await new PlainIncrement(value9).RunAsync(context).ConfigureAwait(false);
+        var result10 = await new Calculations.PlainIncrement(value9).RunAsync(context).ConfigureAwait(false);
         var value10 = result10.Value;
         return Flow.Ok(value10);
     }
@@ -204,25 +204,25 @@ internal readonly partial record struct IncrementTen
     internal Result<int> HandwrittenExecute(StepContext context)
     {
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value1 = PlainIncrement.Increment(Value);
+        var value1 = Calculations.PlainIncrement.Increment(Value);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value2 = PlainIncrement.Increment(value1);
+        var value2 = Calculations.PlainIncrement.Increment(value1);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value3 = PlainIncrement.Increment(value2);
+        var value3 = Calculations.PlainIncrement.Increment(value2);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value4 = PlainIncrement.Increment(value3);
+        var value4 = Calculations.PlainIncrement.Increment(value3);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value5 = PlainIncrement.Increment(value4);
+        var value5 = Calculations.PlainIncrement.Increment(value4);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value6 = PlainIncrement.Increment(value5);
+        var value6 = Calculations.PlainIncrement.Increment(value5);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value7 = PlainIncrement.Increment(value6);
+        var value7 = Calculations.PlainIncrement.Increment(value6);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value8 = PlainIncrement.Increment(value7);
+        var value8 = Calculations.PlainIncrement.Increment(value7);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value9 = PlainIncrement.Increment(value8);
+        var value9 = Calculations.PlainIncrement.Increment(value8);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value10 = PlainIncrement.Increment(value9);
+        var value10 = Calculations.PlainIncrement.Increment(value9);
         return Flow.Ok(value10);
     }
 }
@@ -233,55 +233,82 @@ internal readonly partial record struct IncrementTenAsync
     internal async ValueTask<Result<int>> HandwrittenEmittedShape(StepContext context)
     {
         context.CancellationToken.ThrowIfCancellationRequested();
-        var first = Steps.PlainIncrementAsync(Value);
+        var first = Calculations.PlainIncrementAsync(Value);
         context.CancellationToken.ThrowIfCancellationRequested();
         var result1 = await context
-            .CallAsync<int, PlainIncrementAsync>(first, typeof(IncrementTenAsync), 1)
+            .CallAsync<int, Calculations.PlainIncrementAsync>(first, typeof(IncrementTenAsync), 1)
             .ConfigureAwait(false);
         var value1 = result1.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
         var result2 = await context
-            .CallAsync<int, PlainIncrementAsync>(Steps.PlainIncrementAsync(value1), typeof(IncrementTenAsync), 2)
+            .CallAsync<int, Calculations.PlainIncrementAsync>(
+                Calculations.PlainIncrementAsync(value1),
+                typeof(IncrementTenAsync),
+                2)
             .ConfigureAwait(false);
         var value2 = result2.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
         var result3 = await context
-            .CallAsync<int, PlainIncrementAsync>(Steps.PlainIncrementAsync(value2), typeof(IncrementTenAsync), 3)
+            .CallAsync<int, Calculations.PlainIncrementAsync>(
+                Calculations.PlainIncrementAsync(value2),
+                typeof(IncrementTenAsync),
+                3)
             .ConfigureAwait(false);
         var value3 = result3.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
         var result4 = await context
-            .CallAsync<int, PlainIncrementAsync>(Steps.PlainIncrementAsync(value3), typeof(IncrementTenAsync), 4)
+            .CallAsync<int, Calculations.PlainIncrementAsync>(
+                Calculations.PlainIncrementAsync(value3),
+                typeof(IncrementTenAsync),
+                4)
             .ConfigureAwait(false);
         var value4 = result4.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
         var result5 = await context
-            .CallAsync<int, PlainIncrementAsync>(Steps.PlainIncrementAsync(value4), typeof(IncrementTenAsync), 5)
+            .CallAsync<int, Calculations.PlainIncrementAsync>(
+                Calculations.PlainIncrementAsync(value4),
+                typeof(IncrementTenAsync),
+                5)
             .ConfigureAwait(false);
         var value5 = result5.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
         var result6 = await context
-            .CallAsync<int, PlainIncrementAsync>(Steps.PlainIncrementAsync(value5), typeof(IncrementTenAsync), 6)
+            .CallAsync<int, Calculations.PlainIncrementAsync>(
+                Calculations.PlainIncrementAsync(value5),
+                typeof(IncrementTenAsync),
+                6)
             .ConfigureAwait(false);
         var value6 = result6.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
         var result7 = await context
-            .CallAsync<int, PlainIncrementAsync>(Steps.PlainIncrementAsync(value6), typeof(IncrementTenAsync), 7)
+            .CallAsync<int, Calculations.PlainIncrementAsync>(
+                Calculations.PlainIncrementAsync(value6),
+                typeof(IncrementTenAsync),
+                7)
             .ConfigureAwait(false);
         var value7 = result7.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
         var result8 = await context
-            .CallAsync<int, PlainIncrementAsync>(Steps.PlainIncrementAsync(value7), typeof(IncrementTenAsync), 8)
+            .CallAsync<int, Calculations.PlainIncrementAsync>(
+                Calculations.PlainIncrementAsync(value7),
+                typeof(IncrementTenAsync),
+                8)
             .ConfigureAwait(false);
         var value8 = result8.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
         var result9 = await context
-            .CallAsync<int, PlainIncrementAsync>(Steps.PlainIncrementAsync(value8), typeof(IncrementTenAsync), 9)
+            .CallAsync<int, Calculations.PlainIncrementAsync>(
+                Calculations.PlainIncrementAsync(value8),
+                typeof(IncrementTenAsync),
+                9)
             .ConfigureAwait(false);
         var value9 = result9.Value;
         context.CancellationToken.ThrowIfCancellationRequested();
         var result10 = await context
-            .CallAsync<int, PlainIncrementAsync>(Steps.PlainIncrementAsync(value9), typeof(IncrementTenAsync), 10)
+            .CallAsync<int, Calculations.PlainIncrementAsync>(
+                Calculations.PlainIncrementAsync(value9),
+                typeof(IncrementTenAsync),
+                10)
             .ConfigureAwait(false);
         var value10 = result10.Value;
         return Flow.Ok(value10);
@@ -291,25 +318,25 @@ internal readonly partial record struct IncrementTenAsync
     internal async ValueTask<Result<int>> HandwrittenExecute(StepContext context)
     {
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value1 = await PlainIncrementAsync.Increment(Value).ConfigureAwait(false);
+        var value1 = await Calculations.PlainIncrementAsync.Increment(Value).ConfigureAwait(false);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value2 = await PlainIncrementAsync.Increment(value1).ConfigureAwait(false);
+        var value2 = await Calculations.PlainIncrementAsync.Increment(value1).ConfigureAwait(false);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value3 = await PlainIncrementAsync.Increment(value2).ConfigureAwait(false);
+        var value3 = await Calculations.PlainIncrementAsync.Increment(value2).ConfigureAwait(false);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value4 = await PlainIncrementAsync.Increment(value3).ConfigureAwait(false);
+        var value4 = await Calculations.PlainIncrementAsync.Increment(value3).ConfigureAwait(false);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value5 = await PlainIncrementAsync.Increment(value4).ConfigureAwait(false);
+        var value5 = await Calculations.PlainIncrementAsync.Increment(value4).ConfigureAwait(false);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value6 = await PlainIncrementAsync.Increment(value5).ConfigureAwait(false);
+        var value6 = await Calculations.PlainIncrementAsync.Increment(value5).ConfigureAwait(false);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value7 = await PlainIncrementAsync.Increment(value6).ConfigureAwait(false);
+        var value7 = await Calculations.PlainIncrementAsync.Increment(value6).ConfigureAwait(false);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value8 = await PlainIncrementAsync.Increment(value7).ConfigureAwait(false);
+        var value8 = await Calculations.PlainIncrementAsync.Increment(value7).ConfigureAwait(false);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value9 = await PlainIncrementAsync.Increment(value8).ConfigureAwait(false);
+        var value9 = await Calculations.PlainIncrementAsync.Increment(value8).ConfigureAwait(false);
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value10 = await PlainIncrementAsync.Increment(value9).ConfigureAwait(false);
+        var value10 = await Calculations.PlainIncrementAsync.Increment(value9).ConfigureAwait(false);
         return Flow.Ok(value10);
     }
 }

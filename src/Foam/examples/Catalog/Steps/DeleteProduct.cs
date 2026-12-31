@@ -1,5 +1,4 @@
 using Foam;
-using static Catalog.Steps;
 
 namespace Catalog;
 
@@ -13,5 +12,8 @@ public sealed partial record DeleteProduct(int Id)
     /// Builds the plan for loading, checking and removing the same product snapshot.
     /// </summary>
     private IStep<Unit> Execute()
-        => GetProductById(Id).Do(product => CanWrite(product)).Then(product => RemoveProduct(product));
+        => Products
+            .GetById(Id)
+            .Do(product => Products.CanWrite(product))
+            .Then(product => Products.Write.Remove(product));
 }

@@ -9,7 +9,7 @@ description: "Direct execution inside composition: what this Foam build error me
 # What you saw
 
 ```text wrap
-'ReadQuantity' executes 'Steps.LoadQuantity(Requested).Execute()' directly. 'LoadQuantity.Execute()' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.
+'ReadQuantity' executes 'Stock.LoadQuantity(Requested).Execute()' directly. 'Stock.LoadQuantity.Execute()' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.
 ```
 
 # Why it fires
@@ -20,22 +20,24 @@ A composition's `Execute` describes work for Foam to run; it must not run steps 
 
 ## The composition reads a step's outcome directly
 
-This composition calls `Execute` on a step to get its value, then adds one. The example leaves `LoadQuantity.Execute` public to show FOAM207; that declaration also reports [FOAM209](./foam209.md). Making it private without repairing the call gives C# error CS0122.
+This composition calls `Execute` on a step to get its value, then adds one. The example leaves `Stock.LoadQuantity.Execute` public to show FOAM207; that declaration also reports [FOAM209](./foam209.md). Making it private without repairing the call gives C# error CS0122.
 
 ```csharp
 using Foam;
-using static Steps;
 
-[Step]
-public sealed partial record LoadQuantity(int Requested)
+public static partial class Stock
 {
-    public Result<int> Execute() => Flow.Ok(Requested);
+    [Step]
+    public sealed partial record LoadQuantity(int Requested)
+    {
+        public Result<int> Execute() => Flow.Ok(Requested);
+    }
 }
 
 [Step]
 public sealed partial record ReadQuantity(int Requested)
 {
-    private IStep<int> Execute() => Flow.Ok(LoadQuantity(Requested).Execute().Value + 1);
+    private IStep<int> Execute() => Flow.Ok(Stock.LoadQuantity(Requested).Execute().Value + 1);
 }
 ```
 
@@ -43,18 +45,20 @@ Compose the step first. Use `Map` to add one after the step succeeds. If it fail
 
 ```csharp
 using Foam;
-using static Steps;
 
-[Step]
-public sealed partial record LoadQuantity(int Requested)
+public static partial class Stock
 {
-    private Result<int> Execute() => Flow.Ok(Requested);
+    [Step]
+    public sealed partial record LoadQuantity(int Requested)
+    {
+        private Result<int> Execute() => Flow.Ok(Requested);
+    }
 }
 
 [Step]
 public sealed partial record ReadQuantity(int Requested)
 {
-    private IStep<int> Execute() => LoadQuantity(Requested).Map(quantity => quantity + 1);
+    private IStep<int> Execute() => Stock.LoadQuantity(Requested).Map(quantity => quantity + 1);
 }
 ```
 
@@ -66,52 +70,56 @@ The same rule applies when you run a step with `RunAsync`, `StepContext.InvokeAs
 
 ```csharp
 using Foam;
-using static Steps;
 
-[Step]
-public sealed partial record LoadQuantity(int Requested)
+public static partial class Stock
 {
-    private Result<int> Execute() => Flow.Ok(Requested);
+    [Step]
+    public sealed partial record LoadQuantity(int Requested)
+    {
+        private Result<int> Execute() => Flow.Ok(Requested);
+    }
 }
 
 [Step]
 public sealed partial record ReadQuantity(IStepExecutor Executor, int Requested)
 {
     private IStep<int> Execute()
-        => Flow.Ok(Executor.ExecuteAsync(LoadQuantity(Requested)).AsTask().GetAwaiter().GetResult().Value + 1);
+        => Flow.Ok(Executor.ExecuteAsync(Stock.LoadQuantity(Requested)).AsTask().GetAwaiter().GetResult().Value + 1);
 }
 ```
 
-Compose `LoadQuantity` and remove the executor from the step's inputs. Call `ExecuteAsync` outside the composition, on `ReadQuantity` itself.
+Compose `Stock.LoadQuantity` and remove the executor from the step's inputs. Call `ExecuteAsync` outside the composition, on `ReadQuantity` itself.
 
 ```csharp
 using System.Threading;
 using System.Threading.Tasks;
 using Foam;
-using static Steps;
 
-[Step]
-public sealed partial record LoadQuantity(int Requested)
+public static partial class Stock
 {
-    private Result<int> Execute() => Flow.Ok(Requested);
+    [Step]
+    public sealed partial record LoadQuantity(int Requested)
+    {
+        private Result<int> Execute() => Flow.Ok(Requested);
+    }
 }
 
 [Step]
 public sealed partial record ReadQuantity(int Requested)
 {
-    private IStep<int> Execute() => LoadQuantity(Requested).Map(quantity => quantity + 1);
+    private IStep<int> Execute() => Stock.LoadQuantity(Requested).Map(quantity => quantity + 1);
 }
 
 public sealed class QuantityReader(IStepExecutor executor)
 {
     public ValueTask<ReadQuantity.Result> ReadAsync(int requested, CancellationToken cancellationToken)
-        => executor.ExecuteAsync(ReadQuantity(requested), cancellationToken);
+        => executor.ExecuteAsync(new ReadQuantity(requested), cancellationToken);
 }
 ```
 
 ## The composition returns the result of running a step
 
-If `Execute` returns `LoadQuantity(Requested).RunAsync(Context)`, return `LoadQuantity(Requested)` instead. The direct return can also report [FOAM201](./foam201.md): the invocation does not describe a plan node. When `Execute` directly returns a `RunAsync` call on a bound step factory, FOAM207 can suggest the factory call itself.
+If `Execute` returns `Stock.LoadQuantity(Requested).RunAsync(Context)`, return `Stock.LoadQuantity(Requested)` instead. The direct return can also report [FOAM201](./foam201.md): the invocation does not describe a plan node. When `Execute` directly returns a `RunAsync` call on a bound step factory, FOAM207 can suggest the factory call itself.
 
 ## The composition dispatches a Mocha message
 
@@ -137,21 +145,23 @@ using System.Threading;
 using System.Threading.Tasks;
 using Foam;
 using Mocha.Mediator;
-using static Steps;
 
 public sealed record GetStock(string Sku) : IQuery<int>;
 
-[Step]
-public sealed partial record FetchStock(string Sku)
+public static partial class Stock
 {
-    private async ValueTask<Result<int>> Execute(ISender sender, CancellationToken cancellationToken)
-        => Flow.Ok(await sender.QueryAsync(new GetStock(Sku), cancellationToken));
+    [Step]
+    public sealed partial record FetchStock(string Sku)
+    {
+        private async ValueTask<Result<int>> Execute(ISender sender, CancellationToken cancellationToken)
+            => Flow.Ok(await sender.QueryAsync(new GetStock(Sku), cancellationToken));
+    }
 }
 
 [Step]
 public sealed partial record ReadStock(string Sku)
 {
-    private IStep<int> Execute() => FetchStock(Sku);
+    private IStep<int> Execute() => Stock.FetchStock(Sku);
 }
 ```
 

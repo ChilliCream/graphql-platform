@@ -26,10 +26,9 @@ internal static class GuideModel
         global using Xunit;
         global using static Foam.Flow;
         global using static Foam.Resilience.Schedule;
-        global using static Projects.Steps;
         """;
 
-    public const string Projects = """
+    public const string ProjectTypes = """
         public sealed record Project(int Id, string Name, bool Writable);
         public sealed record ProjectNotFound(int Id);
         public sealed record AccessDenied(int Id);
@@ -52,82 +51,133 @@ internal static class GuideModel
 
             public bool Remove(int id) => _projects.Remove(id);
         }
+        """;
 
-        [Step] public readonly partial record struct GetProjectById(int Id)
+    public const string Projects = """
+        public static partial class Projects
         {
-            private Result<Project> Execute(ProjectStore store)
-                => store.Find(Id) is { } project ? Ok(project) : Error(new ProjectNotFound(Id));
-        }
-
-        [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
-        {
-            private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
-
-            private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
-        }
-
-        [Step] public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
-        {
-            private bool Execute() => Project.Writable;
-        }
-
-        [Step] public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
-        {
-            private Project Execute(ProjectStore store)
+            [Step]
+            public readonly partial record struct GetById(int Id)
             {
-                var updated = Project with { Name = Name };
-                store.Save(updated);
-                return updated;
+                private Result<Project> Execute(ProjectStore store)
+                    => store.Find(Id) is { } project ? Ok(project) : Error(new ProjectNotFound(Id));
+            }
+        }
+
+        public static partial class Projects
+        {
+            [Step]
+            public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+            {
+                private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
+
+                private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+            }
+        }
+
+        public static partial class Projects
+        {
+            [Step]
+            public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+            {
+                private bool Execute() => Project.Writable;
+            }
+        }
+
+        public static partial class Projects
+        {
+            public static partial class Write
+            {
+                [Step]
+                public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+                {
+                    private Project Execute(ProjectStore store)
+                    {
+                        var updated = Project with { Name = Name };
+                        store.Save(updated);
+                        return updated;
+                    }
+                }
             }
         }
 
         [Step] public sealed partial record RenameProject(int Id, string Name)
         {
             private IStep<Project> Execute()
-                => GetProjectById(Id).Do(project => CanWrite(project)).Then(project => Rename(project, Name));
+                => Projects.GetById(Id).Do(project => Projects.CanWrite(project)).Then(project => Projects.Write.Rename(project, Name));
         }
 
-        [Step] public readonly partial record struct CreateProject(int Id)
+        public static partial class Projects
         {
-            private Project Execute(ProjectStore store)
+            public static partial class Write
             {
-                var project = new Project(Id, "New", true);
-                store.Save(project);
-                return project;
+                [Step]
+                public readonly partial record struct Create(int Id)
+                {
+                    private Project Execute(ProjectStore store)
+                    {
+                        var project = new Project(Id, "New", true);
+                        store.Save(project);
+                        return project;
+                    }
+                }
             }
         }
 
-        [Step] public readonly partial record struct CopyProject(Project Project)
+        public static partial class Projects
         {
-            private Project Execute() => Project with { Id = 7 };
+            [Step]
+            public readonly partial record struct Copy(Project Project)
+            {
+                private Project Execute() => Project with { Id = 7 };
+            }
         }
 
-        [Step] public readonly partial record struct Archive([Requires<Writable>] Project Project)
+        public static partial class Projects
         {
-            private Project Execute() => Project;
+            public static partial class Write
+            {
+                [Step]
+                public readonly partial record struct Archive([Requires<Writable>] Project Project)
+                {
+                    private Project Execute() => Project;
+                }
+            }
         }
 
         public enum Change { Rename, Archive, Keep }
 
-        [Step] public readonly partial record struct CountMembers(int Id)
+        public static partial class Projects
         {
-            private async ValueTask<int> Execute()
+            [Step]
+            public readonly partial record struct CountMembers(int Id)
             {
-                await Task.Yield();
-                return Id * 3;
+                private async ValueTask<int> Execute()
+                {
+                    await Task.Yield();
+                    return Id * 3;
+                }
             }
         }
 
-        [Step] public readonly partial record struct LogStart(string Text)
+        public static partial class Calls
         {
-            private void Execute() { }
+            [Step]
+            public readonly partial record struct LogStart(string Text)
+            {
+                private void Execute() { }
+            }
         }
 
         public sealed record MailServerBusy;
 
-        [Step] public readonly partial record struct NotifyOwner(Project Project)
+        public static partial class Projects
         {
-            private Result<Unit> Execute() => Project.Id > 0 ? Ok() : Error(new MailServerBusy());
+            [Step]
+            public readonly partial record struct NotifyOwner(Project Project)
+            {
+                private Result<Unit> Execute() => Project.Id > 0 ? Ok() : Error(new MailServerBusy());
+            }
         }
 
         public sealed class ProjectApi(ProjectStore store)
@@ -140,15 +190,19 @@ internal static class GuideModel
             }
         }
 
-        [Step] public readonly partial record struct FetchProject(int Id)
+        public static partial class Projects
         {
-            private async ValueTask<Result<Project>> Execute(ProjectApi api, CancellationToken cancellationToken)
-                => await api.FindAsync(Id, cancellationToken) is { } project ? Ok(project) : Error(new ProjectNotFound(Id));
+            [Step]
+            public readonly partial record struct Fetch(int Id)
+            {
+                private async ValueTask<Result<Project>> Execute(ProjectApi api, CancellationToken cancellationToken)
+                    => await api.FindAsync(Id, cancellationToken) is { } project ? Ok(project) : Error(new ProjectNotFound(Id));
+            }
         }
 
         [Step] public sealed partial record FindProject(int Id)
         {
-            private IStep<Project> Execute() => FetchProject(Id).Timeout(TimeSpan.FromSeconds(2));
+            private IStep<Project> Execute() => Projects.Fetch(Id).Timeout(TimeSpan.FromSeconds(2));
         }
 
         public sealed class ProjectMailer
@@ -157,18 +211,29 @@ internal static class GuideModel
                 => await Task.Delay(project.Id, cancellationToken);
         }
 
-        [Step] public readonly partial record struct SendRenameMail(Project Project)
+        public static partial class Projects
         {
-            private async ValueTask Execute(ProjectMailer mailer, CancellationToken cancellationToken)
-                => await mailer.SendRenamedAsync(Project, cancellationToken);
+            [Step]
+            public readonly partial record struct SendRenameMail(Project Project)
+            {
+                private async ValueTask Execute(ProjectMailer mailer, CancellationToken cancellationToken)
+                    => await mailer.SendRenamedAsync(Project, cancellationToken);
+            }
         }
 
         public sealed record Line(string Sku);
         public sealed record OutOfStock(string Sku);
 
-        [Step] public readonly partial record struct Reserve(Line Line)
+        public static partial class Orders
         {
-            private Result<string> Execute() => Line.Sku == "B" ? Error(new OutOfStock(Line.Sku)) : Ok(Line.Sku);
+            public static partial class Write
+            {
+                [Step]
+                public readonly partial record struct Reserve(Line Line)
+                {
+                    private Result<string> Execute() => Line.Sku == "B" ? Error(new OutOfStock(Line.Sku)) : Ok(Line.Sku);
+                }
+            }
         }
         """;
 
@@ -177,30 +242,45 @@ internal static class GuideModel
         public sealed record InvalidEmail(string Text);
         public sealed record ContactRejected(ImmutableArray<object> Errors);
 
-        [Step] public readonly partial record struct CanUseName(string Name)
+        public static partial class Projects
         {
-            private Result<Unit> Execute() => Name.Length >= 3 ? Ok() : Error(new NameTooShort(3));
-        }
-
-        [Step] public readonly partial record struct CanUseEmail(string Email)
-        {
-            private Result<Unit> Execute() => Email.Contains('@') ? Ok() : Error(new InvalidEmail(Email));
-        }
-
-        [Step] public readonly partial record struct AddProject(string Name, string Owner)
-        {
-            private Project Execute(ProjectStore store)
+            [Step]
+            public readonly partial record struct CanUseName(string Name)
             {
-                var project = new Project(Owner.Length, Name, true);
-                store.Save(project);
-                return project;
+                private Result<Unit> Execute() => Name.Length >= 3 ? Ok() : Error(new NameTooShort(3));
+            }
+        }
+
+        public static partial class Projects
+        {
+            [Step]
+            public readonly partial record struct CanUseEmail(string Email)
+            {
+                private Result<Unit> Execute() => Email.Contains('@') ? Ok() : Error(new InvalidEmail(Email));
+            }
+        }
+
+        public static partial class Projects
+        {
+            public static partial class Write
+            {
+                [Step]
+                public readonly partial record struct Add(string Name, string Owner)
+                {
+                    private Project Execute(ProjectStore store)
+                    {
+                        var project = new Project(Owner.Length, Name, true);
+                        store.Save(project);
+                        return project;
+                    }
+                }
             }
         }
 
         [Step] public sealed partial record NewProject(string Name, string Owner)
         {
             private IStep<Project> Execute()
-                => Validate(CanUseName(Name), CanUseEmail(Owner)).Then((_, _) => AddProject(Name, Owner));
+                => Validate(Projects.CanUseName(Name), Projects.CanUseEmail(Owner)).Then((_, _) => Projects.Write.Add(Name, Owner));
         }
 
         public sealed record RateLimited(bool IsTransient, TimeSpan? RetryAfter);
@@ -212,19 +292,26 @@ internal static class GuideModel
             public int Calls { get; set; }
         }
 
-        [Step] public readonly partial record struct ImportProject(int Id)
+        public static partial class Projects
         {
-            private Result<Project> Execute(ImportSource source)
+            public static partial class Write
             {
-                source.Calls++;
-                return source.Errors.TryDequeue(out var error)
-                    ? error switch
+                [Step]
+                public readonly partial record struct Import(int Id)
+                {
+                    private Result<Project> Execute(ImportSource source)
                     {
-                        RateLimited limited => Error(limited),
-                        StoreBusy busy => Error(busy),
-                        _ => throw new InvalidOperationException()
+                        source.Calls++;
+                        return source.Errors.TryDequeue(out var error)
+                            ? error switch
+                            {
+                                RateLimited limited => Error(limited),
+                                StoreBusy busy => Error(busy),
+                                _ => throw new InvalidOperationException()
+                            }
+                            : Ok(new Project(Id, "Imported", true));
                     }
-                    : Ok(new Project(Id, "Imported", true));
+                }
             }
         }
 
@@ -266,36 +353,55 @@ internal static class GuideModel
             public Lease? TryOpen() => ++Tries <= BusyTries ? null : new Lease();
         }
 
-        [Step] public readonly partial record struct Begin
+        public static partial class Transactions
         {
-            private Result<Lease> Execute(LeaseStore store)
-                => store.TryOpen() is { } lease ? Ok(lease) : Error(new StoreBusy());
-        }
-
-        [Step] public readonly partial record struct Commit(Lease Lease)
-        {
-            private Result<Unit> Execute() => Lease.Commit() ? Ok() : Error(new CommitFailed());
-        }
-
-        [Step] public readonly partial record struct StageName([Requires<Writable>] Project Project, string Name)
-        {
-            private Project Execute([Scoped] Lease lease)
+            [Step]
+            public readonly partial record struct Begin
             {
-                var updated = Project with { Name = Name };
-                lease.Stage(updated);
-                return updated;
+                private Result<Lease> Execute(LeaseStore store)
+                    => store.TryOpen() is { } lease ? Ok(lease) : Error(new StoreBusy());
+            }
+        }
+
+        public static partial class Transactions
+        {
+            [Step]
+            public readonly partial record struct Commit(Lease Lease)
+            {
+                private Result<Unit> Execute() => Lease.Commit() ? Ok() : Error(new CommitFailed());
+            }
+        }
+
+        public static partial class Projects
+        {
+            public static partial class Write
+            {
+                [Step]
+                public readonly partial record struct StageName([Requires<Writable>] Project Project, string Name)
+                {
+                    private Project Execute([Scoped] Lease lease)
+                    {
+                        var updated = Project with { Name = Name };
+                        lease.Stage(updated);
+                        return updated;
+                    }
+                }
             }
         }
 
         [Step] public sealed partial record StageRename(int Id, string Name)
         {
             private IStep<Project> Execute()
-                => GetProjectById(Id).Do(project => CanWrite(project)).Then(project => StageName(project, Name));
+                => Projects.GetById(Id).Do(project => Projects.CanWrite(project)).Then(project => Projects.Write.StageName(project, Name));
         }
 
-        [Step] public sealed partial record Transaction<T>(IStep<T> Next)
+        public static partial class Operators
         {
-            private IStep<T> Execute() => Using(Begin(), lease => Provide(Next, lease).Do(_ => Commit(lease)));
+            [Step]
+            public sealed partial record Transaction<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => Using(Transactions.Begin(), lease => Provide(Next, lease).Do(_ => Transactions.Commit(lease)));
+            }
         }
 
         public sealed record ProjectLock(int Id);
@@ -307,25 +413,41 @@ internal static class GuideModel
             public void Release(ProjectLock projectLock) { }
         }
 
-        [Step] public readonly partial record struct LockProject(int Id)
+        public static partial class Projects
         {
-            private ProjectLock Execute(LockStore locks) => locks.Take(Id);
+            [Step]
+            public readonly partial record struct Lock(int Id)
+            {
+                private ProjectLock Execute(LockStore locks) => locks.Take(Id);
+            }
         }
 
-        [Step] public readonly partial record struct UnlockProject(ProjectLock Lock)
+        public static partial class Projects
         {
-            private void Execute(LockStore locks) => locks.Release(Lock);
+            [Step]
+            public readonly partial record struct Unlock(ProjectLock Lock)
+            {
+                private void Execute(LockStore locks) => locks.Release(Lock);
+            }
         }
 
-        [Step] public readonly partial record struct ImportProjectFile(string Path)
+        public static partial class Files
         {
-            private Result<Project> Execute()
-                => Path.Length > 0 ? Ok(new Project(1, Path, true)) : Error(new StoreBusy());
+            [Step]
+            public readonly partial record struct Import(string Path)
+            {
+                private Result<Project> Execute()
+                    => Path.Length > 0 ? Ok(new Project(1, Path, true)) : Error(new StoreBusy());
+            }
         }
 
-        [Step] public readonly partial record struct DeleteFile(string Path)
+        public static partial class Files
         {
-            private void Execute() { }
+            [Step]
+            public readonly partial record struct Delete(string Path)
+            {
+                private void Execute() { }
+            }
         }
 
         public sealed class Counter
@@ -340,61 +462,101 @@ internal static class GuideModel
     public const string BestPractices = """
         public sealed class ConnectionLostException : Exception;
 
-        [Step] public readonly partial record struct GetProjectBySlug(string Slug)
+        public static partial class Projects
         {
-            private Result<Project> Execute()
-                => Slug.Length > 0 ? Ok(new Project(1, Slug, true)) : Error(new ProjectNotFound(0));
-        }
-
-        [Step] public readonly partial record struct GetWritableProjectBySlug(string Slug)
-        {
-            [return: Proves<Writable>]
-            private Result<Project> Execute()
-                => Slug.Length > 0 ? Ok(new Project(1, Slug, true)) : Error(new ProjectNotFound(0));
-        }
-
-        [Step] public readonly partial record struct UpdateProject(int Id, string Name, bool Create)
-        {
-            private Project Execute() => new(Id, Name, Create);
-        }
-
-        [Step] public readonly partial record struct ImportProjectName(int Id, string Name)
-        {
-            private Project Execute() => new(Id, Name, true);
-        }
-
-        [Step] public readonly partial record struct GetStoredProjectById(int Id)
-        {
-            private async ValueTask<Project> Execute(AppDbContext database, CancellationToken cancellationToken)
+            [Step]
+            public readonly partial record struct GetBySlug(string Slug)
             {
-                await database.Database.BeginTransactionAsync(cancellationToken);
-                return new Project(Id, "Stored", true);
+                private Result<Project> Execute()
+                    => Slug.Length > 0 ? Ok(new Project(1, Slug, true)) : Error(new ProjectNotFound(0));
+            }
+        }
+
+        public static partial class Projects
+        {
+            [Step]
+            public readonly partial record struct GetWritableBySlug(string Slug)
+            {
+                [return: Proves<Writable>]
+                private Result<Project> Execute()
+                    => Slug.Length > 0 ? Ok(new Project(1, Slug, true)) : Error(new ProjectNotFound(0));
+            }
+        }
+
+        public static partial class Projects
+        {
+            public static partial class Write
+            {
+                [Step]
+                public readonly partial record struct Update(int Id, string Name, bool Create)
+                {
+                    private Project Execute() => new(Id, Name, Create);
+                }
+            }
+        }
+
+        public static partial class Projects
+        {
+            public static partial class Write
+            {
+                [Step]
+                public readonly partial record struct ImportName(int Id, string Name)
+                {
+                    private Project Execute() => new(Id, Name, true);
+                }
+            }
+        }
+
+        public static partial class Projects
+        {
+            [Step]
+            public readonly partial record struct GetStoredById(int Id)
+            {
+                private async ValueTask<Project> Execute(AppDbContext database, CancellationToken cancellationToken)
+                {
+                    await database.Database.BeginTransactionAsync(cancellationToken);
+                    return new Project(Id, "Stored", true);
+                }
             }
         }
         """;
 
-    // The guide "FOAM401" has a step with a precondition on a number.
-    public const string OptionalInput = """
+    public const string MissingCondition = """
         public sealed class Positive;
         public sealed record NotPositive;
 
-        [Step] public sealed partial record CheckQuantity([Ensures<Positive>] int Quantity)
+        public static partial class Items
         {
-            private static bool IsPositive([Proves<Positive>] int quantity) => quantity > 0;
+            [Step]
+            public sealed partial record CheckQuantity([Ensures<Positive>] int Quantity)
+            {
+                private static bool IsPositive([Proves<Positive>] int quantity) => quantity > 0;
 
-            private IStep<Unit> Execute() => IsPositive(Quantity) ? Ok() : Error(new NotPositive());
-        }
+                private IStep<Unit> Execute() => IsPositive(Quantity) ? Ok() : Error(new NotPositive());
+            }
 
-        [Step] public readonly partial record struct Reserve([Requires<Positive>] int Quantity = 1)
-        {
-            private int Execute() => Quantity;
+            public static partial class Write
+            {
+                [Step]
+                public readonly partial record struct Reserve([Requires<Positive>] int Quantity = 1)
+                {
+                    private int Execute() => Quantity;
+                }
+            }
         }
         """;
 
     public const string Hosting = """
-        [Step] public readonly partial record struct CreateProject(string Name)
+        public static partial class Projects
         {
-            private Project Execute(ProjectStore store) => store.Create(Name);
+            public static partial class Write
+            {
+                [Step]
+                public readonly partial record struct Create(string Name)
+                {
+                    private Project Execute(ProjectStore store) => store.Create(Name);
+                }
+            }
         }
         """;
 

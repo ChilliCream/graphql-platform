@@ -19,9 +19,9 @@ A short calculation such as `Name.Trim()` can go directly into the argument of a
 private IStep<Project> Execute()
 {
     var name = Name.Trim();
-    return from project in GetProjectById(Id)
-           where CanWrite(project)
-           from renamed in Rename(project, name)
+    return from project in Projects.GetById(Id)
+           where Projects.CanWrite(project)
+           from renamed in Projects.Write.Rename(project, name)
            select renamed;
 }
 ```
@@ -33,9 +33,9 @@ private IStep<Project> Execute()
 private IStep<Project> Execute()
 {
     var name = Name.Trim();
-    return GetProjectById(Id)
-        .Do(project => CanWrite(project))
-        .Then(project => Rename(project, name));
+    return Projects.GetById(Id)
+        .Do(project => Projects.CanWrite(project))
+        .Then(project => Projects.Write.Rename(project, name));
 }
 ```
 
@@ -50,9 +50,9 @@ private IStep<Project> Execute()
 
 ```csharp
 private IStep<Project> Execute()
-    => from project in GetProjectById(Id)
-       where CanWrite(project)
-       from renamed in Rename(project, Name.Trim())
+    => from project in Projects.GetById(Id)
+       where Projects.CanWrite(project)
+       from renamed in Projects.Write.Rename(project, Name.Trim())
        select renamed;
 ```
 
@@ -61,9 +61,9 @@ private IStep<Project> Execute()
 
 ```csharp
 private IStep<Project> Execute()
-    => GetProjectById(Id)
-        .Do(project => CanWrite(project))
-        .Then(project => Rename(project, Name.Trim()));
+    => Projects.GetById(Id)
+        .Do(project => Projects.CanWrite(project))
+        .Then(project => Projects.Write.Rename(project, Name.Trim()));
 ```
 
 </Fluent>

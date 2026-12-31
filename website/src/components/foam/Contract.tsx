@@ -7,9 +7,8 @@ import { OK } from "./palette";
 import { PROVES, REQUIRES } from "./snippets";
 import { Verdict } from "./Verdict";
 
-/** The line with the project, which both steps declare in the same place. */
-const LINK: Link = { left: [2, 2], right: [2, 2] };
-const LINKED = linkedLines(LINK.left);
+/** The check ensures the same condition that the write requires. */
+const LINK: Link = { left: [6, 6], right: [7, 8] };
 
 /** The step that makes sure of something, next to the step that needs it. */
 export function Contract() {
@@ -17,13 +16,21 @@ export function Contract() {
     <div className="border-cc-card-border bg-cc-surface relative overflow-hidden rounded-2xl border lg:grid lg:grid-cols-2">
       <CodeBand link={LINK} />
       <div className="flex min-w-0 flex-col">
-        <CodePane name="CanWrite.cs" lines={toLines(PROVES)} states={LINKED} />
+        <CodePane
+          name="Projects.CanWrite.cs"
+          lines={toLines(PROVES)}
+          states={linkedLines(LINK.left)}
+        />
         <Verdict title="Ensures states the guarantee" color={OK}>
           When CanWrite succeeds, the project is Writable.
         </Verdict>
       </div>
       <div className="border-cc-card-border flex min-w-0 flex-col max-lg:border-t">
-        <CodePane name="Rename.cs" lines={toLines(REQUIRES)} states={LINKED} />
+        <CodePane
+          name="Projects.Write.Rename.cs"
+          lines={toLines(REQUIRES)}
+          states={linkedLines(LINK.right)}
+        />
         <Verdict title="Requires asks for the check" color={OK}>
           Rename requires Writable on this same project.
         </Verdict>

@@ -1,4 +1,4 @@
-namespace Projects;
+namespace ProjectMessaging;
 
 public sealed class ProjectStore
 {

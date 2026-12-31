@@ -68,7 +68,6 @@ Remove `params` but keep the array or collection type. At the call site, pass on
 
 ```csharp
 using Foam;
-using static App.Steps;
 
 namespace App;
 
@@ -81,7 +80,7 @@ public sealed partial record CountIds(int[] Ids)
 [Step]
 public sealed partial record CountSampleIds
 {
-    private IStep<int> Execute() => CountIds(new[] { 1, 2, 3 });
+    private IStep<int> Execute() => new CountIds(new[] { 1, 2, 3 });
 }
 ```
 

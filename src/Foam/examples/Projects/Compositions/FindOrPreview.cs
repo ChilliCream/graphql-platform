@@ -1,14 +1,14 @@
 using Foam;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record FindOrPreview(int Id)
 {
     private IStep<Project> Execute()
-        => GetProjectById(Id)
+        => Projects
+            .GetById(Id)
             .OrElse(error =>
                 error switch
                 {

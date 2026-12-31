@@ -18,7 +18,7 @@ description: "Unproven postcondition: what this Foam build error means and how t
 
 # How to fix it
 
-The examples use `CheckQuantity`, a composition that guarantees `Positive` on success. Foam trusts a `true` answer from `IsPositive` because of `Proves` and verifies that `CheckQuantity` returns an error for `false`.
+The examples use `Quantities.CheckQuantity`, a composition that guarantees `Positive` on success. Foam trusts a `true` answer from `IsPositive` because of `Proves` and verifies that `Quantities.CheckQuantity` returns an error for `false`.
 
 ```csharp
 using Foam;
@@ -29,12 +29,15 @@ namespace Orders;
 public sealed class Positive;
 public sealed record InvalidQuantity(int Quantity);
 
-[Step]
-public sealed partial record CheckQuantity([Ensures<Positive>] int Quantity)
+public static partial class Quantities
 {
-    private static bool IsPositive([Proves<Positive>] int quantity) => quantity > 0;
+    [Step]
+    public sealed partial record CheckQuantity([Ensures<Positive>] int Quantity)
+    {
+        private static bool IsPositive([Proves<Positive>] int quantity) => quantity > 0;
 
-    private IStep<Unit> Execute() => IsPositive(Quantity) ? Ok() : Error(new InvalidQuantity(Quantity));
+        private IStep<Unit> Execute() => IsPositive(Quantity) ? Ok() : Error(new InvalidQuantity(Quantity));
+    }
 }
 ```
 
@@ -59,14 +62,13 @@ Call the check on `Quantity` itself. If it fails, the composition fails too, so 
 
 ```csharp
 using Foam;
-using static Orders.Steps;
 
 namespace Orders;
 
 [Step]
 public sealed partial record ValidateQuantity([Ensures<Positive>] int Quantity)
 {
-    private IStep<Unit> Execute() => CheckQuantity(Quantity);
+    private IStep<Unit> Execute() => Quantities.CheckQuantity(Quantity);
 }
 ```
 
@@ -79,7 +81,6 @@ The same rule applies in a wrapper: running its child does not by itself establi
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -92,16 +93,15 @@ public readonly partial record struct IsPositive([Proves<Positive>(When = true)]
 [Step]
 public sealed partial record RequirePositive([Ensures<Positive>] int Quantity)
 {
-    private IStep<Unit> Execute() => IsPositive(Quantity).Then(_ => Ok());
+    private IStep<Unit> Execute() => new IsPositive(Quantity).Then(_ => Ok());
 }
 ```
 
-The message names the call and the answer: `'IsPositive(Quantity)' proves 'Positive' only when its answer is 'true'. Test the answer in a conditional, alone or as an operand of '&&'.` Return an error for the other answer.
+The message names the call and the answer: `'new IsPositive(Quantity)' proves 'Positive' only when its answer is 'true'. Test the answer in a conditional, alone or as an operand of '&&'.` Return an error for the other answer.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -115,7 +115,7 @@ public readonly partial record struct IsPositive([Proves<Positive>(When = true)]
 public sealed partial record RequirePositive([Ensures<Positive>] int Quantity)
 {
     private IStep<Unit> Execute()
-        => IsPositive(Quantity)
+        => new IsPositive(Quantity)
             .Then(positive => positive ? Ok() : Error(new InvalidQuantity(Quantity)));
 }
 ```
@@ -145,7 +145,6 @@ Use `Do` to check the value and keep it as the result.
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -153,7 +152,7 @@ namespace Orders;
 public sealed partial record GetPositiveQuantity(int Quantity)
 {
     [return: Ensures<Positive>]
-    private IStep<int> Execute() => Ok(Quantity).Do(quantity => CheckQuantity(quantity));
+    private IStep<int> Execute() => Ok(Quantity).Do(quantity => Quantities.CheckQuantity(quantity));
 }
 ```
 
@@ -164,7 +163,6 @@ Checking `Quantity` before `Map` does not establish that the quantity left after
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -173,7 +171,7 @@ public sealed partial record GetAvailableQuantity(int Quantity, int Reserved)
 {
     [return: Ensures<Positive>]
     private IStep<int> Execute()
-        => Ok(Quantity).Do(quantity => CheckQuantity(quantity)).Map(quantity => quantity - Reserved);
+        => Ok(Quantity).Do(quantity => Quantities.CheckQuantity(quantity)).Map(quantity => quantity - Reserved);
 }
 ```
 
@@ -182,7 +180,6 @@ If only the available quantity must be positive, move the check after `Map`. Tha
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -191,7 +188,7 @@ public sealed partial record GetAvailableQuantity(int Quantity, int Reserved)
 {
     [return: Ensures<Positive>]
     private IStep<int> Execute()
-        => Ok(Quantity).Map(quantity => quantity - Reserved).Do(available => CheckQuantity(available));
+        => Ok(Quantity).Map(quantity => quantity - Reserved).Do(available => Quantities.CheckQuantity(available));
 }
 ```
 
@@ -202,14 +199,13 @@ The unavailable branch returns success without establishing `Positive` on `Quant
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
 [Step]
 public sealed partial record ValidateAvailableQuantity([Ensures<Positive>] int Quantity, bool InventoryAvailable)
 {
-    private IStep<Unit> Execute() => InventoryAvailable ? CheckQuantity(Quantity) : Ok();
+    private IStep<Unit> Execute() => InventoryAvailable ? Quantities.CheckQuantity(Quantity) : Ok();
 }
 ```
 
@@ -218,7 +214,6 @@ Reject unavailable inventory before checking the quantity. If the rejecting step
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -234,7 +229,7 @@ public sealed partial record RejectUnavailableInventory
 public sealed partial record ValidateAvailableQuantity([Ensures<Positive>] int Quantity, bool InventoryAvailable)
 {
     private IStep<Unit> Execute()
-        => (InventoryAvailable ? Ok() : RejectUnavailableInventory()).Then(_ => CheckQuantity(Quantity));
+        => (InventoryAvailable ? Ok() : new RejectUnavailableInventory()).Then(_ => Quantities.CheckQuantity(Quantity));
 }
 ```
 
@@ -245,7 +240,6 @@ The check can fail, and `OrElse` can turn its failure into a success with an unc
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -255,7 +249,7 @@ public sealed partial record GetQuantityOrFallback(int Quantity, int Fallback)
     [return: Ensures<Positive>]
     private IStep<int> Execute()
         => Ok(Quantity)
-            .Do(quantity => CheckQuantity(quantity))
+            .Do(quantity => Quantities.CheckQuantity(quantity))
             .OrElse(error =>
                 error switch
                 {
@@ -271,7 +265,6 @@ Check the fallback before returning it. A successful fallback can establish a fa
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 
 namespace Orders;
 
@@ -281,11 +274,11 @@ public sealed partial record GetQuantityOrFallback(int Quantity, int Fallback)
     [return: Ensures<Positive>]
     private IStep<int> Execute()
         => Ok(Quantity)
-            .Do(quantity => CheckQuantity(quantity))
+            .Do(quantity => Quantities.CheckQuantity(quantity))
             .OrElse(error =>
                 error switch
                 {
-                    InvalidQuantity => Ok(Fallback).Do(fallback => CheckQuantity(fallback)),
+                    InvalidQuantity => Ok(Fallback).Do(fallback => Quantities.CheckQuantity(fallback)),
                     _ => error
                 }
             );

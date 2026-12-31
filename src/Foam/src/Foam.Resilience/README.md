@@ -9,11 +9,10 @@ using Foam;
 using Foam.Resilience;
 using static Foam.Flow;
 using static Foam.Resilience.Schedule;
-using static Steps;
 
 var reader = new Reader();
 var executor = new StepExecutor();
-var outcome = await executor.ExecuteAsync(ReadDocument(reader)) switch
+var outcome = await executor.ExecuteAsync(new ReadDocument(reader)) switch
 {
     string text => text,
     Busy => "Busy",
@@ -31,13 +30,16 @@ internal sealed class Reader
     public void CountCall() => Calls++;
 }
 
-[Step]
-internal readonly partial record struct Fetch(Reader Reader)
+internal static partial class Documents
 {
-    private Result<string> Execute()
+    [Step]
+    internal readonly partial record struct Fetch(Reader Reader)
     {
-        Reader.CountCall();
-        return Reader.Calls == 1 ? Error(new Busy()) : Ok("Ready");
+        private Result<string> Execute()
+        {
+            Reader.CountCall();
+            return Reader.Calls == 1 ? Error(new Busy()) : Ok("Ready");
+        }
     }
 }
 
@@ -45,7 +47,7 @@ internal readonly partial record struct Fetch(Reader Reader)
 internal sealed partial record ReadDocument(Reader Reader)
 {
     private IStep<string> Execute()
-        => Fetch(Reader)
+        => Documents.Fetch(Reader)
             .Timeout(TimeSpan.FromSeconds(2))
             .Retry(On<Busy>(RetrySchedule()));
 

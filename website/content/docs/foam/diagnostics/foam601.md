@@ -9,7 +9,7 @@ description: "Incompatible message response: what this Foam build error means an
 # What you saw
 
 ```text wrap
-Message 'GetProjectTitle' cannot expose response 'string'. Execute produces 'global::System.String' and can fail with 'global::Projects.ProjectNotFound'. Use the generated result as the response: 'IQuery<GetProjectTitle.Result>'. Do not discard declared failures to keep a response-free command. See https://chillicream.com/docs/foam/diagnostics/foam601 or docs/diagnostics/foam601.md in the Foam package.
+Message 'GetProjectTitle' cannot expose response 'string'. Execute produces 'global::System.String' and can fail with 'global::ProjectTracker.ProjectNotFound'. Use the generated result as the response: 'IQuery<GetProjectTitle.Result>'. Do not discard declared failures to keep a response-free command. See https://chillicream.com/docs/foam/diagnostics/foam601 or docs/diagnostics/foam601.md in the Foam package.
 ```
 
 # Why it fires
@@ -34,7 +34,7 @@ using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record ProjectNotFound(int Id);
 
@@ -54,7 +54,7 @@ using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record ProjectNotFound(int Id);
 
@@ -75,22 +75,27 @@ using System.Collections.Generic;
 using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record AlreadyArchived(int Id);
 
-[Step]
-public sealed partial record Archive(int Id)
+public static partial class Projects
 {
-    private Result<Foam.Unit> Execute(HashSet<int> archived) => archived.Add(Id) ? Ok() : Error(new AlreadyArchived(Id));
+    public static partial class Write
+    {
+        [Step]
+        public sealed partial record Archive(int Id)
+        {
+            private Result<Foam.Unit> Execute(HashSet<int> archived) => archived.Add(Id) ? Ok() : Error(new AlreadyArchived(Id));
+        }
+    }
 }
 
 [Step]
 public sealed partial record ArchiveProject(int Id) : ICommand<int>
 {
-    private IStep<int> Execute() => Archive(Id).Map(_ => Id);
+    private IStep<int> Execute() => Projects.Write.Archive(Id).Map(_ => Id);
 }
 ```
 
@@ -101,22 +106,27 @@ using System.Collections.Generic;
 using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record AlreadyArchived(int Id);
 
-[Step]
-public sealed partial record Archive(int Id)
+public static partial class Projects
 {
-    private Result<Foam.Unit> Execute(HashSet<int> archived) => archived.Add(Id) ? Ok() : Error(new AlreadyArchived(Id));
+    public static partial class Write
+    {
+        [Step]
+        public sealed partial record Archive(int Id)
+        {
+            private Result<Foam.Unit> Execute(HashSet<int> archived) => archived.Add(Id) ? Ok() : Error(new AlreadyArchived(Id));
+        }
+    }
 }
 
 [Step]
 public sealed partial record ArchiveProject(int Id) : ICommand<ArchiveProject.Result>
 {
-    private IStep<int> Execute() => Archive(Id).Map(_ => Id);
+    private IStep<int> Execute() => Projects.Write.Archive(Id).Map(_ => Id);
 }
 ```
 
@@ -130,7 +140,7 @@ using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record AlreadyArchived(int Id);
 
@@ -149,7 +159,7 @@ using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 public sealed record AlreadyArchived(int Id);
 
@@ -170,7 +180,7 @@ using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record AddProject(string Title) : ICommand
@@ -191,7 +201,7 @@ using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record AddProject(string Title) : ICommand<AddProject.Result>
@@ -214,7 +224,7 @@ using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record GetProjectCount : IQuery<string>
@@ -231,7 +241,7 @@ using Foam;
 using Mocha.Mediator;
 using static Foam.Flow;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record GetProjectCount : IQuery<GetProjectCount.Result>

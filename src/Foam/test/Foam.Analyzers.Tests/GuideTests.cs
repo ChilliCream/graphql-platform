@@ -71,16 +71,12 @@ public partial class GuideTests
         var page = Read("first-step");
         var examples = GuideExample.ReadAll(page).Where(example => example.Syntax.Length == 0 || example.Syntax == syntax).ToArray();
         var program = Array.FindIndex(examples, example => example.Code.Contains("new StepExecutor", StringComparison.Ordinal));
-        // The page tells the reader to write everything before the program into Steps.cs.
+        // The page tells the reader to write everything before the program into Projects.cs.
         var steps = string.Join("\n\n", examples.Take(program).Select(example => example.Code));
-        var files = new Dictionary<string, string>
-        {
-            ["Steps.cs"] = steps,
-            ["Program.cs"] = examples[program].Code
-        };
+        var files = new Dictionary<string, string> { ["Projects.cs"] = steps, ["Program.cs"] = examples[program].Code };
         var readOnly = new Dictionary<string, string>
         {
-            ["Steps.cs"] = steps,
+            ["Projects.cs"] = steps,
             ["Program.cs"] = WithReadOnlyProject(examples[program].Code)
         };
         var expected = Assert.Single(OutputBlock().Matches(page)).Groups["text"].Value;
@@ -171,9 +167,9 @@ public partial class GuideTests
         // assert
         Assert.Equal("FOAM401", issue.Id);
         Assert.StartsWith(DocumentedMessage("diagnostics/foam401"), $"error {issue.Id}: {issue.GetMessage()}", StringComparison.Ordinal);
-        Assert.Equal("Projects.Rename", issue.Properties["foam.step"]);
+        Assert.Equal("ProjectTracker.Projects.Write.Rename", issue.Properties["foam.step"]);
         Assert.Equal("Project", issue.Properties["foam.input"]);
-        Assert.Equal("global::Projects.Writable", issue.Properties["foam.fact"]);
+        Assert.Equal("global::ProjectTracker.Writable", issue.Properties["foam.fact"]);
         repaired.AssertValid();
         Assert.Empty(await repaired.AnalyzeAsync());
 

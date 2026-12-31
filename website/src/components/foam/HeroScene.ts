@@ -52,9 +52,8 @@ const PLACEMENTS: Record<
   },
 };
 
-/** Where the popped check waits to be put back, and its smallest size in pixels. */
-const POPPED: Placement = { x: -0.88, y: -1.12, r: 0.55 };
-const POPPED_MIN_RADIUS = 42;
+/** Anchor the bottom so a larger restore button grows away from the steps. */
+const POPPED = { x: -0.88, bottom: -0.57, r: 0.55 };
 
 /** The step that hands the project to `rename`, per variant. */
 const BEFORE_RENAME: Record<ProofVariant, StepId> = {
@@ -487,10 +486,10 @@ export class HeroScene implements FoamScene {
     }
     const present = check.size > 0;
     const x = present ? check.x : this.centerX + POPPED.x * this.unit;
-    const y = present ? check.y : this.centerY + POPPED.y * this.unit;
     const r = present
       ? check.r
-      : Math.max(POPPED.r * this.unit, POPPED_MIN_RADIUS);
+      : Math.max(POPPED.r * this.unit, this.width < 640 ? 48 : 56);
+    const y = present ? check.y : this.centerY + POPPED.bottom * this.unit - r;
     pop.style.transform = `translate(${(x - r).toFixed(1)}px, ${(y - r).toFixed(1)}px)`;
     pop.style.width = pop.style.height = `${(2 * r).toFixed(1)}px`;
     pop.style.opacity = present
