@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Npgsql;
 
 namespace Mocha.Transport.Postgres;
 
@@ -43,6 +44,14 @@ public sealed class PostgresTopic : TopologyResource<PostgresTopicConfiguration>
         ImmutableInterlocked.Update(ref _subscriptions, static (s, sub) => s.Add(sub), subscription);
     }
 
+    internal void RemoveSubscription(PostgresSubscription subscription)
+    {
+        ImmutableInterlocked.Update(
+            ref _subscriptions,
+            static (s, sub) => s.Remove(sub),
+            subscription);
+    }
+
     /// <inheritdoc />
     public async Task ProvisionAsync(
         PostgresConnectionManager connectionManager,
@@ -73,5 +82,27 @@ public sealed class PostgresTopic : TopologyResource<PostgresTopicConfiguration>
 
         command.Parameters.AddWithValue("name", Name);
         await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Inserts the row of this topic unless it exists.
+    /// </summary>
+    internal async Task TryInsertAsync(
+        NpgsqlConnection connection,
+        IReadOnlyPostgresSchemaOptions schemaOptions,
+        CancellationToken cancellationToken)
+    {
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
+
+        command.CommandText =
+            $"""
+            INSERT INTO {schemaOptions.TopicTable} (name)
+            VALUES (@name)
+            ON CONFLICT (name) DO NOTHING
+            """;
+
+        command.Parameters.AddWithValue("name", Name);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 }
