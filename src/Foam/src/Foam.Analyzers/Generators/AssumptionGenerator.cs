@@ -70,12 +70,17 @@ internal sealed class AssumptionGenerator : ISyntaxGenerator<AssumptionInfo>
     private static GuardedStepInfo ReadStep(DeclarationInfo step)
     {
         var (shape, contract, _) = step;
+        var hasMember = shape.Flags.HasFlag(RecordFlags.HasAssumeMember);
         return new(
-            contract.Namespace,
+            shape.Group?.Namespace ?? contract.Namespace,
             $"partial {shape.Declaration} {CSharpIdentifier.Escape(contract.Name)}{shape.TypeParameters}",
             CSharpIdentifier.GetQualifiedName(contract.Namespace, contract.Name) + shape.TypeParameters,
             shape.TypeParameters,
-            !shape.Flags.HasFlag(RecordFlags.HasAssumeMember));
+            !hasMember)
+        {
+            Group = shape.Group,
+            CanHaveExtension = hasMember && shape.TypeParameters is null && !shape.OmitFactory
+        };
     }
 
     private static AssumptionInfo CreateModel(
@@ -85,7 +90,7 @@ internal sealed class AssumptionGenerator : ISyntaxGenerator<AssumptionInfo>
     {
         // An extension method would need the type parameters of an open step next to the condition.
         var extensions = declared
-            .Where(static step => step is { CanHaveMember: false, TypeParameters: null })
+            .Where(static step => step.CanHaveExtension)
             .Select(static step => step.Type)
             .Concat(used.GroupBy(static step => step.RuntimeName, StringComparer.Ordinal).Select(SelectName));
         return new(

@@ -20,7 +20,7 @@ using static Foam.Flow;
     "WarningLevel": 0,
     "Location": "Steps.cs: (3,21)-(3,26)",
     "MessageFormat": "{0}",
-    "Message": "'Plain' has an invalid step declaration. Found 'partial class Plain'. Declare it as a concrete, top-level partial record: 'partial record Plain'. See https://chillicream.com/docs/foam/diagnostics/foam101 or docs/diagnostics/foam101.md in the Foam package.",
+    "Message": "'Plain' has an invalid step declaration. Found 'partial class Plain'. Declare it as a concrete partial record: 'partial record Plain'. See https://chillicream.com/docs/foam/diagnostics/foam101 or docs/diagnostics/foam101.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",

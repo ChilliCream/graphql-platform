@@ -39,7 +39,7 @@ internal sealed record SourceFileInfo(ImmutableArray<string> Aliases, ImmutableA
             }
         }
         var namespaces = ImmutableArray.CreateBuilder<NamespaceFileInfo>();
-        foreach (var group in records.GroupBy(static record => record.Contract.Namespace, StringComparer.Ordinal))
+        foreach (var group in records.GroupBy(static record => (record.Shape.Group, record.Contract.Namespace)))
         {
             var steps = ImmutableArray.CreateBuilder<StepFileInfo>();
             var extensions = ImmutableArray.CreateBuilder<StepFileInfo>();
@@ -48,12 +48,17 @@ internal sealed record SourceFileInfo(ImmutableArray<string> Aliases, ImmutableA
                 cancellationToken.ThrowIfCancellationRequested();
                 var step = new StepFileInfo(record);
                 steps.Add(step);
-                if (!step.ExtensionParameters.IsDefault)
+                if (!step.OmitFactory && !step.ExtensionParameters.IsDefault)
                 {
                     extensions.Add(step);
                 }
             }
-            namespaces.Add(new(group.Key, steps.ToImmutable(), extensions.ToImmutable()));
+            namespaces.Add(
+                new(
+                    group.Key.Group?.Namespace ?? group.Key.Namespace,
+                    steps.ToImmutable(),
+                    extensions.ToImmutable(),
+                    group.Key.Group));
         }
         return new(aliases is null ? [] : [.. aliases], namespaces.ToImmutable());
     }

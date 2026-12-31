@@ -58,7 +58,79 @@ internal static class SymbolExtensions
         };
 
     public static StepIdentityInfo GetStepIdentity(this INamedTypeSymbol type)
-        => new(type.NamespaceName(), type.Name, type.Arity);
+        => new(
+            type.ContainingType?.GetStepPath() ?? type.NamespaceName(),
+            type.Name,
+            type.Arity,
+            IsGrouped: type.ContainingType is not null);
+
+    public static string GetStepPath(this INamedTypeSymbol type)
+    {
+        var prefix = type.ContainingType?.GetStepPath() ?? type.NamespaceName();
+        var name = CSharpIdentifier.Escape(type.Name);
+        return prefix.Length == 0 ? name : prefix + "." + name;
+    }
+
+    public static IEnumerable<INamedTypeSymbol> FindSteps(
+        this INamespaceOrTypeSymbol scope,
+        ImmutableArray<INamedTypeSymbol> marker,
+        string? name = null)
+        => (name is null ? scope.GetTypeMembers() : scope.GetTypeMembers(name)).Where(type =>
+            type.IsRecord && type.HasAttribute(marker)
+        );
+
+    public static INamespaceOrTypeSymbol? FindMemberScope(this INamespaceOrTypeSymbol scope, string name)
+        => (scope as INamespaceSymbol)?.GetNamespaceMembers().FirstOrDefault(ns => ns.Name == name)
+        ?? (INamespaceOrTypeSymbol?)scope.GetTypeMembers(name, 0).FirstOrDefault();
+
+    public static INamedTypeSymbol? FindSourceStep(this Compilation compilation, StepIdentityInfo identity)
+    {
+        if (compilation.Assembly.GetTypeByMetadataName(identity.GetMetadataName()) is { } topLevel)
+        {
+            return topLevel;
+        }
+        INamespaceOrTypeSymbol? scope = compilation.Assembly.GlobalNamespace;
+        foreach (var part in identity.Namespace.Split('.'))
+        {
+            scope = scope?.FindMemberScope(part.TrimStart('@'));
+        }
+        return (scope as INamedTypeSymbol)?.GetTypeMembers(identity.Name, identity.Arity).FirstOrDefault();
+    }
+
+    public static StepGroupInfo? GetStepGroup(this INamedTypeSymbol type)
+    {
+        if (type.ContainingType is null)
+        {
+            return null;
+        }
+
+        var containers = new Stack<ContainingTypeInfo>();
+        for (var container = type.ContainingType; container is not null; container = container.ContainingType)
+        {
+            containers.Push(new(container.Name, container.IsRecord));
+        }
+        return new(type.NamespaceName(), new(containers));
+    }
+
+    public static Accessibility GetFactoryAccessibility(this INamedTypeSymbol type)
+    {
+        var access = Accessibility.Public;
+        for (var current = type; current is not null; current = current.ContainingType)
+        {
+            if (current.DeclaredAccessibility
+                is Accessibility.Private
+                    or Accessibility.Protected
+                    or Accessibility.ProtectedAndInternal)
+            {
+                return Accessibility.Private;
+            }
+            if (current.DeclaredAccessibility != Accessibility.Public)
+            {
+                access = Accessibility.Internal;
+            }
+        }
+        return access;
+    }
 
     public static bool IsSystemType(this ITypeSymbol? type, string name, int arity = 0)
         => type

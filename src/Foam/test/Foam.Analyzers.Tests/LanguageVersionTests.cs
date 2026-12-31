@@ -74,6 +74,45 @@ public sealed class LanguageVersionTests
             run.Input.SyntaxTrees[0].GetText(TestContext.Current.CancellationToken).ToString(issue.Location.SourceSpan));
     }
 
+    [Theory]
+    [InlineData(LanguageVersion.CSharp10)]
+    [InlineData(LanguageVersion.CSharp14)]
+    public void Generate_Should_KeepGroupedImportsValid_When_TheLanguageVersionIsTooOld(LanguageVersion version)
+    {
+        // arrange
+        var test = new CompilationTest(
+            """
+            using Foam;
+            using static Shop.Clients_WriteExtensions;
+            using static Shop.Clients_WriteStepExtensions;
+            namespace Shop;
+            public static partial class Clients
+            {
+                public static partial class Write
+                {
+                    [Step] public sealed partial record Delete(int Id)
+                    {
+                        private int Execute() => Id;
+                    }
+                    [Step] public sealed partial record Forward<T>(IStep<T> Next)
+                    {
+                        private IStep<T> Execute() => Next;
+                    }
+                }
+            }
+            """,
+            languageVersion: version);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        Assert.Equal(["FOAM702"], run.GeneratorDiagnostics.Select(static issue => issue.Id));
+        Assert.Empty(
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static issue => issue.Severity == DiagnosticSeverity.Error));
+    }
+
     // A build prints the errors of declarations and using directives next to the errors of a generator, and stops there.
     [Fact]
     public void Generate_Should_LeaveOnlyErrorsInMethodBodies_When_TheLanguageVersionIsTooOld()

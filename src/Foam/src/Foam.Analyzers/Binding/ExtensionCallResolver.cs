@@ -46,15 +46,19 @@ internal sealed class ExtensionCallResolver(
                 .ToArray())
         {
             CancellationToken.ThrowIfCancellationRequested();
-            foreach (var type in scope.GetTypeMembers(name))
+            foreach (
+                var type in scope
+                    .FindSteps(Symbols.StepAttribute, name)
+                    .Concat(usings.FindGroupedWrappers(scope, name)))
             {
                 if (!IsSourceType(type)
                     || arity is not null && arity != type.Arity
-                    || !type.IsRecord
-                    || !type.HasAttribute(Symbols.StepAttribute)
                     || !_compilation.IsSymbolAccessibleWithin(type, Owner)
-                    || LocalExtensionInference.FindPrimaryConstructor(type, CancellationToken) is not { } constructor
-                    || !constructor.Parameters[0].Type.IsDefinition(Symbols.Step))
+                    || type.ContainingType is null
+                        && (
+                            LocalExtensionInference.FindPrimaryConstructor(type, CancellationToken)
+                                is not { } constructor
+                            || !constructor.Parameters[0].Type.IsDefinition(Symbols.Step)))
                 {
                     continue;
                 }
@@ -65,12 +69,7 @@ internal sealed class ExtensionCallResolver(
                 }
                 record = type;
             }
-            foreach (
-                var candidate in _imports.FindFactories(
-                    FactoryUsingResolver.ResolveQualifiedSteps(scope, _compilation),
-                    "StepExtensions",
-                    name,
-                    arity))
+            foreach (var candidate in _imports.FindExtensionFactories(scope, name, arity))
             {
                 if (candidate.Parameters.Length == 0
                     || !candidate.Parameters[0].Type.IsDefinition(Symbols.Step))
@@ -478,16 +477,15 @@ internal sealed class ExtensionCallResolver(
         INamedTypeSymbol? record = null;
         foreach (var ns in factories.GetFactoryNamespaces(operation.FactoryReceiver))
         {
-            if (usings.FindSourceNamespace(ns) is not { } scope)
+            if (usings.FindSourceScope(ns) is not { } scope)
             {
                 continue;
             }
-            foreach (var type in scope.GetTypeMembers(name))
+            foreach (var type in scope.FindSteps(Symbols.StepAttribute, name))
             {
                 if ((operation.FactoryArity is null || operation.FactoryArity == type.Arity)
                     && (operation.Overload?.Selected is not { } selected || type.GetStepIdentity() == selected)
-                    && type.IsRecord
-                    && type.HasAttribute(Symbols.StepAttribute)
+                    && (type.ContainingType is null || type.GetFactoryAccessibility() != Accessibility.Private)
                     && _compilation.IsSymbolAccessibleWithin(type, Owner))
                 {
                     if (record is not null

@@ -388,6 +388,96 @@ public sealed class CodeFixTests
         FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
     }
 
+    [Fact]
+    public async Task RegisterCodeFixes_Should_ImportTheGroupExtensions_When_AWrapperIsNotImported()
+    {
+        // arrange
+        const string before = """
+            using Foam;
+
+            namespace App
+            {
+                [Step] public sealed partial record Read
+                {
+                    private IStep<int> Execute() => Forward(Flow.Ok(1));
+                }
+            }
+
+            namespace Storage
+            {
+                public static partial class Operators
+                {
+                    [Step] public sealed partial record Forward<T>(IStep<T> Next)
+                    {
+                        private IStep<T> Execute() => Next;
+                    }
+                }
+            }
+            """;
+        var expected = before.Replace(
+            "namespace App\n{\n",
+            "namespace App\n{\n    using static global::Storage.OperatorsExtensions;\n\n",
+            StringComparison.Ordinal);
+
+        // act
+        var actual = await ApplyAsync(before, "FOAM210");
+
+        // assert
+        Assert.Equal(expected, actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Fact]
+    public async Task RegisterCodeFixes_Should_DeclineTheGroupImport_When_ItWouldChangeAnExistingCall()
+    {
+        // arrange
+        var source = ImportCollisionSource
+            .Replace("=> Load();", "=> Forward(Flow.Ok(2));", StringComparison.Ordinal)
+            .Replace(
+                """
+                namespace Storage
+                {
+                    [Step] public sealed partial record Load
+                    {
+                        private Result<int> Execute() => Flow.Ok(2);
+                    }
+
+                    [Step] public sealed partial record Save
+                    {
+                        private Result<int> Execute() => Flow.Ok(3);
+                    }
+                }
+                """,
+                """
+                namespace Storage
+                {
+                    public static partial class Operators
+                    {
+                        [Step] public sealed partial record Forward<T>(IStep<T> Next)
+                        {
+                            private IStep<T> Execute() => Next;
+                        }
+
+                        [Step] public sealed partial record Save
+                        {
+                            private int Execute() => 3;
+                        }
+                    }
+                }
+                """,
+                StringComparison.Ordinal);
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+        var issue = (await GetDiagnosticsAsync(document, "FOAM210"))[0];
+
+        // act
+        var actions = await GetFixesAsync(document, issue);
+
+        // assert
+        Assert.Equal("using static Storage.OperatorsExtensions;", issue.Properties["foam.fix"]);
+        Assert.Empty(actions);
+    }
+
     [Theory]
     [InlineData("FOAM101", "using Foam; [Step] record struct Load { private Result<int> Execute() => Flow.Ok(1); }")]
     [InlineData(

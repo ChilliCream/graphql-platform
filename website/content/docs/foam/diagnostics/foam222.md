@@ -182,6 +182,43 @@ public partial record Read
 }
 ```
 
+## Private condition in a step group
+
+A condition can be a private type in a partial class that contains the steps that prove or require it. Other code can call those steps but cannot name the condition. Foam still checks that the proof runs before the guarded step, even though the factory signature does not mention the condition.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+
+public sealed record Client(int Id);
+public sealed record Denied;
+
+public static partial class Clients
+{
+    private sealed class MayDelete;
+
+    [Step]
+    public sealed partial record Check([Proves<MayDelete>] Client Client)
+    {
+        private Result<Unit> Execute() => Client.Id > 0 ? Ok() : Error(new Denied());
+    }
+
+    [Step]
+    public sealed partial record Delete([Requires<MayDelete>] Client Client)
+    {
+        private void Execute() { }
+    }
+}
+
+[Step]
+public sealed partial record DeleteClient(Client Client)
+{
+    private IStep<Unit> Execute() => Clients.Check(Client).Then(_ => Clients.Delete(Client));
+}
+```
+
+A composition that cannot name the private condition does not guarantee it on a returned value. If a later step needs the condition, run the check again or return the value from a composition in the group.
+
 ## Error less visible than its step
 
 `Load` reports FOAM222 at `Error(new Missing())` because callers cannot name its private error. Making `Missing` public fixes the public step. To keep the error internal, make both `Load` and `Missing` internal:

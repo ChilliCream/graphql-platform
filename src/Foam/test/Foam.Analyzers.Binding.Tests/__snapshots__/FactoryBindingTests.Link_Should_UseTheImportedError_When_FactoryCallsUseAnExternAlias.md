@@ -132,7 +132,7 @@ public record Missing;
     "WarningLevel": 0,
     "Location": "FactoryAlias.cs: (8,40)-(8,56)",
     "MessageFormat": "{0}",
-    "Message": "'Factory.Load(Id)' in 'App.FactoryAlias' does not name a known step. No visible Foam factory matches 'Factory.Load'. Call the intended '[Step]' record through its namespace's 'Steps' factory. Do not substitute an arbitrary helper that returns 'IStep<T>'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
+    "Message": "'Factory.Load(Id)' in 'App.FactoryAlias' does not name a known step. No visible Foam factory matches 'Factory.Load'. Call the intended '[Step]' record as '<Group>.<Step>(...)' or create it with 'new'. Do not substitute an arbitrary helper that returns 'IStep<T>'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -155,7 +155,7 @@ public record Missing;
     "WarningLevel": 0,
     "Location": "Chained.cs: (8,40)-(8,48)",
     "MessageFormat": "{0}",
-    "Message": "'Load(Id)' in 'App.Chained' does not name a known step. No visible Foam factory matches 'Load'. Call the intended '[Step]' record through its namespace's 'Steps' factory. Do not substitute an arbitrary helper that returns 'IStep<T>'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
+    "Message": "'Load(Id)' in 'App.Chained' does not name a known step. No visible Foam factory matches 'Load'. Call the intended '[Step]' record as '<Group>.<Step>(...)' or create it with 'new'. Do not substitute an arbitrary helper that returns 'IStep<T>'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",

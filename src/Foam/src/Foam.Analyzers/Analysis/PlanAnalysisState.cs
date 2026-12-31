@@ -26,6 +26,8 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
     /// </summary>
     public List<AnswerProof> AnswerProofs { get; } = [];
 
+    public HashSet<(string Fact, string Scope)>? ClosedPrivateConditions { get; set; }
+
     /// <summary>
     /// The tested answers that prove a fact in a branch.
     /// </summary>

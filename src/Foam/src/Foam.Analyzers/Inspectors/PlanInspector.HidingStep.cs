@@ -55,9 +55,7 @@ internal sealed partial class PlanInspector
             .Concat(
                 _factories
                     .GetImportNamespaces(qualifier: null)
-                    .SelectMany(ns =>
-                        _imports.FindFactories(ns, "Steps", name.Identifier.ValueText, FindFactoryArity(name))
-                    )
+                    .SelectMany(ns => _imports.FindFactories(ns, name.Identifier.ValueText, FindFactoryArity(name)))
                     .Select(static factory => factory.Parameters))
             .Any(parameters => CanTake(call, parameters, call.ArgumentList.Arguments));
 

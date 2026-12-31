@@ -1,3 +1,4 @@
+using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -12,19 +13,28 @@ internal readonly record struct StepRequirement(ITypeSymbol Condition, string? I
         CancellationToken cancellationToken)
     {
         List<StepRequirement>? requirements = null;
-        Read(step, input: null);
-        foreach (var constructor in step.InstanceConstructors)
+        foreach (var (_, attribute) in StepScopeRequirements.Read(step, symbols))
         {
-            if (constructor.Parameters.Any(parameter =>
-                    parameter.HasAttribute(symbols.RequiresAttribute)
-                    || parameter.HasAttribute(symbols.RequiresNameAttribute)
-                ) && IsPositional(constructor, step, symbols, cancellationToken))
+            Add(attribute.AttributeClass!.TypeArguments[0], input: null);
+        }
+
+        var canonical = step.HasAttribute(symbols.StepAttribute)
+            ? ImportedStepContracts.FindConstructorFactory(step, symbols)
+            : null;
+        var positional =
+            canonical?.Constructor
+            ?? step.InstanceConstructors.FirstOrDefault(constructor =>
+                !constructor.Parameters.IsEmpty && IsPositional(constructor, step, symbols, cancellationToken)
+            );
+        if (positional is not null)
+        {
+            foreach (var input in positional.Parameters)
             {
-                foreach (var input in constructor.Parameters)
+                Read(input, input.Name);
+                if (canonical is { Factory: var factory })
                 {
-                    Read(input, input.Name);
+                    Read(factory.Parameters[input.Ordinal], input.Name);
                 }
-                break;
             }
         }
         return requirements;
@@ -42,21 +52,39 @@ internal readonly record struct StepRequirement(ITypeSymbol Condition, string? I
                 else if (attribute.AttributeClass.IsDefinition(symbols.RequiresNameAttribute)
                     && attribute.ConstructorArguments.FirstOrDefault().Value is string name)
                 {
-                    for (var i = 0; i < step.Arity; i++)
+                    var method = owner.ContainingSymbol as IMethodSymbol;
+                    var typeParameters = method is { MethodKind: MethodKind.Ordinary }
+                        ? method.TypeParameters
+                        : step.TypeParameters;
+                    var typeArguments = method is { MethodKind: MethodKind.Ordinary }
+                        ? method.TypeArguments
+                        : step.TypeArguments;
+                    for (var i = 0; i < typeParameters.Length; i++)
                     {
-                        if (step.TypeParameters[i].Name == name)
+                        if (typeParameters[i].Name == name)
                         {
-                            condition = step.TypeArguments[i];
+                            condition = typeArguments[i];
                             break;
                         }
                     }
                 }
-                // A metadata contract still requires a condition whose assembly is not referenced.
-                if (condition is not null
-                    && (condition.TypeKind != TypeKind.Error || step.DeclaringSyntaxReferences.IsEmpty))
+                if (condition is not null)
                 {
-                    (requirements ??= []).Add(new(condition, input));
+                    Add(condition, input);
                 }
+            }
+        }
+
+        void Add(ITypeSymbol condition, string? input)
+        {
+            // A metadata contract still requires a condition whose assembly is not referenced.
+            if ((condition.TypeKind != TypeKind.Error || step.DeclaringSyntaxReferences.IsEmpty)
+                && requirements?.Any(requirement =>
+                    requirement.Input == input
+                    && SymbolEqualityComparer.Default.Equals(requirement.Condition, condition)
+                ) != true)
+            {
+                (requirements ??= []).Add(new(condition, input));
             }
         }
     }
@@ -73,38 +101,7 @@ internal readonly record struct StepRequirement(ITypeSymbol Condition, string? I
                 is ParameterSyntax { Parent.Parent: RecordDeclarationSyntax };
         }
 
-        // Metadata does not distinguish a positional constructor from an authored one. Match the emitted factory.
-        foreach (var container in step.ContainingNamespace.GetTypeMembers("Steps", 0))
-        {
-            foreach (var member in container.GetMembers(step.Name))
-            {
-                if (member is not IMethodSymbol method
-                    || !CompositionOperations.IsFactory(method, symbols)
-                    || method.ReturnType is not INamedTypeSymbol returned
-                    || !SymbolEqualityComparer.Default.Equals(returned.OriginalDefinition, step.OriginalDefinition)
-                    || method.Parameters.Length != constructor.Parameters.Length)
-                {
-                    continue;
-                }
-                foreach (var candidate in returned.InstanceConstructors)
-                {
-                    if (SymbolEqualityComparer.Default.Equals(
-                            candidate.OriginalDefinition,
-                            constructor.OriginalDefinition)
-                        && candidate
-                            .Parameters.Zip(
-                                method.Parameters,
-                                static (input, factory) =>
-                                    CSharpIdentifier.GetParameterName(input.Name)
-                                        == CSharpIdentifier.Escape(factory.Name)
-                                    && SymbolEqualityComparer.Default.Equals(input.Type, factory.Type))
-                            .All(static match => match))
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return ImportedStepContracts.FindMetadataPositionalConstructor(step, symbols) is { } positional
+            && SymbolEqualityComparer.Default.Equals(positional, constructor);
     }
 }

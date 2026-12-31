@@ -83,6 +83,7 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
                         SpeculativeBindingOption.BindAsTypeOrNamespace)
                     .Symbol
                     is not INamedTypeSymbol factory
+                || factory.Name != "Steps" && !HasGroupedFactory(factory, name.Identifier.ValueText, model.Compilation)
                 || ConflictsWithCalls(model, scope, factory, imports, cancellationToken))
             {
                 continue;
@@ -134,7 +135,8 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
 
             // The new import makes this call ambiguous, or hides the import that the call uses now.
             if (model.GetSymbolInfo(name, cancellationToken).Symbol
-                    is { IsStatic: true, ContainingType: { } declaringType }
+                    is { IsStatic: true, ContainingType: { } memberType }
+                && (memberType.IsExtension ? memberType.ContainingType : memberType) is { } declaringType
                 && !SymbolEqualityComparer.Default.Equals(factory, declaringType)
                 && model
                     .GetImportScopes(call.SpanStart, cancellationToken)
@@ -166,7 +168,25 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
     private static bool HasFactoryName(INamedTypeSymbol factory, string name)
         => factory
             .GetMembers(name)
-            .Any(static member => member is IMethodSymbol { IsStatic: true, MethodKind: MethodKind.Ordinary });
+            .Any(static member => member is IMethodSymbol { IsStatic: true, MethodKind: MethodKind.Ordinary })
+        || GroupedMethods(factory, name).Any();
+
+    private static bool HasGroupedFactory(INamedTypeSymbol factory, string name, Compilation compilation)
+        => compilation.GetTypeByMetadataName("Foam.StepFactoryAttribute") is { } marker
+        && GroupedMethods(factory, name)
+            .Any(method =>
+                method
+                    .GetAttributes()
+                    .Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, marker))
+            );
+
+    private static IEnumerable<IMethodSymbol> GroupedMethods(INamedTypeSymbol factory, string name)
+        => factory
+            .GetTypeMembers()
+            .Where(static type => type.IsExtension)
+            .SelectMany(type => type.GetMembers(name))
+            .OfType<IMethodSymbol>()
+            .Where(static method => method.IsStatic);
 
     private static UsingDirectiveSyntax? ReadDirective(Diagnostic diagnostic)
     {
@@ -184,8 +204,13 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
                     Usings: { Count: 1 } usings
                 }
             || usings[0] is not { Alias: null, GlobalKeyword.RawKind: 0, Name: { } name } directive
-            || !directive.StaticKeyword.IsKind(SyntaxKind.StaticKeyword)
-            || name.GetLastToken().ValueText != "Steps")
+            || !directive.StaticKeyword.IsKind(SyntaxKind.StaticKeyword))
+        {
+            return null;
+        }
+        var factoryName = name.GetLastToken().ValueText;
+        if (factoryName != "Steps"
+            && !factoryName.EndsWith("Extensions", StringComparison.Ordinal))
         {
             return null;
         }

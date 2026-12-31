@@ -446,12 +446,9 @@ internal sealed class RecordGenerator(
         Compilation compilation)
     {
         var step = record.Contract.Identity;
-        var name = step.DisplayName.Replace("@", "");
-        var metadataName = step.Arity == 0 ? name : name + "`" + step.Arity;
         var location =
-            KnownTypeSymbols
-                .GetOrCreate(compilation)
-                .FindSourceType(metadataName)
+            compilation
+                .FindSourceStep(step)
                 ?.Locations.FirstOrDefault(site => site.SourceTree?.FilePath == record.Shape.SourceFile)
             ?? Location.None;
         return (PlanDiagnosticBuilder.Build(step, new("no liftable composition", null), location), location);

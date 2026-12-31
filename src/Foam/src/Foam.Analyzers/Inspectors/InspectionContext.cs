@@ -33,6 +33,10 @@ internal sealed class InspectionContext(
 
     private SortedSet<string>? _aliases;
     private HashSet<SyntaxNode>? _guesses;
+    private List<(string Fact, string Scope)>? _privateConditions;
+
+    public EquatableArray<(string Fact, string Scope)> PrivateConditions
+        => _privateConditions is null ? default : new(_privateConditions.Distinct());
 
     public EquatableArray<string> ExternAliases => _aliases is null ? default : new(_aliases);
 
@@ -92,7 +96,7 @@ internal sealed class InspectionContext(
                     || named.DeclaredAccessibility == Accessibility.ProtectedOrInternal
                         && !named.IsInternalVisibleTo(SemanticModel.Compilation)
                     || signature
-                        && Type.DeclaredAccessibility == Accessibility.Public
+                        && Type.GetFactoryAccessibility() == Accessibility.Public
                         && named.DeclaredAccessibility is Accessibility.Internal or Accessibility.ProtectedOrInternal)
                 {
                     return named;
@@ -137,10 +141,33 @@ internal sealed class InspectionContext(
     /// Writes the type argument of a condition attribute.
     /// </summary>
     public string? WriteCondition(AttributeData attribute, SyntaxNode site, bool runtime = false)
-        => WriteType(
-            attribute.AttributeClass!.TypeArguments[0],
+    {
+        var condition = attribute.AttributeClass!.TypeArguments[0];
+        if (SymbolExtensions.HasTypePart(
+                condition,
+                static part => part is IErrorTypeSymbol { CandidateReason: CandidateReason.Inaccessible }))
+        {
+            return null;
+        }
+
+        var withinGroup =
+            Type.ContainingType is not null
+            && FindInaccessible(condition, signature: false) is not null
+            && PrivateConditionScopes.IsVisibleInside(condition, Type, SemanticModel.Compilation);
+        var name = WriteType(
+            condition,
             attribute.ApplicationSyntaxReference?.GetSyntax(CancellationToken) ?? site,
-            runtime);
+            runtime,
+            insideDeclaringType: withinGroup);
+        if (name is not null && withinGroup)
+        {
+            foreach (var scope in PrivateConditionScopes.Read(condition))
+            {
+                (_privateConditions ??= []).Add((name, scope));
+            }
+        }
+        return name;
+    }
 
     public HashSet<SyntaxTree>? Dependencies { get; private set; }
 

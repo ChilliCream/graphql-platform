@@ -10,6 +10,19 @@ public sealed class AssumeTests
     private static readonly Document s_document = new(2, "Old");
     private readonly StepExecutor _executor = new();
 
+    [Fact]
+    public async Task Assume_Should_KeepTheTypedResult_When_AGroupedStepIsNestedInARecord()
+    {
+        // arrange
+        var step = new GroupedDocuments.Edits.ReadTitle(s_document);
+
+        // act
+        var result = await _executor.ExecuteAsync(step.Assume<Writable>(), TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal("Old", result.Value);
+    }
+
     [Theory]
     [InlineData("Launch", "renamed to Launch")]
     [InlineData("Taken", "Taken is taken")]

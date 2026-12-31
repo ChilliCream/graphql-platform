@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Foam.Resilience;
 using Foam.Testing;
+using Foam.Tests.GroupedStepNames;
 using static Foam.Flow;
 using static Foam.Resilience.Schedule;
 using static Foam.Tests.StepListeners.Steps;
@@ -12,6 +13,19 @@ namespace Foam.Tests.StepListeners;
 
 public sealed class StepListenerTests
 {
+    [Fact]
+    public async Task ExecuteAsync_Should_ReportGroupNames_When_ThePlanCallsGroupedSteps()
+    {
+        // arrange
+        var listener = new Recording(step => step.Type != typeof(DeleteBoth));
+
+        // act
+        await RunAsync(listener, new DeleteBoth());
+
+        // assert
+        Assert.Equal(["Clients.Write.Delete", "Apis.Write.Delete"], listener.Selected.Select(step => step.Name));
+    }
+
     [Fact]
     public async Task ExecuteAsync_Should_ObserveTheLeaf_When_ACompositionCallsIt()
     {

@@ -44,6 +44,53 @@ public sealed class GeneratedCodeTests
         """;
 
     [Fact]
+    public async Task Execute_Should_RunTheStep_When_ANestedQueryMethodReturnsAGroupedStep()
+    {
+        // arrange
+        var code = GeneratedCode.Create(
+            """
+            using Foam;
+            using HotChocolate;
+            namespace Board;
+            public static partial class Projects
+            {
+                [Step]
+                public sealed partial record Count(int Value)
+                {
+                    private int Execute() => Value + 1;
+                }
+            }
+            public static class Resolvers
+            {
+                public static class Queries
+                {
+                    [Query]
+                    public static Projects.Count CountProjects(int count) => Projects.Count(count);
+                }
+            }
+            """);
+        var services = new ServiceCollection();
+        services.AddFoam();
+        var builder = services.AddGraphQL();
+        code.AddTypes(builder, "BoardTypes");
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var executor = await builder.BuildRequestExecutorAsync(cancellationToken: cancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync("{ countProjects(count: 3) }", cancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "countProjects": 4
+              }
+            }
+            """);
+    }
+
+    [Fact]
     public void Generate_Should_WriteOneFile_When_ResolversReturnSteps()
     {
         // act

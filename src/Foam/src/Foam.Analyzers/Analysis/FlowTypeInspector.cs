@@ -21,7 +21,7 @@ internal static class FlowTypeInspector
     private static readonly ConditionalWeakTable<Compilation, ConcurrentDictionary<ITypeSymbol, FlowTypeInfo>> s_types =
         new();
 
-    public static FlowTypeInfo? Read(Compilation compilation, ITypeSymbol? type)
+    public static FlowTypeInfo? Read(Compilation compilation, ITypeSymbol? type, INamedTypeSymbol? owner = null)
     {
         if (type is null or { TypeKind: TypeKind.Error or TypeKind.Dynamic })
         {
@@ -51,7 +51,12 @@ internal static class FlowTypeInspector
             }
             flow = types.GetOrAdd(type, flow);
         }
-        return flow;
+        return
+            owner is { ContainingType: not null }
+            && flow.Fact is null
+            && OpenConditions.FindFact(type, compilation, owner) is { } fact
+            ? flow with { Fact = fact, PrivateFactScopes = new(PrivateConditionScopes.Read(type)) }
+            : flow;
     }
 
     internal static string TypeParameterName(ITypeParameterSymbol parameter)

@@ -12,7 +12,9 @@ internal record StepContract(
     string Value,
     EquatableArray<StepInputInfo> Inputs)
 {
-    public StepIdentityInfo Identity => new(Namespace, Name, Arity);
+    public StepIdentityInfo Identity => new(Namespace, Name, Arity, IsGrouped);
+
+    public bool IsGrouped { get; init; }
 
     public bool IsInvalid { get; init; }
 
@@ -70,6 +72,16 @@ internal record StepContract(
     public EquatableArray<ErrorTypeInfo> ErrorTypes { get; init; }
 
     public EquatableArray<string> Ensures { get; init; }
+
+    /// <summary>
+    /// Conditions that can be named only inside the specified declaring types.
+    /// </summary>
+    public EquatableArray<(string Fact, string Scope)> PrivateConditions { get; init; }
+
+    /// <summary>
+    /// Private conditions supplied by the caller as type arguments to a referenced step.
+    /// </summary>
+    public EquatableArray<(string Fact, string Scope)> CallerPrivateConditions { get; init; }
 
     /// <summary>
     /// Gets the type parameters whose type arguments are facts on the returned value.

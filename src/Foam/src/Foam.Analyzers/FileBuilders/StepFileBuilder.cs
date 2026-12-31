@@ -28,7 +28,10 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
         {
             BeginNamespace(group.Name);
         }
-        WriteFactories(group, cancellationToken);
+        if (group.Group is null || group.Steps.Any(static step => !step.OmitFactory))
+        {
+            WriteFactories(group, cancellationToken);
+        }
         if (!group.Extensions.IsEmpty)
         {
             WriteExtensionFactories(group);
@@ -46,11 +49,23 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
 
     private void WriteFactories(NamespaceFileInfo group, CancellationToken cancellationToken)
     {
-        BeginType("public static partial class Steps");
+        BeginType(group.FactoryDeclaration);
+        var extension = group.ExtensionBlock;
+        if (extension is not null)
+        {
+            BeginType(extension);
+        }
         foreach (var step in group.Steps)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            WriteFactory(step, step.FactoryParameters);
+            if (!step.OmitFactory)
+            {
+                WriteFactory(step, step.FactoryParameters);
+            }
+        }
+        if (extension is not null)
+        {
+            EndType();
         }
         EndType();
         Writer.Line();
@@ -59,7 +74,7 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
     private void WriteExtensionFactories(NamespaceFileInfo group)
     {
         // A method declared with 'this' cannot be called by its short name via using static.
-        BeginType("public static partial class StepExtensions");
+        BeginType(group.ChainDeclaration);
         foreach (var step in group.Extensions)
         {
             WriteFactory(step, step.ExtensionParameters);
@@ -70,6 +85,7 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
 
     private void WriteStep(StepFileInfo model)
     {
+        BeginContainingTypes(model.Group);
         if (!model.IsInvalid)
         {
             WriteContract(model);
@@ -123,6 +139,7 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
             }
         }
         EndType();
+        EndContainingTypes(model.Group);
     }
 
     private void WriteFactory(StepFileInfo model, IEnumerable<string> parameters)
@@ -136,7 +153,7 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
         Writer.Line(model.FactorySignature(parameters));
         Writer.IncreaseIndent();
         Writer.StartLine();
-        Writer.Write($"=> new {model.Type}(");
+        Writer.Write($"=> new {model.FactoryType}(");
         Writer.WriteSeparated(model.FactoryArguments);
         Writer.Write(");");
         Writer.EndLine();

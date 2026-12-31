@@ -204,7 +204,10 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
 
         // The method can have the name of the factory, which it would hide.
         var ns = step.NamespaceName();
-        var factory = SyntaxFactory.ParseExpression($"{(ns.Length == 0 ? "" : ns + ".")}Steps.{name}");
+        var factory = SyntaxFactory.ParseExpression(
+            step.ContainingType is { } group
+                ? $"{group.TypeName()}.{name}"
+                : $"{(ns.Length == 0 ? "" : ns + ".")}Steps.{name}");
         var returned = expression.ReplaceNodes(
             expression
                 .DescendantNodesAndSelf()

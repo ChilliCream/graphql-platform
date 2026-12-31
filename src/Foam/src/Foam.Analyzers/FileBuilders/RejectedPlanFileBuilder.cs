@@ -24,10 +24,12 @@ internal sealed class RejectedPlanFileBuilder(RecordGenerationInfo record, strin
         {
             Writer.Line($"extern alias {alias};");
         }
-        if (record.Contract.Namespace.Length != 0)
+        var scope = record.Shape.Group?.Namespace ?? record.Contract.Namespace;
+        if (scope.Length != 0)
         {
-            WriteFileScopedNamespace(record.Contract.Namespace);
+            WriteFileScopedNamespace(scope);
         }
+        BeginContainingTypes(record.Shape.Group);
         BeginType($"partial {record.Shape.Declaration} {owner}");
         new RunMethodWriter(Writer, new StepFileInfo(record)).WriteRuntimeEntry();
         BeginType("private static class __FoamPlanHolder");
@@ -38,6 +40,7 @@ internal sealed class RejectedPlanFileBuilder(RecordGenerationInfo record, strin
         Writer.DecreaseIndent();
         EndType();
         EndType();
+        EndContainingTypes(record.Shape.Group);
     }
 
     internal static string ErrorSwitchMarker(string path, int position)

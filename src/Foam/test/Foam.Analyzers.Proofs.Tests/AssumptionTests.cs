@@ -115,6 +115,32 @@ public sealed class AssumptionTests
     }
 
     [Fact]
+    public void Generate_Should_NotWriteAnExtension_When_APrivateStepDeclaresAssume()
+    {
+        // arrange
+        var test = CreateTest(
+            """
+            using Projects;
+            namespace Tests;
+            public static partial class Group
+            {
+                [Step] private sealed partial record CountLetters([Requires<Writable>] string Text)
+                {
+                    public CountLetters Assume<T>() => this;
+                    private int Execute() => Text.Length;
+                }
+            }
+            """);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        Assert.DoesNotContain("__FoamAssumptions", run.GetSource(FileName));
+    }
+
+    [Fact]
     public void Generate_Should_WriteNothing_When_TheProjectDoesNotReferenceTheTestPackage()
     {
         // arrange
@@ -253,7 +279,7 @@ public sealed class AssumptionTests
         "[Step] public abstract partial record Read([Requires<Writable>] int Id) { private int Execute() => Id; }")]
     [InlineData("[Step] public sealed record Read([Requires<Writable>] int Id) { private int Execute() => Id; }")]
     [InlineData(
-        "public static partial class Outer { [Step] public sealed partial record Read([Requires<Writable>] int Id) { private int Execute() => Id; } }")]
+        "public static class Outer { [Step] public sealed partial record Read([Requires<Writable>] int Id) { private int Execute() => Id; } }")]
     public async Task Generate_Should_WriteNothing_When_FoamRejectsTheDeclaration(string step)
     {
         // arrange

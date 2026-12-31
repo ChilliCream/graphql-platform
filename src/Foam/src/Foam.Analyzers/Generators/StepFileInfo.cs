@@ -27,6 +27,8 @@ internal sealed class StepFileInfo
         QualifiedType = CSharpIdentifier.GetQualifiedName(contract.Namespace, contract.Name) + shape.TypeParameters;
         DisplayName = contract.DisplayName;
         Visibility = shape.Visibility;
+        Group = shape.Group;
+        OmitFactory = shape.OmitFactory;
         Errors = contract.Errors;
         RuntimeTagBounds = new(
             contract.ErrorTypes.Where(static error => error.IsRuntimeTagBound).Select(static error => error.Name));
@@ -157,11 +159,29 @@ internal sealed class StepFileInfo
         HasAsyncResultExecute = flags.HasFlag(RecordFlags.AsyncResultExecute);
         CanReplace = flags.HasFlag(RecordFlags.CanReplace);
         HasChild = contract.HasChild;
-        FactoryParameters = contract.Inputs.Select(static input => FormatParameter(input, "")).ToImmutableArray();
+        var owner = CSharpIdentifier.GetQualifiedName(contract.Namespace, contract.Name);
+        var privateConditions =
+            contract.PrivateConditions.Count == 0
+                ? null
+                : contract
+                    .PrivateConditions.GroupBy(static condition => condition.Fact, StringComparer.Ordinal)
+                    .ToDictionary(
+                        static group => group.Key,
+                        group =>
+                            contract.IsGrouped
+                            && group.All(condition => PrivateConditionScopes.Contains(condition.Scope, owner))
+                                ? PrivateConditionScopes.Encode(group.Key)
+                                : null,
+                        StringComparer.Ordinal);
+        FactoryParameters = contract
+            .Inputs.Select(input => FormatParameter(input, "", privateConditions))
+            .ToImmutableArray();
         if (contract.Inputs is { Count: > 0 } && contract.Inputs[0].IsChild)
         {
             // Parameter attributes precede the extension receiver modifier.
-            ExtensionParameters = FactoryParameters.SetItem(0, FormatParameter(contract.Inputs[0], "this "));
+            ExtensionParameters = FactoryParameters.SetItem(
+                0,
+                FormatParameter(contract.Inputs[0], "this ", privateConditions));
         }
         FactoryArguments = contract
             .Inputs.Select(static input =>
@@ -184,6 +204,9 @@ internal sealed class StepFileInfo
     public string QualifiedType { get; }
     public string DisplayName { get; }
     public string Visibility { get; }
+    public StepGroupInfo? Group { get; }
+    public bool OmitFactory { get; }
+    public string FactoryType => Group is null ? Type : QualifiedType;
     public string PartialDeclaration { get; }
     public string? ResultConversion { get; }
     public string Declaration { get; }
@@ -257,7 +280,7 @@ internal sealed class StepFileInfo
         => (_explicitEntry is null ? receiver : $"(({_explicitEntry}){receiver})") + ".RunAsync(context)";
 
     public string FactorySignature(IEnumerable<string> parameters)
-        => $"{Visibility} static {Type} {Type}({string.Join(", ", parameters)}){TypeParameterConstraints}";
+        => $"{Visibility} static {FactoryType} {Type}({string.Join(", ", parameters)}){TypeParameterConstraints}";
 
     private static bool IsReferenceError(StepContract contract, string name)
         => contract.ErrorTypes.Any(type =>
@@ -274,24 +297,47 @@ internal sealed class StepFileInfo
             _ => operation
         };
 
-    private static string FormatParameter(StepInputInfo input, string modifier)
+    private static string FormatParameter(
+        StepInputInfo input,
+        string modifier,
+        Dictionary<string, string?>? privateConditions)
     {
         var annotations =
-            string.Concat(input.Requires.Select(static t => $"[global::Foam.RequiresAttribute<{t}>] "))
+            string.Concat(input.Requires.Where(CanName).Select(static t => $"[global::Foam.RequiresAttribute<{t}>] "))
             + string.Concat(input.OpenRequires.Select(static name => $"[global::Foam.RequiresAttribute(\"{name}\")] "))
-            + string.Concat(input.Ensures.Select(static t => $"[global::Foam.EnsuresAttribute<{t}>] "))
+            + string.Concat(input.Ensures.Select(FormatGuarantee))
             + string.Concat(input.OpenEnsures.Select(static name => $"[global::Foam.ProvesAttribute(\"{name}\")] "))
-            + string.Concat(input.AnswerProofs.Select(FormatAnswerProof));
+            + string.Concat(input.AnswerProofs.Select(proof => FormatAnswerProof(proof, privateConditions)));
+        if (input.DecimalDefault is { } value)
+        {
+            // C# does not copy a decimal default from an extension block to its implementation method.
+            var scale = (value.Flags >> 16) & 0xff;
+            var sign = value.Flags < 0 ? 128 : 0;
+            annotations +=
+                "[global::System.Runtime.CompilerServices.DecimalConstantAttribute"
+                + FormattableString.Invariant($"({scale}, {sign}, {value.High}u, {value.Middle}u, {value.Low}u)] ");
+        }
         var suffix = input.Default is null ? "" : " = " + input.Default;
         return annotations + modifier + input.Type + " " + CSharpIdentifier.GetParameterName(input.Name) + suffix;
+
+        bool CanName(string fact) => privateConditions?.ContainsKey(fact) != true;
+
+        string FormatGuarantee(string fact)
+            => privateConditions?.TryGetValue(fact, out var encoded) != true
+                ? $"[global::Foam.EnsuresAttribute<{fact}>] "
+            : encoded is null ? "" : $"[global::Foam.ProvesAttribute(\"{encoded}\")] ";
     }
 
-    private static string FormatAnswerProof(AnswerProofInfo proof)
+    private static string FormatAnswerProof(AnswerProofInfo proof, Dictionary<string, string?>? privateConditions)
     {
         var when = proof.When ? "true" : "false";
-        return proof.IsOpen
-            ? $"[global::Foam.ProvesAttribute(\"{proof.Fact}\", When = {when})] "
-            : $"[global::Foam.ProvesAttribute<{proof.Fact}>(When = {when})] ";
+        if (proof.IsOpen)
+        {
+            return $"[global::Foam.ProvesAttribute(\"{proof.Fact}\", When = {when})] ";
+        }
+        return privateConditions?.TryGetValue(proof.Fact, out var encoded) != true
+                ? $"[global::Foam.ProvesAttribute<{proof.Fact}>(When = {when})] "
+            : encoded is null ? "" : $"[global::Foam.ProvesAttribute(\"{encoded}\", When = {when})] ";
     }
 
     private static ImmutableArray<UnionStructWriter.Case> CreateErrorCases(StepContract contract)

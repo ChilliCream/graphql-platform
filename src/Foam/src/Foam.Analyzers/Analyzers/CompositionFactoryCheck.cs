@@ -288,8 +288,16 @@ internal sealed class CompositionFactoryCheck
         {
             return false;
         }
-        if (definition is not { IsStatic: true, ContainingType: { ContainingType: null } container }
-            || container.Name != (definition.IsExtensionMethod ? "StepExtensions" : "Steps")
+        var declaring = definition.ContainingType;
+        var container = declaring is { IsExtension: true } ? declaring.ContainingType : declaring;
+        var group = record.HasAttribute(symbols.StepAttribute) ? record.GetStepGroup() : null;
+        var name =
+            definition.IsExtensionMethod && declaring is not { IsExtension: true }
+                ? group?.ChainClass ?? "StepExtensions"
+                : group?.FactoryClass ?? "Steps";
+        if (!definition.IsStatic
+            || container is not { ContainingType: null }
+            || container.Name != name
             || !SymbolEqualityComparer.Default.Equals(container.ContainingNamespace, record.ContainingNamespace)
             || !SymbolEqualityComparer.Default.Equals(container.ContainingAssembly, record.ContainingAssembly))
         {

@@ -19,14 +19,26 @@ internal sealed class FactoryDeclarations(SyntaxTree tree)
         StringBuilder text,
         string container,
         IEnumerable<StepFileInfo> steps,
-        Func<StepFileInfo, IEnumerable<string>> readParameters)
+        Func<StepFileInfo, IEnumerable<string>> readParameters,
+        string? extension)
     {
-        text.Append("public static partial class ").Append(container).AppendLine(" {");
+        text.Append(container).AppendLine(" {");
+        if (extension is not null)
+        {
+            text.Append(extension).AppendLine(" {");
+        }
         foreach (var step in steps)
         {
-            text.Append("[global::Foam.StepFactoryAttribute] ")
-                .Append(step.FactorySignature(readParameters(step)))
-                .AppendLine(" => throw null!;");
+            if (!step.OmitFactory)
+            {
+                text.Append("[global::Foam.StepFactoryAttribute] ")
+                    .Append(step.FactorySignature(readParameters(step)))
+                    .AppendLine(" => throw null!;");
+            }
+        }
+        if (extension is not null)
+        {
+            text.AppendLine("}");
         }
         text.AppendLine("}");
     }
@@ -49,13 +61,30 @@ internal sealed class FactoryDeclarations(SyntaxTree tree)
             {
                 text.Append("namespace ").Append(group.Name).AppendLine(" {");
             }
-            WriteFactories(text, "Steps", group.Steps, static step => step.FactoryParameters);
+            if (group.Group is null || group.Steps.Any(static step => !step.OmitFactory))
+            {
+                WriteFactories(
+                    text,
+                    group.FactoryDeclaration,
+                    group.Steps,
+                    static step => step.FactoryParameters,
+                    group.ExtensionBlock);
+            }
             if (!group.Extensions.IsEmpty)
             {
-                WriteFactories(text, "StepExtensions", group.Extensions, static step => step.ExtensionParameters);
+                WriteFactories(
+                    text,
+                    group.ChainDeclaration,
+                    group.Extensions,
+                    static step => step.ExtensionParameters,
+                    extension: null);
             }
             foreach (var step in group.Steps)
             {
+                foreach (var type in group.Group?.Types ?? default)
+                {
+                    text.Append(type.Declaration).AppendLine(" {");
+                }
                 text.Append(step.PartialDeclaration).Append(" : global::Foam.IStep<").Append(step.Value).Append('>');
                 if (step.ResultConversion is { } conversion)
                 {
@@ -64,6 +93,10 @@ internal sealed class FactoryDeclarations(SyntaxTree tree)
                 else
                 {
                     text.AppendLine(";");
+                }
+                foreach (var _ in group.Group?.Types ?? default)
+                {
+                    text.AppendLine("}");
                 }
             }
             if (group.Name.Length != 0)

@@ -132,12 +132,18 @@ internal static class DiagnosticTypeName
         : type == typeof(object) ? "object"
         : type == typeof(void) ? "void" : null;
 
-    // The authored name alone, without namespace, arity and type arguments.
     public static string FormatName(Type type)
     {
         var name = ReadAuthoredName(type.Name);
         var arity = name.IndexOf('`');
-        return (arity < 0 ? name : name[..arity]).ToString();
+        if (arity >= 0)
+        {
+            name = name[..arity];
+        }
+
+        return type.DeclaringType is { } declaringType
+            ? string.Concat(FormatName(declaringType), ".", name)
+            : name.ToString();
     }
 
     public static string Format(Type type) => Format(type, static _ => true);

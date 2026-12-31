@@ -16,6 +16,7 @@ internal sealed class UnknownStepSuggestions
 {
     private const int MaxDistance = 2;
     private static readonly ConditionalWeakTable<Compilation, UnknownStepSuggestions> s_cache = new();
+    private readonly Compilation _compilation;
     private readonly List<Candidate> _candidates = [];
 
     private UnknownStepSuggestions(
@@ -23,17 +24,36 @@ internal sealed class UnknownStepSuggestions
         KnownTypeSymbols symbols,
         CancellationToken cancellationToken)
     {
+        _compilation = compilation;
         foreach (var scope in Namespaces(compilation.Assembly.GlobalNamespace, cancellationToken))
+        {
+            ReadSource(scope);
+        }
+
+        void ReadSource(INamespaceOrTypeSymbol scope)
         {
             foreach (var record in scope.GetTypeMembers())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (record is { IsRecord: true, IsAbstract: false, IsFileLocal: false, IsRefLikeType: false }
                     && (!record.IsValueType || record.IsReadOnly)
                     && record.Name is not ("Steps" or "StepExtensions")
+                    && record.GetFactoryAccessibility() != Accessibility.Private
                     && record.HasAttribute(symbols.StepAttribute)
                     && StepConstructorInspector.FindSourceConstructor(record, cancellationToken) is { } constructor)
                 {
-                    _candidates.Add(new(record, constructor, IsSource: true, CanQualify: true));
+                    _candidates.Add(
+                        new(
+                            record,
+                            constructor,
+                            IsSource: true,
+                            CanQualify: true,
+                            IsWrapper: HasChild(constructor, symbols)));
+                }
+                if (record is { Arity: 0, IsFileLocal: false }
+                    && record.TypeKind is TypeKind.Class or TypeKind.Struct)
+                {
+                    ReadSource(record);
                 }
             }
         }
@@ -48,9 +68,23 @@ internal sealed class UnknownStepSuggestions
             var canQualify = aliases.IsDefaultOrEmpty || aliases.Contains("global");
             foreach (var scope in Namespaces(assembly.GlobalNamespace, cancellationToken))
             {
-                foreach (var factory in scope.GetTypeMembers("Steps", 0))
+                foreach (var factory in scope.GetTypeMembers())
                 {
-                    foreach (var method in factory.GetMembers().OfType<IMethodSymbol>())
+                    var grouped = factory.Name.EndsWith("Extensions", StringComparison.Ordinal);
+                    if (!factory.IsStatic
+                        || factory.Arity != 0
+                        || !grouped && factory.Name != "Steps")
+                    {
+                        continue;
+                    }
+
+                    var members = grouped
+                        ? factory
+                            .GetTypeMembers()
+                            .Where(static type => type.IsExtension)
+                            .SelectMany(static type => type.GetMembers())
+                        : factory.GetMembers();
+                    foreach (var method in members.OfType<IMethodSymbol>())
                     {
                         if (method.IsStatic
                             && method.HasAttribute(symbols.StepFactoryAttribute)
@@ -59,9 +93,16 @@ internal sealed class UnknownStepSuggestions
                             && record.Arity == method.Arity
                             && SymbolEqualityComparer.Default.Equals(record.ContainingNamespace, scope)
                             && record.HasAttribute(symbols.StepContractAttribute)
+                            && (!grouped || record.GetStepGroup()?.FactoryClass == factory.Name)
                             && compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
                         {
-                            _candidates.Add(new(record, method, IsSource: false, CanQualify: canQualify));
+                            _candidates.Add(
+                                new(
+                                    record,
+                                    method,
+                                    IsSource: false,
+                                    CanQualify: canQualify,
+                                    IsWrapper: HasChild(method, symbols)));
                         }
                     }
                 }
@@ -106,7 +147,11 @@ internal sealed class UnknownStepSuggestions
                     : string.Format(UnknownStepSuggestions_Build_WhatUnqualifiedName, name));
         if (best.Count == 0)
         {
-            return builder.Found(UnknownStepSuggestions_Build_Found).Build();
+            return builder
+                .Found(UnknownStepSuggestions_Build_Found)
+                .Guide(CallAnalysis_AnalyzeUnboundCall_GuideUnknownStep)
+                .Avoid(CallAnalysis_AnalyzeUnboundCall_AvoidUnknownStep)
+                .Build();
         }
         if (best.Count != 1)
         {
@@ -119,6 +164,40 @@ internal sealed class UnknownStepSuggestions
         var factoryName = CSharpIdentifier.Escape(match.Record.Name);
         var qualifiedName = match.QualifiedName;
         var candidates = new[] { match.QualifiedSignature() };
+        if (match.Group is { } group && expression is SimpleNameSyntax)
+        {
+            if (bestDistance == 0 && !imported && match.CanQualify && match.IsWrapper)
+            {
+                return WithMissingImport(builder, match, name).Build();
+            }
+            var model = _compilation.GetSemanticModel(expression.SyntaxTree);
+            if (!NamespaceVisible(model, owner, match.Namespace, expression.SpanStart, cancellationToken) && !imported)
+            {
+                return match.CanQualify
+                    ? builder
+                        .Guide(
+                            string.Format(
+                                UnknownStepSuggestions_Build_GuideGroupImportAndCall,
+                                $"using {match.Namespace};",
+                                qualifiedName))
+                        .CandidatesWithoutMessage(candidates)
+                        .Build()
+                    : builder.Candidates(candidates).Build();
+            }
+            var shortGroup = group.GetStepGroup() is { } containingGroup
+                ? $"{containingGroup.Path}.{CSharpIdentifier.Escape(group.Name)}"
+                : CSharpIdentifier.Escape(group.Name);
+            var shortName = shortGroup + "." + factoryName;
+            var path = SyntaxFactory.ParseName(shortGroup);
+            var qualifier = model
+                .GetSpeculativeSymbolInfo(expression.SpanStart, path, SpeculativeBindingOption.BindAsTypeOrNamespace)
+                .Symbol;
+            var fix = SymbolEqualityComparer.Default.Equals(qualifier, group) ? shortName : qualifiedName;
+            return builder
+                .FixWithMessage(fix, string.Format(UnknownStepSuggestions_Build_FixGroup, fix))
+                .CandidatesWithoutMessage(candidates)
+                .Build();
+        }
         if (bestDistance == 0
             && !imported
             && match.CanQualify
@@ -147,6 +226,88 @@ internal sealed class UnknownStepSuggestions
                 .Build();
         }
         return builder.Candidates(candidates).Build();
+    }
+
+    public IEnumerable<string> GroupFactories(string name)
+        => _candidates
+            .Where(candidate => candidate is { Group: not null, CanQualify: true } && candidate.Record.Name == name)
+            .Select(static candidate => candidate.FactoryType)
+            .Distinct(StringComparer.Ordinal);
+
+    public DiagnosticInfo? SuggestQualifiedGroup(DiagnosticInfo issue, CancellationToken cancellationToken)
+    {
+        var site = issue.Location;
+        var tree = _compilation.SyntaxTrees.FirstOrDefault(tree => tree.FilePath == site.Path);
+        if (tree is null
+            || tree.GetRoot(cancellationToken)
+                .FindToken(site.Span.Start)
+                .Parent?.AncestorsAndSelf()
+                .OfType<InvocationExpressionSyntax>()
+                .FirstOrDefault()
+                is not { } call
+            || call.Expression is not MemberAccessExpressionSyntax access
+            || !access.Span.Contains(site.Span) && call.Span != site.Span)
+        {
+            return null;
+        }
+
+        var model = _compilation.GetSemanticModel(tree);
+        if (model.GetSymbolInfo(access.Expression, cancellationToken).Symbol is not INamedTypeSymbol group
+            || model.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol
+            || model.GetEnclosingSymbol(call.SpanStart, cancellationToken)?.ContainingType is not { } owner)
+        {
+            return null;
+        }
+
+        var name = access.Name.Identifier.ValueText;
+        var best = _candidates
+            .Where(candidate =>
+                SymbolEqualityComparer.Default.Equals(candidate.Group, group)
+                && (access.Name is not GenericNameSyntax generic || generic.Arity == candidate.Record.Arity)
+            )
+            .Select(candidate => (Candidate: candidate, Distance: Distance(name, candidate.Record.Name)))
+            .Where(item => item.Distance <= MaxDistance)
+            .OrderBy(item => item.Distance)
+            .Take(2)
+            .ToArray();
+        if (best.Length == 0 || best.Length == 2 && best[0].Distance == best[1].Distance)
+        {
+            return null;
+        }
+
+        var (step, distance) = best[0];
+        var builder = FoamDiagnosticBuilder
+            .Create(Errors.UnknownStep, access.Name.Identifier.GetLocation())
+            .Step(owner.GetStepIdentity().DisplayName)
+            .Input(name)
+            .What(string.Format(UnknownStepSuggestions_Build_What, name, access.Expression))
+            .CandidatesWithoutMessage([step.QualifiedSignature()]);
+        if (!NamespaceVisible(model, owner, step.Namespace, call.SpanStart, cancellationToken))
+        {
+            if (!step.CanQualify || step.Namespace.Length == 0)
+            {
+                return null;
+            }
+            var directive = $"using {step.Namespace};";
+            return distance == 0
+                ? builder
+                    .FixWithMessage(directive, string.Format(UnknownStepSuggestions_Build_FixGroupImport, directive))
+                    .Build()
+                : builder
+                    .Guide(
+                        string.Format(
+                            UnknownStepSuggestions_Build_GuideGroupImportAndCall,
+                            directive,
+                            step.QualifiedName))
+                    .Build();
+        }
+        return distance == 0
+            ? null
+            : builder
+                .FixWithMessage(
+                    CSharpIdentifier.Escape(step.Record.Name),
+                    string.Format(UnknownStepSuggestions_Build_FixSpelling, step.Signature()))
+                .Build();
     }
 
     /// <summary>
@@ -185,6 +346,16 @@ internal sealed class UnknownStepSuggestions
             .Create(Errors.UnknownStep, name.Identifier.GetLocation())
             .Step(owner.GetStepIdentity().DisplayName)
             .Input(name.Identifier.ValueText);
+        if (match.Step is { Group: not null, IsWrapper: false } step)
+        {
+            return builder
+                .What(string.Format(UnknownStepSuggestions_Build_WhatUnqualifiedName, name))
+                .FixWithMessage(
+                    step.QualifiedName,
+                    string.Format(UnknownStepSuggestions_Build_FixGroup, step.QualifiedName))
+                .CandidatesWithoutMessage([step.QualifiedSignature()])
+                .BuildDiagnostic();
+        }
         return (
             imports.Contains(match.Factory)
                 ? WithHiddenImport(builder, match.Step, name.Identifier.ValueText)
@@ -232,7 +403,7 @@ internal sealed class UnknownStepSuggestions
 
     private static FoamDiagnosticBuilder WithMissingImport(FoamDiagnosticBuilder builder, Candidate step, string name)
     {
-        var directive = $"using static {step.FactoryType};";
+        var directive = $"using static {step.ImportType};";
         return builder
             .What(string.Format(UnknownStepSuggestions_WithMissingImport_What, name, step.NamespaceText))
             .FixWithMessage(
@@ -306,11 +477,54 @@ internal sealed class UnknownStepSuggestions
         return previous[right.Length];
     }
 
-    private sealed record Candidate(INamedTypeSymbol Record, IMethodSymbol Factory, bool IsSource, bool CanQualify)
+    private static bool HasChild(IMethodSymbol factory, KnownTypeSymbols symbols)
+        => factory.Parameters.Any(parameter => parameter.Type.IsDefinition(symbols.Step));
+
+    private static bool NamespaceVisible(
+        SemanticModel model,
+        INamedTypeSymbol owner,
+        string ns,
+        int position,
+        CancellationToken cancellationToken)
     {
+        for (var scope = owner.ContainingNamespace; scope is not null; scope = scope.ContainingNamespace)
+        {
+            if (NamespacePath(scope) == ns)
+            {
+                return true;
+            }
+        }
+        return model
+            .GetImportScopes(position, cancellationToken)
+            .Any(scope =>
+                scope.Imports.Any(import =>
+                    import.NamespaceOrType is INamespaceSymbol imported && NamespacePath(imported) == ns
+                )
+            );
+
+        static string NamespacePath(INamespaceSymbol ns) => ns.IsGlobalNamespace ? "" : ns.ToDisplayString();
+    }
+
+    private sealed record Candidate(
+        INamedTypeSymbol Record,
+        IMethodSymbol Factory,
+        bool IsSource,
+        bool CanQualify,
+        bool IsWrapper)
+    {
+        public INamedTypeSymbol? Group => Record.ContainingType;
+
         public string Namespace => Record.NamespaceName();
 
-        public string FactoryType => Namespace.Length == 0 ? "global::Steps" : $"{Namespace}.Steps";
+        public string FactoryType
+            => Group?.TypeName() ?? (Namespace.Length == 0 ? "global::Steps" : $"{Namespace}.Steps");
+
+        public string ImportType
+            => Record.GetStepGroup() is { } group
+                ? Namespace.Length == 0
+                    ? group.FactoryClass
+                    : $"{Namespace}.{group.FactoryClass}"
+                : FactoryType;
 
         public string NamespaceText
             => Namespace.Length == 0 ? UnknownStepSuggestions_GlobalNamespace : $"'{Namespace}'";
@@ -318,7 +532,8 @@ internal sealed class UnknownStepSuggestions
         public string QualifiedName => $"{FactoryType}.{CSharpIdentifier.Escape(Record.Name)}";
 
         public bool Matches(FactoryReceiverInfo scope)
-            => Namespace == scope.Namespace
+            => (Group?.GetStepPath() ?? Namespace) == scope.Namespace
+            && scope.IsGroup == (Group is not null)
             && (
                 IsSource
                     ? scope.CanContainSourceFactory

@@ -38,11 +38,13 @@ internal sealed class AssumptionFileBuilder(AssumptionInfo model) : FileBuilderB
         }
         foreach (var step in steps)
         {
+            BeginContainingTypes(step.Group);
             BeginType(step.Declaration);
             Writer.Line(Generated);
             Writer.Line(
                 $"internal {step.Type} {AssumptionInspector.MethodName}<{GetConditionName(step.TypeParameters)}>() => this;");
             EndType();
+            EndContainingTypes(step.Group);
         }
         if (steps.Key.Length != 0)
         {

@@ -13,4 +13,9 @@ internal sealed record GuardedStepInfo(
     string Declaration,
     string Type,
     string? TypeParameters,
-    bool CanHaveMember);
+    bool CanHaveMember)
+{
+    public StepGroupInfo? Group { get; init; }
+
+    public bool CanHaveExtension { get; init; }
+}

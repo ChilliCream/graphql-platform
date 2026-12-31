@@ -31,7 +31,7 @@ internal static class DiagnosticChoices
             .Distinct()
             .GroupBy(static step => step.Name)
             .ToDictionary(static group => group.Key, static group => group.Count(), StringComparer.Ordinal);
-        return steps.Select(step => names[step.Name] == 1 ? step.Name : Identity(step));
+        return steps.Select(step => !step.IsGrouped && names[step.Name] == 1 ? step.Name : Identity(step));
     }
 
     public static string? AuthoredText(DeclarationInfo owner, LocationInfo location)
@@ -47,7 +47,10 @@ internal static class DiagnosticChoices
     }
 
     public static string Factory(StepIdentityInfo step)
-        => (step.Namespace.Length == 0 ? "global::" : "global::" + step.Namespace + ".") + "Steps." + step.Name;
+        => "global::"
+        + (step.Namespace.Length == 0 ? "" : step.Namespace + ".")
+        + (step.IsGrouped ? "" : "Steps.")
+        + CSharpIdentifier.Escape(step.Name);
 
     public static string List(IEnumerable<string> values)
     {

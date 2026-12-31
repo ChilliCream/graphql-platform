@@ -18,6 +18,8 @@ internal sealed class ForEachSourceBinding(
     MethodDeclarationSyntax method,
     CancellationToken cancellationToken)
 {
+    private readonly INamedTypeSymbol? _owner = model.GetDeclaredSymbol(method, cancellationToken)?.ContainingType;
+
     /// <summary>
     /// Reads the item of a loop. It has a name for the code that runs, unless only lowering can compute it, and a type
     /// only when that type is certain. The type is declared when it follows from declared types alone.
@@ -33,7 +35,7 @@ internal sealed class ForEachSourceBinding(
         var (certainSource, isDeclared) = ReadCertainType(expression, state);
         return (
             item is null ? null : GeneratedTypeNames.For(model.Compilation).Format(item),
-            FlowTypeInspector.Read(model.Compilation, ReadItem(model.Compilation, method, certainSource)),
+            FlowTypeInspector.Read(model.Compilation, ReadItem(model.Compilation, method, certainSource), _owner),
             isDeclared);
     }
 
@@ -45,7 +47,7 @@ internal sealed class ForEachSourceBinding(
     public (FlowTypeInfo? Type, bool IsDeclared) ReadValue(TextSpan source, FlowState state)
     {
         var (type, isDeclared) = ReadCertainType(FindSource(source), state);
-        return (FlowTypeInspector.Read(model.Compilation, type), isDeclared);
+        return (FlowTypeInspector.Read(model.Compilation, type, _owner), isDeclared);
     }
 
     /// <summary>
@@ -54,7 +56,7 @@ internal sealed class ForEachSourceBinding(
     /// </summary>
     public List<AnswerProof>? ReadAnswer(TextSpan source, FlowState state)
     {
-        if (FindSource(source) is not InvocationExpressionSyntax authored)
+        if (FindSource(source) is not InvocationExpressionSyntax authored || _owner is null)
         {
             return null;
         }
@@ -76,7 +78,8 @@ internal sealed class ForEachSourceBinding(
             static _ => false,
             cancellationToken);
         List<AnswerProof>? proofs = null;
-        foreach (var (argument, fact) in AnswerProofInspector.ReadCall(bound, symbols, model.Compilation))
+        foreach (
+            var (argument, fact, scopes) in AnswerProofInspector.ReadCall(bound, symbols, model.Compilation, _owner))
         {
             if (FindAuthored(argument) is { } variable
                 && state.Lookup(values.FindReference(variable)) is { } subject)
@@ -84,7 +87,11 @@ internal sealed class ForEachSourceBinding(
                 var read = ValueExpressionInspector.UnwrapRead(variable).Span;
                 var span = new TextSpan(read.Start - method.SpanStart, read.Length);
                 (proofs ??= []).Add(
-                    new(subject, fact, When: true, authored.ToString()) { MethodCall = new(source, span, fact) });
+                    new(subject, fact, When: true, authored.ToString())
+                    {
+                        MethodCall = new(source, span, fact),
+                        PrivateScopes = scopes
+                    });
             }
         }
         return proofs;

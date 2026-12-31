@@ -20,7 +20,7 @@ public sealed class StepInfo
     public Type Type { get; }
 
     /// <summary>
-    /// The name of the step type without namespace, arity and type arguments, such as <c>Retry</c>.
+    /// The name of the step type, including its containing types but excluding the namespace and type arguments.
     /// </summary>
     public string Name { get; }
 

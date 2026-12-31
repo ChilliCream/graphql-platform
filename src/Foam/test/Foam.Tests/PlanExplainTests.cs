@@ -1,6 +1,7 @@
 using Foam.ForwardingFixtures;
 using Foam.Tests.GeneratedRecursion;
 using Foam.Tests.GeneratedValidate;
+using Foam.Tests.GroupedStepNames;
 using Foam.Tests.Transactions;
 using static Foam.Tests.PlanExplanation.Steps;
 
@@ -8,6 +9,55 @@ namespace Foam.Tests.PlanExplanation;
 
 public sealed partial class PlanExplainTests
 {
+    [Fact]
+    public void Explain_Should_ShowGroupsWithoutNamespaces_When_StepsShareAShortName()
+    {
+        // arrange
+        var plan = DeleteBoth.Plan;
+
+        // act
+        var text = plan.Explain();
+
+        // assert
+        Assert.Equal(
+            """
+            DeleteBoth()
+              returns: int
+
+              Clients.Write.Delete
+              Apis.Write.Delete
+            """,
+            text);
+    }
+
+    [Fact]
+    public void Explain_Should_KeepQualifiedNestedErrorNames_When_TheErrorsShareAShortName()
+    {
+        // arrange
+        var plan = new Plan<DeleteBoth, int>(
+            PlanNode.CallAsync<DeleteBoth, Clients.Write.Delete, int>(
+                static (ref _, _) => new(),
+                contract: CallContract.Empty,
+                declaredErrors: [typeof(Clients.Write.Delete.Error), typeof(Apis.Write.Delete.Error)]));
+        const string errors =
+            "Foam.Tests.GroupedStepNames.Clients.Write.Delete.Error, "
+            + "Foam.Tests.GroupedStepNames.Apis.Write.Delete.Error";
+
+        // act
+        var text = plan.Explain();
+
+        // assert
+        Assert.Equal(
+            $$"""
+            DeleteBoth()
+              returns: int
+
+              Clients.Write.Delete
+                can fail with: {{errors}}
+            """,
+            text);
+    }
+
     [Fact]
     public void Explain_Should_ShowTheOperationContractAndSteps_When_ThePlanRenamesAProject()
     {

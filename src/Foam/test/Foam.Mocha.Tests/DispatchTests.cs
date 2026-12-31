@@ -7,6 +7,21 @@ namespace Foam.Mocha.Tests;
 public class DispatchTests
 {
     [Fact]
+    public async Task QueryAsync_Should_RunTheHandler_When_TheMessageIsAGroupedStep()
+    {
+        // arrange
+        await using var provider = BuildProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        // act
+        var result = await sender.QueryAsync(new GroupedQueries.ReadCount(4), TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(5, result);
+    }
+
+    [Fact]
     public async Task SendAsync_Should_RunOnePipeline_When_CommandComposesAnotherMessage()
     {
         // arrange

@@ -130,7 +130,7 @@ internal sealed class StepContractIndex
             var max = call.FactoryArity ?? (_hasGenericSteps ? StepIdentityInfo.MaximumArity : 0);
             for (var arity = min; arity <= max; arity++)
             {
-                if (FindContract(new(scope.Namespace, name, arity)) is not { } candidate
+                if (FindContract(new(scope.Namespace, name, arity, scope.IsGroup)) is not { } candidate
                     || ReferenceEquals(candidate, current))
                 {
                     continue;
@@ -174,7 +174,7 @@ internal sealed class StepContractIndex
                 var max = call.FactoryArity ?? StepIdentityInfo.MaximumArity;
                 for (var arity = min; arity <= max; arity++)
                 {
-                    if (FindContract(new(scope.Namespace, name, arity)) is { IsInvalid: false } step)
+                    if (FindContract(new(scope.Namespace, name, arity, scope.IsGroup)) is { IsInvalid: false } step)
                     {
                         matches.Add(step.Identity);
                     }
@@ -217,7 +217,12 @@ internal sealed class StepContractIndex
     {
         if (diagnostic.Repair is not { } repair)
         {
-            return diagnostic;
+            return diagnostic.DescriptorId == Errors.UnknownStep.Id
+                ? UnknownStepSuggestions
+                    .For(compilation, KnownTypeSymbols.GetOrCreate(compilation), cancellationToken)
+                    .SuggestQualifiedGroup(diagnostic, cancellationToken)
+                    ?? diagnostic
+                : diagnostic;
         }
         // A wrapper that calls the reported step would call itself if the step used it.
         var recursive = repair is ContractRepair.Scope { Caller: var caller }
@@ -357,9 +362,17 @@ internal sealed class StepContractIndex
             .Input(input)
             .Fact(condition.Fact)
             .What(condition.What)
-            .Found(string.Format(StepContractIndex_MissingConditionEstablisher_Found, type))
-            .Guide(string.Format(StepContractIndex_MissingConditionEstablisher_Guide, parameter, declaration, call))
-            .Avoid(StepContractIndex_MissingConditionEstablisher_Avoid);
+            .Found(string.Format(StepContractIndex_MissingConditionEstablisher_Found, type));
+        if (condition.PrivateGroup is { } group)
+        {
+            builder.Guide(string.Format(StepContractIndex_MissingConditionEstablisher_GuidePrivate, group, fact));
+        }
+        else
+        {
+            builder
+                .Guide(string.Format(StepContractIndex_MissingConditionEstablisher_Guide, parameter, declaration, call))
+                .Avoid(StepContractIndex_MissingConditionEstablisher_Avoid);
+        }
         if (precondition is not null)
         {
             builder.At(issue.Location.ToLocation());
@@ -376,10 +389,8 @@ internal sealed class StepContractIndex
         {
             return null;
         }
-        var name = step.DisplayName.Replace("@", "");
-        var metadataName = step.Arity == 0 ? name : name + "`" + step.Arity;
         var symbols = KnownTypeSymbols.GetOrCreate(compilation);
-        if (symbols.FindSourceType(metadataName) is not { } type)
+        if (compilation.FindSourceStep(step) is not { } type)
         {
             return null;
         }

@@ -56,7 +56,7 @@ internal sealed partial class PlanInspector(
         }
 
         _methodStart = method.SpanStart;
-        _values = new(model, symbols, _methodStart, IsUncertain, cancellationToken);
+        _values = new(model, symbols, _methodStart, IsUncertain, cancellationToken, Owner);
         _factories.ReadDirectives(method);
         var expression =
             method.ExpressionBody?.Expression
@@ -352,7 +352,7 @@ internal sealed partial class PlanInspector(
         var canProve =
             Model.GetSymbolInfo(call, CancellationToken).Symbol is IMethodSymbol method
             && !AnswerProofInspector.IsUncertainCall(Model, call, CancellationToken)
-                ? AnswerProofInspector.HasProof(method, Symbols)
+                ? AnswerProofInspector.HasProof(method, Symbols, Model.Compilation, Owner)
                 : ForEachSourceBinding.ReadsSlot(Model, call, CancellationToken);
         if (!canProve)
         {
@@ -593,7 +593,7 @@ internal sealed partial class PlanInspector(
 
         var target = binding.Type.GetStepIdentity();
         var types = binding.Imported is null
-            ? ConstructedCallTypeInspector.Read(Model.Compilation, Symbols, binding.Type, CancellationToken)
+            ? ConstructedCallTypeInspector.Read(Model.Compilation, Symbols, binding.Type, CancellationToken, Owner)
             : null;
         return ReadCall(
             creation,
@@ -1295,6 +1295,10 @@ internal sealed partial class PlanInspector(
                     ? ReadConstructedFactoryTypes(expression, receiver, name, arity, readChildValue: null)
                     : default,
                 IsFactoryMethodGroup = true,
+                HasAuthoredBindingError =
+                    expression is MemberAccessExpressionSyntax access
+                    && FactoryNameResolver.CanBindToGroupedType(Model, access, Symbols, CancellationToken)
+                    && overloads.ReportsTypeUsedAsValue(access, CancellationToken),
                 AmbiguousFactories = ambiguous,
                 Overload = otherTarget is null ? overload : OverloadInfo.Other,
                 BindingDiagnostic =
@@ -1472,6 +1476,12 @@ internal sealed partial class PlanInspector(
             Extension = extensionBinding,
             FactoryArity = arity,
             ConstructedTypes = constructed,
+            HasAuthoredBindingError =
+                method is null
+                && receiver is null
+                && factory is null
+                && target is MemberAccessExpressionSyntax member
+                && _factories.HasAmbiguousGroupQualifier(member),
             AmbiguousFactories = ambiguous,
             Overload = otherTarget is null ? overload : OverloadInfo.Other,
             HiddenOperation = binding.HiddenOperation,
@@ -1624,15 +1634,14 @@ internal sealed partial class PlanInspector(
         // A file-level and a global directive can import the same namespace.
         foreach (var ns in _factories.GetFactoryNamespaces(factory).Distinct())
         {
-            if (usingResolver.FindSourceNamespace(ns) is not { } scope)
+            if (usingResolver.FindSourceScope(ns) is not { } scope)
             {
                 continue;
             }
-            foreach (var record in scope.GetTypeMembers(name))
+            foreach (var record in scope.FindSteps(Symbols.StepAttribute, name))
             {
-                if (record.IsRecord
-                    && (arity is null || record.Arity == arity)
-                    && record.HasAttribute(Symbols.StepAttribute))
+                if ((arity is null || record.Arity == arity)
+                    && (record.ContainingType is null || record.GetFactoryAccessibility() != Accessibility.Private))
                 {
                     yield return record;
                 }
@@ -1828,24 +1837,14 @@ internal sealed partial class PlanInspector(
             return default;
         }
         List<ConstructedCallInfo>? types = null;
-        foreach (var ns in _factories.GetFactoryNamespaces(factory))
+        foreach (var record in FindSourceSteps(name, arity, factory))
         {
-            if (usingResolver.FindSourceNamespace(ns) is not { } scope)
+            if (record.Arity != 0
+                && StepConstructorInspector.FindSourceConstructor(record, CancellationToken) is { } constructor
+                && ReadConstructedFactory(new(call, record, constructor) { ReadChildValue = readChildValue })
+                    is { } concrete)
             {
-                continue;
-            }
-            foreach (var record in scope.GetTypeMembers(name))
-            {
-                if (record.Arity != 0
-                    && (arity is null || record.Arity == arity)
-                    && record.IsRecord
-                    && record.HasAttribute(Symbols.StepAttribute)
-                    && StepConstructorInspector.FindSourceConstructor(record, CancellationToken) is { } constructor
-                    && ReadConstructedFactory(new(call, record, constructor) { ReadChildValue = readChildValue })
-                        is { } concrete)
-                {
-                    (types ??= []).Add(concrete);
-                }
+                (types ??= []).Add(concrete);
             }
         }
         return types is null ? default : new(types);
@@ -1874,7 +1873,7 @@ internal sealed partial class PlanInspector(
                 PlanNodeSemanticInspector.CanNameHere(Model, argument, input.Call.SpanStart)
                 && !GuessedLoopTypes.Contains(Model, Symbols, input.Call, argument, CancellationToken)
             )
-            && ConstructedCallTypeInspector.Read(Model.Compilation, Symbols, constructed, CancellationToken)
+            && ConstructedCallTypeInspector.Read(Model.Compilation, Symbols, constructed, CancellationToken, Owner)
                 is { Result: { } result })
         {
             return (proven ?? new(constructed.GetStepIdentity(), default)) with { Result = result };

@@ -77,6 +77,19 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
         => GetModel(call)?.GetSymbolInfo(call, cancellationToken).Symbol as IMethodSymbol;
 
     /// <summary>
+    /// Checks whether C# reports a type used as a value after adding the generated factory declarations.
+    /// </summary>
+    public bool ReportsTypeUsedAsValue(MemberAccessExpressionSyntax expression, CancellationToken cancellationToken)
+        => GetModel(expression) is { } model
+        && model
+            .GetDiagnostics(expression.Span, cancellationToken)
+            .Any(diagnostic =>
+                diagnostic.Id == "CS0119"
+                && diagnostic.Severity == DiagnosticSeverity.Error
+                && diagnostic.Location.SourceSpan == expression.Span
+            );
+
+    /// <summary>
     /// Reads the argument's type before conversion, provided C# binds the call and the type can be named.
     /// </summary>
     public string? ReadBoundArgumentType(

@@ -70,6 +70,7 @@ internal static class LocalExtensionInference
             context.Symbols,
             constructed,
             context.CancellationToken,
+            context.Type,
             type => (GetTypeParameterMask(type, record) & missing) == 0,
             // The other arguments can add a '?' to the type of the child, so its value does not decide the result type.
             type => (GetTypeParameterMask(type, record) & (missing | fromChild)) == 0);

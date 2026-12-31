@@ -1,4 +1,5 @@
 using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Models;
 
 namespace Foam.Analyzers.FileBuilders;
 
@@ -31,6 +32,22 @@ internal abstract class FileBuilderBase : IFileBuilder
     protected void BeginType(string declaration) => Writer.Open(declaration);
 
     protected void EndType() => Writer.Close();
+
+    protected void BeginContainingTypes(StepGroupInfo? group)
+    {
+        foreach (var type in group?.Types ?? default)
+        {
+            BeginType(type.Declaration);
+        }
+    }
+
+    protected void EndContainingTypes(StepGroupInfo? group)
+    {
+        for (var i = 0; i < group?.Types.Count; i++)
+        {
+            EndType();
+        }
+    }
 
     /// <summary>
     /// Writes the attribute that hides a type from other assemblies. Several files of a project can declare it.

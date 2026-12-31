@@ -27,13 +27,14 @@ internal sealed class PlanExplainNames
 
     public string Format(string type) => DiagnosticTypeName.Shorten(type, (name, _) => _collisions.Contains(name));
 
-    private bool NeedsNamespace(Type type) => _collisions.Contains(DiagnosticTypeName.FormatName(type));
+    private bool NeedsNamespace(Type type)
+        => _collisions.Contains(CollisionKey(type, DiagnosticTypeName.FormatName(type)));
 
     private bool RegisterType(Type type)
     {
         var name = DiagnosticTypeName.FormatName(type);
-        RegisterName(name, QualifiedName(type, name));
-        return false;
+        var fullName = type.Namespace is { Length: > 0 } typeNamespace ? $"{typeNamespace}.{name}" : name;
+        return RegisterName(CollisionKey(type, name), fullName);
     }
 
     private bool RegisterName(string name, string fullName)
@@ -46,8 +47,16 @@ internal sealed class PlanExplainNames
         return false;
     }
 
-    private static string QualifiedName(Type type, string name)
-        => type.DeclaringType is { } containing
-            ? $"{QualifiedName(containing, DiagnosticTypeName.FormatName(containing))}.{name}"
-        : type.Namespace is { Length: > 0 } typeNamespace ? $"{typeNamespace}.{name}" : name;
+    private static string CollisionKey(Type type, string name)
+    {
+        for (var containing = type.DeclaringType; containing is not null; containing = containing.DeclaringType)
+        {
+            if (typeof(IStep).IsAssignableFrom(containing) && !typeof(IStep).IsAssignableFrom(type))
+            {
+                return name[(name.LastIndexOf('.') + 1)..];
+            }
+        }
+
+        return name;
+    }
 }

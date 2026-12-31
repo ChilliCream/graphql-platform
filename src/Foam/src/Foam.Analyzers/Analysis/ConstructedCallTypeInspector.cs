@@ -11,6 +11,7 @@ internal static class ConstructedCallTypeInspector
         KnownTypeSymbols symbols,
         INamedTypeSymbol type,
         CancellationToken cancellationToken,
+        INamedTypeSymbol? owner = null,
         Func<ITypeSymbol, bool>? hasProvenTypeArguments = null,
         Func<ITypeSymbol, bool>? hasProvenResult = null)
     {
@@ -39,14 +40,21 @@ internal static class ConstructedCallTypeInspector
             {
                 Result = result,
                 TypeArguments = hasOpenConditions
-                    ? new(
-                        type.TypeParameters.Select((parameter, i) =>
-                            (
-                                parameter.Name,
-                                OpenConditions.FindFact(type.TypeArguments[i], compilation),
-                                OpenConditions.IsErrorType(type.TypeArguments[i]))))
+                    ? new(type.TypeParameters.Select((parameter, i) => ReadArgument(parameter, type.TypeArguments[i])))
                     : default
             };
+
+        (string, string?, bool, EquatableArray<string>) ReadArgument(
+            ITypeParameterSymbol parameter,
+            ITypeSymbol argument)
+        {
+            var fact = OpenConditions.FindFact(argument, compilation, owner);
+            return (
+                parameter.Name,
+                fact,
+                OpenConditions.IsErrorType(argument),
+                fact is null ? default : new(PrivateConditionScopes.Read(argument)));
+        }
     }
 
     private static FlowTypeInfo? ReadConstructedResult(

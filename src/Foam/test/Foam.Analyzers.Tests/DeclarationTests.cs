@@ -46,6 +46,106 @@ public class DeclarationTests
         Assert.Equal("Step", error.Location.SourceTree!.GetText(token).ToString(error.Location.SourceSpan));
     }
 
+    [Theory]
+    [InlineData(false, "")]
+    [InlineData(true, "")]
+    [InlineData(false, "FACTORY.Num(1)")]
+    [InlineData(true, "FACTORY.Num(1)")]
+    [InlineData(false, "new Num(1)")]
+    [InlineData(true, "new Num(1)")]
+    public async Task Inspect_Should_ReportOnlyTheBrokenDeclaration_When_APlanUsesTheStep(bool grouped, string call)
+    {
+        // arrange
+        const string broken = "[Step] public sealed partial record Num(int N);";
+        var factory = grouped ? "Numbers" : "Steps";
+        var caller =
+            call.Length == 0
+                ? ""
+                : $$"""
+                    [Step] public sealed partial record Read
+                    {
+                        private IStep<int> Execute() => {{call.Replace("FACTORY", factory, StringComparison.Ordinal)}};
+                    }
+                    """;
+        var body = grouped
+            ? $$"""
+                public static partial class Numbers
+                {
+                    {{broken}}
+                    {{caller}}
+                }
+                """
+            : $"{broken}\n{caller}";
+        var source = "using Foam;\n" + body;
+        var test = new CompilationTest(source, withImplementationOutput: true);
+
+        // act
+        var run = test.Run();
+        var issue = Assert.Single(await run.AnalyzeAsync());
+
+        // assert
+        Assert.Equal("FOAM102", issue.Id);
+        Assert.Equal("Num", source.Substring(issue.Location.SourceSpan.Start, issue.Location.SourceSpan.Length));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Inspect_Should_KeepOnlyTheOriginalError_When_ACallerHandlesARejectedPlan(bool grouped)
+    {
+        // arrange
+        const string broken = "[Step] public sealed partial record Num(int N);";
+        var factory = grouped ? "Numbers" : "Steps";
+        var declaration = grouped ? $"public static partial class Numbers {{ {broken} }}" : broken;
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            using static Foam.Flow;
+            {{declaration}}
+
+            [Step] public sealed partial record Read
+            {
+                private IStep<int> Execute() => {{factory}}.Num(1);
+            }
+
+            [Step] public sealed partial record Recover
+            {
+                private IStep<int> Execute() => Steps.Read().OrElse(_ => Ok(0));
+            }
+            """,
+            withImplementationOutput: true);
+
+        // act
+        var run = test.Run();
+        var issue = Assert.Single(await run.AnalyzeAsync());
+
+        // assert
+        Assert.Equal("FOAM102", issue.Id);
+    }
+
+    [Fact]
+    public async Task Inspect_Should_ReportOnlyTheInvalidGroup_When_TheGroupIsNotPartial()
+    {
+        // arrange
+        var test = new CompilationTest(
+            """
+            using Foam;
+            public static class Numbers
+            {
+                [Step] public sealed partial record Num(int N);
+            }
+            """,
+            withImplementationOutput: true);
+
+        // act
+        var run = test.Run();
+        var issue = Assert.Single(await run.AnalyzeAsync());
+
+        // assert
+        Assert.Equal("FOAM101", issue.Id);
+        Assert.Empty(run.Result.GeneratedSources);
+    }
+
     [Fact]
     public async Task Inspect_Should_IgnoreForeignMarkers_When_OnlyOnePartIsAStep()
     {

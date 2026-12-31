@@ -226,6 +226,15 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         ConditionAnalysis.PostconditionResult conditions)
     {
         var hasEscapingUnknownCall = (result.MessageErrorSource & MessageErrorSource.UnknownCall) != 0;
+        var privateConditions = ReadPrivateConditions(contract, conditions, out var inaccessible);
+        var owner = CSharpIdentifier.GetQualifiedName(contract.Namespace, contract.Name);
+        foreach (var condition in privateConditions)
+        {
+            if (!PrivateConditionScopes.Contains(condition.Scope, owner))
+            {
+                (inaccessible ??= [with(StringComparer.Ordinal)]).Add(condition.Fact);
+            }
+        }
 
         return contract with
         {
@@ -239,7 +248,13 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                 && !contract.HasChild
                 && body.Authored is not null
                 && CanRunSynchronously(result.Node),
-            Inputs = new(conditions.Inputs),
+            Inputs = inaccessible is null
+                ? new(conditions.Inputs)
+                : new(
+                    conditions.Inputs.Select(input =>
+                        input with { Ensures = new(input.Ensures.Where(fact => !inaccessible.Contains(fact))) }
+                    )),
+            PrivateConditions = privateConditions,
             Errors = PlanAnalysisState.Sorted(result.Errors),
             ErrorTypes = result.ErrorTypes is { } types
                 ? new(
@@ -251,7 +266,10 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             HasOpenErrorContract = result.HasOpenErrorContract || hasEscapingUnknownCall,
             MessageErrorSource = result.MessageErrorSource,
             HasUnknownResultFacts = result.Value.HasUnknownFacts,
-            Ensures = conditions.Returns,
+            Ensures =
+                inaccessible is null || inaccessible.Count == 0 || conditions.Returns.Count == 0
+                    ? conditions.Returns
+                    : new(conditions.Returns.Where(fact => !inaccessible.Contains(fact))),
             Resources = new(_state.Resources),
             Services = _state.Services is null ? default : new(_state.Services),
             OptionalResources = _state.OptionalResources is null ? default : new(_state.OptionalResources),
@@ -261,6 +279,62 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             HandledChildErrors = result.HandledChildErrors,
             RecoversChild = _state.RecoversChild
         };
+    }
+
+    private EquatableArray<(string Fact, string Scope)> ReadPrivateConditions(
+        StepContract owner,
+        ConditionAnalysis.PostconditionResult postconditions,
+        out HashSet<string>? importedConditions)
+    {
+        importedConditions = null;
+        HashSet<(string Fact, string Scope)>? conditions = null;
+        foreach (var proof in _state.AnswerProofs)
+        {
+            foreach (var scope in proof.PrivateScopes)
+            {
+                Include((proof.Fact, scope));
+            }
+        }
+        foreach (var condition in _state.ClosedPrivateConditions ?? [])
+        {
+            Include(condition);
+        }
+        foreach (var call in _state.Plan.Calls)
+        {
+            if (call.Contract is not { } contract)
+            {
+                continue;
+            }
+
+            foreach (var condition in contract.CallerPrivateConditions)
+            {
+                Include(condition);
+            }
+            foreach (var condition in contract.PrivateConditions)
+            {
+                if (Include(condition) && contract.IsReferenced)
+                {
+                    (importedConditions ??= [with(StringComparer.Ordinal)]).Add(condition.Fact);
+                }
+            }
+        }
+        return conditions is null
+            ? owner.PrivateConditions
+            : new(
+                conditions
+                    .OrderBy(static entry => entry.Fact, StringComparer.Ordinal)
+                    .ThenBy(static entry => entry.Scope, StringComparer.Ordinal));
+
+        bool Include((string Fact, string Scope) condition)
+        {
+            if (!postconditions.Returns.Contains(condition.Fact)
+                && !postconditions.Inputs.Any(input => input.Ensures.Contains(condition.Fact)))
+            {
+                return false;
+            }
+            (conditions ??= [.. owner.PrivateConditions]).Add(condition);
+            return true;
+        }
     }
 
     private bool CanRunSynchronously(PlanOperationInfo node)

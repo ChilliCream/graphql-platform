@@ -1,3 +1,5 @@
+using Foam.Tests.StepListeners;
+
 namespace Foam.Tests;
 
 public sealed class RuntimeTypeNameTests
@@ -23,6 +25,20 @@ public sealed class RuntimeTypeNameTests
         AssertName(nestedPlain, "Foam.Tests.RuntimeTypeNameTests.Outer<int>.Plain");
     }
 
+    [Fact]
+    public async Task ExecuteAsync_Should_OmitTypeArguments_When_NamingANestedGenericStep()
+    {
+        // arrange
+        var listener = Recording.Of<Outer<int>.Inner<string>>();
+        var executor = new StepExecutor(new StepRuntime(listener));
+
+        // act
+        await executor.ExecuteAsync(new Outer<int>.Inner<string>(), TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal("RuntimeTypeNameTests.Outer.Inner", Assert.Single(listener.Selected).Name);
+    }
+
     private static void AssertName(InvalidOperationException error, string name)
     {
         Assert.Equal("FOAM904", error.Data["foam.code"]);
@@ -32,7 +48,13 @@ public sealed class RuntimeTypeNameTests
 
     private sealed class Outer<T>
     {
-        public sealed class Inner<TItem>;
+        public sealed class Inner<TItem> : IStep<int>
+        {
+            private static readonly Plan<Inner<TItem>, int> s_plan = new(
+                PlanNode.LeafAsync<Inner<TItem>, int>(static (ref _, _) => new(Flow.Ok(1)), CallContract.Empty, []));
+
+            IPlan<int> IStep<int>.Plan => s_plan;
+        }
 
         public sealed class Plain;
     }

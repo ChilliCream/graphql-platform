@@ -61,6 +61,7 @@ internal sealed class PlanFileBuilder(PlanFileInfo model) : FileBuilderBase
                 Writer.Line(directive);
             }
         }
+        BeginContainingTypes(model.Record.Shape.Group);
         BeginType($"partial {model.Record.Shape.Declaration} {model.Owner}");
         new RunMethodWriter(Writer, _step).WriteComposition(model);
         if (!model.CompiledMembers.IsDefaultOrEmpty)
@@ -132,6 +133,7 @@ internal sealed class PlanFileBuilder(PlanFileInfo model) : FileBuilderBase
             Writer.Line($"private static bool {bind}<TFoamValue>(TFoamValue value) => true;");
         }
         EndType();
+        EndContainingTypes(model.Record.Shape.Group);
         for (var i = 0; i < model.Source.NamespaceDepth; i++)
         {
             Writer.Line("}");

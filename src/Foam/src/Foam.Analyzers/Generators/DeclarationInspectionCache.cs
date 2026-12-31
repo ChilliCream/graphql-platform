@@ -75,9 +75,31 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
 
         var results = ImmutableArray.CreateBuilder<InspectionInfo>();
         ImmutableArray<DeclarationInfo>.Builder? pendingLoops = null;
+        HashSet<DiagnosticInfo>? reservedNames = null;
+        HashSet<(string Id, LocationInfo Location)>? sharedSites = null;
+        var factoryCollisions = new GroupedFactoryCollisions(compilation, cancellationToken);
         foreach (var file in files)
         {
-            results.AddRange(file.Results);
+            foreach (var inspection in file.Results)
+            {
+                var result = factoryCollisions.Inspect(inspection);
+                if (result.Diagnostics.Any(static issue =>
+                        issue.SharedDeclarationSite || issue.DescriptorId == Errors.ReservedStepType.Id
+                    ))
+                {
+                    var issues = new EquatableArray<DiagnosticInfo>(
+                        result.Diagnostics.Where(issue =>
+                            issue.SharedDeclarationSite
+                                ? (sharedSites ??= []).Add((issue.DescriptorId, issue.Location))
+                                : issue.DescriptorId != Errors.ReservedStepType.Id || (reservedNames ??= []).Add(issue)
+                        ));
+                    results.Add(result with { Diagnostics = issues });
+                }
+                else
+                {
+                    results.Add(result);
+                }
+            }
             if (file is FileWithPendingLoops loops)
             {
                 (pendingLoops ??= ImmutableArray.CreateBuilder<DeclarationInfo>()).AddRange(loops.Plans);

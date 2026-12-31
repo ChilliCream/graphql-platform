@@ -45,7 +45,7 @@ using static Foam.Flow;
     "WarningLevel": 0,
     "Location": "Steps.cs: (4,76)-(4,84)",
     "MessageFormat": "{0}",
-    "Message": "'Unknown(' in 'Read' does not name a known step. No visible Foam factory matches 'Unknown'. Call the intended '[Step]' record through its namespace's 'Steps' factory. Do not substitute an arbitrary helper that returns 'IStep<T>'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
+    "Message": "'Unknown(' in 'Read' does not name a known step. No visible Foam factory matches 'Unknown'. Call the intended '[Step]' record as '<Group>.<Step>(...)' or create it with 'new'. Do not substitute an arbitrary helper that returns 'IStep<T>'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",

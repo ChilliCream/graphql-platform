@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using HotChocolate.Types.Analyzers;
 using Microsoft.CodeAnalysis;
@@ -214,8 +215,7 @@ internal sealed class CompilationTest
                     .AncestorsAndSelf().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.RecordDeclarationSyntax>().FirstOrDefault();
                 if (record is not null && Compilation.GetSemanticModel(tree).GetDeclaredSymbol(record, cancellationToken) is INamedTypeSymbol owner)
                 {
-                    var ns = owner.ContainingNamespace;
-                    var name = ns.IsGlobalNamespace ? owner.Name : ns.ToDisplayString() + "." + owner.Name;
+                    var name = owner.GetStepIdentity().DisplayName.Replace("@", "", StringComparison.Ordinal);
                     if (name == composition)
                     {
                         return true;

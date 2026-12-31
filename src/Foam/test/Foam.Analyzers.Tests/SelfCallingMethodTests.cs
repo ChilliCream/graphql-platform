@@ -151,6 +151,50 @@ public sealed class SelfCallingMethodTests
     }
 
     [Theory]
+    [InlineData("Clients.Load")]
+    [InlineData("IStep<int>")]
+    public async Task Analyze_Should_NameTheGroup_When_TheMethodCallsItself(string returns)
+    {
+        // arrange
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            using Shop;
+            namespace Api;
+
+            public static class ClientQueries
+            {
+                public static {{returns}} Load(int id) => Load(id);
+            }
+            """);
+        test.Add(
+            """
+            using Foam;
+            namespace Shop;
+            public static partial class Clients
+            {
+                [Step] public sealed partial record Load(int Id)
+                {
+                    private int Execute() => Id;
+                }
+            }
+            """,
+            "Clients.cs");
+
+        // act
+        var run = test.Run();
+        var issue = Assert.Single(await run.AnalyzeAsync());
+        var fix = issue.Properties["foam.fix"]!;
+        var source = run.Input.SyntaxTrees.Single(tree => tree.FilePath == "Steps.cs").ToString();
+        test.Replace("Steps.cs", source.Replace("=> Load(id)", $"=> {fix}", StringComparison.Ordinal));
+
+        // assert
+        Assert.Equal("FOAM604", issue.Id);
+        Assert.Equal("global::Shop.Clients.Load(id)", fix);
+        await AssertSilent(test);
+    }
+
+    [Theory]
     // The record is visible, its factory is not imported.
     [InlineData("using Projects;")]
     // Only the factory is imported.

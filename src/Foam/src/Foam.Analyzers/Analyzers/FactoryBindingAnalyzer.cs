@@ -407,7 +407,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 OperationBinding.Read(context.SemanticModel, call, context.CancellationToken) as IInvocationOperation;
             var proofs = bound is null
                 ? []
-                : AnswerProofInspector.ReadCall(bound, symbols, context.Compilation).ToArray();
+                : AnswerProofInspector.ReadCall(bound, symbols, context.Compilation, owner).ToArray();
             var lost = answers.FirstOrDefault(answer =>
                 !proofs.Any(proof => proof.Fact == answer.Fact && IsSameValue(proof.Value, Find(answer.Value)))
             );
@@ -777,9 +777,16 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         // The witness records the result type. Name a factory only when that type identifies one.
         var symbols = KnownTypeSymbols.GetOrCreate(compilation);
         IMethodSymbol? match = null;
-        foreach (var container in step.ContainingNamespace.GetTypeMembers("Steps", 0))
+        var group = step.HasAttribute(symbols.StepAttribute) ? step.GetStepGroup() : null;
+        foreach (var container in step.ContainingNamespace.GetTypeMembers(group?.FactoryClass ?? "Steps", 0))
         {
-            foreach (var member in container.GetMembers(step.Name))
+            var members = group is null
+                ? container.GetMembers(step.Name).AsEnumerable()
+                : container
+                    .GetTypeMembers()
+                    .Where(static type => type.IsExtension)
+                    .SelectMany(type => type.GetMembers(step.Name));
+            foreach (var member in members)
             {
                 if (member is not IMethodSymbol method
                     || method.Arity != step.Arity

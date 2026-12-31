@@ -13,6 +13,8 @@ internal sealed record DiagnosticInfo(string DescriptorId, LocationInfo Location
 
     public DiagnosticProperties Properties { get; init; }
 
+    public bool SharedDeclarationSite { get; init; }
+
     public static DiagnosticInfo Create(string descriptorId, LocationInfo location, params string[] arguments)
         => new(descriptorId, location, new(arguments));
 }

@@ -175,6 +175,32 @@ public sealed class StartupServiceCheckTests
         Assert.Contains($"'{Namespace}FifthStep' at an unknown location{tail}. Register the services", error.Message);
     }
 
+    [Theory]
+    [InlineData(typeof(GroupedCatalog), "ReadCatalog")]
+    [InlineData(typeof(GroupedArchive), "LoadArchive")]
+    public async Task ValidateOnStart_Should_NameTheMissingService_When_OnlyAGroupedStepNeedsIt(
+        Type missing,
+        string step)
+    {
+        // arrange
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddFoam().ValidateOnStart();
+        AddStepServices(builder.Services, missing);
+        using var host = builder.Build();
+
+        // act
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            host.StartAsync(TestContext.Current.CancellationToken)
+        );
+
+        // assert
+        Assert.Equal("FOAM928", error.Data["foam.code"]);
+        Assert.Contains(
+            $"No service of type '{missing.FullName}' is registered for '{Namespace}GroupedStartupSteps.{step}' at "
+                + "GroupedStartupSteps.cs(",
+            error.Message);
+    }
+
     [Fact]
     public async Task ValidateOnStart_Should_NameTheStepAndItsDeclaration_When_AListedStepNeedsAMissingService()
     {
@@ -564,6 +590,8 @@ public sealed class StartupServiceCheckTests
         [
             typeof(Catalog),
             typeof(AuditLog),
+            typeof(GroupedCatalog),
+            typeof(GroupedArchive),
             typeof(IStore<Archive>),
             typeof(IStore<Ledger>),
             typeof(IStore<Vault>),

@@ -20,7 +20,8 @@ internal static class OpenConditions
         ImmutableArray<AttributeData> attributes,
         ImmutableArray<INamedTypeSymbol> definitions,
         Compilation compilation,
-        bool skipErrorTypes = false)
+        bool skipErrorTypes = false,
+        Func<ITypeSymbol, string?>? writeFact = null)
     {
         List<string>? names = null;
         foreach (var attribute in attributes)
@@ -32,29 +33,32 @@ internal static class OpenConditions
                 (names ??= []).Add(name);
             }
         }
-        return names is null ? default : Read(owner, names, compilation, skipErrorTypes);
+        return names is null ? default : Read(owner, names, compilation, skipErrorTypes, writeFact);
     }
 
     public static (EquatableArray<string> Facts, EquatableArray<string> Open) Read(
         ISymbol owner,
         IEnumerable<string> names,
         Compilation compilation,
-        bool skipErrorTypes)
+        bool skipErrorTypes,
+        Func<ITypeSymbol, string?>? writeFact = null)
         => owner is IMethodSymbol { IsGenericMethod: true } factory
-            ? Read(names, factory.TypeParameters, factory.TypeArguments, compilation, skipErrorTypes)
+            ? Read(names, factory.TypeParameters, factory.TypeArguments, compilation, skipErrorTypes, writeFact)
             : Read(
                 names,
                 owner.ContainingType.TypeParameters,
                 owner.ContainingType.TypeArguments,
                 compilation,
-                skipErrorTypes);
+                skipErrorTypes,
+                writeFact);
 
     public static (EquatableArray<string> Facts, EquatableArray<string> Open) Read(
         IEnumerable<string> names,
         ImmutableArray<ITypeParameterSymbol> parameters,
         ImmutableArray<ITypeSymbol> arguments,
         Compilation compilation,
-        bool skipErrorTypes)
+        bool skipErrorTypes,
+        Func<ITypeSymbol, string?>? writeFact = null)
     {
         List<string>? facts = null;
         List<string>? open = null;
@@ -65,7 +69,9 @@ internal static class OpenConditions
             {
                 index++;
             }
-            if (index < parameters.Length && FindFact(arguments[index], compilation) is { } fact)
+            if (index < parameters.Length
+                && (writeFact is null ? FindFact(arguments[index], compilation) : writeFact(arguments[index]))
+                    is { } fact)
             {
                 (facts ??= []).Add(fact);
             }
@@ -90,10 +96,28 @@ internal static class OpenConditions
     /// Names the type argument as a fact, or returns null if a type parameter is left in it or generated code cannot
     /// name it. The runtime name ignores what an attribute cannot hold, such as nullable annotations.
     /// </summary>
-    public static string? FindFact(ITypeSymbol type, Compilation compilation)
-        => IsClosed(type) && ImportedStepContracts.For(compilation).CanNameType(type)
+    public static string? FindFact(ITypeSymbol type, Compilation compilation, INamedTypeSymbol? owner = null)
+        => IsClosed(type) && ImportedStepContracts.For(compilation).CanNameCondition(type, owner)
             ? GeneratedTypeNames.For(compilation).Format(type, runtime: true)
             : null;
+
+    public static ITypeSymbol? FindArgument(ISymbol symbol, string name)
+    {
+        var (parameters, arguments) = symbol switch
+        {
+            IMethodSymbol { IsGenericMethod: true } method => (method.TypeParameters, method.TypeArguments),
+            INamedTypeSymbol type => (type.TypeParameters, type.TypeArguments),
+            _ => (symbol.ContainingType.TypeParameters, symbol.ContainingType.TypeArguments)
+        };
+        for (var index = 0; index < parameters.Length; index++)
+        {
+            if (parameters[index].Name == name)
+            {
+                return arguments[index];
+            }
+        }
+        return null;
+    }
 
     /// <summary>
     /// Whether C# reports the type argument, unless another generator adds the type. A call can lose a proof for it
@@ -125,6 +149,7 @@ internal static class OpenConditions
         var types = binding.Imported ? null : ConditionAnalysis.FindConstructedTypes(call, contract);
         var arguments = types?.Target == contract.Identity ? types.TypeArguments : default;
         var missing = new List<string>();
+        HashSet<(string Fact, string Scope)>? privateConditions = null;
         var closed = contract with
         {
             Inputs = new(
@@ -142,7 +167,7 @@ internal static class OpenConditions
             OpenEnsures = default
         };
         unknown = missing;
-        return closed;
+        return privateConditions is null ? closed : closed with { PrivateConditions = new(privateConditions) };
 
         EquatableArray<string> Fill(
             EquatableArray<string> facts,
@@ -178,9 +203,19 @@ internal static class OpenConditions
         string? Find(string name, bool skipErrorTypes)
         {
             var argument = arguments.FirstOrDefault(argument => argument.Name == name);
-            var fact =
-                argument.Fact
-                ?? (contract.HasChildType(name) ? childType : FindArgumentType(name))?.Fact;
+            var inferred = argument.Fact is null
+                ? contract.HasChildType(name)
+                    ? childType
+                    : FindArgumentType(name)
+                : null;
+            var fact = argument.Fact ?? inferred?.Fact;
+            if (fact is not null)
+            {
+                foreach (var scope in inferred?.PrivateFactScopes ?? argument.PrivateScopes)
+                {
+                    (privateConditions ??= [.. contract.PrivateConditions]).Add((fact, scope));
+                }
+            }
             if (fact is null && !(skipErrorTypes && argument.IsErrorType) && !missing.Contains(name))
             {
                 missing.Add(name);

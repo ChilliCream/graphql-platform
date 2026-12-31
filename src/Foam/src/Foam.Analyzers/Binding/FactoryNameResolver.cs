@@ -30,9 +30,9 @@ internal sealed class FactoryNameResolver(
             foreach (var directive in directives)
             {
                 if (directive.GlobalKeyword.RawKind == 0
-                    && usingResolver.Resolve(model, directive) is { } import)
+                    && usingResolver.Resolve(model, directive) is { Count: > 0 } imports)
                 {
-                    (_staticImports ??= []).Add(import);
+                    (_staticImports ??= []).AddRange(imports);
                 }
             }
         }
@@ -81,6 +81,18 @@ internal sealed class FactoryNameResolver(
     {
         receiver = null;
         var target = expression is InvocationExpressionSyntax call ? call.Expression : expression;
+        if (target is MemberAccessExpressionSyntax grouped
+            && FindGroupedQualifier(model, grouped, symbols, cancellationToken) is { } group)
+        {
+            if (!IsGroupInScope(group, grouped.SpanStart)
+                || model.GetSymbolInfo(expression, cancellationToken).Symbol is IMethodSymbol method
+                    && !method.HasAttribute(symbols.StepFactoryAttribute))
+            {
+                return false;
+            }
+            receiver = FactoryUsingResolver.ResolveGroup(group, model.Compilation);
+            return true;
+        }
         var scope = target is MemberAccessExpressionSyntax member
             ? member.Expression switch
             {
@@ -105,6 +117,80 @@ internal sealed class FactoryNameResolver(
             Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Steps" }
                     or AliasQualifiedNameSyntax { Name.Identifier.ValueText: "Steps" }
         };
+    }
+
+    private static INamedTypeSymbol? FindGroupedQualifier(
+        SemanticModel model,
+        MemberAccessExpressionSyntax member,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken,
+        bool requireWrittenArity = false)
+        => model.GetSymbolInfo(member.Expression, cancellationToken).Symbol is INamedTypeSymbol group
+        && HasGroupedStep(group, member.Name, symbols, requireWrittenArity)
+            ? group
+            : null;
+
+    public bool HasAmbiguousGroupQualifier(MemberAccessExpressionSyntax member)
+        => model.GetSymbolInfo(member.Expression, cancellationToken)
+            is { CandidateReason: CandidateReason.Ambiguous, CandidateSymbols: var candidates }
+        && candidates.OfType<INamedTypeSymbol>().Any(group => HasGroupedStep(group, member.Name, symbols));
+
+    private static bool HasGroupedStep(
+        INamedTypeSymbol group,
+        SimpleNameSyntax name,
+        KnownTypeSymbols symbols,
+        bool requireWrittenArity = false)
+        => group
+            .GetTypeMembers(name.Identifier.ValueText)
+            .Any(step =>
+                step.HasAttribute(symbols.StepAttribute)
+                && (step.IsRecord || step.TypeKind == TypeKind.Struct && step.DeclaringSyntaxReferences.IsEmpty)
+                && step.GetFactoryAccessibility() != Accessibility.Private
+                && (step.Arity == name.Arity || !requireWrittenArity && name.Arity == 0)
+            );
+
+    public static bool CanBindToGroupedType(
+        SemanticModel model,
+        MemberAccessExpressionSyntax member,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
+        => FindGroupedQualifier(model, member, symbols, cancellationToken, requireWrittenArity: true) is not null;
+
+    public static INamespaceOrTypeSymbol? FindQualifiedSourceScope(
+        SemanticModel model,
+        MemberAccessExpressionSyntax member,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
+        => member.Expression is IdentifierNameSyntax { Identifier.ValueText: "Steps" }
+            ? model.GetEnclosingSymbol(member.SpanStart, cancellationToken)?.ContainingNamespace
+        : FindGroupedQualifier(model, member, symbols, cancellationToken) is { } group
+        && SymbolEqualityComparer.Default.Equals(group.ContainingAssembly, model.Compilation.Assembly)
+            ? group : null;
+
+    private bool IsGroupInScope(INamedTypeSymbol group, int position)
+    {
+        var ns = group.ContainingNamespace;
+        var path = group.GetStepPath();
+        if (_staticImports?.Any(import => import.Receiver.IsGroup && import.Receiver.Namespace == path) == true)
+        {
+            return true;
+        }
+        for (var scope = owner.ContainingNamespace; scope is not null; scope = scope.ContainingNamespace)
+        {
+            var merged = model.Compilation.GetCompilationNamespace(scope) ?? scope;
+            if (merged.ConstituentNamespaces.Contains(ns, SymbolEqualityComparer.Default))
+            {
+                return true;
+            }
+        }
+        return model
+            .GetImportScopes(position, cancellationToken)
+            .Any(scope =>
+                scope.Imports.Any(import =>
+                    import.NamespaceOrType is INamespaceSymbol imported
+                    && imported.ConstituentNamespaces.Any(part => SymbolEqualityComparer.Default.Equals(part, ns))
+                )
+            );
     }
 
     /// <summary>

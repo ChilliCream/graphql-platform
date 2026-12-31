@@ -14,11 +14,11 @@ Step type 'Steps' uses a reserved name. Foam reserves 'Steps' for the generated 
 
 # Why it fires
 
-Foam reserves `Steps` for generated factories and `StepExtensions` for generated extension methods. A step type cannot use either name because Foam needs those names free for the generated types in the step's namespace.
+For steps declared directly in a namespace, Foam reserves `Steps` for generated factories and `StepExtensions` for generated extension methods. A grouped step uses a factory class named after its group, such as `ClientsExtensions`. For nested groups, Foam joins the names with underscores, as in `Clients_WriteExtensions`. A wrapper whose first input is a step also gets a chained extension in a class such as `Clients_WriteStepExtensions`.
 
 # How to fix it
 
-Rename the step type and update references to it, including any factory calls that use the old name. If the declaration also has an invalid shape, renaming can reveal [FOAM101](./foam101.md).
+Rename the conflicting type and update references to it. If you rename a step, update its factory calls too. If the step declaration also has an invalid shape, renaming can reveal [FOAM101](./foam101.md).
 
 ## The step is named `Steps`
 
@@ -87,6 +87,14 @@ public static class SampleOrder
     public static IStep<int> CountAfterAddingOne() => AddItem(3);
 }
 ```
+
+## A type has the name of a generated factory class
+
+```text wrap
+'ClientsExtensions' has the name of the class that Foam generates for the group 'Clients'. Rename 'ClientsExtensions'. See https://chillicream.com/docs/foam/diagnostics/foam108 or docs/diagnostics/foam108.md in the Foam package.
+```
+
+A type with that name in the same namespace conflicts with the generated class unless it is a `static partial` class. Rename the conflicting type so Foam can generate the factories for `Clients`.
 
 # Related
 

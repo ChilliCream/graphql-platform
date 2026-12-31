@@ -1,3 +1,4 @@
+using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -29,7 +30,10 @@ internal static class SelfCallingMethod
 
         var isInterface = type.IsDefinition(symbols.Step);
         var step = isInterface ? FindStep(context, call, type, symbols) : type;
-        if (step is null)
+        var fix = step is null ? null : WriteFactoryCall(FactoryType(step), call);
+        if (step is null
+            || fix is null
+            || !isInterface && step.ContainingType is not null && FindFactory(context, call, fix, symbols) is null)
         {
             context.ReportDiagnostic(
                 FoamDiagnosticBuilder
@@ -40,7 +44,6 @@ internal static class SelfCallingMethod
             return;
         }
 
-        var fix = WriteFactoryCall(step.NamespaceName(), call);
         if (method.ReturnType.IsTask() && !method.IsAsync)
         {
             // C# infers the record from the factory, and a task of the record is no task of its interface.
@@ -110,19 +113,18 @@ internal static class SelfCallingMethod
             .Select(static import => import.NamespaceOrType)
             .Where(static import => import.Name == "Steps");
         INamedTypeSymbol? step = null;
+        var grouped = UnknownStepSuggestions
+            .For(model.Compilation, symbols, context.CancellationToken)
+            .GroupFactories(SymbolExtensions.NameOf(call.Expression));
         foreach (
-            var ns in records
+            var factory in records
                 .Concat(imports)
                 .OfType<INamedTypeSymbol>()
-                .Select(static type => type.NamespaceName())
-                .Distinct())
+                .Select(static type => FlatFactoryType(type.NamespaceName()))
+                .Distinct()
+                .Concat(grouped))
         {
-            var factory = SyntaxFactory.ParseExpression(WriteFactoryCall(ns, call), options: call.SyntaxTree.Options);
-            if (model
-                    .GetSpeculativeSymbolInfo(call.SpanStart, factory, SpeculativeBindingOption.BindAsExpression)
-                    .Symbol
-                    is IMethodSymbol { ReturnType: INamedTypeSymbol record } method
-                && method.HasAttribute(symbols.StepFactoryAttribute)
+            if (FindFactory(context, call, WriteFactoryCall(factory, call), symbols) is { } record
                 && model.Compilation.ClassifyCommonConversion(record, contract).IsImplicit)
             {
                 if (step is not null)
@@ -135,10 +137,35 @@ internal static class SelfCallingMethod
         return step;
     }
 
-    private static string WriteFactoryCall(string ns, InvocationExpressionSyntax call)
+    private static INamedTypeSymbol? FindFactory(
+        SyntaxNodeAnalysisContext context,
+        InvocationExpressionSyntax call,
+        string text,
+        KnownTypeSymbols symbols)
+    {
+        var expression = SyntaxFactory.ParseExpression(text, options: call.SyntaxTree.Options);
+        return
+            context
+                .SemanticModel.GetSpeculativeSymbolInfo(
+                    call.SpanStart,
+                    expression,
+                    SpeculativeBindingOption.BindAsExpression)
+                .Symbol
+                is IMethodSymbol { ReturnType: INamedTypeSymbol step } method
+            && method.HasAttribute(symbols.StepFactoryAttribute)
+            ? step
+            : null;
+    }
+
+    private static string FactoryType(INamedTypeSymbol step)
+        => step.ContainingType?.TypeName() ?? FlatFactoryType(step.NamespaceName());
+
+    private static string FlatFactoryType(string ns) => ns.Length == 0 ? "Steps" : ns + ".Steps";
+
+    private static string WriteFactoryCall(string factory, InvocationExpressionSyntax call)
     {
         var name = call.Expression is MemberAccessExpressionSyntax access ? access.Name : call.Expression;
-        return $"{(ns.Length == 0 ? "" : ns + ".")}Steps.{name}{call.ArgumentList}";
+        return $"{factory}.{name}{call.ArgumentList}";
     }
 
     private static bool IsStep(INamedTypeSymbol type, KnownTypeSymbols symbols)

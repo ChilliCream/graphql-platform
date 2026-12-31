@@ -1896,18 +1896,10 @@ internal partial class ComputedPlanTypes(
     }
 
     private IMethodSymbol? FindConstructor(PlanCallInfo call)
-    {
-        var name = call.Step.DisplayName.Replace("@", "") + (call.Step.Arity == 0 ? "" : "`" + call.Step.Arity);
-        var names = GeneratedTypeNames.For(model.Compilation);
-        var step = call.ExternAlias is { } alias
-            ? model
-                .Compilation.GetTypesByMetadataName(name)
-                .FirstOrDefault(type => names.HasAlias(type.ContainingAssembly, alias))
-            : model.Compilation.GetTypeByMetadataName(name);
-        return step
+        => PlanNodeSemanticInspector
+            .FindStepSymbol(model.Compilation, call)
             ?.InstanceConstructors.OrderByDescending(static candidate => candidate.Parameters.Length)
             .FirstOrDefault();
-    }
 
     private ITypeSymbol? ReadSlotType(Slot slot, string typeName, IdentifierNameSyntax use)
     {
@@ -2049,15 +2041,27 @@ internal partial class ComputedPlanTypes(
 
             // Generated step factories do not exist in the input compilation. Leave
             // those references to Foam's separate step-usage and factory checks.
-            if (diagnostic.Id == "CS0103")
+            if (diagnostic.Id is "CS0103" or "CS1955")
             {
-                if (block.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true)
-                    is not IdentifierNameSyntax { Identifier.ValueText: "Steps" })
+                var site = block.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
+                var member = site.FirstAncestorOrSelf<MemberAccessExpressionSyntax>();
+                if (member?.Parent is InvocationExpressionSyntax call
+                    && call.Expression == member
+                    && FactoryNameResolver.FindQualifiedSourceScope(
+                        model,
+                        member,
+                        KnownTypeSymbols.GetOrCreate(model.Compilation),
+                        cancellationToken)
+                        is not null)
+                {
+                    continue;
+                }
+                if (diagnostic.Id == "CS0103")
                 {
                     return "projection binding error";
                 }
             }
-            else if (boundInput)
+            if (boundInput)
             {
                 return "projection binding error";
             }

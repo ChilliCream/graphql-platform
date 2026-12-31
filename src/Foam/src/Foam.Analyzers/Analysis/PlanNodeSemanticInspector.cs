@@ -16,6 +16,8 @@ namespace Foam.Analyzers.Analysis;
 /// </summary>
 internal sealed class PlanNodeSemanticInspector(SemanticModel model, CancellationToken cancellationToken)
 {
+    public const string AuthoredBindingError = "authored binding error";
+
     private readonly KnownTypeSymbols _symbols = KnownTypeSymbols.GetOrCreate(model.Compilation);
     private static readonly ConditionalWeakTable<Compilation, CompilationFacts> s_facts = new();
 
@@ -325,7 +327,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                         }
                     }
                     var target = ReadTarget(node, expression, method, computedTypes);
-                    if (TypeNameDiagnostic.IsRejection(target.Rejection))
+                    if (target.Rejection == AuthoredBindingError
+                        || TypeNameDiagnostic.IsRejection(target.Rejection))
                     {
                         target = target with { RejectionSpan = new TextSpan(site.Start, site.Length) };
                     }
@@ -481,6 +484,10 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         EquatableArray<ComputedPlanTypeInfo> computedTypes)
     {
         var ownerPosition = owner.SpanStart;
+        if (node is CallOperationInfo { HasAuthoredBindingError: true })
+        {
+            return RejectedTarget(node, AuthoredBindingError);
+        }
         if (node.Call is not { } call)
         {
             if (expression is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } invocation
@@ -884,33 +891,30 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         };
 
     private INamedTypeSymbol? FindLocalGenericFactory(MemberAccessExpressionSyntax access)
-    {
-        if (access.Expression is not IdentifierNameSyntax { Identifier.ValueText: "Steps" })
-        {
-            return null;
-        }
-
-        var scope = model.GetEnclosingSymbol(access.SpanStart, cancellationToken)?.ContainingNamespace;
-        return scope
-            ?.GetTypeMembers(access.Name.Identifier.ValueText)
-            .FirstOrDefault(type => type.Arity != 0 && type.HasAttribute(_symbols.StepAttribute));
-    }
+        => FactoryNameResolver
+            .FindQualifiedSourceScope(model, access, _symbols, cancellationToken)
+            ?.FindSteps(_symbols.StepAttribute, access.Name.Identifier.ValueText)
+            .FirstOrDefault(static type => type.Arity != 0);
 
     private INamedTypeSymbol? FindStepSymbol(PlanCallInfo call)
     {
-        var identity = call.Step;
-        var metadata =
-            call.ImportedMetadataName
-            ?? (identity.DisplayName.Replace("@", "") + (identity.Arity == 0 ? "" : "`" + identity.Arity));
-        var symbol = s_facts
-            .GetValue(Compilation, static current => new(current))
-            .GetTypes(metadata)
-            .FirstOrDefault(candidate =>
-                call.ExternAlias is null
-                || GeneratedTypeNames.For(Compilation).HasAlias(candidate.ContainingAssembly, call.ExternAlias)
-            );
+        var symbol = FindStepSymbol(Compilation, call);
         _hasUnresolvedTarget |= symbol is null;
         return symbol;
+    }
+
+    internal static INamedTypeSymbol? FindStepSymbol(Compilation compilation, PlanCallInfo call)
+    {
+        if (call.ImportedMetadataName is null
+            && call.ExternAlias is null
+            && compilation.FindSourceStep(call.Step) is { } local)
+        {
+            return local;
+        }
+
+        return s_facts
+            .GetValue(compilation, static current => new(current))
+            .GetType(call.ImportedMetadataName ?? call.Step.GetMetadataName(), call.ExternAlias);
     }
 
     private static string? ShowExplicitTypeArguments(ExpressionSyntax expression, INamedTypeSymbol step)
@@ -1414,21 +1418,25 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
 
     // A generated factory does not exist yet. Its call returns a step, never a type parameter.
     private bool IsStepCall(ExpressionSyntax expression)
-        => SymbolExtensions.Unwrap(expression) is InvocationExpressionSyntax call
-        && model.GetSymbolInfo(call, cancellationToken) is { Symbol: null, CandidateSymbols.IsEmpty: true }
-        && call.Expression switch
+    {
+        if (SymbolExtensions.Unwrap(expression) is not InvocationExpressionSyntax call
+            || model.GetSymbolInfo(call, cancellationToken) is not { Symbol: null } info)
         {
-            SimpleNameSyntax simple => simple,
-            MemberAccessExpressionSyntax
-            {
-                Expression: IdentifierNameSyntax { Identifier.ValueText: "Steps" }
-            } member => member.Name,
-            _ => null
+            return false;
         }
-            is { } name
-        && model
-            .LookupNamespacesAndTypes(call.SpanStart, name: name.Identifier.ValueText)
-            .Any(type => type.HasAttribute(_symbols.StepAttribute));
+        return call.Expression switch
+        {
+            SimpleNameSyntax name when info.CandidateSymbols.IsEmpty => model
+                .LookupNamespacesAndTypes(call.SpanStart, name: name.Identifier.ValueText)
+                .Any(type => type.HasAttribute(_symbols.StepAttribute)),
+            MemberAccessExpressionSyntax member => FactoryNameResolver
+                .FindQualifiedSourceScope(model, member, _symbols, cancellationToken)
+                ?.FindSteps(_symbols.StepAttribute, member.Name.Identifier.ValueText)
+                .Any()
+                is true,
+            _ => false
+        };
+    }
 
     // The type an expression over lambda inputs or range variables has once the plan types them.
     private ITypeSymbol? ReadLinkedType(ExpressionSyntax expression, MethodDeclarationSyntax owner)
@@ -1589,10 +1597,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
     private sealed class CompilationFacts(Compilation compilation)
     {
         private readonly ConcurrentDictionary<SyntaxTree, SemanticModel> _models = new();
-        private readonly ConcurrentDictionary<
-            string,
-            System.Collections.Immutable.ImmutableArray<INamedTypeSymbol>
-        > _types = new(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<(string Name, string? Alias), INamedTypeSymbol?> _types = new();
 
         public ILookup<string, SyntaxTree> Files { get; } =
             compilation.SyntaxTrees.ToLookup(static tree => tree.FilePath, StringComparer.Ordinal);
@@ -1600,7 +1605,32 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         public SemanticModel GetModel(SyntaxTree tree)
             => _models.GetOrAdd(tree, file => compilation.GetSemanticModel(file));
 
-        public System.Collections.Immutable.ImmutableArray<INamedTypeSymbol> GetTypes(string name)
-            => _types.GetOrAdd(name, compilation.GetTypesByMetadataName);
+        public INamedTypeSymbol? GetType(string name, string? alias) => _types.GetOrAdd((name, alias), FindType);
+
+        private INamedTypeSymbol? FindType((string Name, string? Alias) key)
+        {
+            var names = GeneratedTypeNames.For(compilation);
+            var candidates = compilation.GetTypesByMetadataName(key.Name);
+            if (key.Alias is { } alias)
+            {
+                return candidates.FirstOrDefault(candidate => names.HasAlias(candidate.ContainingAssembly, alias));
+            }
+
+            INamedTypeSymbol? found = null;
+            foreach (var candidate in candidates)
+            {
+                if (!compilation.IsSymbolAccessibleWithin(candidate, compilation.Assembly)
+                    || names.HasReferenceAliases && names.AliasFor(candidate.ContainingAssembly) is not null)
+                {
+                    continue;
+                }
+                if (found is not null)
+                {
+                    return null;
+                }
+                found = candidate;
+            }
+            return found;
+        }
     }
 }

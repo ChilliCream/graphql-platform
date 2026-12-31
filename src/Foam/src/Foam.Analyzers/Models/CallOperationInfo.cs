@@ -47,6 +47,8 @@ internal sealed record CallOperationInfo(
 
     public bool IsFactoryMethodGroup { get; init; }
 
+    public bool HasAuthoredBindingError { get; init; }
+
     public EquatableArray<ConstructedCallInfo> ConstructedTypes { get; init; }
 
     public bool HasAmbiguousFactory => AmbiguousFactories.Count != 0;

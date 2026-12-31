@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Foam.Resilience;
+using Foam.Tests.GroupedStepNames;
 using Microsoft.Extensions.DependencyInjection;
 using static Foam.Flow;
 using static Foam.Resilience.Schedule;
@@ -13,6 +14,25 @@ namespace Foam.Tests.Instrumentation;
 // Every activity and meter listener of the process sees what Foam records, so only this class runs traced steps.
 public sealed partial class InstrumentationTests
 {
+    [Fact]
+    public async Task AddInstrumentation_Should_NameSpansByGroup_When_StepsShareAShortName()
+    {
+        // arrange
+        using var spans = new Spans();
+        await using var provider = BuildProvider(foam =>
+            foam.AddInstrumentation(step => step.Type != typeof(DeleteBoth))
+        );
+
+        // act
+        await ExecuteAsync(provider, new DeleteBoth());
+
+        // assert
+        Assert.Equal(["Clients.Write.Delete", "Apis.Write.Delete"], spans.Stopped.Select(span => span.DisplayName));
+        Assert.Equal(
+            ["Foam.Tests.GroupedStepNames.Clients.Write.Delete", "Foam.Tests.GroupedStepNames.Apis.Write.Delete"],
+            spans.Stopped.Select(span => (string?)span.GetTagItem("foam.step.type")));
+    }
+
     [Fact]
     public async Task AddInstrumentation_Should_NestTheSpans_When_TheStepsSuspend()
     {

@@ -15,7 +15,8 @@ internal readonly struct ValueExpressionInspector(
     KnownTypeSymbols symbols,
     int methodStart,
     Func<SyntaxNode, bool> isGuess,
-    CancellationToken cancellationToken)
+    CancellationToken cancellationToken,
+    INamedTypeSymbol? owner = null)
 {
     public ValueExpressionInfo? ReadPattern(
         SingleVariableDesignationSyntax pattern,
@@ -138,7 +139,7 @@ internal readonly struct ValueExpressionInspector(
     {
         var operand = UnwrapRead(expression);
         var symbol = target is null ? null : model.GetTypeInfo(target, cancellationToken).Type;
-        var targetType = FlowTypeInspector.Read(model.Compilation, symbol);
+        var targetType = FlowTypeInspector.Read(model.Compilation, symbol, owner);
         var preservesIdentity = symbol is null ? null : ReadContextualConversion(expression, symbol);
         if (FindReference(operand) is { } binding)
         {
@@ -156,7 +157,7 @@ internal readonly struct ValueExpressionInspector(
         if (operand is CastExpressionSyntax
             && OperationBinding.Read(model, operand, cancellationToken) is IConversionOperation cast)
         {
-            var type = FlowTypeInspector.Read(model.Compilation, cast.Type);
+            var type = FlowTypeInspector.Read(model.Compilation, cast.Type, owner);
             var preservesCast = true;
             IOperation operation = cast;
             while (operation is IConversionOperation conversion)
@@ -214,7 +215,7 @@ internal readonly struct ValueExpressionInspector(
         || !keepsOpenShape && HasUnboundPart(type!)
         || source is not null && GuessedLoopTypes.Contains(model, symbols, source, type!, cancellationToken)
             ? null
-            : FlowTypeInspector.Read(model.Compilation, type);
+            : FlowTypeInspector.Read(model.Compilation, type, owner);
 
     private ITypeSymbol? ReadType(ExpressionSyntax expression)
         => isGuess(expression) ? null : model.GetTypeInfo(expression, cancellationToken).Type;

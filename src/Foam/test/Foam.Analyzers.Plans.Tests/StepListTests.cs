@@ -72,6 +72,47 @@ public sealed class StepListTests
     }
 
     [Fact]
+    public void Emit_Should_ListTheCallingPlan_When_AGroupedLeafBecomesPrivate()
+    {
+        // arrange
+        const string source = """
+            using Foam;
+            namespace Shop;
+            public sealed class Catalog;
+            public static partial class Products
+            {
+                [Step] internal sealed partial record Load
+                {
+                    private int Execute(Catalog catalog) => 1;
+                }
+                [Step] public sealed partial record Read
+                {
+                    private IStep<int> Execute() => new Load();
+                }
+            }
+            """;
+        var test = Create(source);
+        var before = test.Run();
+
+        // act
+        test.Replace("Steps.cs", source.Replace("internal", "private", StringComparison.Ordinal));
+        var after = test.Run();
+
+        // assert
+        before.AssertValid();
+        after.AssertValid();
+        Assert.Contains("check.Add(typeof(global::Shop.Products.Load)", before.GetSource(ListName));
+        Assert.Equal(
+            ["check.Add(global::Shop.Products.Read.Plan.Root);"],
+            after
+                .GetSource(ListName)
+                .Split('\n')
+                .Select(static line => line.Trim())
+                .Where(static line => line.StartsWith("check.Add(", StringComparison.Ordinal)));
+        Assert.Equal(test.RunFresh().GetSource(ListName), after.GetSource(ListName));
+    }
+
+    [Fact]
     public void Emit_Should_SupplyAnEmptyList_When_AnAssemblyHasNoSteps()
     {
         // arrange

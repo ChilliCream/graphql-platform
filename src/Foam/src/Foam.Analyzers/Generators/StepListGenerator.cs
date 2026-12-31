@@ -11,9 +11,9 @@ namespace Foam.Analyzers.Generators;
 
 /// <summary>
 /// Lists the steps of an assembly for the startup check: the leaves that need services, and the compositions whose
-/// plans reach closed generic steps of the assembly or services declared inside referenced compositions. The lists
-/// of referenced projects are called too. A referenced leaf that is on no list, because it is generic or belongs to a
-/// package, is checked through the plan that a call into another assembly links.
+/// plans reach private or closed generic steps of the assembly or services declared inside referenced compositions.
+/// The lists of referenced projects are called too. A referenced leaf that is on no list, because it is generic or
+/// belongs to a package, is checked through the plan that a call into another assembly links.
 /// </summary>
 internal sealed class StepListGenerator : ISyntaxGenerator<StepListInfo?>
 {
@@ -132,12 +132,22 @@ internal sealed class StepListGenerator : ISyntaxGenerator<StepListInfo?>
         ImmutableArray<RecordOutput> records,
         CancellationToken cancellationToken)
     {
+        HashSet<StepIdentityInfo>? privateSteps = null;
+        foreach (var item in records)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (ReadPrivateStep(item.Record) is { } step)
+            {
+                (privateSteps ??= []).Add(step);
+            }
+        }
+
         var leaves = new List<StepListLeafInfo>();
         var plans = new List<string>();
         foreach (var item in records)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (ReadEntry(item.Record) is not { } entry)
+            if (ReadEntry(item.Record, privateSteps) is not { } entry)
             {
                 continue;
             }
@@ -158,13 +168,17 @@ internal sealed class StepListGenerator : ISyntaxGenerator<StepListInfo?>
         return new(assembly.Name, assembly.DeclaresEmbeddedAttribute, assembly.References, new(leaves), new(plans));
     }
 
-    // Everything the list takes from a record. It runs for each changed record of an edit, so it must not allocate.
-    private static Entry? ReadEntry(RecordGenerationInfo record)
+    private static StepIdentityInfo? ReadPrivateStep(RecordGenerationInfo record)
+        => record.Shape is { Group: not null, OmitFactory: true } ? record.Contract.Identity : null;
+
+    // A generic or private step is checked through a caller that can name it.
+    private static bool CanList(RecordGenerationInfo record)
+        => record.Contract.Arity == 0 && ReadPrivateStep(record) is null;
+
+    private static Entry? ReadEntry(RecordGenerationInfo record, HashSet<StepIdentityInfo>? privateSteps)
     {
         var contract = record.Contract;
-
-        // A generic step is checked through the calls that close it.
-        if (contract.Arity != 0)
+        if (!CanList(record))
         {
             return null;
         }
@@ -176,23 +190,22 @@ internal sealed class StepListGenerator : ISyntaxGenerator<StepListInfo?>
                 : new(contract.Namespace, contract.Name, IsLeaf: true, record.Shape.PlanLocation);
         }
 
-        return record.Plan is { } plan && CallsUnlistedStep(plan)
+        return record.Plan is { } plan && CallsUnlistedStep(plan, privateSteps)
             ? new(contract.Namespace, contract.Name, IsLeaf: false, Location: null)
             : null;
     }
 
-    // A closed generic step and a step of a referenced assembly are not among the leaves of this list, so the plan of
-    // the caller is walked: it reaches the calls of local generic steps and the plans of referenced compositions.
-    private static bool CallsUnlistedStep(PlanOperationInfo node)
+    private static bool CallsUnlistedStep(PlanOperationInfo node, HashSet<StepIdentityInfo>? privateSteps)
     {
-        if (node.Call is { } call && (call.Step.Arity > 0 || call.IsReferenced))
+        if (node.Call is { } call
+            && (call.Step.Arity > 0 || call.IsReferenced || privateSteps?.Contains(call.Step) == true))
         {
             return true;
         }
 
         foreach (var child in node.FlowChildren)
         {
-            if (CallsUnlistedStep(child))
+            if (CallsUnlistedStep(child, privateSteps))
             {
                 return true;
             }
@@ -212,10 +225,24 @@ internal sealed class StepListGenerator : ISyntaxGenerator<StepListInfo?>
                 return false;
             }
 
+            HashSet<StepIdentityInfo>? privateSteps = null;
+            for (var i = 0; i < x.Length; i++)
+            {
+                var oldStep = ReadPrivateStep(x[i].Record);
+                if (oldStep != ReadPrivateStep(y[i].Record))
+                {
+                    return false;
+                }
+                if (oldStep is { } step)
+                {
+                    (privateSteps ??= []).Add(step);
+                }
+            }
+
             for (var i = 0; i < x.Length; i++)
             {
                 if (!ReferenceEquals(x[i].Record, y[i].Record)
-                    && ReadEntry(x[i].Record) != ReadEntry(y[i].Record))
+                    && ReadEntry(x[i].Record, privateSteps) != ReadEntry(y[i].Record, privateSteps))
                 {
                     return false;
                 }

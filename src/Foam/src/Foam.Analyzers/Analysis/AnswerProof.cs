@@ -1,3 +1,4 @@
+using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 
 namespace Foam.Analyzers.Analysis;
@@ -11,4 +12,6 @@ internal sealed record AnswerProof(FlowValue Subject, string Fact, bool When, st
     /// The call of a method that gives the answer, or <c>null</c> when a leaf gives it.
     /// </summary>
     public AnswerCallInfo? MethodCall { get; init; }
+
+    public EquatableArray<string> PrivateScopes { get; init; }
 }

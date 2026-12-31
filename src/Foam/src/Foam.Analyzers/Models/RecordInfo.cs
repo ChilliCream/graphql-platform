@@ -12,6 +12,10 @@ internal sealed record RecordInfo(
     string RuntimeValue,
     string SourceFile)
 {
+    public StepGroupInfo? Group { get; init; }
+
+    public bool OmitFactory { get; init; }
+
     public EquatableArray<string> ExternAliases { get; init; }
 
     public string? TypeParameters { get; init; }

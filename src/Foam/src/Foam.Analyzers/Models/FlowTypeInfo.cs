@@ -38,6 +38,8 @@ internal sealed record FlowTypeInfo(
     /// </summary>
     public string? Fact { get; init; }
 
+    public EquatableArray<string> PrivateFactScopes { get; init; }
+
     /// <summary>
     /// The type as diagnostics show it, minimally qualified like C# source.
     /// </summary>
@@ -82,6 +84,7 @@ internal sealed record FlowTypeInfo(
             DisplayName = Trim(DisplayName)!,
             RuntimeName = Trim(RuntimeName),
             Fact = Trim(Fact),
+            PrivateFactScopes = PrivateFactScopes,
             AuthoredName = Trim(AuthoredName)
         };
 

@@ -202,6 +202,95 @@ public sealed class UnknownStepTests
             edited.Result.GeneratedSources.Select(static source => (source.HintName, source.SourceText.ToString())));
     }
 
+    [Theory]
+    [InlineData(false, "using Shop;", "GetById(Id)", "Clients.GetById", "GetById")]
+    [InlineData(true, "using Shop;", "GetById(Id)", "Clients.GetById", "GetById")]
+    [InlineData(false, "using Shop;", "Clients.GetByDI(Id)", "GetById", "GetByDI")]
+    [InlineData(true, "using Shop;", "Clients.GetByDI(Id)", "GetById", "GetByDI")]
+    [InlineData(false, "using Shop;", "Forward(Flow.Ok(Id))", "using static Shop.OperatorsExtensions;", "")]
+    [InlineData(true, "using Shop;", "Forward(Flow.Ok(Id))", "using static Shop.OperatorsExtensions;", "")]
+    [InlineData(false, "", "Shop.Clients.GetById(Id)", "using Shop;", "")]
+    [InlineData(true, "", "Shop.Clients.GetById(Id)", "using Shop;", "")]
+    public async Task Bind_Should_SuggestACompilableFix_When_AGroupedFactoryIsNotFound(
+        bool referenced,
+        string import,
+        string call,
+        string expected,
+        string replace)
+    {
+        // arrange
+        var source = $$"""
+            {{import}}
+            using Foam;
+            namespace App;
+            [Step] public sealed partial record Read(int Id)
+            {
+                private IStep<int> Execute() => {{call}};
+            }
+            """;
+        const string shop = """
+            using Foam;
+            namespace Shop;
+            public static partial class Clients
+            {
+                [Step] public sealed partial record GetById(int Id)
+                {
+                    private int Execute() => Id;
+                }
+            }
+            public static partial class Operators
+            {
+                [Step] public sealed partial record Forward<T>(IStep<T> Next)
+                {
+                    private IStep<T> Execute() => Next;
+                }
+            }
+            """;
+        var reference = referenced ? new CompilationTest(shop, "Shop").Run().EmitReference() : null;
+        var test = new CompilationTest(source, reference: reference);
+        if (!referenced)
+        {
+            test.Add(shop, "Shop.cs");
+        }
+        test.Add(
+            """
+            using Foam;
+            namespace Other;
+            public static partial class Clients
+            {
+                [Step] public sealed partial record GetByDx(int Id)
+                {
+                    private int Execute() => Id;
+                }
+            }
+            """,
+            "Other.cs");
+
+        // act
+        var run = test.Run();
+        var issue = Assert.Single(run.GeneratorDiagnostics);
+        var fix = issue.Properties["foam.fix"]!;
+        var edited =
+            replace.Length == 0
+                ? fix + "\n" + source
+                : source.Replace(call, call.Replace(replace, fix, StringComparison.Ordinal), StringComparison.Ordinal);
+        test.Replace("Steps.cs", edited);
+
+        // assert
+        if (import.Length == 0)
+        {
+            var errors = run
+                .Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static issue => issue.Severity == DiagnosticSeverity.Error);
+            Assert.Equal(["CS1955"], errors.Select(static issue => issue.Id));
+        }
+        Assert.Equal(DiagnosticId, issue.Id);
+        Assert.Equal(expected, fix);
+        var repaired = test.Run();
+        repaired.AssertValid();
+        Assert.Empty(await repaired.AnalyzeAsync());
+    }
+
     private static Diagnostic AssertUnknownStep(RunResult run, string name)
     {
         var issue = Assert.Single(run.GeneratorDiagnostics);

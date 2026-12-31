@@ -21,7 +21,8 @@ internal static class AnswerProofInspector
         IParameterSymbol input,
         KnownTypeSymbols symbols,
         Compilation compilation,
-        Func<AttributeData, string?> writeFact)
+        Func<AttributeData, string?> writeFact,
+        Func<ITypeSymbol, string?>? writeTypeArgument = null)
     {
         List<AnswerProofInfo>? proofs = null;
         foreach (var attribute in input.GetAttributes())
@@ -46,7 +47,8 @@ internal static class AnswerProofInspector
                     input.ContainingSymbol,
                     [name],
                     compilation,
-                    skipErrorTypes: true);
+                    skipErrorTypes: true,
+                    writeFact: writeTypeArgument);
                 if (facts.Count != 0)
                 {
                     (proofs ??= []).Add(new(facts[0], when));
@@ -73,19 +75,32 @@ internal static class AnswerProofInspector
     /// <summary>
     /// Whether the answer of a method proves a fact about one of its inputs.
     /// </summary>
-    public static bool HasProof(IMethodSymbol method, KnownTypeSymbols symbols)
-        => IsAnswer(method)
-        && (
-            method.ContainingType?.ExtensionParameter is { } receiver && ReadProofs(receiver, symbols).Any()
-            || (method.ReducedFrom ?? method).Parameters.Any(input => ReadProofs(input, symbols).Any()));
+    public static bool HasProof(
+        IMethodSymbol method,
+        KnownTypeSymbols symbols,
+        Compilation compilation,
+        INamedTypeSymbol owner)
+    {
+        return IsAnswer(method)
+            && (
+                method.ContainingType?.ExtensionParameter is { } receiver && HasProof(receiver)
+                || (method.ReducedFrom ?? method).Parameters.Any(HasProof));
+
+        bool HasProof(IParameterSymbol input)
+            => ReadProofs(input, symbols)
+                .Any(attribute =>
+                    ReadFact(attribute, ProofOwner(input, method), symbols, compilation, owner) is not null
+                );
+    }
 
     /// <summary>
     /// Reads what the answer <c>true</c> of a bound call proves, and the authored value that each fact is about.
     /// </summary>
-    public static IEnumerable<(SyntaxNode Value, string Fact)> ReadCall(
+    public static IEnumerable<(SyntaxNode Value, string Fact, EquatableArray<string> PrivateScopes)> ReadCall(
         IInvocationOperation call,
         KnownTypeSymbols symbols,
-        Compilation compilation)
+        Compilation compilation,
+        INamedTypeSymbol owner)
     {
         if (!IsAnswer(call.TargetMethod))
         {
@@ -105,9 +120,13 @@ internal static class AnswerProofInspector
             from item in inputs
             where item.Input is not null && KeepsIdentity(item.Value)
             from attribute in ReadProofs(item.Input, symbols)
-            let fact = ReadFact(attribute, item.Input, symbols, compilation)
-            where fact is not null
-            select (item.Syntax, fact);
+            let fact = ReadFact(attribute, ProofOwner(item.Input, call.TargetMethod), symbols, compilation, owner)
+            where fact.HasValue
+            let condition = fact.GetValueOrDefault()
+            select (
+                item.Syntax,
+                condition.Name,
+                new EquatableArray<string>(PrivateConditionScopes.Read(condition.Type)));
 
         // A conversion that creates another object, such as boxing or a declared one, loses the value.
         static bool KeepsIdentity(IOperation value)
@@ -169,29 +188,30 @@ internal static class AnswerProofInspector
                     && !DependsOnAnswer(attribute)
                 );
 
-    private static string? ReadFact(
+    // The receiver of an extension block belongs to the block and not to a method.
+    private static ISymbol ProofOwner(IParameterSymbol input, IMethodSymbol method)
+        => input.ContainingSymbol is INamedTypeSymbol block ? block : method;
+
+    private static (string Name, ITypeSymbol Type)? ReadFact(
         AttributeData attribute,
-        IParameterSymbol input,
+        ISymbol proofOwner,
         KnownTypeSymbols symbols,
-        Compilation compilation)
+        Compilation compilation,
+        INamedTypeSymbol owner)
     {
         if (attribute.AttributeClass.IsDefinition(symbols.ProvesAttribute))
         {
             var type = attribute.AttributeClass!.TypeArguments[0];
-            return ImportedStepContracts.For(compilation).CanNameType(type)
-                ? GeneratedTypeNames.For(compilation).Format(type)
+            return ImportedStepContracts.For(compilation).CanNameCondition(type, owner)
+                ? (GeneratedTypeNames.For(compilation).Format(type), type)
                 : null;
         }
-        if (OpenConditions.ReadName(attribute) is not { } name)
-        {
-            return null;
-        }
-
-        // The receiver of an extension block belongs to the block and not to a method.
-        var (facts, _) = input.ContainingSymbol is INamedTypeSymbol block
-            ? OpenConditions.Read([name], block.TypeParameters, block.TypeArguments, compilation, skipErrorTypes: true)
-            : OpenConditions.Read(input.ContainingSymbol, [name], compilation, skipErrorTypes: true);
-        return facts.Count == 0 ? null : facts[0];
+        return
+            OpenConditions.ReadName(attribute) is { } name
+            && OpenConditions.FindArgument(proofOwner, name) is { } argument
+            && OpenConditions.FindFact(argument, compilation, owner) is { } fact
+            ? (fact, argument)
+            : null;
     }
 
     private static TypedConstant? FindWhen(AttributeData attribute)

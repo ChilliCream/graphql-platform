@@ -9,12 +9,12 @@ description: "Invalid step record declaration: what this Foam build error means 
 # What you saw
 
 ```text wrap
-'ReadProjectId' has an invalid step declaration. Found 'public sealed record ReadProjectId(int Id)'. Declare it as a concrete, top-level partial record: 'partial record ReadProjectId(int Id)'. See https://chillicream.com/docs/foam/diagnostics/foam101 or docs/diagnostics/foam101.md in the Foam package.
+'ReadProjectId' has an invalid step declaration. Found 'public sealed record ReadProjectId(int Id)'. Declare it as a concrete partial record: 'partial record ReadProjectId(int Id)'. See https://chillicream.com/docs/foam/diagnostics/foam101 or docs/diagnostics/foam101.md in the Foam package.
 ```
 
 # Why it fires
 
-Foam needs a concrete, non-file-local, top-level `partial` record class or `readonly partial record struct` for each `[Step]`. The generator adds the step interface and execution members in a separate source file. It also generates a factory that constructs the step, so the marked type cannot be abstract.
+A `[Step]` must be a concrete, non-file-local `partial` record class or `readonly partial record struct`. Foam adds the step interface and execution members in a separate source file. A step can be declared directly in a namespace or inside a group. Every type that encloses a grouped step must be a non-generic `partial` class or record class and cannot be a step itself.
 
 # How to fix it
 
@@ -70,7 +70,11 @@ public sealed partial record ReadProjectId(int Id)
 }
 ```
 
-## The record is nested
+## A containing class is not partial
+
+```text wrap
+'ProjectQueries.ReadProjectId' is inside 'ProjectQueries', which is not partial. Declare it as 'public static partial class ProjectQueries'. See https://chillicream.com/docs/foam/diagnostics/foam101 or docs/diagnostics/foam101.md in the Foam package.
+```
 
 ```csharp
 using Foam;
@@ -85,19 +89,24 @@ public static class ProjectQueries
 }
 ```
 
-Move the step out of the containing type. A top-level step can still live in a namespace.
+Add `partial` to the containing class and to any other classes that enclose the step.
 
 ```csharp
 using Foam;
 
-namespace Projects;
-
-[Step]
-public sealed partial record ReadProjectId(int Id)
+public static partial class ProjectQueries
 {
-    private Result<int> Execute() => Flow.Ok(Id);
+    [Step]
+    public sealed partial record ReadProjectId(int Id)
+    {
+        private Result<int> Execute() => Flow.Ok(Id);
+    }
 }
 ```
+
+## A containing type cannot hold steps
+
+A struct, interface, generic class or another step cannot serve as a group. Move the step into a non-generic partial class or record class, or declare it directly in a namespace.
 
 ## The record is abstract
 
@@ -173,7 +182,7 @@ public readonly partial record struct ReadProjectId(int Id)
 
 # What not to do
 
-Do not remove `[Step]` just to silence the error. Without that marker, Foam does not generate the step or its factory. Adding `partial` to the containing type also leaves a nested step nested.
+Do not remove `[Step]` just to silence the error. Without that marker, Foam does not generate the step or its factory.
 
 # Related
 

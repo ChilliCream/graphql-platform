@@ -1,3 +1,4 @@
+using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
@@ -29,7 +30,7 @@ internal static class LanguageVersionInspector
         }
 
         Location? first = null;
-        var namespaces = new SortedSet<string>(StringComparer.Ordinal);
+        var factories = new HashSet<(string Namespace, string Name)>();
         var symbols = KnownTypeSymbols.GetOrCreate(compilation);
         foreach (var tree in compilation.SyntaxTrees)
         {
@@ -40,7 +41,20 @@ internal static class LanguageVersionInspector
                     && type.GetAttributes().Any(attribute => symbols.IsStep(attribute.AttributeClass)))
                 {
                     first ??= syntax.Identifier.GetLocation();
-                    namespaces.Add(type.NamespaceName());
+                    if (type.GetStepGroup() is { } group)
+                    {
+                        AddFactory(type, group.FactoryClass);
+                        if (StepConstructorInspector.FindSourceConstructor(type, cancellationToken)
+                                is { Parameters.Length: > 0 } constructor
+                            && constructor.Parameters[0].Type.IsDefinition(symbols.Step))
+                        {
+                            AddFactory(type, group.ChainClass);
+                        }
+                    }
+                    else
+                    {
+                        factories.Add((type.NamespaceName(), "Steps"));
+                    }
                 }
             }
         }
@@ -57,6 +71,17 @@ internal static class LanguageVersionInspector
                     .Found(LanguageVersionInspector_Inspect_Found)
                     .Guide(LanguageVersionInspector_Inspect_Guide)
                     .Build(),
-                new(namespaces));
+                new(
+                    factories
+                        .OrderBy(static factory => factory.Namespace, StringComparer.Ordinal)
+                        .ThenBy(static factory => factory.Name, StringComparer.Ordinal)));
+
+        void AddFactory(INamedTypeSymbol step, string name)
+        {
+            if (step.ContainingNamespace.GetTypeMembers(name, 0).IsEmpty)
+            {
+                factories.Add((step.NamespaceName(), name));
+            }
+        }
     }
 }

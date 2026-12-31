@@ -9,7 +9,7 @@ using static Foam.Analyzers.AnalyzerResources;
 namespace Foam.Analyzers.Analysis;
 
 /// <summary>
-/// Reads positional inputs and the contracts on each factory parameter.
+/// Reads positional inputs and their conditions from source record parameters or imported factory signatures.
 /// </summary>
 internal static class StepInputInspector
 {
@@ -133,6 +133,25 @@ internal static class StepInputInspector
             {
                 input = input with { ChildValue = context.WriteType(step.TypeArguments[0], siteType) };
             }
+            if (type.ContainingType is not null
+                && symbol.HasExplicitDefaultValue
+                && symbol.ExplicitDefaultValue is decimal value
+                && (
+                    symbol.Type.SpecialType == SpecialType.System_Decimal
+                    || symbol.Type
+                        is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
+                        && nullable.TypeArguments[0].SpecialType == SpecialType.System_Decimal))
+            {
+                var bits = decimal.GetBits(value);
+                input = input with
+                {
+                    DecimalDefault = (
+                        unchecked((uint)bits[0]),
+                        unchecked((uint)bits[1]),
+                        unchecked((uint)bits[2]),
+                        bits[3])
+                };
+            }
             result.Add(input);
         }
         return new EquatableArray<StepInputInfo>(result);
@@ -155,7 +174,8 @@ internal static class StepInputInspector
         string? typeName = null,
         EquatableArray<string>? requires = null,
         EquatableArray<string>? ensures = null,
-        EquatableArray<AnswerProofInfo>? answerProofs = null)
+        EquatableArray<AnswerProofInfo>? answerProofs = null,
+        Func<ITypeSymbol, string?>? writeTypeArgument = null)
     {
         var child =
             symbol.OriginalDefinition.Type.IsDefinition(symbols.Step) && symbol.Type is INamedTypeSymbol step
@@ -167,13 +187,15 @@ internal static class StepInputInspector
             owner,
             attributes,
             symbols.RequiresNameAttribute,
-            compilation);
+            compilation,
+            writeFact: writeTypeArgument);
         var (ensured, openEnsures) = OpenConditions.Read(
             owner,
             attributes,
             symbols.ProvesNameAttribute,
             compilation,
-            skipErrorTypes: true);
+            skipErrorTypes: true,
+            writeFact: writeTypeArgument);
         return new(
             symbol.Name,
             typeName ?? GeneratedTypeNames.For(compilation).Format(symbol.Type),
@@ -190,8 +212,8 @@ internal static class StepInputInspector
                     symbol,
                     symbols,
                     compilation,
-                    attribute =>
-                        GeneratedTypeNames.For(compilation).Format(attribute.AttributeClass!.TypeArguments[0])),
+                    attribute => GeneratedTypeNames.For(compilation).Format(attribute.AttributeClass!.TypeArguments[0]),
+                    writeTypeArgument),
             IsScalar = symbol.Type.IsScalar(),
             StaticType = FlowTypeInspector.Read(compilation, symbol.Type),
             ChildResultType = FlowTypeInspector.Read(compilation, child)

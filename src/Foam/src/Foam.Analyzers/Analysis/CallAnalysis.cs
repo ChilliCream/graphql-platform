@@ -17,6 +17,10 @@ internal sealed class CallAnalysis(
 {
     public FlowResult AnalyzeCall(CallOperationInfo operation, FlowState state, Region region)
     {
+        if (operation.HasAuthoredBindingError)
+        {
+            return UnknownCallResult();
+        }
         var binding = analysis.Plan.GetBinding(operation);
         var contract = binding.Contract;
         var call = operation.Source ?? operation.Name ?? contract?.Name ?? "call";
@@ -134,6 +138,11 @@ internal sealed class CallAnalysis(
                     BuildConditionDiagnostics(operation, contract, unknownConditions, arguments));
             }
         }
+        if (binding.Contract is { HasOpenConditions: true }
+            && contract.PrivateConditions.Count > 0)
+        {
+            (analysis.ClosedPrivateConditions ??= []).UnionWith(contract.PrivateConditions);
+        }
         // A postcondition cannot satisfy another argument's precondition on the same call.
         if (arguments.Ensures is { } ensures)
         {
@@ -177,8 +186,7 @@ internal sealed class CallAnalysis(
 
     internal static bool CanAccessError(DeclarationInfo owner, ErrorTypeInfo error)
     {
-        var identity = owner.Contract.Identity;
-        var name = identity.DisplayName.Replace("@", "") + (identity.Arity == 0 ? "" : "`" + identity.Arity);
+        var name = owner.Contract.Identity.GetMetadataName(owner.Shape.Group);
         foreach (var scope in error.AccessScopes)
         {
             if (scope.DeclaringType != name

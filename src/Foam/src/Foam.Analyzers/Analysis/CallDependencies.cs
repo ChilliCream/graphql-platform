@@ -85,20 +85,15 @@ internal readonly record struct CallDependencies(
             {
                 var ns = receiver.Namespace;
                 namespaces.Add(ns);
-                AddFactory(ns, name, arity);
-            }
-        }
-
-        void AddFactory(string ns, string name, int? arity)
-        {
-            if (arity is { } explicitArity)
-            {
-                targets.Add(new(ns, name, explicitArity));
-                return;
-            }
-            for (var i = 0; i <= StepIdentityInfo.MaximumArity; i++)
-            {
-                targets.Add(new(ns, name, i));
+                if (arity is { } explicitArity)
+                {
+                    targets.Add(new(ns, name, explicitArity, receiver.IsGroup));
+                    return;
+                }
+                for (var i = 0; i <= StepIdentityInfo.MaximumArity; i++)
+                {
+                    targets.Add(new(ns, name, i, receiver.IsGroup));
+                }
             }
         }
     }

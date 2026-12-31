@@ -40,7 +40,7 @@
     <value>Compose the helper's steps directly at this call site.</value>
   </data>
   <data name="CallAnalysis_AnalyzeUnboundCall_GuideUnknownStep" xml:space="preserve">
-    <value>Call the intended '[Step]' record through its namespace's 'Steps' factory.</value>
+    <value>Call the intended '[Step]' record as '&lt;Group&gt;.&lt;Step&gt;(...)' or create it with 'new'.</value>
   </data>
   <data name="CallAnalysis_AnalyzeUnboundCall_MethodGroup" xml:space="preserve">
     <value>method group</value>
@@ -253,7 +253,7 @@
     <value>Found '{0}'.</value>
   </data>
   <data name="DeclarationInspector_InvalidRecord_Guide" xml:space="preserve">
-    <value>Declare it as a concrete, top-level partial record: '{0}'.</value>
+    <value>Declare it as a concrete partial record: '{0}'.</value>
   </data>
   <data name="DeclarationInspector_InvalidRecord_What" xml:space="preserve">
     <value>'{0}' has an invalid step declaration.</value>
@@ -333,6 +333,18 @@
   <data name="DeclarationInspector_ReservedStepMember_What" xml:space="preserve">
     <value>'{0}' declares reserved member '{1}'.</value>
   </data>
+  <data name="DeclarationInspector_ValidateContainingTypes_GuideInvalid" xml:space="preserve">
+    <value>Put the step into a partial class or record class that has no type parameters and is not a step itself, or into a namespace.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateContainingTypes_GuidePartial" xml:space="preserve">
+    <value>Declare it as '{0}'.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateContainingTypes_WhatInvalid" xml:space="preserve">
+    <value>'{0}' is inside '{1}', which cannot contain steps.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateContainingTypes_WhatPartial" xml:space="preserve">
+    <value>'{0}' is inside '{1}', which is not partial.</value>
+  </data>
   <data name="DeclarationInspector_ValidateDeclaration_Avoid" xml:space="preserve">
     <value>Do not redeclare a positional property.</value>
   </data>
@@ -353,6 +365,12 @@
   </data>
   <data name="DeclarationInspector_ValidateDeclaration_WhatNonPositionalConstructor" xml:space="preserve">
     <value>'{0}' does not use its positional inputs directly.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateFactoryName_Guide" xml:space="preserve">
+    <value>Rename '{0}'.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateFactoryName_What" xml:space="preserve">
+    <value>'{0}' has the name of the class that Foam generates for the group '{1}'.</value>
   </data>
   <data name="DeclarationInspector_ValidateGenericLeaf_GuideArity" xml:space="preserve">
     <value>Use at most two type parameters.</value>
@@ -632,6 +650,12 @@
   </data>
   <data name="FoamDiagnosticBuilder_FormatCandidates_More" xml:space="preserve">
     <value>Candidates: {0} and {1} more.</value>
+  </data>
+  <data name="GroupedFactoryCollisions_Inspect_Guide" xml:space="preserve">
+    <value>Rename one of the step groups.</value>
+  </data>
+  <data name="GroupedFactoryCollisions_Inspect_What" xml:space="preserve">
+    <value>Step groups '{0}' and '{1}' generate the same '{2}' factory in '{3}'.</value>
   </data>
   <data name="GuardedStepUse_FormatRequirements_RequirementInput" xml:space="preserve">
     <value>{0} on input '{1}'</value>
@@ -1593,6 +1617,9 @@
   <data name="StepContractIndex_MissingConditionEstablisher_Guide" xml:space="preserve">
     <value>Add a leaf check with '{0}' that fails when the check fails. Start with '{1}'. Compose it before '{2}'.</value>
   </data>
+  <data name="StepContractIndex_MissingConditionEstablisher_GuidePrivate" xml:space="preserve">
+    <value>Only steps of '{0}' can establish '{1}'. Call one of them on this value first.</value>
+  </data>
   <data name="StepDependencyGraph_ReportCycle_Found" xml:space="preserve">
     <value>Every path calls '{0}' again.</value>
   </data>
@@ -1749,6 +1776,12 @@
   <data name="UnknownStepSuggestions_Build_Fix" xml:space="preserve">
     <value>Call the step as '{0}(...)'. Step signature: '{1}'.</value>
   </data>
+  <data name="UnknownStepSuggestions_Build_FixGroup" xml:space="preserve">
+    <value>Write '{0}(...)'.</value>
+  </data>
+  <data name="UnknownStepSuggestions_Build_FixGroupImport" xml:space="preserve">
+    <value>Add '{0}' so the grouped factory is in scope.</value>
+  </data>
   <data name="UnknownStepSuggestions_Build_FixQualifiedSpelling" xml:space="preserve">
     <value>Did you mean '{0}'? Call it as '{1}(...)'.</value>
   </data>
@@ -1756,7 +1789,10 @@
     <value>Did you mean '{0}'?</value>
   </data>
   <data name="UnknownStepSuggestions_Build_Found" xml:space="preserve">
-    <value>Steps are declared as '[Step]' records and called through their namespace's 'Steps' factory.</value>
+    <value>Steps are declared as '[Step]' records.</value>
+  </data>
+  <data name="UnknownStepSuggestions_Build_GuideGroupImportAndCall" xml:space="preserve">
+    <value>Add '{0}' and write '{1}(...)'.</value>
   </data>
   <data name="UnknownStepSuggestions_Build_What" xml:space="preserve">
     <value>No step named '{0}' in '{1}'.</value>

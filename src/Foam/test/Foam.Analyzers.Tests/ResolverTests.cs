@@ -627,6 +627,47 @@ public sealed class ResolverTests
         await AssertSilent(repaired);
     }
 
+    [Fact]
+    public async Task Analyze_Should_QualifyTheFactory_When_APropertyReturnsAGroupedStep()
+    {
+        // arrange
+        const string property = "public static Clients.Write.GetClient Client => GetClient();";
+        const string source = """
+            using Foam;
+            using HotChocolate.Types;
+            using static Shop.Clients_WriteExtensions;
+            namespace Shop;
+            public static partial class Clients
+            {
+                public static partial class Write
+                {
+                    [Step] public sealed partial record GetClient
+                    {
+                        private int Execute() => 1;
+                    }
+                }
+            }
+            [QueryType]
+            public static partial class Queries
+            {
+                public static Clients.Write.GetClient Client => GetClient();
+            }
+            """;
+        var test = new CompilationTest(source, withHotChocolate: true);
+
+        // act
+        var issue = Assert.Single(await test.Run().AnalyzeAsync());
+        var fix = issue.Properties["foam.fix"]!;
+
+        // assert
+        Assert.Equal("FOAM607", issue.Id);
+        Assert.Equal(
+            "public static Clients.Write.GetClient GetClient() => global::Shop.Clients.Write.GetClient();",
+            fix);
+        await AssertSilent(
+            new CompilationTest(source.Replace(property, fix, StringComparison.Ordinal), withHotChocolate: true));
+    }
+
     [Theory]
     [InlineData("[QueryType] public static partial class C { public static GetProjects All => GetProjects(); }")]
     [InlineData("[MutationType] public static partial class C { public static GetProjects All => GetProjects(); }")]

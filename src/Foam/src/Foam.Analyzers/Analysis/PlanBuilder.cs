@@ -23,6 +23,7 @@ internal sealed class PlanBuilder : PlanOperationVisitor<AnalyzedNodeInfo, PlanO
         => new CallOperationInfo(default, null, default, -1)
         {
             IsFactoryMethodGroup = node.IsFactoryMethodGroup,
+            HasAuthoredBindingError = node.HasAuthoredBindingError,
             Analyzed = analyzed
         };
 

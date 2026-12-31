@@ -34,6 +34,8 @@ internal sealed record StepInputInfo(
 
     public bool IsChild => ChildValue is not null;
 
+    public (uint Low, uint Middle, uint High, int Flags)? DecimalDefault { get; init; }
+
     public bool IsScalar { get; init; }
 
     public FlowTypeInfo? StaticType { get; init; }

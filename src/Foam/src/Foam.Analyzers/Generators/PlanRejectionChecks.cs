@@ -75,7 +75,7 @@ internal sealed class PlanRejectionChecks
         SyntaxTree? tree,
         Compilation compilation)
     {
-        if (input.Rejection.Reason == "projection contains yield"
+        if (input.Rejection.Reason is "projection contains yield" or PlanNodeSemanticInspector.AuthoredBindingError
             || CanUseEarlierError(input) && RecordGenerator.HasReportedError(input.BindingErrors))
         {
             return null;

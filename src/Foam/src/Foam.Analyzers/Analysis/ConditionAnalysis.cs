@@ -281,6 +281,9 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                                     variable?.StaticType is { } sourceType && !sourceType.CanPassTo(actualType)
                             },
                             RequiredInput(operation, contract, input.Name, target ?? actualType, call))
+                        {
+                            PrivateGroup = FindPrivateGroup(contract, required)
+                        }
                     };
                 }
                 (diagnostics ??= []).Add(issue);
@@ -367,9 +370,24 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                     new(Value: null, target, default, Continuation: null, Local: ""),
                     RequiredInput(operation, contract, input.Name, target, call))
                 {
-                    IsOmitted = true
+                    IsOmitted = true,
+                    PrivateGroup = FindPrivateGroup(contract, fact)
                 }
             };
+    }
+
+    private string? FindPrivateGroup(StepContract contract, string fact)
+    {
+        var owner = "global::" + analysis.Plan.Owner.Contract.DisplayName;
+        foreach (var (condition, scope) in contract.PrivateConditions)
+        {
+            if (condition == fact
+                && (contract.IsReferenced || !owner.StartsWith(scope + ".", StringComparison.Ordinal)))
+            {
+                return scope.Substring("global::".Length);
+            }
+        }
+        return null;
     }
 
     private ContractRepair.Requirement RequiredInput(

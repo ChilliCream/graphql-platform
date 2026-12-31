@@ -52,7 +52,7 @@ public sealed partial record Write(int Id)
     "WarningLevel": 0,
     "Location": "Steps.cs: (34,37)-(34,43)",
     "MessageFormat": "{0}",
-    "Message": "No step named 'Hidden'. Steps are declared as '[Step]' records and called through their namespace's 'Steps' factory. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
+    "Message": "No step named 'Hidden'. Steps are declared as '[Step]' records. Call the intended '[Step]' record as '<Group>.<Step>(...)' or create it with 'new'. Do not substitute an arbitrary helper that returns 'IStep<T>'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",

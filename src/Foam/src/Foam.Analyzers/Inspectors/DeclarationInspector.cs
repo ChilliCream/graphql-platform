@@ -68,7 +68,8 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             }
 
             var context = new InspectionContext(syntax, type, model, symbols, cancellationToken);
-            var declaration = Read(context);
+            var hasValidContainers = ValidateContainingTypes(context);
+            var declaration = hasValidContainers ? Read(context) : null;
             if (context.Dependencies is { } dependencies)
             {
                 if (Dependencies is null)
@@ -82,10 +83,7 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             }
             var result = new InspectionInfo(declaration, new(context.Diagnostics));
             info =
-                declaration is null
-                && context.Diagnostics.Count != 0
-                && type.ContainingType is null
-                && !type.IsFileLocal
+                declaration is null && context.Diagnostics.Count != 0 && hasValidContainers && !type.IsFileLocal
                     ? result with { InvalidContract = ReadInvalidContract(context) }
                     : result;
             return true;
@@ -121,13 +119,14 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
                     StepInputInspector.CreateInput(parameter, model.Compilation, symbols)
                 ));
         return new StepContract(
-            type.NamespaceName(),
+            type.GetStepIdentity().Namespace,
             type.Name,
             type.Arity,
             value?.TypeName() ?? "global::System.Object",
             inputs)
         {
             IsInvalid = true,
+            IsGrouped = type.ContainingType is not null,
             ResultType = FlowTypeInspector.Read(model.Compilation, value),
             Ensures = method is null
                 ? default
@@ -182,16 +181,16 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         var site = context.Site;
         var diagnostics = context.Diagnostics;
         var cancellationToken = context.CancellationToken;
+        var reserved = type.ContainingType is null && type.Name is "Steps" or "StepExtensions";
         if (syntax is not RecordDeclarationSyntax declaration
-            || type.ContainingType is not null
             || type.IsAbstract
             || type.IsFileLocal
             || type.IsRefLikeType
-            || type.Name is "Steps" or "StepExtensions"
+            || reserved
             || !syntax.Modifiers.Any(SyntaxKind.PartialKeyword))
         {
             diagnostics.Add(
-                type.Name is "Steps" or "StepExtensions"
+                reserved
                     ? FoamDiagnosticBuilder
                         .Create(Errors.ReservedStepType, site)
                         .Step(type.TypeName())
@@ -258,6 +257,94 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
                 .Guide(string.Format(DeclarationInspector_InvalidRecord_Guide, replacement))
                 .Build();
         }
+    }
+
+    private static bool ValidateContainingTypes(InspectionContext context)
+    {
+        var type = context.Type;
+        for (var container = type.ContainingType; container is not null; container = container.ContainingType)
+        {
+            string what;
+            string guide;
+            var step = type.GetStepIdentity().DisplayName;
+            var name = container.GetStepPath();
+            if (container is not { TypeKind: TypeKind.Class, Arity: 0, IsFileLocal: false }
+                || container.HasAttribute(context.Symbols.StepAttribute))
+            {
+                what = string.Format(DeclarationInspector_ValidateContainingTypes_WhatInvalid, step, name);
+                guide = DeclarationInspector_ValidateContainingTypes_GuideInvalid;
+            }
+            else if (FindNonPartialPart(container, context.CancellationToken) is { } part)
+            {
+                var kind =
+                    part is RecordDeclarationSyntax record && record.ClassOrStructKeyword.RawKind != 0
+                        ? part.Keyword.Text + " " + record.ClassOrStructKeyword.Text
+                        : part.Keyword.Text;
+                var replacement = $"{part.Modifiers} partial {kind} {part.Identifier.Text}".TrimStart();
+                what = string.Format(DeclarationInspector_ValidateContainingTypes_WhatPartial, step, name);
+                guide = string.Format(DeclarationInspector_ValidateContainingTypes_GuidePartial, replacement);
+            }
+            else
+            {
+                continue;
+            }
+            context.Diagnostics.Add(
+                FoamDiagnosticBuilder
+                    .Create(Errors.InvalidStepRecord, context.Site)
+                    .Step(step)
+                    .What(what)
+                    .Guide(guide)
+                    .Build());
+            return false;
+        }
+        return true;
+    }
+
+    private static TypeDeclarationSyntax? FindNonPartialPart(INamedTypeSymbol type, CancellationToken cancellationToken)
+        => type
+            .DeclaringSyntaxReferences.Select(reference => reference.GetSyntax(cancellationToken))
+            .OfType<TypeDeclarationSyntax>()
+            .FirstOrDefault(static part => !part.Modifiers.Any(SyntaxKind.PartialKeyword));
+
+    private static bool HasInternalFactory(InspectionContext context, string name)
+        => context
+            .Type.ContainingNamespace.GetTypeMembers(name, 0)
+            .Any(type =>
+                !type.IsFileLocal
+                && type.DeclaringSyntaxReferences.Any(reference =>
+                    reference.GetSyntax(context.CancellationToken) is TypeDeclarationSyntax declaration
+                    && declaration.Modifiers.Any(SyntaxKind.InternalKeyword)
+                )
+            );
+
+    private static bool ValidateFactoryName(InspectionContext context, StepGroupInfo group, string name)
+    {
+        var valid = true;
+        foreach (var type in context.Type.ContainingNamespace.GetTypeMembers(name, 0))
+        {
+            var invalid = type is { IsStatic: true, TypeKind: TypeKind.Class }
+                ? FindNonPartialPart(type, context.CancellationToken)
+                : type.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(context.CancellationToken);
+            if (invalid is null)
+            {
+                continue;
+            }
+            context.AddDependency(invalid.SyntaxTree);
+            var site = invalid is TypeDeclarationSyntax declaration
+                ? declaration.Identifier.GetLocation()
+                : invalid.GetLocation();
+            var owner = type.GetStepPath();
+            var path = group.Namespace.Length == 0 ? group.Path : group.Namespace + "." + group.Path;
+            context.Diagnostics.Add(
+                FoamDiagnosticBuilder
+                    .Create(Errors.ReservedStepType, site)
+                    .Step(owner)
+                    .What(string.Format(DeclarationInspector_ValidateFactoryName_What, owner, path))
+                    .Guide(string.Format(DeclarationInspector_ValidateFactoryName_Guide, owner))
+                    .Build());
+            valid = false;
+        }
+        return valid;
     }
 
     private static RecordFlags? InspectPlanName(InspectionContext context)
@@ -380,8 +467,9 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         }
         var conditions = new ConditionAttributeInspector(context, kind == ExecutionMethodKind.Composition, resultType);
         inputs = conditions.InspectInputs(inputs);
-        var contract = new StepContract(type.NamespaceName(), type.Name, type.Arity, value, inputs)
+        var contract = new StepContract(type.GetStepIdentity().Namespace, type.Name, type.Arity, value, inputs)
         {
+            IsGrouped = type.ContainingType is not null,
             Errors = errors,
             ErrorTypes = leaf?.ErrorTypes ?? default,
             HasUnreliableErrors = leaf?.HasRejectedOutcome == true,
@@ -393,8 +481,9 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             ResultType = FlowTypeInspector.Read(model.Compilation, resultType),
             Ensures = context.ReadConditions(method.GetReturnTypeAttributes(), symbols.EnsuringAttributes, body),
             OpenEnsures = conditions.InspectResult(method),
-            // A provided resource can meet the requirement, so both use the runtime form of the type name.
-            Requires = context.ReadConditions(type.GetAttributes(), symbols.RequiresAttribute, syntax, runtime: true),
+            Requires = ReadScopeRequirements(context),
+            // Read last: the lines above collect them.
+            PrivateConditions = context.PrivateConditions,
             HasImplicitConversion = type.HasImplicitConversion(),
             HasAuthoredStepInterface = type.AllInterfaces.Any(item => item.IsDefinition(symbols.Step)),
             ScopeType = !type.IsGenericType && inputs.Any(static input => input.IsChild) ? type.TypeName() : null,
@@ -428,7 +517,23 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             // A composition gets a nested Error only if it is a wrapper or linking finds an escaping failure.
             plan = plan with { ErrorNameTaken = true };
         }
-        var visibility = type.DeclaredAccessibility == Accessibility.Public ? "public" : "internal";
+        var group = type.GetStepGroup();
+        var access = type.GetFactoryAccessibility();
+        var visibility = access == Accessibility.Public ? "public" : "internal";
+        var omitFactory = access == Accessibility.Private;
+        if (group is not null && !omitFactory)
+        {
+            group = group with
+            {
+                HasInternalFactoryClass = HasInternalFactory(context, group.FactoryClass),
+                HasInternalChainClass = HasInternalFactory(context, group.ChainClass)
+            };
+            omitFactory = !ValidateFactoryName(context, group, group.FactoryClass);
+            if (inputs is { Count: > 0 } && inputs[0].IsChild)
+            {
+                omitFactory |= !ValidateFactoryName(context, group, group.ChainClass);
+            }
+        }
         var isClosedLeaf =
             kind != ExecutionMethodKind.Composition
             && (type.IsSealed || type.IsValueType)
@@ -455,6 +560,8 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
                     ? null
                     : "<" + string.Join(", ", type.TypeParameters.Select(p => CSharpIdentifier.Escape(p.Name))) + ">",
             ExternAliases = context.ExternAliases,
+            Group = group,
+            OmitFactory = omitFactory,
             TypeParameterConstraints = constraints,
             ExecutionParameters = executionParameters,
             Message = message,
@@ -584,6 +691,41 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         return constraints.Count == 0
             ? ""
             : $" where {CSharpIdentifier.Escape(parameter.Name)} : {string.Join(", ", constraints)}";
+    }
+
+    private static EquatableArray<string> ReadScopeRequirements(InspectionContext context)
+    {
+        for (var group = context.Type.ContainingType; group is not null; group = group.ContainingType)
+        {
+            foreach (var part in group.DeclaringSyntaxReferences)
+            {
+                if (part.SyntaxTree != context.Syntax.SyntaxTree)
+                {
+                    context.AddDependency(part.SyntaxTree);
+                }
+            }
+        }
+
+        List<string>? names = null;
+        foreach (var (owner, attribute) in StepScopeRequirements.Read(context.Type, context.Symbols))
+        {
+            var diagnosticCount = context.Diagnostics.Count;
+            // A provided resource can meet the requirement, so both use the runtime type name.
+            if (context.WriteCondition(attribute, context.Syntax, runtime: true) is { } name)
+            {
+                (names ??= []).Add(name);
+            }
+            else if (!SymbolEqualityComparer.Default.Equals(owner, context.Type)
+                && context.Diagnostics.Count > diagnosticCount)
+            {
+                context.Diagnostics[diagnosticCount] = context.Diagnostics[diagnosticCount] with
+                {
+                    SharedDeclarationSite = true
+                };
+            }
+        }
+
+        return names is null ? default : new(names);
     }
 
     private static EquatableArray<string> ReadDependencies(
