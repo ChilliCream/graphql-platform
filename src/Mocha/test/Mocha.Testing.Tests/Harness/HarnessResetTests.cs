@@ -49,6 +49,26 @@ public sealed class HarnessResetTests
     }
 
     [Fact]
+    public async Task ResetAsync_Should_LeaveTheHostUsable_When_TheBusWasNotStarted()
+    {
+        // arrange
+        var services = new ServiceCollection().AddMessageBusTestHarness();
+        services.AddSingleton<OrderPlacedScript>();
+        services.AddMessageBus().AddEventHandler<OrderPlacedHandler>().AddInMemory();
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await harness.ResetAsync(CT);
+
+        // assert
+        await harness.StartAsync(CT);
+        await PublishAsync(provider, new OrderPlaced("first"));
+        await harness.WaitUntilIdleAsync(CT);
+        Assert.Equal(["first"], harness.Consumed<OrderPlaced>().Select(c => c.Message.Id));
+    }
+
+    [Fact]
     public async Task ResetAsync_Should_ListNoWork_When_OnlyAStoreDidNotFinish()
     {
         // arrange
