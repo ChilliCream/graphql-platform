@@ -343,7 +343,12 @@ public sealed class PostgresOutboxProcessor
                         var attempt = reader.GetInt32(3);
                         var envelope = Serializer.ReadMessageEnvelopeSafe(reader, 1, _logger);
 
-                        if (!await TryDispatchAsync(id, envelope, attempt, cancellationToken)
+                        if (!await TryDispatchAsync(
+                                id,
+                                envelope,
+                                transactionId,
+                                attempt,
+                                cancellationToken)
                             .ConfigureAwait(false))
                         {
                             failed = true;
@@ -463,12 +468,14 @@ public sealed class PostgresOutboxProcessor
     }
 
     /// <summary>
-    /// Dispatches the message. Returns <c>true</c> when the message can be deleted because it was sent or has
+    /// Dispatches the message and reports what became of its row. Returns <c>true</c> when the
+    /// message can be deleted because it was sent, handed to the scheduled message store or has
     /// expired, and <c>false</c> when it stays in the outbox and is retried after the retry delay.
     /// </summary>
     private async ValueTask<bool> TryDispatchAsync(
         Guid id,
         MessageEnvelope? envelope,
+        Guid? transactionId,
         int attempt,
         CancellationToken cancellationToken)
     {
@@ -476,14 +483,18 @@ public sealed class PostgresOutboxProcessor
         {
             _logger.CouldNotDeserializeMessageBody(id);
             LogIfRepeatedlyFailed(id, null, attempt);
+            _runtime.GetDeliveryObservers()
+                ?.Report(RelayFailed(id, null, ThrowHelper.OutboxEnvelopeUnreadable(id)));
 
             return false;
         }
 
         if (envelope.DeliverBy is { } deadline && deadline <= _timeProvider.GetUtcNow())
         {
-            _runtime.GetDeliveryObservers()?.Report(new(MessageDeliveryKind.Expired, Envelope: envelope));
+            _runtime.GetDeliveryObservers()?.Report(
+                new(MessageDeliveryKind.Expired, Envelope: envelope) { OutboxRowId = id });
             _logger.OutboxMessageExpired(id);
+            ReportRelayed(id, envelope, transactionId);
 
             return true;
         }
@@ -494,13 +505,19 @@ public sealed class PostgresOutboxProcessor
         {
             _logger.CouldNotDetermineDestination(id, envelope.DestinationAddress);
             LogIfRepeatedlyFailed(id, envelope, attempt);
+            _runtime.GetDeliveryObservers()?.Report(
+                RelayFailed(
+                    id,
+                    envelope,
+                    ThrowHelper.OutboxDestinationUnresolved(id, envelope.DestinationAddress)));
 
             return false;
         }
 
         try
         {
-            await SendAsync(envelope, endpoint, cancellationToken).ConfigureAwait(false);
+            await SendAsync(id, envelope, endpoint, cancellationToken).ConfigureAwait(false);
+            ReportRelayed(id, envelope, transactionId);
 
             return true;
         }
@@ -514,10 +531,31 @@ public sealed class PostgresOutboxProcessor
                 envelope.DestinationAddress,
                 attempt);
             LogIfRepeatedlyFailed(id, envelope, attempt);
+            _runtime.GetDeliveryObservers()?.Report(RelayFailed(id, envelope, ex));
 
             return false;
         }
     }
+
+    private void ReportRelayed(Guid id, MessageEnvelope envelope, Guid? transactionId)
+        => _runtime.GetDeliveryObservers()?.Report(
+            new(MessageDeliveryKind.OutboxRelayed, Envelope: envelope, TransactionId: transactionId)
+            {
+                OutboxRowId = id
+            });
+
+    private static MessageDeliveryEvent RelayFailed(
+        Guid id,
+        MessageEnvelope? envelope,
+        Exception exception)
+        => new(
+            MessageDeliveryKind.OutboxRelayFailed,
+            Envelope: envelope,
+            Exception: exception,
+            Delay: TimeSpan.FromSeconds(PostgresMessageOutboxQueries.RetryDelaySeconds))
+        {
+            OutboxRowId = id
+        };
 
     private void LogIfRepeatedlyFailed(Guid id, MessageEnvelope? envelope, int timesSent)
     {
@@ -617,6 +655,7 @@ public sealed class PostgresOutboxProcessor
     }
 
     private async ValueTask SendAsync(
+        Guid id,
         MessageEnvelope envelope,
         DispatchEndpoint endpoint,
         CancellationToken cancellationToken)
@@ -665,7 +704,11 @@ public sealed class PostgresOutboxProcessor
                         .GetScheduledMessageStore()
                         .PersistAsync(context, cancellationToken)
                         .ConfigureAwait(false);
-                    context.ReportDelivery(MessageDeliveryKind.Scheduled, token: token);
+                    _runtime.ReportDelivery(
+                        new(MessageDeliveryKind.Scheduled, context, context.Envelope, Token: token)
+                        {
+                            OutboxRowId = id
+                        });
                 }
                 else
                 {

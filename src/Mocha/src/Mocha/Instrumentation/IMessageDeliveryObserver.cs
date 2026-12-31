@@ -206,5 +206,21 @@ public enum MessageDeliveryKind
     AttemptSucceeded,
 
     /// <summary>The consumer or a consumer middleware around it threw an exception.</summary>
-    AttemptFailed
+    AttemptFailed,
+
+    /// <summary>
+    /// The outbox relay needs no further work for a row: it was sent, handed to the scheduling
+    /// store, or had expired.
+    /// </summary>
+    /// <remarks>
+    /// The relay reports this before it deletes the row and commits, so a row whose deletion fails
+    /// is sent again. The event can arrive before <see cref="OutboxCommitted"/>.
+    /// </remarks>
+    OutboxRelayed,
+
+    /// <summary>
+    /// The outbox relay could not complete a row, which stays in the outbox and is tried again
+    /// after <see cref="MessageDeliveryEvent.Delay"/>.
+    /// </summary>
+    OutboxRelayFailed
 }
