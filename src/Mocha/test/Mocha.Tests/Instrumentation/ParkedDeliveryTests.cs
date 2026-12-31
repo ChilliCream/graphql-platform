@@ -118,7 +118,7 @@ public sealed class ParkedDeliveryTests
 
         // act
         await PublishAsync(provider, new OrderPlaced(Failures: 1));
-        await observer.WaitAsync(AttemptSucceeded);
+        await observer.WaitAsync(Redelivered);
 
         // assert
         var redelivered = Assert.Single(observer.Of(Redelivered));
