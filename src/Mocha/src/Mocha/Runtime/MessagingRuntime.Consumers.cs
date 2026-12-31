@@ -1,9 +1,14 @@
 using System.Runtime.ExceptionServices;
+using Mocha.Features;
 
 namespace Mocha;
 
 public sealed partial class MessagingRuntime
 {
+    // The fault and skipped dispatch endpoints that added consumers created. Guarded by
+    // _endpointsLock.
+    private readonly HashSet<DispatchEndpoint> _addedErrorEndpoints = [];
+
     /// <inheritdoc />
     public async ValueTask<RuntimeConsumer> AddConsumerAsync(
         Consumer consumer,
@@ -45,6 +50,11 @@ public sealed partial class MessagingRuntime
                         transport.Name);
                 }
 
+                if (transport.FindQueueReader(configuration) is var (reader, queueName))
+                {
+                    throw ThrowHelper.QueueAlreadyRead(queueName, reader.Name, transport.Name);
+                }
+
                 context.Transport = transport;
                 endpoint = transport.AddEndpoint(context, configuration);
 
@@ -61,7 +71,20 @@ public sealed partial class MessagingRuntime
                     route.Complete(context);
                 }
 
-                endpoint.Complete(context);
+                var dispatchEndpoints = transports.SelectMany(t => t.DispatchEndpoints).ToHashSet();
+
+                try
+                {
+                    endpoint.Complete(context);
+                }
+                finally
+                {
+                    // Also on failure, because the error endpoints are created before the
+                    // pipeline is compiled.
+                    _addedErrorEndpoints.UnionWith(
+                        GetErrorEndpoints(endpoint).Where(e => !dispatchEndpoints.Contains(e)));
+                }
+
                 await transport.ProvisionAsync(endpoint, cancellationToken).ConfigureAwait(false);
                 await endpoint.StartAsync(this, cancellationToken).ConfigureAwait(false);
 
@@ -153,6 +176,7 @@ public sealed partial class MessagingRuntime
         }
 
         endpoint?.Transport.RemoveEndpoint(endpoint);
+        RemoveUnusedErrorEndpoints();
 
         if (consumer is not null)
         {
@@ -167,6 +191,37 @@ public sealed partial class MessagingRuntime
         }
 
         return failure;
+    }
+
+    /// <summary>
+    /// Removes the error endpoints of added consumers that no receive endpoint uses anymore.
+    /// </summary>
+    private void RemoveUnusedErrorEndpoints()
+    {
+        var used = transports
+            .SelectMany(t => t.ReceiveEndpoints)
+            .SelectMany(GetErrorEndpoints)
+            .ToHashSet();
+
+        foreach (var endpoint in _addedErrorEndpoints.Where(e => !used.Contains(e)).ToArray())
+        {
+            endpointRouter.Remove(endpoint);
+            endpoint.Transport.RemoveEndpoint(endpoint);
+            _addedErrorEndpoints.Remove(endpoint);
+        }
+    }
+
+    private static IEnumerable<DispatchEndpoint> GetErrorEndpoints(ReceiveEndpoint endpoint)
+    {
+        if (endpoint.Features.Get<ReceiveFaultEndpointFeature>()?.Endpoint is { } fault)
+        {
+            yield return fault;
+        }
+
+        if (endpoint.Features.Get<ReceiveSkippedEndpointFeature>()?.Endpoint is { } skipped)
+        {
+            yield return skipped;
+        }
     }
 
     private MessagingSetupContext CreateSetupContext()
@@ -215,14 +270,16 @@ public sealed partial class MessagingRuntime
             var routeTransport = outboundRoute.Endpoint?.Transport
                 ?? MessageRouter.ResolveTransport(transports, outboundRoute);
 
+            if (!routeTransport.CanAddReceiveEndpoints)
+            {
+                throw ThrowHelper.TransportCannotAddReceiveEndpoint(routeTransport.Name);
+            }
+
             context.Transport = routeTransport;
             var routeConfiguration = routeTransport.CreateEndpointConfiguration(context, route)
                 ?? throw ThrowHelper.EndpointConfigurationFailed();
 
-            if (outboundRoute.HasExplicitDestination)
-            {
-                routeTransport.UseExplicitQueue(context, outboundRoute, routeConfiguration);
-            }
+            routeTransport.UseDestinationQueue(outboundRoute, routeConfiguration);
 
             if (configuration is null)
             {

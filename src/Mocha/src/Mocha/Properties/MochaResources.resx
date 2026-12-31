@@ -76,6 +76,9 @@
   <data name="MessagingRuntime_AddConsumerAsync_NotRunning" xml:space="preserve">
     <value>A consumer cannot be added because the bus is not running.</value>
   </data>
+  <data name="MessagingRuntime_AddConsumerAsync_QueueAlreadyRead" xml:space="preserve">
+    <value>The queue '{0}' is already read by the receive endpoint '{1}' on the transport '{2}'.</value>
+  </data>
   <data name="MessagingRuntime_AddConsumerAsync_RoutesNotOfOneKind" xml:space="preserve">
     <value>The routes of the consumer '{0}' must all be of one kind: subscribe, send or request.</value>
   </data>

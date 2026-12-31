@@ -78,7 +78,7 @@ public interface IMessagingRuntime : IMessagingRuntimeContext
     /// <returns>The added consumer. It is not listed in the consumers of the runtime.</returns>
     /// <exception cref="InvalidOperationException">
     /// The bus is not running, the routes of the consumer do not fit on one endpoint of one kind,
-    /// or the transport already has a receive endpoint of the same name.
+    /// or the transport already has a receive endpoint of the same name or of the same queue.
     /// </exception>
     /// <exception cref="NotSupportedException">
     /// The transport cannot add a receive endpoint to a running bus.

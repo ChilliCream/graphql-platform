@@ -41,6 +41,8 @@ public sealed class InMemoryMessagingTransport : MessagingTransport
 
     public override bool CanClearMessages => true;
 
+    public override bool CanAddReceiveEndpoints => true;
+
     internal MessageDeliveryObservers? Observers { get; private set; }
 
     internal string Broker { get; } = $"in-memory:{Guid.NewGuid():D}";
@@ -308,18 +310,29 @@ public sealed class InMemoryMessagingTransport : MessagingTransport
         return ValueTask.CompletedTask;
     }
 
-    internal override void UseExplicitQueue(
-        IMessagingConfigurationContext context,
+    internal override void UseDestinationQueue(
         OutboundRoute route,
         ReceiveEndpointConfiguration configuration)
     {
-        var destination = InMemoryDestinations.Resolve(Schema, context.Naming, route);
-
-        if (destination.Kind == InMemoryDestinationKind.Queue
+        if (route.Endpoint is InMemoryDispatchEndpoint { Queue: { } queue }
             && configuration is InMemoryReceiveEndpointConfiguration inMemoryConfiguration)
         {
-            inMemoryConfiguration.QueueName = destination.Name;
+            inMemoryConfiguration.QueueName = queue.Name;
         }
+    }
+
+    internal override (ReceiveEndpoint Endpoint, string QueueName)? FindQueueReader(
+        ReceiveEndpointConfiguration configuration)
+    {
+        // The queue has the name of the endpoint unless the configuration names one.
+        var queueName =
+            (configuration as InMemoryReceiveEndpointConfiguration)?.QueueName
+            ?? configuration.Name;
+        var reader = ReceiveEndpoints
+            .OfType<InMemoryReceiveEndpoint>()
+            .FirstOrDefault(e => e.Queue.Name == queueName);
+
+        return reader is null ? null : (reader, reader.Queue.Name);
     }
 
     /// <summary>

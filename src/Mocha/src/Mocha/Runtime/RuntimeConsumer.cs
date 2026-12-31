@@ -29,6 +29,10 @@ public sealed class RuntimeConsumer : IAsyncDisposable
     /// <summary>
     /// Removes the consumer and its receive endpoint from the bus. A second call does nothing.
     /// </summary>
+    /// <remarks>
+    /// A handler of the bus must not await this, because a running
+    /// <see cref="IMessagingRuntime.ClearMessagesAsync"/> waits for that handler.
+    /// </remarks>
     public ValueTask DisposeAsync()
         => Interlocked.Exchange(ref _disposed, 1) == 0
             ? _runtime.RemoveConsumerAsync(this)

@@ -157,6 +157,17 @@ internal static class ThrowHelper
                 endpointName,
                 transportName));
 
+    public static Exception QueueAlreadyRead(
+        string queueName,
+        string endpointName,
+        string transportName)
+        => new InvalidOperationException(
+            string.Format(
+                MochaResources.MessagingRuntime_AddConsumerAsync_QueueAlreadyRead,
+                queueName,
+                endpointName,
+                transportName));
+
     public static Exception TransportCannotRedeliver(string transportName)
         => new NotSupportedException(
             string.Format(MochaResources.ReceiveEndpoint_RedeliverAsync_NotSupported, transportName));

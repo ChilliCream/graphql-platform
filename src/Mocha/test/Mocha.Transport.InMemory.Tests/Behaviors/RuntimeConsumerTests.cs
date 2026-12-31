@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Events;
+using Mocha.Features;
 using Mocha.Middlewares;
 using Mocha.Transport.InMemory.Tests.Helpers;
 
@@ -171,7 +172,175 @@ public sealed class RuntimeConsumerTests
     }
 
     [Fact]
+    public async Task DisposeAsync_Should_RenewTheDescription_When_ConsumerWasAdded()
+    {
+        // arrange
+        await using var host = await TestHost.StartAsync();
+        var before = host.DescribedEndpoints();
+        var added = await host.AddAsync(Subscriber<OrderPlaced>("Spy", new Inbox()));
+        var during = host.DescribedEndpoints();
+
+        // act
+        await added.DisposeAsync();
+
+        // assert
+        Assert.NotEqual(before, during);
+        Assert.Equal(before, host.DescribedEndpoints());
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_RemoveErrorEndpoints_When_ConfigureSetsTheirAddresses()
+    {
+        // arrange
+        await using var host = await TestHost.StartAsync();
+        var before = host.Snapshot();
+        var added = await host.AddAsync(
+            Subscriber<OrderPlaced>("Spy", new Inbox()),
+            ForwardFailures);
+        var during = host.DispatchEndpointNames();
+
+        // act
+        await added.DisposeAsync();
+
+        // assert
+        Assert.Contains("q/spy_error", during);
+        Assert.Contains("q/spy_skipped", during);
+        Assert.Equal(before, host.Snapshot());
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_KeepTheErrorEndpoint_When_AnotherAddedConsumerUsesIt()
+    {
+        // arrange
+        await using var host = await TestHost.StartAsync();
+        var before = host.Snapshot();
+        var first = await host.AddAsync(
+            Subscriber<OrderPlaced>("First", new Inbox()),
+            ForwardFailures);
+        var second = await host.AddAsync(
+            Subscriber<OrderPlaced>("Second", new Inbox()),
+            ForwardFailures);
+
+        // act
+        await first.DisposeAsync();
+        var kept = host.DispatchEndpointNames();
+        await second.DisposeAsync();
+
+        // assert
+        Assert.Contains("q/spy_error", kept);
+        Assert.Equal(before, host.Snapshot());
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_KeepTheErrorEndpoint_When_ItExistedBeforeTheAdd()
+    {
+        // arrange
+        // The host sends to the error queue itself, so its dispatch endpoint exists already.
+        await using var host = await TestHost.StartAsync(
+            bus => bus.AddMessage<ShipOrder>(
+                message => message.Send(route => route.ToInMemoryQueue("spy_error"))));
+        var existing = host.DispatchEndpointNames();
+        var before = host.Snapshot();
+        var added = await host.AddAsync(
+            Subscriber<OrderPlaced>("Spy", new Inbox()),
+            ForwardFailures);
+
+        // act
+        await added.DisposeAsync();
+
+        // assert
+        Assert.Contains("q/spy_error", existing);
+        Assert.Equal(before, host.Snapshot());
+    }
+
+    [Fact]
+    public async Task AddConsumerAsync_Should_RemoveErrorEndpoints_When_ItFailsAfterCompletion()
+    {
+        // arrange
+        await using var host = await TestHost.StartAsync();
+        var before = host.Snapshot();
+        var stop = Task.CompletedTask;
+
+        // act
+        var exception = await Record.ExceptionAsync(
+            async () => await host.AddAsync(
+                Receiver("Receiver", new Inbox()),
+                configuration =>
+                {
+                    ForwardFailures(configuration);
+                    // No bindings: whether an add records them depends on how far the stop is.
+                    configuration.BindMode = MessagingBindMode.Explicit;
+                    stop = host.Runtime.StopAsync(TestToken).AsTask();
+                }));
+        await stop;
+
+        // assert
+        Assert.IsType<InvalidOperationException>(exception);
+        Assert.Equal(before, host.Snapshot());
+    }
+
+    [Fact]
+    public async Task AddConsumerAsync_Should_ReadTheQueue_When_DispatchEndpointSendsToIt()
+    {
+        // arrange
+        await using var host = await TestHost.StartAsync(
+            configureTransport: transport => transport
+                .DispatchEndpoint("shipping")
+                .ToQueue("warehouse")
+                .Send<ShipOrder>());
+        var spy = new Inbox();
+        await using var added = await host.AddAsync(Receiver("Receiver", spy));
+
+        // act
+        await host.SendAsync(new ShipOrder("1"));
+        await spy.WaitAsync();
+
+        // assert
+        var endpoint = Assert.IsType<InMemoryReceiveEndpoint>(added.Endpoint);
+        Assert.Equal("warehouse", endpoint.Queue.Name);
+        Assert.Equal(["1"], spy.Received);
+    }
+
+    [Fact]
+    public async Task AddConsumerAsync_Should_Throw_When_HostEndpointReadsTheQueue()
+    {
+        // arrange
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var host = await TestHost.StartAsync(
+            bus =>
+            {
+                bus.Services.AddSingleton(release);
+                bus.AddRequestHandler<ShipOrderHandler>();
+                bus.AddMessage<ShipOrder>(
+                    message => message.Send(route => route.ToInMemoryQueue("warehouse")));
+            },
+            transport => transport
+                .Endpoint("warehouse")
+                .Handler<ShipOrderHandler>()
+                .MaxConcurrency(1));
+        await host.SendAsync(new ShipOrder("1"));
+        await host.SendAsync(new ShipOrder("2"));
+        var before = host.Snapshot();
+
+        // act
+        var exception = await Record.ExceptionAsync(
+            async () => await host.AddAsync(Receiver("Receiver", new Inbox())));
+        release.SetResult();
+        string[] received = [await host.Inbox.WaitAsync(), await host.Inbox.WaitAsync()];
+
+        // assert
+        Assert.IsType<InvalidOperationException>(exception);
+        Assert.Equal(
+            "The queue 'warehouse' is already read by the receive endpoint 'warehouse' on the "
+            + "transport 'memory'.",
+            exception.Message);
+        Assert.Equal(before, host.Snapshot());
+        Assert.Equal(["1", "2"], received);
+    }
+
+    [Fact]
     public async Task DisposeAsync_Should_LeaveOnlyTheHostHandler_When_EventIsPublished()
+
     {
         // arrange
         await using var host = await TestHost.StartAsync();
@@ -417,8 +586,12 @@ public sealed class RuntimeConsumerTests
         var exception = await Record.ExceptionAsync(
             async () => await host.AddAsync(
                 consumer,
-                endpoint => endpoint.ReceivePipelineModifiers.Add(
-                    _ => throw new NotImplementedException())));
+                configuration =>
+                {
+                    ForwardFailures(configuration);
+                    configuration.ReceivePipelineModifiers.Add(
+                        _ => throw new NotImplementedException());
+                }));
 
         // assert
         Assert.IsType<NotImplementedException>(exception);
@@ -699,6 +872,14 @@ public sealed class RuntimeConsumerTests
             exception.Message);
     }
 
+    private static void ForwardFailures(ReceiveEndpointConfiguration configuration)
+    {
+        configuration.Features.GetOrSet<ReceiveFaultEndpointFeature>().Address =
+            new Uri("memory:q/spy_error");
+        configuration.Features.GetOrSet<ReceiveSkippedEndpointFeature>().Address =
+            new Uri("memory:q/spy_skipped");
+    }
+
     private static TestConsumer Subscriber<TEvent>(string name, Inbox inbox)
         where TEvent : IOrderMessage
         => new(
@@ -744,7 +925,18 @@ public sealed class RuntimeConsumerTests
         }
     }
 
+    public sealed class ShipOrderHandler(Inbox inbox, TaskCompletionSource release)
+        : IEventRequestHandler<ShipOrder>
+    {
+        public async ValueTask HandleAsync(ShipOrder request, CancellationToken cancellationToken)
+        {
+            await release.Task.WaitAsync(cancellationToken);
+            inbox.Add(request.Id);
+        }
+    }
+
     public sealed class Inbox
+
     {
         private readonly Channel<string> _added = Channel.CreateUnbounded<string>();
         private readonly List<string> _received = [];
@@ -948,22 +1140,34 @@ public sealed class RuntimeConsumerTests
         }
 
         /// <summary>
-        /// Returns the routes, endpoints and bindings of the current bus description.
+        /// Returns the routes, endpoints and bindings that the bus has now.
         /// </summary>
         public string Snapshot()
         {
-            var description = Runtime.Description;
-            var transport = description.Transports.Single(t => t.Name == Transport.Name);
+            // Not the description of the runtime, which is cached until an endpoint set changes.
+            var transport = Transport.Describe();
 
             return JsonSerializer.Serialize(
                 new
                 {
-                    description.Routes,
+                    Inbound = Runtime.Router.InboundRoutes.Select(route => route.Describe()),
+                    Outbound = Runtime.Router.OutboundRoutes.Select(route => route.Describe()),
                     transport.ReceiveEndpoints,
                     transport.DispatchEndpoints,
-                    transport.Topology!.Links
+                    transport.Topology!.Links,
+                    Router = Runtime.Endpoints.Endpoints
+                        .Select(endpoint => endpoint.Address.ToString())
+                        .Order()
                 });
         }
+
+        public string DescribedEndpoints()
+            => JsonSerializer.Serialize(
+                Runtime.Description.Transports.Single(t => t.Name == Transport.Name)
+                    .ReceiveEndpoints);
+
+        public IReadOnlyList<string> DispatchEndpointNames()
+            => [.. Transport.DispatchEndpoints.Select(endpoint => endpoint.Name)];
 
         public IReadOnlyList<string> Links()
             => [.. Topology.Bindings.Select(binding => binding.Address.ToString())];

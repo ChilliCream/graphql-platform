@@ -104,6 +104,12 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     public virtual bool CanClearMessages => false;
 
     /// <summary>
+    /// Gets a value indicating whether a receive endpoint can be added to this transport while the
+    /// bus is running.
+    /// </summary>
+    public virtual bool CanAddReceiveEndpoints => false;
+
+    /// <summary>
     /// The convention registry scoped to this transport, applied during routing and endpoint configuration.
     /// </summary>
     public IConventionRegistry Conventions { get; protected set; } = null!;
@@ -495,17 +501,38 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
         }
     }
 
+    /// <summary>
+    /// Removes a dispatch endpoint from this transport.
+    /// </summary>
+    internal void RemoveEndpoint(DispatchEndpoint endpoint)
+    {
+        if (ImmutableInterlocked.Update(
+            ref _dispatchEndpoints,
+            static (set, e) => set.Remove(e),
+            endpoint))
+        {
+            NotifyEndpointsChanged();
+        }
+    }
+
     internal void NotifyEndpointsChanged() => _changeTokens.Rotate();
 
     /// <summary>
-    /// Makes the configuration of a receive endpoint read the explicit destination of the outbound
-    /// route when that destination is a queue.
+    /// Makes the configuration of a receive endpoint read the queue that the outbound route sends
+    /// to, when the route is connected to a dispatch endpoint of a queue.
     /// </summary>
-    internal virtual void UseExplicitQueue(
-        IMessagingConfigurationContext context,
+    internal virtual void UseDestinationQueue(
         OutboundRoute route,
         ReceiveEndpointConfiguration configuration)
     { }
+
+    /// <summary>
+    /// Gets the receive endpoint that already reads the queue of the configuration, with the name
+    /// of that queue.
+    /// </summary>
+    internal virtual (ReceiveEndpoint Endpoint, string QueueName)? FindQueueReader(
+        ReceiveEndpointConfiguration configuration)
+        => null;
 
     internal ValueTask ProvisionAsync(ReceiveEndpoint endpoint, CancellationToken cancellationToken)
         => ProvisionEndpointAsync(endpoint, cancellationToken);
@@ -520,6 +547,9 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     /// </summary>
     /// <param name="endpoint">The completed endpoint that is added.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <remarks>
+    /// An override also returns <c>true</c> from <see cref="CanAddReceiveEndpoints"/>.
+    /// </remarks>
     /// <exception cref="NotSupportedException">
     /// The transport cannot add a receive endpoint to a running bus.
     /// </exception>
