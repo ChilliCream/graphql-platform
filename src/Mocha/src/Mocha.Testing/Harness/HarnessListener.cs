@@ -44,12 +44,22 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
         {
             Stage = HarnessStage.Delivery,
             Delivery = delivery.Kind,
-            // A send is opened and closed by different events of one dispatch context.
+            // The events of one send and of one attempt share their context.
             Work = delivery.Kind is MessageDeliveryKind.TransportSending
                 or MessageDeliveryKind.TransportSent
                 or MessageDeliveryKind.TransportFailed
                 or MessageDeliveryKind.ScheduleReleased
+                or MessageDeliveryKind.HandlerSucceeded
+                or MessageDeliveryKind.HandlerFailed
+                or MessageDeliveryKind.AttemptSucceeded
+                or MessageDeliveryKind.AttemptFailed
                     ? context
+                    : null,
+            Message = delivery.Kind is MessageDeliveryKind.AttemptSucceeded
+                or MessageDeliveryKind.AttemptFailed
+                or MessageDeliveryKind.DeadLettered
+                && context is not null
+                    ? MessageOf(context, delivery.Envelope)
                     : null,
             Call = context as IDispatchContext,
             MessageId = delivery.Envelope?.MessageId
@@ -73,6 +83,12 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
             Origin = context is IDispatchContext dispatch ? OriginOf(dispatch) : null
         });
     }
+
+    // The handler deserializes the message. An attempt can end before that, and the envelope is
+    // read then.
+    private static object? MessageOf(IExecutionContext context, MessageEnvelope? envelope)
+        => context.Features.Get<MessageParsingFeature>()?.Message
+            ?? (envelope is null ? null : EnvelopeReader.Read(context.Runtime, envelope));
 
     // Only a bus call sets the message. A forward or a relay has only the envelope.
     private static MessageOrigin? OriginOf(IDispatchContext context)

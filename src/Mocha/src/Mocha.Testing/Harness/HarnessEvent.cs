@@ -24,7 +24,7 @@ internal sealed record HarnessEvent
     public MessageDeliveryKind? Delivery { get; init; }
 
     /// <summary>
-    /// Identifies the open scope or the running send that the event starts or ends.
+    /// Identifies the open scope, the running send or the running attempt that the event is about.
     /// </summary>
     public object? Work { get; init; }
 
@@ -32,6 +32,12 @@ internal sealed record HarnessEvent
     /// The dispatch context of a bus call, on the events of that call.
     /// </summary>
     public object? Call { get; init; }
+
+    /// <summary>
+    /// The received message object, on the end of an attempt and on a dead letter, or null when
+    /// there is none or it cannot be deserialized.
+    /// </summary>
+    public object? Message { get; init; }
 
     public string? MessageId { get; init; }
 

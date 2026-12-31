@@ -11,6 +11,7 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     private readonly WorkLedger _ledger = new(clock ?? TimeProvider.System);
     private readonly HarnessTree _tree = new();
     private readonly OutgoingLog _outgoing = new();
+    private readonly AttemptLog _attempts = new();
     private readonly List<TaskCompletionSource> _waiters = [];
     private readonly List<(string? MessageId, UnansweredRequest Request)> _candidates = [];
     private UnansweredRequest? _unanswered;
@@ -39,6 +40,7 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
             _ledger.Account(item);
             _tree.Observe(item);
             _outgoing.Observe(item);
+            _attempts.Observe(item);
             // A receiver that started since the send makes the copy count as pending.
             _candidates.RemoveAll(c => _ledger.HasConsumedCopy(c.MessageId));
             JudgeRequest(item);
@@ -88,13 +90,21 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
         // One lock for the check and the read, so that no event is recorded between them.
         lock (_sync)
         {
-            var pending = PendingCore();
-            if (pending.Count > 0)
-            {
-                throw ThrowHelper.ReadWhileBusy(call, _tree.Render(pending));
-            }
-
+            ThrowIfBusy(call);
             return _outgoing.Of(kind);
+        }
+    }
+
+    /// <summary>
+    /// The entries of one list of attempts or dead letters. Fails with the list of the pending
+    /// work while the host has some.
+    /// </summary>
+    public AttemptEntry[] Attempts(AttemptKind kind, string call)
+    {
+        lock (_sync)
+        {
+            ThrowIfBusy(call);
+            return _attempts.Of(kind);
         }
     }
 
@@ -152,6 +162,15 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     private IReadOnlyList<PendingWork> PendingCore() => WorkLedger.Pending([_ledger]);
+
+    private void ThrowIfBusy(string call)
+    {
+        var pending = PendingCore();
+        if (pending.Count > 0)
+        {
+            throw ThrowHelper.ReadWhileBusy(call, _tree.Render(pending));
+        }
+    }
 
     private void ThrowIfUnanswered()
     {

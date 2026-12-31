@@ -439,7 +439,13 @@ public abstract partial class HarnessContractTests
             ("harness.Sent", harness.Sent),
             ("harness.Requested", harness.Requested),
             ("harness.Scheduled", harness.Scheduled),
-            ("harness.Replied", harness.Replied)
+            ("harness.Replied", harness.Replied),
+            ($"harness.Consumed<{type}>", harness.Consumed<OrderPlaced>),
+            ($"harness.Failed<{type}>", harness.Failed<OrderPlaced>),
+            ($"harness.DeadLettered<{type}>", harness.DeadLettered<OrderPlaced>),
+            ("harness.Consumed", harness.Consumed),
+            ("harness.Failed", harness.Failed),
+            ("harness.DeadLettered", harness.DeadLettered)
         ];
 
         // act

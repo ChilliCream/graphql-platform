@@ -91,7 +91,8 @@ internal sealed class HarnessTestHost : IAsyncDisposable
     public static async Task<HarnessTestHost> StartAsync(
         CancellationToken cancellationToken,
         TimeProvider? clock = null,
-        Action<IMessageBusHostBuilder>? configure = null)
+        Action<IMessageBusHostBuilder>? configure = null,
+        bool withErrorQueue = false)
     {
         var services = new ServiceCollection();
         if (clock is not null)
@@ -109,7 +110,18 @@ internal sealed class HarnessTestHost : IAsyncDisposable
             .AddDiagnosticEventListener(signals)
             .AddEventHandler<OrderPlacedHandler>();
         configure?.Invoke(bus);
-        bus.AddInMemory();
+        bus.AddInMemory(
+            transport =>
+            {
+                // The conventions of the in-memory transport give a queue no error queue.
+                if (withErrorQueue)
+                {
+                    transport
+                        .Queue("orders")
+                        .Handler<OrderPlacedHandler>()
+                        .FaultEndpoint(new Uri("memory:///q/orders_error"));
+                }
+            });
 
         var provider = services.BuildServiceProvider(validateScopes: true);
         var hosted = provider.GetServices<IHostedService>().ToArray();

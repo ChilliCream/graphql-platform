@@ -100,7 +100,13 @@ public sealed class OutgoingListTests
             ("harness.Sent", harness.Sent),
             ("harness.Requested", harness.Requested),
             ("harness.Scheduled", harness.Scheduled),
-            ("harness.Replied", harness.Replied)
+            ("harness.Replied", harness.Replied),
+            ("harness.Consumed<OrderPlaced>", harness.Consumed<OrderPlaced>),
+            ("harness.Failed<OrderPlaced>", harness.Failed<OrderPlaced>),
+            ("harness.DeadLettered<OrderPlaced>", harness.DeadLettered<OrderPlaced>),
+            ("harness.Consumed", harness.Consumed),
+            ("harness.Failed", harness.Failed),
+            ("harness.DeadLettered", harness.DeadLettered)
         ];
 
         // act
