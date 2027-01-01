@@ -66,7 +66,7 @@ internal sealed class MessageBusSchedulerSignal(TimeProvider timeProvider)
                     delay = s_maxDelay;
                 }
 
-                var delayTask = Task.Delay(delay, timeProvider, delayCts.Token);
+                var delayTask = timeProvider.DelayExactlyAsync(delay, delayCts.Token);
 
                 // The timer counts from when it is armed, so a clock that moved past the deadline
                 // since now was read would make it oversleep.
