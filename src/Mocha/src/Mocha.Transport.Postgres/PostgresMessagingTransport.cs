@@ -432,6 +432,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
             {
                 await endpoint.QueueGate.WaitAsync(cancellationToken).ConfigureAwait(false);
                 held++;
+                await endpoint.WaitForRunningMessagesAsync(cancellationToken).ConfigureAwait(false);
             }
 
             var queueNames = _topology.Queues.Select(static queue => queue.Name).ToArray();

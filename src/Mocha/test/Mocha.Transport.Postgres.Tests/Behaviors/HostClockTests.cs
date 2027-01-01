@@ -59,11 +59,82 @@ public sealed class HostClockTests(PostgresFixture fixture)
         await PublishAsync(bus, "scheduled", StartOf(2050).AddHours(1));
         await clock.NextArmedDelayAsync();
         // The first read of the endpoint and the one for the notification can both be counted.
-        var count = await claims.CountUntilQuietAsync(limit: 5);
+        var count = await claims.CountUntilQuietAsync(limit: 5, TimeSpan.FromSeconds(1));
 
         // assert
         Assert.InRange(count, 0, 2);
         Assert.Empty(probe.Handled);
+    }
+
+    [Fact]
+    public async Task Receive_Should_NotQueryInALoop_When_ADueMessageIsLocked()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var probe = new Probe();
+        await using var bus = await CreateBusAsync(db, TimeProvider.System, probe);
+        var gate = bus.Transport.ReceiveEndpoints
+            .OfType<PostgresReceiveEndpoint>()
+            .Single(endpoint => endpoint.Name == QueueName)
+            .QueueGate;
+        await gate.WaitAsync(TestToken);
+        await PublishAsync(bus, "locked");
+        await ExecuteAsync(
+            db,
+            "UPDATE mocha_message SET delivery_count = 1, last_delivered = now() - INTERVAL '1 hour'");
+        await using var claims = await ClaimListener.StartAsync(db);
+        await using var other = new NpgsqlConnection(db.ConnectionString);
+        await other.OpenAsync(TestToken);
+        await using var transaction = await other.BeginTransactionAsync(TestToken);
+        await using var rowLock = new NpgsqlCommand("SELECT 1 FROM mocha_message FOR UPDATE", other);
+        await rowLock.ExecuteNonQueryAsync(TestToken);
+
+        // act
+        gate.Release();
+        // Shorter than the wait for a locked row, and far longer than one read takes.
+        var count = await claims.CountUntilQuietAsync(limit: 10, TimeSpan.FromMilliseconds(500));
+        await transaction.CommitAsync(TestToken);
+
+        // assert
+        Assert.Equal("locked", await probe.NextAsync());
+        Assert.InRange(count, 1, 4);
+    }
+
+    [Fact]
+    public async Task Receive_Should_NotQuery_When_NoPlaceIsFree()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var probe = new Probe();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var middleware = new ReceiveMiddlewareConfiguration(
+            (_, next) =>
+                async context =>
+                {
+                    entered.TrySetResult();
+                    await release.Task.WaitAsync(context.CancellationToken);
+                    await next(context);
+                },
+            "test-hold");
+        await using var bus = await CreateBusAsync(
+            db,
+            TimeProvider.System,
+            probe,
+            transport: t => t.UseReceive(middleware, after: PostgresReceiveMiddlewares.Parsing.Key));
+        await PublishAsync(bus, "first");
+        await entered.Task.WaitAsync(s_timeout, TestToken);
+        await using var claims = await ClaimListener.StartAsync(db);
+
+        // act
+        await PublishAsync(bus, "second");
+        var count = await claims.CountUntilQuietAsync(limit: 5, TimeSpan.FromSeconds(1));
+        release.SetResult();
+
+        // assert
+        Assert.Equal("first", await probe.NextAsync());
+        Assert.Equal("second", await probe.NextAsync());
+        Assert.Equal(0, count);
     }
 
     [Fact]
@@ -517,12 +588,12 @@ public sealed class HostClockTests(PostgresFixture fixture)
         }
 
         /// <summary>
-        /// Waits until no read happens for a second, or <paramref name="limit"/> reads are counted.
+        /// Waits until no read happens for <paramref name="quiet"/>, or <paramref name="limit"/>
+        /// reads are counted.
         /// </summary>
-        public async Task<int> CountUntilQuietAsync(int limit)
+        public async Task<int> CountUntilQuietAsync(int limit, TimeSpan quiet)
         {
-            while (_count < limit
-                && await _connection.WaitAsync(TimeSpan.FromSeconds(1), TestToken))
+            while (_count < limit && await _connection.WaitAsync(quiet, TestToken))
             {
             }
 

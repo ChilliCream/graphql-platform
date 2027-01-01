@@ -94,34 +94,50 @@ public sealed class ClearMessagesTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task ClearMessagesAsync_Should_NotRunHandler_When_MessageWasReadBeforeTheCall()
+    public async Task ClearMessagesAsync_Should_NotRunHandler_When_MessagesOfSeveralReadsRun()
     {
         // arrange
-        await using var host = await StartAsync();
-        var gate = host.Endpoint(OrderQueue).QueueGate;
-        // Holds the endpoint back until all messages wait, so that it reads them in one batch.
-        await gate.WaitAsync(TestToken);
-
-        for (var i = 0; i < 5; i++)
-        {
-            await host.PublishAsync($"block-{i}");
-        }
-
-        gate.Release();
+        await using var host = await StartAsync(maxConcurrency: 2);
+        await host.PublishAsync("block-first");
         await host.Probe.WaitForHandledAsync(1);
-        var first = host.Probe.Handled.Single();
-        var leased = await host.CountAsync($"{CountMessagesSql} WHERE consumer_id IS NOT NULL");
-        // The endpoint holds its gate as long as the batch is in memory.
-        var free = gate.CurrentCount;
+        await host.PublishAsync("block-second");
+        await host.Probe.WaitForHandledAsync(1);
+        await host.PublishAsync("block-queued");
 
         // act
         await host.ClearAsync();
+        var remaining = await host.CountAsync(CountMessagesSql);
         await host.PublishAsync("published");
         await host.Probe.WaitForHandledAsync(1);
 
         // assert
-        Assert.Equal((5, 0), (leased, free));
-        Assert.Equal([first, "published"], host.Probe.Handled);
+        Assert.Equal(0, remaining);
+        Assert.Equal(["block-first", "block-second", "published"], host.Probe.Handled);
+    }
+
+    [Fact]
+    public async Task ClearMessagesAsync_Should_WaitForTheMessageOfAnEarlierRead_When_LaterOnesEnded()
+    {
+        // arrange
+        await using var host = await StartAsync(maxConcurrency: 2);
+        await host.PublishAsync("ignore-busy");
+        await host.Probe.WaitForHandledAsync(1);
+        await host.PublishAsync("second");
+        await host.Probe.WaitForHandledAsync(1);
+        await host.PublishAsync("third");
+        await host.Probe.WaitForHandledAsync(1);
+
+        // act
+        // Only the clear of the transport, so that no running delivery is cancelled or awaited.
+        var clear = host.Transport.ClearMessagesAsync(TestToken).AsTask();
+        var early = await Record.ExceptionAsync(
+            () => clear.WaitAsync(TimeSpan.FromSeconds(1), TestToken));
+        host.Probe.Release.SetResult();
+        await clear.WaitAsync(s_timeout, TestToken);
+
+        // assert
+        Assert.IsType<TimeoutException>(early);
+        Assert.Equal(0, await host.CountAsync(CountMessagesSql));
     }
 
     [Fact]
@@ -215,6 +231,13 @@ public sealed class ClearMessagesTests(PostgresFixture fixture)
         await host.PublishAsync("block-busy");
         await host.Probe.WaitForHandledAsync(1);
         await host.PublishAsync("queued");
+        // The endpoint can read on as soon as the running message ends, which can be before the
+        // clear reaches its queue. The back-off keeps the waiting message there.
+        await host.ExecuteAsync(
+            """
+            UPDATE mocha_message SET delivery_count = 9, last_delivered = now()
+            WHERE consumer_id IS NULL
+            """);
         await host.PublishAsync("scheduled", DateTimeOffset.UtcNow.AddHours(1));
         await host.SendAsync("audited", UnconsumedQueue);
 
@@ -317,6 +340,29 @@ public sealed class ClearMessagesTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task ClearMessagesAsync_Should_ReleaseTheEndpoints_When_CancelledWhileAMessageRuns()
+    {
+        // arrange
+        await using var host = await StartAsync(maxConcurrency: 2);
+        await host.PublishAsync("ignore-busy");
+        await host.Probe.WaitForHandledAsync(1);
+        using var cancellation = new CancellationTokenSource();
+        var clear = host.Transport.ClearMessagesAsync(cancellation.Token).AsTask();
+
+        // act
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => clear.WaitAsync(s_timeout, TestToken));
+        await host.PublishAsync("published");
+        await host.Probe.WaitForHandledAsync(1);
+        host.Probe.Release.SetResult();
+
+        // assert
+        Assert.Equal(["ignore-busy", "published"], host.Probe.Handled);
+        Assert.Empty(host.Deliveries.Of(Discarded));
+    }
+
+    [Fact]
     public async Task ClearMessagesAsync_Should_DeleteTheRows_When_CallerRollsBackItsTransactionScope()
     {
         // arrange
@@ -375,7 +421,7 @@ public sealed class ClearMessagesTests(PostgresFixture fixture)
         Assert.True(clear.IsCompleted);
     }
 
-    private async Task<Host> StartAsync()
+    private async Task<Host> StartAsync(int maxConcurrency = 1)
     {
         var database = await fixture.CreateDatabaseAsync($"clear_{Guid.NewGuid():N}");
         var probe = new Probe();
@@ -395,7 +441,7 @@ public sealed class ClearMessagesTests(PostgresFixture fixture)
         builder.AddPostgres(t =>
         {
             t.ConnectionString(database.ConnectionString);
-            t.Endpoint(OrderQueue).Handler<OrderHandler>().MaxConcurrency(1);
+            t.Endpoint(OrderQueue).Handler<OrderHandler>().MaxConcurrency(maxConcurrency);
             t.DeclareQueue(UnconsumedQueue);
         });
 
@@ -460,7 +506,7 @@ public sealed class ClearMessagesTests(PostgresFixture fixture)
 
         /// <summary>
         /// Starts to clear the transport while a handler runs that ends only once
-        /// <see cref="Probe.Release"/> is set. The endpoint holds its gate as long as it runs.
+        /// <see cref="Probe.Release"/> is set. The clear waits for that handler.
         /// </summary>
         public async Task<Task> ClearWhileHandlerIgnoresItsTokenAsync()
         {

@@ -213,7 +213,7 @@ Available endpoint defaults:
 | Property         | Type   | Description                                                                    |
 | ---------------- | ------ | ------------------------------------------------------------------------------ |
 | `MaxBatchSize`   | `int?` | Maximum messages fetched per poll cycle (default: `10`)                        |
-| `MaxConcurrency` | `int?` | Maximum messages processed in parallel (default: `Environment.ProcessorCount`) |
+| `MaxConcurrency` | `int?` | Maximum messages processed in parallel (default: twice the processor count)    |
 
 Defaults never override explicitly configured values. If you configure an endpoint with a specific `MaxBatchSize`, that setting takes precedence over the transport default.
 
@@ -424,7 +424,7 @@ For full control over the queue name, source bindings, and handler assignment, u
 
 **MaxBatchSize** controls how many messages the endpoint reads from the database in a single `#!sql SELECT ... FOR UPDATE SKIP LOCKED` query. Default: `10`. Higher values reduce round trips but lock more rows simultaneously.
 
-**MaxConcurrency** controls how many messages the endpoint processes in parallel using `Parallel.ForEachAsync`. Default: `Environment.ProcessorCount`. Set this based on your handler's throughput characteristics.
+**MaxConcurrency** controls how many messages the endpoint processes in parallel. Default: `Environment.ProcessorCount * 2`. The endpoint never fetches more messages than it has free places, and it fetches the next ones while others still run, for example while one waits for a retry. Set this based on your handler's throughput characteristics.
 
 A good starting point: set `MaxBatchSize` equal to or slightly higher than `MaxConcurrency`. For I/O-bound handlers (database queries, HTTP calls), increase `MaxConcurrency` beyond the processor count. For CPU-bound handlers, keep `MaxConcurrency` close to `Environment.ProcessorCount`.
 

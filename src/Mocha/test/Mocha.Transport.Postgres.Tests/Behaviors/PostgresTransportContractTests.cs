@@ -547,20 +547,20 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
     }
 
     [Fact]
-    public async Task StopAsync_Should_ReportReleasedForEveryLeasedCopy_When_CopyWaitsBehindTheHandler()
+    public async Task StopAsync_Should_ReportReleasedForEveryLeasedCopy_When_CopiesRunFromTwoReads()
     {
         // arrange
         await using var db = await CreateDatabaseAsync();
         var recorder = new DeliveryRecorder();
         var gate = new BatchGate();
-        await using var bus = await StartBatchAsync(db, recorder, gate, maxConcurrency: 1);
-        // both copies are queued while the first one is handled, so they are read as one batch
+        await using var bus = await StartBatchAsync(db, recorder, gate, maxConcurrency: 2);
+        // the second copy is read once the first message has made room for it
         await PublishAsync(bus, "first");
         await gate.First.Task.WaitAsync(s_timeout, TestToken);
         await PublishAsync(bus, "blocked");
         await PublishAsync(bus, "blocked");
         gate.Open.SetResult();
-        await gate.Blocked.Task.WaitAsync(s_timeout, TestToken);
+        await recorder.WaitAsync(HandlerStarted, 3, TestToken);
 
         // act
         await bus.Runtime.StopAsync(TestToken);
@@ -573,14 +573,14 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
     }
 
     [Fact]
-    public async Task StopAsync_Should_ReportNoSecondSettlement_When_TheBatchHoldsSettledCopies()
+    public async Task StopAsync_Should_ReportNoSecondSettlement_When_OtherCopiesAreSettled()
     {
         // arrange
         await using var db = await CreateDatabaseAsync();
         var recorder = new DeliveryRecorder();
         var gate = new BatchGate();
         await using var bus = await StartBatchAsync(db, recorder, gate, maxConcurrency: 3);
-        // the three copies are queued while the first one is handled, so they are read as one batch
+        // the three copies are queued while the first one is handled
         await PublishAsync(bus, "first");
         await gate.First.Task.WaitAsync(s_timeout, TestToken);
         await PublishAsync(bus, "handled");
@@ -597,7 +597,7 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
 
         // assert
         var copies = recorder.Of(Enqueued).Select(f => f.DeliveryId).ToArray();
-        Assert.Equal(copies[..2], recorder.Of(Acknowledged).Select(f => f.DeliveryId));
+        Assert.Equal(copies[..2].Order(), recorder.Of(Acknowledged).Select(f => f.DeliveryId).Order());
         Assert.Equal(copies[2..], recorder.Of(Released).Select(f => f.DeliveryId));
     }
 

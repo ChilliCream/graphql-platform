@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -15,13 +16,16 @@ namespace Mocha.Transport.Postgres;
 /// <remarks>
 /// Message processing uses an <see cref="AsyncAutoResetEvent"/> to coordinate between
 /// LISTEN/NOTIFY signals and a polling loop. When a notification arrives for the queue name,
-/// the signal is set to trigger an immediate read. Messages are read in batches and each
-/// message is processed individually via <see cref="ReceiveEndpoint.ExecuteAsync"/>.
+/// the signal is set to trigger an immediate read. The endpoint reads no more messages than it
+/// has free places, and processes each one via <see cref="ReceiveEndpoint.ExecuteAsync"/> on its
+/// own, so that it reads on while others wait.
 /// Successfully processed messages are deleted; faulted messages are released back to the queue.
 /// </remarks>
 public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport)
     : ReceiveEndpoint<PostgresReceiveEndpointConfiguration>(transport)
 {
+    private static readonly TimeSpan s_lockedRowDelay = TimeSpan.FromSeconds(1);
+
     private MessageDeliveryObservers? _observers;
     private int _maxBatchSize;
     private int _maxConcurrency;
@@ -33,10 +37,17 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
     public PostgresQueue Queue { get; private set; } = null!;
 
     /// <summary>
-    /// Held while this endpoint reads, runs or moves messages of its queue. Whoever holds it
-    /// instead knows that the endpoint has none of them in memory.
+    /// Held while this endpoint reads, starts or moves messages of its queue. Whoever holds it
+    /// instead and has waited for the running messages knows that the endpoint has none in memory.
     /// </summary>
     internal SemaphoreSlim QueueGate { get; } = new(1, 1);
+
+    // Only the polling loop changes the list, and only while it holds the queue gate.
+    private readonly List<Task> _running = [];
+
+    // The messages whose pipeline has not ended. The ones that a stop interrupted stay until the
+    // stop has released them.
+    private readonly ConcurrentDictionary<Guid, bool> _inPipeline = new();
 
     /// <inheritdoc />
     public override bool SupportsRedelivery => true;
@@ -49,6 +60,9 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
     private PostgresDelayedTrigger? _backoffTrigger;
     private PostgresQueue? _errorQueue;
 
+    // Whether the last look for the next wake-up found a message that was due at once.
+    private bool _wasDue;
+
     protected override void OnInitialize(
         IMessagingConfigurationContext context,
         PostgresReceiveEndpointConfiguration configuration)
@@ -59,7 +73,11 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         }
 
         _maxBatchSize = configuration.MaxBatchSize ?? PostgresReceiveEndpointConfiguration.Defaults.MaxBatchSize;
-        _maxConcurrency = configuration.MaxConcurrency ?? ReceiveEndpointConfiguration.Defaults.MaxConcurrency;
+        var maxConcurrency =
+            configuration.MaxConcurrency ?? ReceiveEndpointConfiguration.Defaults.MaxConcurrency;
+
+        // -1 stands for the number of processors, as in ParallelOptions.
+        _maxConcurrency = maxConcurrency == -1 ? Environment.ProcessorCount : maxConcurrency;
     }
 
     protected override void OnComplete(
@@ -131,11 +149,20 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 var hasMore = true;
                 while (hasMore && !cancellationToken.IsCancellationRequested)
                 {
+                    // A full endpoint reads again as soon as one of its messages ends.
+                    if (_running.Count >= _maxConcurrency)
+                    {
+                        await Task
+                            .WhenAny(_running)
+                            .WaitAsync(cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+
                     await QueueGate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
                     try
                     {
-                        hasMore = await ProcessBatchAsync(logger, cancellationToken)
+                        hasMore = await StartMessagesAsync(logger, cancellationToken)
                             .ConfigureAwait(false);
                     }
                     finally
@@ -143,8 +170,6 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                         QueueGate.Release();
                     }
                 }
-
-                consecutiveFailures = 0;
 
                 await QueueGate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -160,6 +185,8 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
                 // After draining all messages, check for messages that become due later
                 await UpdateTriggersAsync(cancellationToken).ConfigureAwait(false);
+
+                consecutiveFailures = 0;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -201,18 +228,29 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 {
                     break;
                 }
+
+                // No notification may come for the messages that the failed pass left behind.
+                _signal.Set();
             }
         }
+
+        // The stop waits for the running messages and then releases the ones that it interrupted.
+        await Task.WhenAll(_running).ConfigureAwait(false);
+        await ReleaseInterruptedMessagesAsync(logger).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Reads and runs one batch, and returns whether the queue may hold more messages.
+    /// Reads and starts at most as many messages as there are free places, and returns whether the
+    /// queue may hold more messages.
     /// </summary>
-    private async Task<bool> ProcessBatchAsync(ILogger logger, CancellationToken cancellationToken)
+    private async Task<bool> StartMessagesAsync(ILogger logger, CancellationToken cancellationToken)
     {
-        using var batch = await transport.MessageStore
+        _running.RemoveAll(static task => task.IsCompleted);
+
+        var count = Math.Min(_maxBatchSize, _maxConcurrency - _running.Count);
+        var batch = await transport.MessageStore
             .ReadMessagesAsync(
-                _maxBatchSize,
+                count,
                 Queue.Name,
                 _consumerId,
                 cancellationToken)
@@ -220,40 +258,57 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
         if (batch.Count == 0)
         {
+            batch.Dispose();
             return false;
         }
 
-        try
+        _wasDue = false;
+
+        var started = new List<Task>(batch.Count);
+
+        foreach (var message in batch.Messages)
         {
-            await Parallel
-                .ForEachAsync(
-                    batch.Messages,
-                    new ParallelOptions
-                    {
-                        MaxDegreeOfParallelism = _maxConcurrency,
-                        CancellationToken = cancellationToken
-                    },
-                    (message, ct) => new ValueTask(ProcessMessageAsync(message, logger, ct)))
-                .ConfigureAwait(false);
-        }
-        finally
-        {
-            if (cancellationToken.IsCancellationRequested)
+            // A message whose lease was lost can be read again while it still runs here.
+            if (_inPipeline.TryAdd(message.TransportMessageId, true))
             {
-                await ReleaseLeasedMessagesAsync(batch, logger).ConfigureAwait(false);
+                started.Add(ProcessMessageAsync(message, logger, cancellationToken));
             }
         }
 
-        // If we got a full batch, there may be more messages
-        return batch.Count >= _maxBatchSize;
+        _running.AddRange(started);
+        _ = DisposeWhenProcessedAsync(batch, started);
+
+        // If we got as many as we asked for, there may be more messages
+        return batch.Count >= count;
     }
+
+    // The messages of a read share its buffers.
+    private static async Task DisposeWhenProcessedAsync(
+        PostgresMessageBatch batch,
+        List<Task> messages)
+    {
+        using (batch)
+        {
+            await Task.WhenAll(messages).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Waits until the running messages are settled. The caller holds <see cref="QueueGate"/>.
+    /// </summary>
+    internal Task WaitForRunningMessagesAsync(CancellationToken cancellationToken)
+        => Task.WhenAll(_running).WaitAsync(cancellationToken);
 
     private async Task ProcessMessageAsync(
         PostgresMessageItem message,
         ILogger logger,
         CancellationToken cancellationToken)
     {
+        // Leaves the polling loop. The messages are started in the order they were read.
+        await Task.Yield();
+
         var settlement = _observers is null ? null : new StrongBox<MessageEnvelope?>();
+        Exception? failure = null;
         try
         {
             await ExecuteAsync(
@@ -273,12 +328,21 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
             // The stop interrupted the handler. The message keeps its lease here and is released
-            // together with the rest of the batch, which also undoes its delivery count bump.
+            // by the stop, which also undoes its delivery count bump.
             return;
         }
         catch (Exception ex)
         {
-            await ReleaseFailedMessageAsync(message, ex, logger, settlement?.Value).ConfigureAwait(false);
+            failure = ex;
+        }
+
+        // Before the settlement, which can make the message readable again.
+        _inPipeline.TryRemove(message.TransportMessageId, out _);
+
+        if (failure is not null)
+        {
+            await ReleaseFailedMessageAsync(message, failure, logger, settlement?.Value)
+                .ConfigureAwait(false);
             return;
         }
 
@@ -408,19 +472,18 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         ReportSettlement(MessageDeliveryKind.Acknowledged, transportMessageId, envelope);
     }
 
-    private async Task ReleaseLeasedMessagesAsync(PostgresMessageBatch batch, ILogger logger)
+    private async Task ReleaseInterruptedMessagesAsync(ILogger logger)
     {
-        var transportMessageIds = new Guid[batch.Count];
-        for (var i = 0; i < transportMessageIds.Length; i++)
+        if (_inPipeline.IsEmpty)
         {
-            transportMessageIds[i] = batch.Messages[i].TransportMessageId;
+            return;
         }
 
         try
         {
             var released = await transport.MessageStore
                 .ReleaseLeasedMessagesAndReturnIdsAsync(
-                    transportMessageIds,
+                    [.. _inPipeline.Keys],
                     _consumerId,
                     CancellationToken.None)
                 .ConfigureAwait(false);
@@ -434,6 +497,8 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         {
             logger.LeasedMessagesReleaseFailed(ex, Queue.Name);
         }
+
+        _inPipeline.Clear();
     }
 
     private async Task MoveExhaustedMessagesAsync(ILogger logger, CancellationToken cancellationToken)
@@ -482,6 +547,9 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 .ConfigureAwait(false);
         }
 
+        var wasDue = _wasDue;
+        _wasDue = next.Backoff <= TimeSpan.Zero;
+
         if (next.Backoff is not { } backoff)
         {
             return;
@@ -489,8 +557,15 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
         if (backoff <= TimeSpan.Zero)
         {
-            _signal!.Set();
-            return;
+            if (!wasDue)
+            {
+                _signal!.Set();
+                return;
+            }
+
+            // The read for it returned nothing: another consumer has the row locked, and the read
+            // skips a locked row.
+            backoff = s_lockedRowDelay;
         }
 
         // The database judges a backoff by its own clock, so the wait for it runs in real time.

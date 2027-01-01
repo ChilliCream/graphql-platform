@@ -21,7 +21,8 @@ public class RedeliveryWakeupTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var gate = new DeliveryGate();
-        gate.Open(2);
+        gate.Open(0);
+        gate.Open(1);
         await using var db = await _fixture.CreateDatabaseAsync();
         await using var bus = await new ServiceCollection()
             .AddSingleton(gate)
@@ -30,62 +31,51 @@ public class RedeliveryWakeupTests
             .AddPostgres(t => t.ConnectionString(db.ConnectionString))
             .BuildTestBusAsync();
 
-        var queueName = bus.Transport.ReceiveEndpoints
-            .OfType<PostgresReceiveEndpoint>()
-            .Single(endpoint => endpoint.Kind == ReceiveEndpointKind.Default)
-            .Queue.Name;
-        using var notifications = new SemaphoreSlim(0);
-        using var subscription = bus.Transport.NotificationListener.Subscribe(name =>
-        {
-            if (name == queueName)
-            {
-                notifications.Release();
-            }
-        });
-
         using var scope = bus.Provider.CreateScope();
         var messageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-
-        await messageBus.PublishAsync(new OrderCreated { OrderId = "ORD-1" }, ct);
-        Assert.True(await gate.WaitForEntryAsync(0, s_timeout, ct), "First message was not delivered");
-        await messageBus.PublishAsync(new OrderCreated { OrderId = "ORD-2" }, ct);
-        Assert.True(await notifications.WaitAsync(s_timeout, ct), "First notification was not received");
-        Assert.True(await notifications.WaitAsync(s_timeout, ct), "Second notification was not received");
-        gate.Open(0);
-        Assert.True(await gate.WaitForEntryAsync(1, s_timeout, ct), "Second message was not delivered");
+        await ReleaseCopyDuringTheNextClaimAsync(db, ct);
 
         // act
-        await InsertReleasedMessageWithElapsedBackoffAsync(db, queueName, ct);
-        gate.Open(1);
+        await messageBus.PublishAsync(new OrderCreated { OrderId = "ORD-1" }, ct);
 
         // assert
         Assert.True(
-            await gate.WaitForEntryAsync(2, s_timeout, ct),
+            await gate.WaitForEntryAsync(1, s_timeout, ct),
             "Released message was not redelivered after its backoff elapsed");
     }
 
-    private static async Task InsertReleasedMessageWithElapsedBackoffAsync(
+    // The copy is stored with the claim, so the claim does not return it and nothing notifies the
+    // endpoint, and its backoff has elapsed when the endpoint asks for the next wake-up.
+    private static async Task ReleaseCopyDuringTheNextClaimAsync(
         DatabaseContext db,
-        string queueName,
         CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(db.ConnectionString);
         await connection.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO mocha_message (body, headers, queue_id, delivery_count, last_delivered)
-            SELECT m.body, m.headers, m.queue_id, 1, now() AT TIME ZONE 'utc' - INTERVAL '1 hour'
-            FROM mocha_message m
-            INNER JOIN mocha_queue q ON m.queue_id = q.id
-            WHERE q.name = @queue_name
+            CREATE SEQUENCE released;
+            CREATE FUNCTION release_copy() RETURNS trigger AS $$
+            BEGIN
+                IF EXISTS (SELECT 1 FROM mocha_message WHERE consumer_id IS NOT NULL) THEN
+                    IF nextval('released') = 1 THEN
+                        INSERT INTO mocha_message (body, headers, queue_id, delivery_count, last_delivered)
+                        SELECT body, headers, queue_id, 1, now() - INTERVAL '1 hour'
+                        FROM mocha_message;
+                    END IF;
+                END IF;
+                RETURN NULL;
+            END;
+            $$ LANGUAGE plpgsql;
+            CREATE TRIGGER release_copy AFTER UPDATE ON mocha_message
+            FOR EACH STATEMENT EXECUTE FUNCTION release_copy();
             """;
-        command.Parameters.AddWithValue("queue_name", queueName);
-        Assert.Equal(1, await command.ExecuteNonQueryAsync(cancellationToken));
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     public sealed class DeliveryGate
     {
-        private readonly Delivery[] _deliveries = [new(), new(), new()];
+        private readonly Delivery[] _deliveries = [new(), new()];
         private int _count;
 
         public async Task<bool> WaitForEntryAsync(int index, TimeSpan timeout, CancellationToken cancellationToken)
