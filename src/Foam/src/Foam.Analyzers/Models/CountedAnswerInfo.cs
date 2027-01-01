@@ -6,9 +6,9 @@ using Microsoft.CodeAnalysis.Text;
 namespace Foam.Analyzers.Models;
 
 /// <summary>
-/// An answer that proves a fact in a branch of the plan. A condition reads it at <paramref name="Test"/>, which starts at
-/// the authored method. <paramref name="Call"/> is the proof when a method gives the answer, and <c>null</c> when a leaf
-/// gives it.
+/// An answer that proves a fact in a branch of the plan. <paramref name="Test"/> locates the condition in the authored
+/// method, or is empty when another method tests the answer. <paramref name="Call"/> locates a proving call in this
+/// method, or is <c>null</c> when a leaf or another body gives the answer.
 /// </summary>
 /// <remarks>
 /// The generated plan lists these answers in a private constant. An analyzer sees the code of all generators, so it can

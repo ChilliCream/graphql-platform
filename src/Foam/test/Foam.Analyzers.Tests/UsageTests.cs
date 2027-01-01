@@ -1206,7 +1206,7 @@ public class UsageTests
     public async Task Analyze_Should_ReportForeignSymbol_When_HelperShadowsAFactory()
     {
         // arrange
-        var test = Create("Load()", "int", "private static IStep<int> Load() => Ok(5);");
+        var test = Create("Load()", "int", "internal static IStep<int> Load() => Ok(5);");
 
         // act
         var run = test.Run();

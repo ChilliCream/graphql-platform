@@ -211,7 +211,8 @@ internal sealed partial class PlanLowering
         TextSpan? errorSwitchKeyword = null,
         (string Local, string[] Spans)? rethrowSites = null,
         List<Slot>? capturedReads = null,
-        IReadOnlyList<TextSpan>? replaced = null)
+        IReadOnlyList<TextSpan>? replaced = null,
+        IReadOnlyDictionary<int, int>? copiedOffsets = null)
     {
         var reads = Reads(expression.Span, scope);
         if (capturedReads is { Count: > 0 })
@@ -230,18 +231,19 @@ internal sealed partial class PlanLowering
             }
         }
         RejectHiddenVariable(expression, reads, replaced);
-        var helper = UniqueName("Execute_" + operation);
-        var parameters = string.Join(
-            ", ",
+        var helper = UniqueName(HelperPrefix + operation);
+        var inputs = PrivateInputs(expression, reads, out var nullFacts, replaced, copiedOffsets);
+        var parameters = HelperParameters(
             reads.Select(read =>
                 read != failure ? DeclareCopy(read)
                 : originalFailure is null ? $"{selector} {read.Name}" : $"{read.Type} {originalFailure}"
-            ));
+            ),
+            inputs);
         var span = _text.Lines.GetLinePositionSpan(expression.Span);
         _helpers.Add(
             new($"private {type} {helper}({parameters})", DirectiveSpan(span, inclusiveEnd: true), rewritten)
             {
-                NullFacts = NullFacts(expression, reads),
+                NullFacts = nullFacts,
                 SourceUnion = sourceUnion,
                 ErrorSelectorType = sourceUnion is null ? null : selector,
                 RethrowSpan =
@@ -256,12 +258,13 @@ internal sealed partial class PlanLowering
             });
         if (failure is null || originalFailure is not null)
         {
-            return ComputeHelper(helper, reads);
+            return ComputeHelper(helper, reads, inputs);
         }
-        var arguments = string.Join(
-            ", ",
+        return ComputeHelperCall(
+            helper,
+            reads,
+            inputs,
             reads.Select(read => read != failure ? ReadArgument(read) : SelectorValue(Read(read))));
-        return Compute($"{ScopedCompute.Receiver}{helper}({arguments})", reads) with { UsesReceiver = true };
 
         string SelectorValue(string input)
             => sourceUnion is null ? $"{input}.Value" : $"{selector}.From({input}.Value)";
@@ -277,7 +280,7 @@ internal sealed partial class PlanLowering
             return ("object", null);
         }
 
-        var name = UniqueName("SourceErrors" + (++_sourceUnionCount).ToString(CultureInfo.InvariantCulture));
+        var name = UniquePlanMemberName("SourceErrors" + (++_sourceUnionCount).ToString(CultureInfo.InvariantCulture));
         var text = new StringBuilder();
         text.AppendLine("[global::System.Runtime.CompilerServices.Union]");
         text.AppendLine($"private readonly struct {name} : global::System.Runtime.CompilerServices.IUnion");

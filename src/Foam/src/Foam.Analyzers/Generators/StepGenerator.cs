@@ -15,6 +15,7 @@ internal static class StepGenerator
     public static void Register(
         RecordGenerator records,
         IncrementalValuesProvider<DeclarationInfo> steps,
+        IncrementalValuesProvider<DeclarationInfo> privateCompositions,
         IncrementalValueProvider<ImmutableArray<StepContract>> invalid,
         IncrementalValueProvider<ForEachAnalysisInput?> forEach)
     {
@@ -38,7 +39,11 @@ internal static class StepGenerator
         var partition = compositions
             .Select(static (item, token) => new Composition(item, CallDependencies.Collect(item, token)))
             .Collect()
-            .Select(static (items, token) => Partition(items, token));
+            .Combine(
+                privateCompositions
+                    .Select(static (item, token) => new Composition(item, CallDependencies.Collect(item, token)))
+                    .Collect())
+            .Select(static (items, token) => Partition(items.Left, items.Right, token));
 
         var dependencies = partition.Select(static (value, _) => value.Dependencies);
         var compositionSignatures = dependencies.Select(
@@ -123,12 +128,13 @@ internal static class StepGenerator
         // Only a wrapper is suggested as a scope, so the other roots cannot lead back to a caller.
         var callers = reusable.Combine(roots.Where(static plan => plan.Owner.Contract.HasChild).Collect());
         records.AddAnalyzedDiagnostics(linked, analyzedRoots, repairIndex, declarations, callers);
-        records.AddAnalyzed(linked, "Foam.Composition");
+        records.AddAnalyzed(linked, "Foam.Composition", graph);
         records.AddAnalyzed(analyzedRoots, "Foam.Root");
     }
 
     private static ImmutableArray<StepContract> VerifiedContract(PlanAnalysisInfo item)
-        => item.Output.Contract.IsPlanUnavailable
+        => item.Output.Contract.PrivateOwnerArity is not null
+        || item.Output.Contract.IsPlanUnavailable
         || item.Diagnostics.Any(static issue =>
             Errors.GetDescriptor(issue.DescriptorId).DefaultSeverity == DiagnosticSeverity.Error
         )
@@ -167,11 +173,12 @@ internal static class StepGenerator
 
     private static CompositionPartition Partition(
         ImmutableArray<Composition> compositions,
+        ImmutableArray<Composition> privateCompositions,
         CancellationToken cancellationToken)
     {
         // Keep generated file groups stable when inspection selects another same-named target.
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var item in compositions)
+        foreach (var item in compositions.Concat(privateCompositions))
         {
             cancellationToken.ThrowIfCancellationRequested();
             foreach (var name in item.Dependencies.ShortNames)
@@ -180,12 +187,17 @@ internal static class StepGenerator
             }
         }
 
+        var privateOwners = privateCompositions.IsEmpty
+            ? null
+            : new HashSet<StepIdentityInfo>(
+                privateCompositions.Select(static method => method.Owner.Contract.Identity.PrivateOwner));
         var dependencies = ImmutableArray.CreateBuilder<Composition>();
         var roots = ImmutableArray.CreateBuilder<Composition>();
         foreach (var item in compositions)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (names.Contains(item.Owner.Contract.Name))
+            if (names.Contains(item.Owner.Contract.Name)
+                || privateOwners?.Contains(item.Owner.Contract.Identity) == true)
             {
                 dependencies.Add(item);
             }
@@ -194,6 +206,7 @@ internal static class StepGenerator
                 roots.Add(item);
             }
         }
+        dependencies.AddRange(privateCompositions);
         return new(new(dependencies.DrainToImmutable()), new(roots.DrainToImmutable()));
     }
 

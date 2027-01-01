@@ -5,7 +5,7 @@ namespace Foam;
 
 internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) : PlanVisitor
 {
-    private readonly Dictionary<(PlanNode Root, int ChildInput), PlanVisit> _visited = [];
+    private readonly Dictionary<(PlanNode Root, int ChildInput, Type? PrivateRoot), PlanVisit> _visited = [];
     private UnboundReadsVisitor? _variables;
     private PlanVisit? _current;
     private readonly HashSet<PlanNode> _reportedMissing = [with(ReferenceEqualityComparer.Instance)];
@@ -14,8 +14,11 @@ internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) 
     private int _childInput = -1;
     private bool _dispatchesChild;
     private SourceLocation? _callerLocation;
-    private readonly Dictionary<Type, OrderedDictionary<(Type StepType, SourceLocation? Location), byte>?> _checked =
-    [];
+    private ImmutableArray<Type> _privatePath = [];
+    private readonly Dictionary<
+        Type,
+        OrderedDictionary<(Type StepType, SourceLocation? Location), ImmutableArray<Type>>?
+    > _checked = [];
     private readonly ImmutableArray<PlanServiceSite>.Builder _unchecked =
         ImmutableArray.CreateBuilder<PlanServiceSite>();
 
@@ -49,7 +52,16 @@ internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) 
                 sites = probe.IsService(type) ? null : [];
                 _checked.Add(type, sites);
             }
-            sites?.TryAdd((stepType, location), 0);
+            if (sites is not null)
+            {
+                var site = (stepType, location);
+                if (!sites.TryAdd(site, _privatePath)
+                    && !_privatePath.IsEmpty
+                    && sites[site].IsEmpty)
+                {
+                    sites[site] = _privatePath;
+                }
+            }
         }
     }
 
@@ -59,7 +71,12 @@ internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) 
                 .Where(static pair => pair.Value is not null)
                 .Select(static pair => new MissingPlanService(
                     pair.Key,
-                    [.. pair.Value!.Keys.Select(static site => new PlanServiceSite(site.StepType, site.Location))]))
+                    [
+                        .. pair.Value!.Select(static site => new PlanServiceSite(site.Key.StepType, site.Key.Location)
+                        {
+                            PrivatePath = site.Value
+                        })
+                    ]))
         ];
 
     // Only a linked plan can introduce a cycle. A shared plan can be checked in more than one input context.
@@ -67,7 +84,8 @@ internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) 
 
     private bool VisitPlan(PlanNode plan, int childInput, SourceLocation? callerLocation)
     {
-        var key = (plan, childInput);
+        // A shared plan can need a site inside a private method even if it was checked as a public plan first.
+        var key = (plan, childInput, _privatePath.IsEmpty ? null : _privatePath[0]);
         if (_visited.TryGetValue(key, out var visit))
         {
             if (visit.IsComplete)
@@ -136,7 +154,7 @@ internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) 
     {
         if (_reportedUnchecked.Add((stepType, location)))
         {
-            _unchecked.Add(new(stepType, location));
+            _unchecked.Add(new(stepType, location) { PrivatePath = _privatePath });
         }
     }
 
@@ -202,9 +220,25 @@ internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) 
     protected internal override PlanNode VisitCall<TRoot, TStep, TResult>(CallNode<TRoot, TStep, TResult> node)
     {
         var plan = node.Plan;
+        if (plan is not null && node.IsPrivateComposition)
+        {
+            var previous = _privatePath;
+            _privatePath = previous.Add(typeof(TStep));
+            try
+            {
+                VisitPlan(plan, -1, node.Location);
+            }
+            finally
+            {
+                _privatePath = previous;
+            }
+            return node;
+        }
+
         var contract = node.Contract;
         var dispatchesChild = contract is { DispatchedChildInput: >= 0 };
-        var stepType = contract?.StepType ?? (contract is null || dispatchesChild ? typeof(TRoot) : typeof(TStep));
+        var stepType =
+            contract?.StepType ?? (contract is null || dispatchesChild ? PlanCaller<TRoot>.Type : typeof(TStep));
         _dispatchesChild |= dispatchesChild && contract!.DispatchedChildInput == _childInput;
         var uncoveredDispatch = dispatchesChild && contract!.DispatchedChildInput != _childInput;
         if (uncoveredDispatch
@@ -219,7 +253,7 @@ internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) 
         }
 
         if (contract?.Services.IsDefaultOrEmpty == false
-            && _reportedMissing.Add(node))
+            && (!_privatePath.IsEmpty || _reportedMissing.Add(node)))
         {
             CheckServices(stepType, contract.Services, node.Location);
         }

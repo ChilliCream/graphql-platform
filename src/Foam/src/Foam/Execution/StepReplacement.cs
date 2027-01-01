@@ -18,8 +18,8 @@ public abstract partial class StepReplacement
     /// </summary>
     /// <typeparam name="TComposition">The composition that calls the step.</typeparam>
     /// <param name="call">
-    /// The call to replace, or null for every call. The calls of the step are counted from 1 in the order in which
-    /// the composition is written. A call inside a loop counts once.
+    /// The call to replace, or null for every call. Calls of the step are numbered from 1 in written order, counting
+    /// each written call once and placing each private method body at its first call.
     /// </param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="call"/> is less than 1.</exception>
     public StepReplacement In<TComposition>(int? call = null) where TComposition : IStep

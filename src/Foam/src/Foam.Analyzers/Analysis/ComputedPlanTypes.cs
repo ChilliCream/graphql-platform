@@ -75,6 +75,10 @@ internal partial class ComputedPlanTypes(
         Visit(root, [], needsType: false);
         CheckConditionVariables(root);
         ReadUnreachedCode();
+        if (method.ParameterList.Parameters.Count != 0)
+        {
+            _copiedWrite ??= FindParameterWrite();
+        }
         return _copiedWrite is { } write
                 ? new([new(root.Address, null, "expression writes slot") { RejectionSite = write }])
             : _types is null ? default : new(_types);
@@ -1643,6 +1647,28 @@ internal partial class ComputedPlanTypes(
                         ))
                 {
                     return (Relative(local.Name), slot.Name);
+                }
+            }
+        }
+        return null;
+    }
+
+    private (TextSpan Span, string Name)? FindParameterWrite()
+    {
+        foreach (var (name, uses) in _writes.Variables)
+        {
+            if (model.GetSymbolInfo(name, cancellationToken).Symbol is not IParameterSymbol parameter
+                || parameter.DeclaringSyntaxReferences is not { Length: 1 } declarations
+                || declarations[0].SyntaxTree != method.SyntaxTree
+                || !method.ParameterList.Span.Contains(declarations[0].Span))
+            {
+                continue;
+            }
+            foreach (var use in uses)
+            {
+                if (_writes.IsWrite(use, parameter.Type))
+                {
+                    return (Relative(use.Node.Span), parameter.Name);
                 }
             }
         }

@@ -194,7 +194,7 @@ public sealed partial class OverloadTests
         {
             caller = caller.Replace(
                 "private IStep<string> Execute()",
-                $"private {declaration}\n    private IStep<string> Execute()",
+                $"internal {declaration}\n    private IStep<string> Execute()",
                 StringComparison.Ordinal);
         }
         test.Add(caller, "Caller.cs");

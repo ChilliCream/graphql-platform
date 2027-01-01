@@ -27,7 +27,7 @@ public sealed partial class StepRuntime
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(request);
 
-        Handlers?.AddPlan(plan.Root);
+        Handlers?.AddPlan(plan);
         return ExecuteAsync(plan.Root, request, context.WithRuntime(this));
     }
 

@@ -47,6 +47,9 @@ internal sealed partial class StepDependencyGraph
         {
             return [];
         }
+        var privateBodies = plans.Any(static plan => plan.Owner.Contract.PrivateOwnerArity is not null)
+            ? new PrivatePlanBodies(compilation, cancellationToken)
+            : null;
         var positions = new Dictionary<StepIdentityInfo, int>(plans.Count);
         for (var i = 0; i < plans.Count; i++)
         {
@@ -83,7 +86,7 @@ internal sealed partial class StepDependencyGraph
         {
             cancellationToken.ThrowIfCancellationRequested();
             var i = ready.Dequeue();
-            var result = Analyze(plans[i], completed, cancellationToken, compilation, semanticSurface);
+            var result = Analyze(plans[i], completed, cancellationToken, compilation, semanticSurface, privateBodies);
             dependencies.Add(result);
             completed[result.Output.Contract.Identity] = result.Output.Contract;
             if (callers[i] is not { } dependents)
@@ -110,7 +113,12 @@ internal sealed partial class StepDependencyGraph
                 dependencies,
                 cancellationToken,
                 compilation,
-                semanticSurface);
+                semanticSurface,
+                privateBodies);
+        }
+        if (privateBodies is not null)
+        {
+            PrivatePlanBodies.UseCallSiteAnalysis(dependencies);
         }
         return dependencies.MoveToImmutable();
     }
@@ -120,10 +128,24 @@ internal sealed partial class StepDependencyGraph
         Dictionary<StepIdentityInfo, StepContract> completed,
         CancellationToken cancellationToken,
         Compilation? compilation,
-        object? semanticSurface)
+        object? semanticSurface,
+        PrivatePlanBodies? privateBodies)
     {
+        var isPrivateBody = plan.Owner.Contract.PrivateOwnerArity is not null;
         var itemSurface =
             semanticSurface is not null && plan.Owner.Body?.HasUnresolvedTypes == true ? semanticSurface : null;
+        if (!isPrivateBody
+            && privateBodies is not null
+            && plan.Calls.Any(static call => call.Contract?.PrivateOwnerArity is not null))
+        {
+            // The transfer depends on the private body, not just on its completed contract.
+            var caller = plan.WithCompletedContracts(completed);
+            return new PlanAnalysis(
+                caller,
+                cancellationToken,
+                linkedTypes: caller.BindLinkedTypes(compilation, cancellationToken),
+                privateBodies: privateBodies).Analyze();
+        }
         var entry = _plans.GetValue(plan.Owner, static _ => new PlanCache());
         if (Volatile.Read(ref entry.Analysis) is { } cached
             && ReferenceEquals(cached.Binding, plan)
@@ -147,10 +169,18 @@ internal sealed partial class StepDependencyGraph
             }
             if (callsMatch)
             {
+                if (isPrivateBody)
+                {
+                    privateBodies!.Add(cached.Linked);
+                }
                 return cached.Result;
             }
         }
         var current = plan.WithCompletedContracts(completed);
+        if (isPrivateBody)
+        {
+            privateBodies!.Add(current);
+        }
         // Finish the loop body before the ready queue makes its contract visible to callers.
         var result = current.Analyze(cancellationToken, itemSurface is null ? null : compilation);
         Volatile.Write(

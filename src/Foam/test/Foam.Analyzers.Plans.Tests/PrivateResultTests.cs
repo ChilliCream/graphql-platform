@@ -218,12 +218,17 @@ public sealed class PrivateResultTests
         Assert.Equal([expected], diagnostics.Select(static d => d.Id));
     }
 
-    [Fact]
-    public async Task Analyze_Should_RejectAnUnverifiedError_When_GenerationChangesTheSelectedOverload()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Analyze_Should_RejectAnUnverifiedError_When_GenerationChangesTheSelectedOverload(bool nested)
     {
         // arrange
+        const string plan = "Find(new Seed()).MapError(_ => new Translated())";
+        var body = nested ? "Load()" : plan;
+        var helper = nested ? $"private IStep<int> Load() => {plan};" : "";
         var test = new CompilationTest(
-            """
+            $$"""
             using Foam;
             using static Foam.Flow;
 
@@ -233,7 +238,8 @@ public sealed class PrivateResultTests
             [Step] public sealed partial record Seed { private int Execute() => 1; }
             [Step] public sealed partial record Read
             {
-                private IStep<int> Execute() => Find(new Seed()).MapError(_ => new Translated());
+                private IStep<int> Execute() => {{body}};
+                {{helper}}
                 private static Result<int> Find(object value) => Error(new Original());
                 private static Result<int> Find(IStep<int, Never> value) => Error(new Missing());
             }
@@ -444,6 +450,40 @@ public sealed class PrivateResultTests
             $"{message} See https://chillicream.com/docs/foam/diagnostics/{page} "
                 + $"or docs/diagnostics/{page}.md in the Foam package.",
             Assert.Single(diagnostics).GetMessage());
+    }
+
+    [Theory]
+    [InlineData("FindInPlan(Id)", "Ok(new Load(id))", "FOAM205", "new Load(id)")]
+    [InlineData("FindInPlan(Id)", "new Load(id)", "FOAM206", "new Load(id)")]
+    [InlineData("Find(Id).Then(FindInPlan)", "Ok(new Load(id))", "FOAM205", "new Load(id)")]
+    [InlineData("Find(Id).Then(FindInPlan)", "new Load(id)", "FOAM206", "new Load(id)")]
+    [InlineData(
+        "FindInPlan(Id)",
+        "Ok((new Write(new Item(id)), 1))",
+        "FOAM205",
+        "new Write(new Item(id))",
+        "(Write, int)")]
+    public async Task Analyze_Should_ReportTheOutcomeOnce_When_AResultMethodRunsInsideAPrivatePlan(
+        string plan,
+        string outcome,
+        string id,
+        string site,
+        string value = "int")
+    {
+        // arrange
+        var test = CreateResultTest(
+            plan,
+            $"private static Result<{value}> Find(int id) => {outcome}; "
+                + (
+                    value == "int"
+                        ? "private static IStep<int> FindInPlan(int id) => Find(id);"
+                        : "private static IStep<int> FindInPlan(int id) => from saved in Find(id) select saved.Item2;"));
+
+        // act
+        var diagnostics = await test.Run().AnalyzeAsync();
+
+        // assert
+        Assert.Equal((id, site), ReadDiagnostic(Assert.Single(diagnostics)));
     }
 
     [Theory]

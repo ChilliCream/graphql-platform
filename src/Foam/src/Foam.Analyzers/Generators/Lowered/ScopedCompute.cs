@@ -8,6 +8,8 @@ internal readonly record struct ScopedCompute(string Body, string Function, Slot
 
     public bool UsesReceiver { get; init; }
 
+    public bool ReadsPrivateInputs { get; init; }
+
     public string Arguments(string? location = null)
         => Function
         + (location is null ? "" : $", {location}")

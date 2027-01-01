@@ -28,7 +28,9 @@ internal sealed class InspectionContext(
 
     public CancellationToken CancellationToken { get; } = cancellationToken;
 
-    public LocationInfo Site { get; } = LocationInfo.At(syntax.Identifier.GetLocation());
+    public LocationInfo Site { get; init; } = LocationInfo.At(syntax.Identifier.GetLocation());
+
+    public EquatableArray<DeclarationInfo> PrivateCompositions { get; set; }
 
     public List<DiagnosticInfo> Diagnostics { get; } = [];
 

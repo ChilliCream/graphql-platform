@@ -73,7 +73,7 @@ public sealed partial record GetProjectName(int Id)
 {
     private IStep<string> Execute() => Load().Map(project => project.Name);
 
-    private IStep<Project> Load() => Projects.GetById(Id);
+    internal IStep<Project> Load() => Projects.GetById(Id);
 }
 
 // Wrong: FOAM221 and CS0029. This is the list's own ForEach. Write ForEach(Ids, id => new RenameProject(id, Name)).

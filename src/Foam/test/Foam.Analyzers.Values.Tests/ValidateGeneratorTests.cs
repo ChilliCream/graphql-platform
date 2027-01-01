@@ -538,7 +538,7 @@ public sealed class ValidateGeneratorTests
                 }
                 [Step] public readonly partial record struct Total
                 {
-                    private static IStep<int> Unsupported() => Ok(1);
+                    internal static IStep<int> Unsupported() => Ok(1);
 
                     private IStep<int> Execute() => {{group}}.Map((a, b) => a + b);
                 }

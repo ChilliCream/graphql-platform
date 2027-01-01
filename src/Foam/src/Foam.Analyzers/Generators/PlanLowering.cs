@@ -37,12 +37,23 @@ internal sealed partial class PlanLowering(
     private readonly Dictionary<StepIdentityInfo, TextSpan> _links = [];
     private PlanNodeRejectionInfo? _rejection;
 
-    private string Owner => CSharpIdentifier.Escape(record.Contract.Name) + record.Shape.TypeParameters;
+    private string Owner
+        => record.Shape.PrivateCompositionOwner is null
+            ? CSharpIdentifier.Escape(record.Contract.Name) + record.Shape.TypeParameters
+            : PrivateCompositionNames.Type(record.Contract.Name);
+
+    private string HelperPrefix
+        => PrivateCompositionNames.HelperPrefix(
+            record.Shape.PrivateCompositionOwner is null ? "Execute" : record.Contract.Name);
+
+    private string UniquePlanMemberName(string name)
+        => UniqueName(record.Shape.PrivateCompositionOwner is null ? name : name + "_" + HelperPrefix);
 
     public static PlanNodeEmissionDraftInfo Draft(
         RecordGenerationInfo record,
         PlanNodeSourceInfo source,
-        PlanNodeSemanticsInfo semantics)
+        PlanNodeSemanticsInfo semantics,
+        CallNumbering? numbering)
     {
         var writer = new PlanLowering(record, source, semantics);
         if (semantics.Rejection is { } known)
@@ -52,8 +63,8 @@ internal sealed partial class PlanLowering(
                 Detail = known.Detail
             };
         }
-        var model = writer._rejection is null ? writer.Lower(semantics.Plan) : null;
-        var text = model is null ? null : BuildSource(model);
+        var model = writer._rejection is null ? writer.Lower(semantics.Plan, numbering?.Calls) : null;
+        var text = model is null ? null : BuildSource(model, numbering?.PrivateCaller);
         if (text is not null)
         {
             var aliases = semantics.ExternAliases;
@@ -77,9 +88,9 @@ internal sealed partial class PlanLowering(
             new(writer._links.Select(link => new PlanNodeLinkInfo(link.Key, writer.ReadLocation(link.Value)))));
     }
 
-    private static string BuildSource(PlanFileInfo model)
+    private static string BuildSource(PlanFileInfo model, string? privateCaller)
     {
-        using var builder = new PlanFileBuilder(model);
+        using var builder = new PlanFileBuilder(model, privateCaller);
         return builder.Build(CancellationToken.None);
     }
 
@@ -95,7 +106,9 @@ internal sealed partial class PlanLowering(
     {
         // Keep the declaration available for existing semantic checks. A rejected build has
         // no node and no link target, and the generator reports an error at the source.
-        var owner = CSharpIdentifier.Escape(record.Contract.Name) + record.Shape.TypeParameters;
+        var owner =
+            record.Shape.PrivateCompositionOwner
+            ?? CSharpIdentifier.Escape(record.Contract.Name) + record.Shape.TypeParameters;
         using var builder = new RejectedPlanFileBuilder(record, owner);
         return builder.Build(CancellationToken.None);
     }
@@ -113,11 +126,13 @@ internal sealed partial class PlanLowering(
             => new(start.Line + position.Line, position.Character + (position.Line == 0 ? start.Character : 0));
     }
 
-    internal PlanFileInfo? Lower(PlanOperationInfo root)
+    internal PlanFileInfo? Lower(PlanOperationInfo root, EquatableArray<NumberedCall>? privateCallNumbers = null)
     {
         var result = record.Contract.Value;
         CheckBody();
-        _callNumbers = NumberCalls(root);
+        _callNumbers = privateCallNumbers is { } numbers
+            ? numbers.ToDictionary(static call => call.Site, static call => call.Number)
+            : NumberCalls(root);
         var node = _rejection is null ? Lower(root, result, []) : null;
         if (node is null || _rejection is not null)
         {
@@ -236,7 +251,8 @@ internal sealed partial class PlanLowering(
             return;
         }
         // The return type preserves the symbol the plan used without evaluating the authored expression again.
-        var helper = UniqueName($"__FoamErrorType_{kind}_{_helpers.Count.ToString(CultureInfo.InvariantCulture)}");
+        var helper = UniquePlanMemberName(
+            $"__FoamErrorType_{kind}_{_helpers.Count.ToString(CultureInfo.InvariantCulture)}");
         var span = _text.Lines.GetLinePositionSpan(site);
         _helpers.Add(new($"private static {type} {helper}()", DirectiveSpan(span, inclusiveEnd: true), "default!"));
     }
@@ -280,10 +296,11 @@ internal sealed partial class PlanLowering(
         HelperName name,
         IReadOnlyList<Slot> scope,
         OperandInfo operand,
-        ExpressionAffixes affixes = default)
+        ExpressionAffixes affixes = default,
+        string? rewritten = null)
     {
         var reads = Reads(operand.Span, scope);
-        return ComputeHelper(Helper(name, operand, reads, affixes), reads);
+        return Helper(name, operand, reads, affixes, rewritten);
     }
 
     private LoweredNode? Projection(
@@ -304,8 +321,8 @@ internal sealed partial class PlanLowering(
         }
         // Widen only the generated signature, not the copied text or the plan slot.
         var helperName = nullableBlockReturn ? name with { Type = name.Type + "?" } : name;
-        var helper = Helper(helperName, operand, reads, affixes);
-        return AddScalar(name.Type, ComputeHelper(helper, reads, nullableBlockReturn ? "!" : ""), location);
+        var compute = Helper(helperName, operand, reads, affixes, suffix: nullableBlockReturn ? "!" : "");
+        return AddScalar(name.Type, compute, location);
     }
 
     // The slot of the variable that the expression names, when it is nothing but that name.
@@ -403,32 +420,110 @@ internal sealed partial class PlanLowering(
     private DynamicVariableInfo FindDynamicVariable(int declaration)
         => semantics.DynamicVariables.FirstOrDefault(variable => variable.Declaration == declaration);
 
-    private ScopedCompute ComputeHelper(string helper, Slot[] reads, string suffix = "")
-        => Compute(
-            $"{ScopedCompute.Receiver}{helper}({string.Join(", ", reads.Select(ReadArgument))}){suffix}",
-            reads) with
+    private ScopedCompute ComputeHelper(string helper, Slot[] reads, int[] inputs, string suffix = "")
+        => ComputeHelperCall(helper, reads, inputs, reads.Select(ReadArgument), suffix);
+
+    private ScopedCompute ComputeHelperCall(
+        string helper,
+        Slot[] reads,
+        int[] inputs,
+        IEnumerable<string> arguments,
+        string suffix = "")
+    {
+        var receiver = ScopedCompute.Receiver;
+        if (record.Shape.PrivateCompositionOwner is not null)
         {
-            UsesReceiver = true
+            receiver += "__FoamOwner.";
+            arguments = arguments.Concat(
+                inputs.Select(static index => ScopedCompute.Receiver + PrivateCompositionNames.InputField(index)));
+        }
+        return Compute($"{receiver}{helper}({string.Join(", ", arguments)}){suffix}", reads) with
+        {
+            UsesReceiver = true,
+            ReadsPrivateInputs = inputs.Length != 0
         };
+    }
+
+    private int[] PrivateInputs(
+        OperandInfo operand,
+        IReadOnlyList<Slot> parameters,
+        out string? nullFacts,
+        IReadOnlyList<TextSpan>? replaced = null,
+        IReadOnlyDictionary<int, int>? copiedOffsets = null)
+    {
+        if (record.Shape.PrivateCompositionOwner is null || record.Contract.Inputs.Count == 0)
+        {
+            nullFacts = NullFacts(operand, parameters);
+            return [];
+        }
+
+        var inputNames = new HashSet<string>(
+            source
+                .ParameterReferences.Where(reference =>
+                    operand.Span.Contains(reference.Span) && !IsRemoved(reference.Span)
+                )
+                .Select(reference => record.Contract.Inputs[reference.Input].Name),
+            StringComparer.Ordinal);
+        var hidden = new HashSet<string>(
+            parameters.Select(static slot => slot.Name.TrimStart('@')),
+            StringComparer.Ordinal);
+        foreach (var local in operand.Declarations)
+        {
+            if (local is { ConflictsWithParameter: true, IsInQueryLambda: false }
+                && !IsRemoved(local.Identifier))
+            {
+                if (inputNames.Contains(local.Name))
+                {
+                    _rejection ??= new("expression hides slot", ReadLocation(local.Identifier)) { Detail = local.Name };
+                }
+                hidden.Add(local.Name);
+            }
+        }
+        inputNames.ExceptWith(hidden);
+        nullFacts = NullFacts(operand, parameters, hidden, inputNames);
+        return
+        [
+            .. Enumerable
+                .Range(0, record.Contract.Inputs.Count)
+                .Where(index => !hidden.Contains(record.Contract.Inputs[index].Name))
+        ];
+
+        bool IsRemoved(TextSpan site)
+            => replaced?.Any(span => span.Contains(site) && copiedOffsets?.ContainsKey(span.Start) != true) == true;
+    }
+
+    private string HelperParameters(IEnumerable<string> parameters, int[] inputs)
+        => string.Join(
+            ", ",
+            inputs.Length == 0
+                ? parameters
+                : parameters.Concat(
+                    inputs.Select(index =>
+                    {
+                        var input = record.Contract.Inputs[index];
+                        return $"{input.Type} {CSharpIdentifier.Escape(input.Name)}";
+                    })));
 
     private string Delegate(string body) => $"{Hidden} static (ref {Owner} self, {Scope} scope) => {body}";
 
     private ScopedCompute Compute(string body, params Slot[] reads) => new(body, Delegate(body), reads);
 
-    private string Helper(
+    private ScopedCompute Helper(
         HelperName name,
         OperandInfo operand,
-        IReadOnlyList<Slot> reads,
-        ExpressionAffixes affixes = default)
+        Slot[] reads,
+        ExpressionAffixes affixes = default,
+        string? rewritten = null,
+        string suffix = "")
     {
         RejectHiddenVariable(operand, reads);
-        var helper = UniqueName("Execute_" + name.Operation + "_" + ShortName(name.Name));
-        var parameters = string.Join(", ", reads.Select(DeclareCopy));
+        var helper = UniqueName(HelperPrefix + name.Operation + "_" + ShortName(name.Name));
+        var inputs = PrivateInputs(operand, reads, out var nullFacts);
+        var parameters = HelperParameters(reads.Select(DeclareCopy), inputs);
         var span = _text.Lines.GetLinePositionSpan(operand.Span);
         var declaration = $"private {name.Type} {helper}({parameters})";
         var directive = DirectiveSpan(span, inclusiveEnd: true);
-        var body = affixes.Prefix + _text.ToString(operand.Span) + affixes.Suffix;
-        var nullFacts = NullFacts(operand, reads);
+        var body = affixes.Prefix + (rewritten ?? _text.ToString(operand.Span)) + affixes.Suffix;
         _helpers.Add(
             (operand.Flags & OperandFlags.Block) != 0
                 ? new PlanHelperInfo.Block(declaration, directive, body) { NullFacts = nullFacts }
@@ -437,7 +532,7 @@ internal sealed partial class PlanLowering(
                     ExpressionOffset = affixes.Prefix?.Length ?? 0,
                     NullFacts = nullFacts
                 });
-        return helper;
+        return ComputeHelper(helper, reads, inputs, suffix);
     }
 
     private string RewriteMappedCall(TextSpan span, TextChange[] changes, int firstTokenEnd)

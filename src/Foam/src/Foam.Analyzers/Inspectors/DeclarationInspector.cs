@@ -81,7 +81,10 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
                     Dependencies.UnionWith(dependencies);
                 }
             }
-            var result = new InspectionInfo(declaration, new(context.Diagnostics));
+            var result = new InspectionInfo(declaration, new(context.Diagnostics))
+            {
+                PrivateCompositions = declaration is null ? default : context.PrivateCompositions
+            };
             info =
                 declaration is null && context.Diagnostics.Count != 0 && hasValidContainers && !type.IsFileLocal
                     ? result with { InvalidContract = ReadInvalidContract(context) }
@@ -486,23 +489,12 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             return null;
         }
 
-        var plan =
-            failing is not null ? new PlanBodyInfo(site, default, PlanInspector.Reject(failing), CallCount: 0)
-            : kind == ExecutionMethodKind.Composition
-                ? context.Inspect<PlanBodyInfo>(new PlanInspector(context, usingResolver, overloads), body) : null;
-        if (plan is not null)
+        var methods =
+            kind == ExecutionMethodKind.Composition && failing is null ? new PrivateCompositions(context) : null;
+        var plan = kind == ExecutionMethodKind.Composition ? ReadPlan(context, body, failing, methods) : null;
+        if (methods is { Count: > 0 })
         {
-            plan = plan with
-            {
-                Authored = failing is null
-                    ? PragmaWarningScope.Read(
-                        PlanNodeSourceInfo.Read(body, type, model, cancellationToken),
-                        body,
-                        cancellationToken)
-                    : null,
-                BaseTypes = ReadBaseTypes(type),
-                ValueLocation = LocationInfo.At(body.ReturnType.GetLocation())
-            };
+            context.PrivateCompositions = ReadPrivateCompositions(context, methods, contract.Inputs);
         }
         if (plan is not null && HasName(context.Type, "Error"))
         {

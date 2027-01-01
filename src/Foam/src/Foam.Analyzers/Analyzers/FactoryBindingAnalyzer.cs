@@ -46,7 +46,8 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         KnownTypeSymbols symbols,
         INamedTypeSymbol marker)
     {
-        if (StepExecution.FindMethod(context, marker) is not { } method)
+        if ((StepExecution.FindMethod(context, marker) ?? StepExecution.FindPrivateComposition(context, symbols))
+            is not { } method)
         {
             return;
         }
@@ -215,6 +216,11 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             context.CancellationToken);
         var checks = new BindingChecks(marker, factories, errors, symbols);
         var diagnostics = new List<Diagnostic>();
+        if (syntax.Identifier.ValueText == "Execute")
+        {
+            diagnostics.AddRange(errors.CheckResultOutcomes(syntax));
+            ReportErrorBindings(context, diagnostics);
+        }
         CheckPlanConversions(context, syntax, symbols, factories);
         CheckValues(context, syntax, owner, factories);
         var changedConditions = CheckAnswers(context, syntax, symbols, owner, factories);
@@ -234,7 +240,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                         symbols);
                     if (factories.PlanTree is { } plan)
                     {
-                        selectedSteps ??= SelectedStepSites.Read(owner, plan);
+                        selectedSteps ??= SelectedStepSites.Read(factories.PlanOwner, plan);
                         CheckSelection(
                             context,
                             select,
@@ -378,9 +384,10 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         INamedTypeSymbol owner,
         CompositionFactoryCheck factories)
     {
-        var counted = CountedAnswerInfo.Read(owner, factories.PlanTree).ToArray();
+        var counted = CountedAnswerInfo.Read(factories.PlanOwner, factories.PlanTree).ToArray();
         var changed = new HashSet<SyntaxNode>();
-        foreach (var test in counted.Select(static answer => answer.Test).Distinct())
+        var tests = counted.Select(static answer => answer.Test).Where(static test => test.Length > 0).Distinct();
+        foreach (var test in tests)
         {
             if (Find(test) is { } answer
                 && FindForeignOperator(context, answer) is var (condition, sign, type)
@@ -837,6 +844,17 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         errors.CheckInvocation(call, method, marker.ContainingAssembly, diagnostics);
         ReportErrorBindings(context, diagnostics);
         if (method is null
+            || factories.BindsPrivateComposition(call, method)
+            || StepExecution.IsPrivateComposition(
+                method.OriginalDefinition,
+                symbols,
+                context.CancellationToken,
+                includeRejected: true)
+                && !new PlanPositionCheck(
+                    context.SemanticModel,
+                    context.Node,
+                    symbols,
+                    context.CancellationToken).Contains(call)
             || CompositionOperations.IsHiddenExecution(context, call, method, marker, symbols))
         {
             return;
@@ -948,6 +966,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
 
         var method = context.SemanticModel.GetSymbolInfo(expression, context.CancellationToken).Symbol as IMethodSymbol;
         if (method is not null
+            && !factories.BindsPrivateComposition(expression, method)
             && !CompositionFactoryCheck.IsFactory(method, context.Compilation, symbols)
             && CompositionOperations.IsComputation(method.ReturnType, symbols))
         {

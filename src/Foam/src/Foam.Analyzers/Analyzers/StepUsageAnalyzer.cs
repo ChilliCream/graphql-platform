@@ -46,7 +46,8 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         Errors.ReservedStepMember,
         Errors.SelfCallingMethod,
         Errors.WrongConditionAttribute,
-        Errors.ProofWithoutAnswer
+        Errors.ProofWithoutAnswer,
+        Errors.PrivateMethodOutsidePlan
     ];
 
     /// <inheritdoc />
@@ -78,7 +79,12 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                             && (
                                 CompositionOperations.IsGeneratedResultConversion(method, symbols)
                                 || IsStepExecute(method, symbols)
-                                    && IsComposition(method, block.IsGeneratedCode, symbols)))
+                                    && IsComposition(method, block.IsGeneratedCode, symbols)
+                                || StepExecution.IsPrivateComposition(
+                                    method,
+                                    symbols,
+                                    block.CancellationToken,
+                                    includeRejected: true)))
                     {
                         return;
                     }
@@ -88,6 +94,10 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             }
             if (symbols.StepMarker is { } marker)
             {
+                start.RegisterOperationAction(
+                    context => CheckPrivateUseOutsideComposition(context, symbols),
+                    OperationKind.Invocation,
+                    OperationKind.MethodReference);
                 start.RegisterSyntaxNodeAction(
                     context => AnalyzeMethod(context, symbols, marker),
                     SyntaxKind.MethodDeclaration);
@@ -112,6 +122,15 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
     {
         if (StepExecution.FindMethod(context, marker) is not { } method)
         {
+            if (StepExecution.FindPrivateComposition(context, symbols, includeRejected: true) is { } composition)
+            {
+                CheckComposition(
+                    context,
+                    (MethodDeclarationSyntax)context.Node,
+                    symbols,
+                    marker,
+                    composition.ContainingType);
+            }
             return;
         }
 
@@ -200,16 +219,18 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             owner,
             symbols,
             context.CancellationToken);
-        CheckOutcomePayloads(
-            context,
-            CompositionErrorCheck.ReadResultOutcomes(
-                context.SemanticModel,
-                syntax,
-                owner,
-                factories.PlanTree,
-                symbols,
-                context.CancellationToken),
-            symbols);
+        if (syntax.Identifier.ValueText == "Execute")
+        {
+            CheckOutcomePayloads(
+                context,
+                CompositionErrorCheck.ReadResultOutcomes(
+                    context.SemanticModel,
+                    syntax,
+                    owner,
+                    symbols,
+                    context.CancellationToken),
+                symbols);
+        }
         var guardedValues = new GuardedValueCheck(context, factories, marker, symbols);
         var hints = factories.BranchHints;
         BranchTypeCheck.Report(context, owner, hints);
@@ -226,6 +247,12 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         {
             foreach (var operation in body.Descendants())
             {
+                if (ReadPrivatePlanMethod(operation, symbols, context.CancellationToken) is { } target
+                    && operation.Syntax is ExpressionSyntax use
+                    && (!IsPlanReceiver(operation, owner, target) || !guardedValues.IsPlanPosition(use)))
+                {
+                    guardedValues.RecordPrivateUse(use, PrivateUseDiagnostic(use, target));
+                }
                 if (ResultUse(operation, symbols) is not { } resultSite
                     || BranchTypeCheck.Covers(hints, resultSite.Span))
                 {
@@ -312,6 +339,79 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         }
     }
 
+    private static void CheckPrivateUseOutsideComposition(OperationAnalysisContext context, KnownTypeSymbols symbols)
+    {
+        if (context.IsGeneratedCode
+                && GeneratedTree.IsFromFoam(context.Operation.Syntax.SyntaxTree, "Foam.", context.CancellationToken)
+            || ReadPrivatePlanMethod(context.Operation, symbols, context.CancellationToken) is not { } target)
+        {
+            return;
+        }
+
+        var site = context.Operation.Syntax;
+        if (site.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { } declaration
+            && context.Operation.SemanticModel?.GetDeclaredSymbol(declaration, context.CancellationToken)
+                is IMethodSymbol method
+            && (
+                IsStepExecute(method, symbols) && IsComposition(method, context.IsGeneratedCode, symbols)
+                || StepExecution.IsPrivateComposition(
+                    method,
+                    symbols,
+                    context.CancellationToken,
+                    includeRejected: true)))
+        {
+            // The composition walk can prefer a more specific error for this use.
+            return;
+        }
+
+        context.ReportDiagnostic(PrivateUseDiagnostic(site, target));
+    }
+
+    private static IMethodSymbol? ReadPrivatePlanMethod(
+        IOperation operation,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
+    {
+        var method = operation switch
+        {
+            IInvocationOperation call => call.TargetMethod,
+            IMethodReferenceOperation reference => reference.Method,
+            _ => null
+        };
+        if (method is null
+            || !StepExecution.IsPrivateComposition(
+                method.OriginalDefinition,
+                symbols,
+                cancellationToken,
+                includeRejected: true))
+        {
+            return null;
+        }
+        for (var parent = operation.Parent; parent is not null; parent = parent.Parent)
+        {
+            if (parent is INameOfOperation)
+            {
+                return null;
+            }
+        }
+        return method;
+    }
+
+    private static bool IsPlanReceiver(IOperation operation, INamedTypeSymbol owner, IMethodSymbol target)
+        => SymbolEqualityComparer.Default.Equals(owner, target.ContainingType)
+        && (
+            target.IsStatic
+            || operation
+                is IInvocationOperation { Instance: IInstanceReferenceOperation }
+                    or IMethodReferenceOperation { Instance: IInstanceReferenceOperation });
+
+    private static Diagnostic PrivateUseDiagnostic(SyntaxNode site, IMethodSymbol method)
+        => FoamDiagnosticBuilder
+            .Create(Errors.PrivateMethodOutsidePlan, site.GetLocation())
+            .Step(method.ContainingType.TypeName())
+            .What(string.Format(Errors_PrivateMethodOutsidePlan_What, method.ContainingType, method.Name))
+            .BuildDiagnostic();
+
     private static bool IsStepExecute(IMethodSymbol method, KnownTypeSymbols symbols)
         => method is { Name: "Execute", MethodKind: MethodKind.Ordinary, ContainingType.IsRecord: true }
         && symbols.StepMarker is { } marker
@@ -386,13 +486,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         var owner = execute.ContainingType;
         var outcomes = contract is not null
             ? BoundLeafOutcomes.Read(model, declaration, contract, symbols, context.CancellationToken)
-            : CompositionErrorCheck.ReadResultOutcomes(
-                model,
-                declaration,
-                owner,
-                CompositionFactoryCheck.FindPlanTree(owner),
-                symbols,
-                context.CancellationToken);
+            : CompositionErrorCheck.ReadResultOutcomes(model, declaration, owner, symbols, context.CancellationToken);
         return outcomes.Any(ReportsOutcomeUse);
 
         bool IsAtSite(BoundLeafOutcomes.Outcome outcome)

@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Foam;
 
 /// <summary>
@@ -20,4 +22,6 @@ public sealed class PlanServiceSite
     /// The call's authored source location, if known.
     /// </summary>
     public SourceLocation? Location { get; }
+
+    internal ImmutableArray<Type> PrivatePath { get; init; }
 }

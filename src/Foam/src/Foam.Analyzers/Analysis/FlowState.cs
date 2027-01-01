@@ -76,6 +76,9 @@ internal sealed class FlowState(EquatableArray<ValueWrite> writes)
         _bindings[key] = binding;
     }
 
+    public void AddParameter(ValueReference parameter, FlowValue value)
+        => _bindings[parameter] = new(value, IsWritten(parameter, value));
+
     public BindingScope EnterScope() => new(this, _changes?.Count ?? 0);
 
     // Bindings are lexical. Evidence about an existing value survives leaving a lambda.
@@ -187,15 +190,16 @@ internal sealed class FlowState(EquatableArray<ValueWrite> writes)
         {
             _bindings = [with(_bindings)],
             _conditionVariables = _conditionVariables,
-            ChildCalls = ChildCalls,
-            PathStart = PathStart,
-            _paths = _paths,
-            _joinedValue = _joinedValue
+            PathStart = PathStart
         };
-        foreach (var entry in _facts)
-        {
-            state._facts.Add(entry.Key, new(entry.Value, StringComparer.Ordinal));
-        }
+        state.Adopt(this);
+        return state;
+    }
+
+    public FlowState EnterBody(EquatableArray<ValueWrite> bodyWrites, LocationInfo call)
+    {
+        var state = new FlowState(bodyWrites) { PathStart = call };
+        state.Adopt(this);
         return state;
     }
 

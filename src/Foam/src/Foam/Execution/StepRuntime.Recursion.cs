@@ -20,7 +20,7 @@ public sealed partial class StepRuntime
             ? HandleAsync(
                 handlers,
                 new StepCall<TResult, TStep>(callee, context) { LinkedPlan = plan },
-                typeof(TRoot),
+                PlanCaller<TRoot>.Type,
                 node.CallNumber,
                 node.RunLocation)
             : ExecuteNodeAsync(plan, callee, default, context);

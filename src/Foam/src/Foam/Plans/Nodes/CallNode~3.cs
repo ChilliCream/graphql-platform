@@ -7,6 +7,17 @@ namespace Foam;
 /// </summary>
 public abstract class CallNode<TRoot, TStep, TResult> : PlanNode<TRoot, TResult> where TStep : IStep<TResult>
 {
+    private static readonly bool s_isPrivateComposition;
+
+    static CallNode()
+    {
+        s_isPrivateComposition = DiagnosticTypeName.IsPrivateComposition(typeof(TStep));
+        if (s_isPrivateComposition)
+        {
+            PlanCaller<TStep>.Type = PlanCaller<TRoot>.Type;
+        }
+    }
+
     private protected CallNode(
         StepFactory<TRoot, TStep> create,
         ImmutableArray<ParameterNode> parametersRead,
@@ -108,6 +119,8 @@ public abstract class CallNode<TRoot, TStep, TResult> : PlanNode<TRoot, TResult>
             _ => throw ThrowHelper.CompositionCallRequired(this)
         };
     }
+
+    internal bool IsPrivateComposition => s_isPrivateComposition;
 
     internal (int Index, ParameterNode Child, PlanNode Construction)? ChildArgument { get; init; }
 

@@ -417,6 +417,35 @@ public sealed class StartupServiceCheckTests
     }
 
     [Fact]
+    public async Task ValidateOnStart_Should_NameTheOperationAndStep_When_AReusedPlanRunsInsideAPrivateMethod()
+    {
+        // arrange
+        var ordinary = Host.CreateApplicationBuilder();
+        ordinary.Services.AddFoam().ValidateOnStart(static check => check.Add(CountCatalog.Plan.Root));
+        using var ordinaryHost = ordinary.Build();
+        var local = Host.CreateApplicationBuilder();
+        local
+            .Services.AddFoam()
+            .ValidateOnStart(static check =>
+            {
+                check.Add(CountCatalog.Plan.Root);
+                check.Add(CountCatalogThroughPrivateMethods.Plan.Root);
+            });
+        using var localHost = local.Build();
+        var token = TestContext.Current.CancellationToken;
+
+        // act
+        var control = await Assert.ThrowsAsync<InvalidOperationException>(() => ordinaryHost.StartAsync(token));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => localHost.StartAsync(token));
+
+        // assert
+        Assert.Equal("FOAM928", error.Data["foam.code"]);
+        var advice = control.Message.IndexOf(". Register the services", StringComparison.Ordinal);
+        const string owner = $"{Namespace}CountCatalogThroughPrivateMethods";
+        Assert.Equal(control.Message.Insert(advice, $" via '{owner}.Load' > '{owner}.Count'"), error.Message);
+    }
+
+    [Fact]
     public async Task ValidateOnStart_Should_Start_When_EveryServiceOfTheAssemblyIsRegistered()
     {
         // arrange
@@ -702,4 +731,14 @@ internal sealed partial record ReadCatalog
 internal sealed partial record CountCatalog
 {
     private IStep<int> Execute() => new ReadCatalog().Map(static count => count);
+}
+
+[Step]
+internal sealed partial record CountCatalogThroughPrivateMethods
+{
+    private IStep<int> Execute() => Load();
+
+    private IStep<int> Load() => Count();
+
+    private IStep<int> Count() => new CountCatalog();
 }

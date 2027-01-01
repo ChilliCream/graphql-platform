@@ -22,7 +22,7 @@ The generator reads the composition's `Execute()` expression to build the plan. 
 
 ## A helper on the composition record
 
-Suppose `ReadProject` defines `private IStep<Project> Own() => Projects.GetById(Id);`. Foam reports FOAM212 whether `Execute()` returns `Own()` or uses its result in `Own().Map(project => project.Id)`. The same applies to a helper imported with `using static`.
+Suppose `ReadProject` defines `internal IStep<Project> Own() => Projects.GetById(Id);`. Foam reports FOAM212 whether `Execute()` returns `Own()` or uses its result in `Own().Map(project => project.Id)`. The same applies to a helper imported with `using static`.
 
 Call `Projects.GetById(Id)` directly and keep the `Map` in place. If the helper call is inside a conditional branch, replace it inside that branch.
 
@@ -80,7 +80,7 @@ public sealed partial record ReadProject(int Id)
 
 # What not to do
 
-Do not replace the helper with another method that returns a step. The calls are still hidden from the generator.
+Do not replace the helper with another ordinary helper that returns a step. The calls are still hidden from the generator.
 
 # Related
 

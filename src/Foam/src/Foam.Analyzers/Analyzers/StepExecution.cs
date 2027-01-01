@@ -1,5 +1,6 @@
 using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Inspectors;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -25,6 +26,27 @@ internal static class StepExecution
             ? method
             : null;
     }
+
+    public static bool IsPrivateComposition(
+        IMethodSymbol method,
+        KnownTypeSymbols symbols,
+        CancellationToken token,
+        bool includeRejected = false)
+        => method.DeclaredAccessibility == Accessibility.Private
+        && method.Name != "Execute"
+        && method.ReturnType.IsDefinition(symbols.Step)
+        && PrivateCompositions.FindGeneratedType(method.ContainingType, method.Name, token, includeRejected)
+            is not null;
+
+    public static IMethodSymbol? FindPrivateComposition(
+        SyntaxNodeAnalysisContext context,
+        KnownTypeSymbols symbols,
+        bool includeRejected = false)
+        => context.Node is MethodDeclarationSyntax { Parent: RecordDeclarationSyntax } syntax
+        && context.SemanticModel.GetDeclaredSymbol(syntax, context.CancellationToken) is { } method
+        && IsPrivateComposition(method, symbols, context.CancellationToken, includeRejected)
+            ? method
+            : null;
 
     public static bool IsComposition(SyntaxNodeAnalysisContext context, IMethodSymbol method, KnownTypeSymbols symbols)
         => method.ReturnType.IsDefinition(symbols.Step)

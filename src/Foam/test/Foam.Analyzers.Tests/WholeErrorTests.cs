@@ -981,7 +981,7 @@ public sealed class WholeErrorTests
 
                 [Step] public partial record Read
                 {
-                    private static IStep<int> Unsupported() => Ok(1);
+                    internal static IStep<int> Unsupported() => Ok(1);
 
                     private IStep<int> Execute() => {{source}}.OrElse(_ => Ok(2));
                 }

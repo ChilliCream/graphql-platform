@@ -183,7 +183,7 @@ public partial class FactoryBindingTests
             namespace App;
             [Step] public partial record Read(int Id)
             {
-                private static IStep<int> Load(int id) => Flow.Ok(id);
+                internal static IStep<int> Load(int id) => Flow.Ok(id);
                 private IStep<int> Execute() => Load(Id);
             }
             """, "Read.cs");
@@ -427,7 +427,7 @@ public partial class FactoryBindingTests
             }
             [Step] public partial record Read(int Id)
             {
-                private static IStep<int> Load(int id) => Flow.Ok(id);
+                internal static IStep<int> Load(int id) => Flow.Ok(id);
                 private IStep<int> Execute() => new Start(Id).Then(Load);
             }
             """, "Read.cs");

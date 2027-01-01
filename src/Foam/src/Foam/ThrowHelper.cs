@@ -186,7 +186,12 @@ internal static class ThrowHelper
     private static string FormatStartupService(MissingPlanService missing)
     {
         const int limit = 5;
-        var steps = missing.Steps.DistinctBy(static site => site.StepType).ToArray();
+        var steps = missing
+            .Steps.GroupBy(static site => site.StepType)
+            .Select(static sites =>
+                sites.FirstOrDefault(static site => !site.PrivatePath.IsDefaultOrEmpty) ?? sites.First()
+            )
+            .ToArray();
         var sites = string.Join(", ", steps.Take(limit).Select(FormatServiceSite));
         var service = DiagnosticTypeName.Format(missing.ServiceType);
         return (steps.Length - limit) switch
@@ -200,9 +205,15 @@ internal static class ThrowHelper
     private static string FormatServiceSite(PlanServiceSite site)
     {
         var step = DiagnosticTypeName.Format(site.StepType);
-        return FormatLocation(site.Location) is { } location
+        var finding = FormatLocation(site.Location) is { } location
             ? string.Format(FoamResources.ThrowHelper_FormatServiceSite_KnownLocation, step, location)
             : string.Format(FoamResources.ThrowHelper_FormatServiceSite_UnknownLocation, step);
+        return site.PrivatePath.IsDefaultOrEmpty
+            ? finding
+            : string.Format(
+                FoamResources.ThrowHelper_FormatServiceSite_PrivatePath,
+                finding,
+                string.Join(" > ", site.PrivatePath.Select(static type => $"'{DiagnosticTypeName.Format(type)}'")));
     }
 
     public static CleanupException CleanupAfterBodyFault(

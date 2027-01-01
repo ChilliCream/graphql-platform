@@ -85,17 +85,17 @@ public sealed class HiddenFactoryTests
         "Titled(\"ab\", Ok(Id))",
         "Titled(string, Foam.Result<int>)")]
     [InlineData(
-        "private static IStep<string> GetName(int id) => Show(\"m\" + id);",
+        "internal static IStep<string> GetName(int id) => Show(\"m\" + id);",
         "{0}",
         "GetName(Id)",
         "GetName(int)")]
     [InlineData(
-        "private static IStep<string> GetName(int id) => Show(\"m\" + id);",
+        "internal static IStep<string> GetName(int id) => Show(\"m\" + id);",
         "Within({0})",
         "GetName(Id)",
         "GetName(int)")]
     [InlineData(
-        "private static IStep<string> Show(string value) => GetName(9);",
+        "internal static IStep<string> Show(string value) => GetName(9);",
         "GetName(Id).Then({0})",
         "Show",
         "Show(string)")]
@@ -147,8 +147,8 @@ public sealed class HiddenFactoryTests
     [Theory]
     [InlineData("private static IStep<string> Lead(string value, Result<string> next) => GetName(9);", "Lead(\"a\", Ok(\"x\"))")]
     [InlineData("private static IStep<long> Lead(int value, IStep<long> next) => GetLong(9);", "Lead(1, GetLong(Id))")]
-    [InlineData("private static IStep<string> GetName(int id) => Show(\"m\" + id);", "GetName(Id)")]
-    [InlineData("private static IStep<string> Show(string value) => GetName(9);", "GetName(Id).Then(Show)")]
+    [InlineData("internal static IStep<string> GetName(int id) => Show(\"m\" + id);", "GetName(Id)")]
+    [InlineData("internal static IStep<string> Show(string value) => GetName(9);", "GetName(Id).Then(Show)")]
     public async Task Generate_Should_RunTheStep_When_TheCallNamesTheFactory(string member, string body)
     {
         var name = member[(member.IndexOf('>') + 2)..member.IndexOf('(')];

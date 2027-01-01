@@ -29,7 +29,11 @@ internal readonly record struct CallDependencies(
             cancellationToken.ThrowIfCancellationRequested();
             if (node is CallOperationInfo call)
             {
-                if (call.Constructor is { } constructor)
+                if (call.PrivateComposition is { } composition)
+                {
+                    targets.Add(composition);
+                }
+                else if (call.Constructor is { } constructor)
                 {
                     names.Add(constructor.Name);
                     targets.Add(constructor);

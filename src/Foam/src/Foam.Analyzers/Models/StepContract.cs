@@ -12,7 +12,10 @@ internal record StepContract(
     string Value,
     EquatableArray<StepInputInfo> Inputs)
 {
-    public StepIdentityInfo Identity => new(Namespace, Name, Arity, IsGrouped);
+    public StepIdentityInfo Identity
+        => new(Namespace, Name, Arity, IsGrouped) { PrivateOwnerArity = PrivateOwnerArity };
+
+    public int? PrivateOwnerArity { get; init; }
 
     public bool IsGrouped { get; init; }
 

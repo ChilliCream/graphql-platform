@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Foam.Analyzers.Generators;
+using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 
 namespace Foam.Analyzers.FileBuilders;
@@ -24,21 +25,31 @@ internal sealed class RejectedPlanFileBuilder(RecordGenerationInfo record, strin
         {
             Writer.Line($"extern alias {alias};");
         }
-        var scope = record.Shape.Group?.Namespace ?? record.Contract.Namespace;
+        var identity = record.Contract.Identity;
+        var isPrivate = identity.PrivateOwnerArity is not null;
+        var scope = record.Shape.Group?.Namespace ?? (isPrivate ? identity.PrivateOwner.Namespace : identity.Namespace);
         if (scope.Length != 0)
         {
             WriteFileScopedNamespace(scope);
         }
         BeginContainingTypes(record.Shape.Group);
         BeginType($"partial {record.Shape.Declaration} {owner}");
-        new RunMethodWriter(Writer, new StepFileInfo(record)).WriteRuntimeEntry();
-        BeginType("private static class __FoamPlanHolder");
-        Writer.Line($"internal static global::Foam.Plan<{owner}, {record.Contract.Value}> Plan");
-        Writer.IncreaseIndent();
-        Writer.Line(
-            "=> throw new global::System.InvalidOperationException(\"The composition has no executable plan.\");");
-        Writer.DecreaseIndent();
-        EndType();
+        if (isPrivate)
+        {
+            BeginType($"private readonly struct {PrivateCompositionNames.Type(identity.Name)}");
+            EndType();
+        }
+        else
+        {
+            new RunMethodWriter(Writer, new StepFileInfo(record)).WriteRuntimeEntry();
+            BeginType("private static class __FoamPlanHolder");
+            Writer.Line($"internal static global::Foam.Plan<{owner}, {record.Contract.Value}> Plan");
+            Writer.IncreaseIndent();
+            Writer.Line(
+                "=> throw new global::System.InvalidOperationException(\"The composition has no executable plan.\");");
+            Writer.DecreaseIndent();
+            EndType();
+        }
         EndType();
         EndContainingTypes(record.Shape.Group);
     }

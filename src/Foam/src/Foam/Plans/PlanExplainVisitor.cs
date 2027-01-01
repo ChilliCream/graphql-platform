@@ -81,6 +81,19 @@ internal sealed class PlanExplainVisitor : PlanVisitor
 
     protected internal override PlanNode VisitCall<TRoot, TStep, TResult>(CallNode<TRoot, TStep, TResult> node)
     {
+        if (node.IsPrivateComposition && node.Plan is { } body)
+        {
+            var previous = (_bindings, _authoredNames);
+            if (node is not CompositionCallNode<TRoot, TStep, TResult> { RewrittenPlan: not null })
+            {
+                _bindings = _bindings.Clear();
+                _authoredNames = new PlanExplainVariables().GetNames(body);
+            }
+            WriteNode(body, _assignment, _isTail);
+            (_bindings, _authoredNames) = previous;
+            return node;
+        }
+
         var contract = node.Contract;
         if (contract is { DispatchedChildInput: >= 0 })
         {

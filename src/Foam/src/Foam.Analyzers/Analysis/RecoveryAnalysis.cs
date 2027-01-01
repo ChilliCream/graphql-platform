@@ -115,6 +115,20 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         }
     }
 
+    public FlowResult AnalyzePrivateBody(PlanOperationInfo body, FlowState state, Region region)
+    {
+        var previous = _bindings;
+        _bindings = null;
+        try
+        {
+            return walker.Analyze(body, state, region);
+        }
+        finally
+        {
+            _bindings = previous;
+        }
+    }
+
     public FlowResult AnalyzeHandler(
         PlanOperationInfo handler,
         FlowState state,
@@ -166,7 +180,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                 operation.Children[0].Location)
             : null;
         var messageSource = source.MessageErrorSource;
-        var isMessage = analysis.Plan.Owner.Shape.Message is not null;
+        var isMessage = analysis.ContainingStep.Shape.Message is not null;
         var handlesChild = source is { HasOpenChildErrors: true, HasOpenErrors: true };
         var handled = handlesChild ? ReadHandledChildErrors(operation) : null;
         var failsOnlyAfterChild = handled is not null && !CanFailWith(source, handled);
@@ -350,7 +364,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
     public void ReportValidateWithoutErrors(ValidateOperationInfo operation, FlowResult group, int diagnosticStart)
     {
         // Kept for parity with the condition FOAM309 shares.
-        var isMessage = analysis.Plan.Owner.Shape.Message is not null;
+        var isMessage = analysis.ContainingStep.Shape.Message is not null;
         if (!CanFail(group, isMessage) && CanReportErrorsOf(operation, diagnosticStart, analysis.Diagnostics.Count))
         {
             analysis.Diagnostics.Add(ValidateWithoutErrors(operation));
@@ -360,7 +374,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
     // Retry passes on the failures of its child, so the flow after the call holds them.
     public void ReportRetryThatNeverRetries(CallOperationInfo operation, FlowResult retry, int diagnosticStart)
     {
-        var isMessage = analysis.Plan.Owner.Shape.Message is not null;
+        var isMessage = analysis.ContainingStep.Shape.Message is not null;
         if (operation is { Extension.RetriedError: { } error, Arguments.Count: 2 }
             && !HasUnknownFailures(retry, isMessage)
             && !retry.Errors.Any(name => CanRetry(retry, name, error))

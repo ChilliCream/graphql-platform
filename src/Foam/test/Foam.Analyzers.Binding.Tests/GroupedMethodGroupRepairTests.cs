@@ -36,7 +36,7 @@ public sealed class GroupedMethodGroupRepairTests
             [Step] public sealed partial record Run
             {
                 private IStep<int> Execute() => {{plan}};
-                private static IStep<int> Load(int id) => Flow.Ok(id);
+                internal static IStep<int> Load(int id) => Flow.Ok(id);
             }
             """;
         var reference = referenced

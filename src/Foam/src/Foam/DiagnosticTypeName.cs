@@ -4,6 +4,8 @@ namespace Foam;
 
 internal static class DiagnosticTypeName
 {
+    private const string PrivateCompositionPrefix = "__FoamStep_";
+
     private static void Append(StringBuilder name, Type type, Func<Type, bool> qualify)
     {
         if (GetKeyword(type) is { } keyword)
@@ -93,6 +95,11 @@ internal static class DiagnosticTypeName
 
     private static ReadOnlySpan<char> ReadAuthoredName(ReadOnlySpan<char> name)
     {
+        if (name.StartsWith(PrivateCompositionPrefix, StringComparison.Ordinal))
+        {
+            return name[PrivateCompositionPrefix.Length..];
+        }
+
         // Roslyn prefixes file-local metadata names with <file>F and a SHA-256 hash.
         if (!name.IsEmpty
             && name[0] == '<'
@@ -131,6 +138,11 @@ internal static class DiagnosticTypeName
         : type == typeof(string) ? "string"
         : type == typeof(object) ? "object"
         : type == typeof(void) ? "void" : null;
+
+    public static bool IsPrivateComposition(Type type)
+        => type.IsNestedPrivate
+        && type.Name.StartsWith(PrivateCompositionPrefix, StringComparison.Ordinal)
+        && typeof(IUnobservedStep).IsAssignableFrom(type);
 
     public static string FormatName(Type type)
     {

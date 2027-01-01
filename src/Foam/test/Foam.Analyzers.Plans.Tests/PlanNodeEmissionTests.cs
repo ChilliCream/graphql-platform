@@ -250,7 +250,7 @@ public sealed class PlanNodeEmissionTests
             namespace App;
             [Step] public sealed partial record Pipeline(int Id)
             {
-                private IStep<int> Make() => Ok(Id + 2);
+                internal IStep<int> Make() => Ok(Id + 2);
                 private IStep<int> Execute() {{body}}
             }
             """;
@@ -824,7 +824,7 @@ public sealed class PlanNodeEmissionTests
             namespace App;
             [Step] public sealed partial record Inner(int Id)
             {
-                private IStep<int> Make() => Ok(Id);
+                internal IStep<int> Make() => Ok(Id);
                 private IStep<int> Execute() => Id > 0 ? Ok(Id) : Ok(0);
             }
             """;

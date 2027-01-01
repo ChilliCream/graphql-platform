@@ -77,6 +77,10 @@ internal sealed class StepContractIndex
     public StepContract? Resolve(CallOperationInfo call, DeclarationInfo owner, out bool ambiguous)
     {
         ambiguous = call.HasAmbiguousFactory;
+        if (call.PrivateComposition is { } composition)
+        {
+            return FindContract(composition);
+        }
         if (ambiguous)
         {
             return null;
@@ -193,11 +197,21 @@ internal sealed class StepContractIndex
     {
         var diagnostics = new List<DiagnosticInfo>();
         var reported = new HashSet<Location>();
+        HashSet<((LocationInfo, string, string) Site, EquatableArray<string> Arguments)>? privateSites = null;
         foreach (var group in groups)
         {
             foreach (var issue in group)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (issue.PrivateBodySite)
+                {
+                    // A missing fact can name different callers. Other messages can describe distinct problems here.
+                    var arguments = PrivatePlanBodies.IsContextDiagnostic(issue) ? default : issue.Arguments;
+                    if (!(privateSites ??= []).Add((PrivatePlanBodies.DiagnosticSite(issue), arguments)))
+                    {
+                        continue;
+                    }
+                }
                 if (SuggestRepair(issue, declared, callers, compilation, reported, cancellationToken) is { } diagnostic)
                 {
                     diagnostics.Add(diagnostic);

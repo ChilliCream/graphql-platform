@@ -22,7 +22,8 @@ internal sealed partial class StepDependencyGraph
         ImmutableArray<PlanAnalysisInfo>.Builder results,
         CancellationToken cancellationToken,
         Compilation? compilation,
-        object? semanticSurface)
+        object? semanticSurface,
+        PrivatePlanBodies? privateBodies)
     {
         var remaining = Enumerable
             .Range(0, plans.Count)
@@ -60,14 +61,60 @@ internal sealed partial class StepDependencyGraph
             if (component.Count == 1
                 && edges[component[0]]?.Exists(edge => edge.Target == component[0]) != true)
             {
-                var result = Analyze(plans[component[0]], completed, cancellationToken, compilation, semanticSurface);
+                var result = Analyze(
+                    plans[component[0]],
+                    completed,
+                    cancellationToken,
+                    compilation,
+                    semanticSurface,
+                    privateBodies);
                 results.Add(result);
                 completed[result.Output.Contract.Identity] = result.Output.Contract;
                 continue;
             }
 
             component.Sort((left, right) => rank[left].CompareTo(rank[right]));
-            LinkGroup(component, plans, positions, edges, completed, results, cancellationToken, compilation);
+            if (component.Any(index => plans[index].Owner.Contract.PrivateOwnerArity is not null))
+            {
+                RejectPrivateCycle(component, plans, edges, completed, results, cancellationToken);
+                continue;
+            }
+            LinkGroup(
+                component,
+                plans,
+                positions,
+                edges,
+                completed,
+                results,
+                cancellationToken,
+                compilation,
+                privateBodies);
+        }
+    }
+
+    private static void RejectPrivateCycle(
+        List<int> component,
+        EquatableArray<BoundPlan> plans,
+        List<RecursiveEdge>?[] edges,
+        Dictionary<StepIdentityInfo, StepContract> completed,
+        ImmutableArray<PlanAnalysisInfo>.Builder results,
+        CancellationToken cancellationToken)
+    {
+        var group = new HashSet<int>(component);
+        foreach (var index in component)
+        {
+            var owner = plans[index].Owner;
+            var contract = owner.Contract with { HasRejectedPlan = true, HasUnreliableErrors = true };
+            completed[contract.Identity] = contract;
+            var diagnostic = ReportCycle(
+                index,
+                plans,
+                edges,
+                group,
+                wrapper: false,
+                cancellationToken,
+                privateComposition: true);
+            results.Add(new(new RecordGenerationInfo(owner.Shape, contract), new([diagnostic])));
         }
     }
 
@@ -153,7 +200,8 @@ internal sealed partial class StepDependencyGraph
         Dictionary<StepIdentityInfo, StepContract> completed,
         ImmutableArray<PlanAnalysisInfo>.Builder results,
         CancellationToken cancellationToken,
-        Compilation? compilation)
+        Compilation? compilation,
+        PrivatePlanBodies? privateBodies)
     {
         var declared = component.Select(i => plans[i].Owner.Contract).ToArray();
         var members = new EquatableArray<StepIdentityInfo>(declared.Select(static contract => contract.Identity));
@@ -164,7 +212,8 @@ internal sealed partial class StepDependencyGraph
             positions,
             completed,
             cancellationToken,
-            compilation);
+            compilation,
+            privateBodies);
         var bottom = declared
             .Select(static contract =>
                 contract with
@@ -360,7 +409,8 @@ internal sealed partial class StepDependencyGraph
                 linked,
                 cancellationToken,
                 recursion,
-                linkedTypes: linked.BindLinkedTypes(compilation, cancellationToken)).Analyze(out canSucceed[i]);
+                linkedTypes: linked.BindLinkedTypes(compilation, cancellationToken),
+                privateBodies: privateBodies).Analyze(out canSucceed[i]);
             return round[i].Output.Contract with
             {
                 Inputs = declared[i].Inputs,
@@ -649,7 +699,8 @@ internal sealed partial class StepDependencyGraph
         List<RecursiveEdge>?[] edges,
         HashSet<int> group,
         bool wrapper,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool privateComposition = false)
     {
         var seen = new HashSet<int> { start };
         var path = new List<RecursiveEdge>();
@@ -681,7 +732,14 @@ internal sealed partial class StepDependencyGraph
         var owner = plans[start].Owner;
         var step = DiagnosticChoices.Identity(owner.Contract.Identity);
         var builder = FoamDiagnosticBuilder.Create(Errors.CyclicDependency, owner.Body!.Location).Step(step);
-        if (wrapper)
+        if (privateComposition)
+        {
+            builder
+                .What(string.Format(StepDependencyGraph_ReportCycle_WhatPrivateComposition, step))
+                .Guide(StepDependencyGraph_ReportCycle_GuidePrivateComposition)
+                .PlanRejection("recursive private composition", owner.Contract.DisplayName);
+        }
+        else if (wrapper)
         {
             builder
                 .What(string.Format(StepDependencyGraph_ReportCycle_What, step))

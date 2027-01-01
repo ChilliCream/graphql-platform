@@ -10,6 +10,8 @@ internal sealed class UnboundReadsVisitor : PlanVisitor
     private readonly Stack<Frame> _pending = new();
     private ParameterNode? _boundParameter;
 
+    internal bool HasPrivateCalls { get; private set; }
+
     internal ImmutableArray<UnboundRead> GetReads(PlanNode node)
     {
         if (_visited.TryGetValue(node, out var reads))
@@ -86,6 +88,7 @@ internal sealed class UnboundReadsVisitor : PlanVisitor
     protected internal override PlanNode VisitCall<TRoot, TStep, TResult>(CallNode<TRoot, TStep, TResult> node)
     {
         AddReads(node, node.ParametersRead);
+        HasPrivateCalls |= node.IsPrivateComposition;
         // Reading Plan would resolve a shared or recursive link.
         if (node is CompositionCallNode<TRoot, TStep, TResult> { RewrittenPlan: { } callee })
         {

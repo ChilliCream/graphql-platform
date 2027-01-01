@@ -383,7 +383,7 @@ public partial class RecoveryTests
             {
                 private IStep<int> Execute() => Always(1).OrElse(Hidden());
 
-                private static IStep<int> Hidden() => Ok(1);
+                internal static IStep<int> Hidden() => Ok(1);
             }
             """);
 

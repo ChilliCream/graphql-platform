@@ -61,14 +61,15 @@ internal sealed class CompositionValueCheck
         }
 
         var path = PlanLowering.LineDirectiveFile(syntax.GetLocation().GetMappedLineSpan().Path);
+        var prefix = PrivateCompositionNames.HelperPrefix(syntax.Identifier.ValueText);
         CompositionValueCheck? check = null;
         // The plan computes the value of a resource in two copies.
         var values = new HashSet<SyntaxNode>();
         foreach (var helper in owner.GetMembers().OfType<IMethodSymbol>())
         {
             // A call returns a step, which CompositionFactoryCheck compares. CompositionErrorCheck compares the errors.
-            if (!helper.Name.StartsWith("Execute_", StringComparison.Ordinal)
-                || helper.Name.StartsWith("Execute_Call_", StringComparison.Ordinal)
+            if (!helper.Name.StartsWith(prefix, StringComparison.Ordinal)
+                || helper.Name.StartsWith(prefix + "Call_", StringComparison.Ordinal)
                 || helper.ReturnType.ToDisplayString(SymbolExtensions.s_runtimeTypeFormat) == PlanLowering.FailureType
                 || helper.DeclaringSyntaxReferences.FirstOrDefault() is not { } reference
                 || reference.SyntaxTree != planTree
@@ -78,7 +79,7 @@ internal sealed class CompositionValueCheck
             }
 
             check ??= new(model, syntax, planTree, cancellationToken);
-            if (check.FindChanged(helper, directive) is { } changed
+            if (check.FindChanged(helper, directive, prefix) is { } changed
                 && values.Add(changed.Value))
             {
                 yield return changed;
@@ -86,14 +87,14 @@ internal sealed class CompositionValueCheck
         }
     }
 
-    private ChangedValue? FindChanged(IMethodSymbol helper, LineSpanDirectiveTriviaSyntax directive)
+    private ChangedValue? FindChanged(IMethodSymbol helper, LineSpanDirectiveTriviaSyntax directive, string prefix)
     {
         var copy = directive.ParentTrivia.Token.Parent;
         if (copy is ReturnStatementSyntax { Expression: { } choice }
             && helper.ReturnType is INamedTypeSymbol { IsTupleType: true } passed
             && (
-                helper.Name.StartsWith("Execute_Condition", StringComparison.Ordinal)
-                || helper.Name.StartsWith("Execute_Switch", StringComparison.Ordinal)))
+                helper.Name.StartsWith(prefix + "Condition", StringComparison.Ordinal)
+                || helper.Name.StartsWith(prefix + "Switch", StringComparison.Ordinal)))
         {
             return FindChangedVariable(choice, passed);
         }

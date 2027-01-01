@@ -19,7 +19,7 @@ internal sealed partial class PlanAnalysis
         var opaqueCall = FlowResult.Leaf(Call, node.Name, new FlowValue(node.Type));
         opaqueCall.HasOpenErrors = true;
         opaqueCall.MessageErrorSource = MessageErrorSource.UnknownCall;
-        if (_state.Plan.Owner.Shape.Message is not null)
+        if (_state.ContainingStep.Shape.Message is not null)
         {
             opaqueCall.UnknownErrorCall = _state.AuthoredText(node.Location) ?? node.Name;
         }
@@ -46,7 +46,7 @@ internal sealed partial class PlanAnalysis
         foreach (var error in node.Errors)
         {
             result.Errors.Add(error.Name);
-            result.AddErrorType(error.AtExposure(_state.Plan.Owner.Shape.Visibility, node.Location));
+            result.AddErrorType(error.AtExposure(_state.ContainingStep.Shape.Visibility, node.Location));
         }
         return result;
     }
@@ -59,7 +59,7 @@ internal sealed partial class PlanAnalysis
 
     public override FlowResult VisitQueryClause(QueryClauseOperationInfo node, FlowSite site)
     {
-        if (node.SelectedStep is { } selection)
+        if (_state.PrivateCall is null && node.SelectedStep is { } selection)
         {
             (_state.SelectedSteps ??= []).Add(selection);
         }

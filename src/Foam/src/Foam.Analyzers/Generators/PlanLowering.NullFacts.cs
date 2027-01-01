@@ -73,7 +73,11 @@ internal sealed partial class PlanLowering
     // A branch is copied away from its condition and loses the flow state C# derived from it.
     // State the condition again, in a call the compiler analyses but never emits, so that the
     // copied text stays as authored. Rewriting it would change what CallerArgumentExpression reads.
-    private string? NullFacts(OperandInfo copy, IReadOnlyList<Slot> parameters)
+    private string? NullFacts(
+        OperandInfo copy,
+        IReadOnlyList<Slot> parameters,
+        HashSet<string>? introduced = null,
+        HashSet<string>? privateInputs = null)
     {
         var branches = EnclosingBranches(copy.Span);
         var neverRuns = semantics.UnreachedCode.Any(code => code.Contains(copy.Span));
@@ -99,7 +103,9 @@ internal sealed partial class PlanLowering
             declared,
             FindSharedLocals(copy),
             unreceived,
-            neverRuns);
+            neverRuns,
+            introduced,
+            privateInputs);
     }
 
     // The locals of the copy that are in scope where the statement stands. An authored block nests below the statement,
@@ -143,11 +149,18 @@ internal sealed partial class PlanLowering
         IEnumerable<string> declared,
         IEnumerable<string> shared,
         IEnumerable<string> unreceived,
-        bool neverRuns)
+        bool neverRuns,
+        HashSet<string>? introduced,
+        HashSet<string>? privateInputs)
     {
         var taken = new HashSet<string>(
             parameters.Select(static parameter => parameter.Name.TrimStart('@')),
             StringComparer.Ordinal);
+        if (privateInputs is not null)
+        {
+            taken.UnionWith(privateInputs);
+        }
+
         // The names that mean a variable of the copy where the statement stands.
         var hidden = new HashSet<string>(taken, StringComparer.Ordinal);
         hidden.UnionWith(shared);
@@ -174,7 +187,7 @@ internal sealed partial class PlanLowering
         var bare = new HashSet<string>(StringComparer.Ordinal);
         foreach (var branch in stated)
         {
-            if (NullFact(branch, parameters, taken, hidden, bare, earlier) is { } fact)
+            if (NullFact(branch, parameters, taken, hidden, bare, earlier, privateInputs) is { } fact)
             {
                 text += fact.Locals;
                 facts.Add(fact);
@@ -185,7 +198,8 @@ internal sealed partial class PlanLowering
             return null;
         }
 
-        _assumeMethod ??= UniqueName("__FoamAssume");
+        introduced?.UnionWith(earlier.Values);
+        _assumeMethod ??= UniquePlanMemberName("__FoamAssume");
         if (facts.Count != 0)
         {
             text += StateFacts(facts);
@@ -228,7 +242,8 @@ internal sealed partial class PlanLowering
         HashSet<string> taken,
         HashSet<string> hidden,
         HashSet<string> bare,
-        Dictionary<int, string> earlier)
+        Dictionary<int, string> earlier,
+        HashSet<string>? privateInputs)
     {
         var reads = enclosing.Reads;
         // A query of the condition can declare the name of an outer variable again, so the name alone does not tell
@@ -239,7 +254,7 @@ internal sealed partial class PlanLowering
         foreach (var declared in enclosing.Variables.GroupBy(static variable => variable.Name, StringComparer.Ordinal))
         {
             var name = declared.Key;
-            var local = taken.Contains(name) || bare.Contains(name) ? UniqueName("__foam_" + name) : name;
+            var local = taken.Contains(name) || bare.Contains(name) ? Rename(name) : name;
             foreach (var declaration in declared)
             {
                 names[declaration.Identifier.Start] = local;
@@ -266,6 +281,12 @@ internal sealed partial class PlanLowering
         foreach (var use in enclosing.Uses)
         {
             var name = use.Name;
+            if (privateInputs?.Contains(name) == true
+                && source.ParameterReferences.Any(reference => reference.Span == use.Span))
+            {
+                continue;
+            }
+
             var slot = reads.LastOrDefault(read => read.Name.TrimStart('@') == name);
             var parameter = parameters.LastOrDefault(item => item.Name.TrimStart('@') == name);
             var reference = source
@@ -326,8 +347,7 @@ internal sealed partial class PlanLowering
                 }
                 else
                 {
-                    local = names[slot.Declaration] =
-                        taken.Contains(name) || bare.Contains(name) ? UniqueName("__foam_" + name) : name;
+                    local = names[slot.Declaration] = taken.Contains(name) || bare.Contains(name) ? Rename(name) : name;
                     var value = slot.Type.EndsWith("?", StringComparison.Ordinal) ? "default" : "default!";
                     locals += $"{DeclareCopy(local == name ? slot : slot with { Name = local })} = {value};\n";
                 }
@@ -359,7 +379,7 @@ internal sealed partial class PlanLowering
         var binds = "";
         if (assignments.Count != 0)
         {
-            _bindMethod ??= UniqueName("__FoamBind");
+            _bindMethod ??= UniquePlanMemberName("__FoamBind");
             binds = string.Concat(assignments.Select(assignment => $" && {_bindMethod}({assignment})"));
         }
         var text = Restate(enclosing.Tests[enclosing.Tests.Length - 1]);
@@ -389,6 +409,16 @@ internal sealed partial class PlanLowering
             earlier[item.Key] = item.Value;
         }
         return (locals, text, enclosing.Holds, binds);
+
+        string Rename(string name)
+        {
+            var local = UniqueName("__foam_" + name);
+            while (privateInputs?.Contains(local) == true)
+            {
+                local = UniqueName("__foam_" + name);
+            }
+            return local;
+        }
 
         string Restate(TextSpan part)
             => _text

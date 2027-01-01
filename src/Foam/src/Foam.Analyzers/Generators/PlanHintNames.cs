@@ -52,5 +52,9 @@ internal static class PlanHintNames
     }
 
     private static string Key(StepIdentityInfo step)
-        => $"{step.DisplayName.Replace("@", "")}.{step.Arity.ToString(CultureInfo.InvariantCulture)}";
+    {
+        var arity = (step.PrivateOwnerArity ?? step.Arity).ToString(CultureInfo.InvariantCulture);
+        var name = step.DisplayName.Replace("@", "");
+        return step.PrivateOwnerArity is not null ? $"{name}.{arity}.PrivateMethod" : $"{name}.{arity}";
+    }
 }

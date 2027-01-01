@@ -7,6 +7,21 @@ internal readonly record struct StepIdentityInfo(string Namespace, string Name, 
 {
     public const int MaximumArity = 2;
 
+    public int? PrivateOwnerArity { get; init; }
+
+    public StepIdentityInfo PrivateOwner
+    {
+        get
+        {
+            var separator = Namespace.LastIndexOf('.');
+            return new(
+                separator < 0 ? "" : Namespace.Substring(0, separator),
+                Namespace.Substring(separator + 1),
+                PrivateOwnerArity.GetValueOrDefault(),
+                IsGrouped);
+        }
+    }
+
     public string DisplayName => Namespace.Length == 0 ? Name : Namespace + "." + Name;
 
     public string GetMetadataName(StepGroupInfo? group = null)

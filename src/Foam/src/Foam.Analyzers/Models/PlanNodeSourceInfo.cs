@@ -42,6 +42,8 @@ internal sealed record PlanNodeSourceInfo(
     // A copy takes its parameters from this list, so it never reads a member or another variable.
     public EquatableArray<VariableReadInfo> References { get; init; }
 
+    public EquatableArray<(TextSpan Span, int Input)> ParameterReferences { get; init; }
+
     public int Line => Position.Line;
 
     public int Column => Position.Column;
@@ -271,7 +273,8 @@ internal sealed record PlanNodeSourceInfo(
             // Only a name that the method declares can mean one of its variables.
             if (declarations.ContainsKey(identifier.Identifier.ValueText)
                 && VariableReferences.Find(model, identifier, cancellationToken) is { } reference
-                && method.Span.Contains(reference.Declaration))
+                && method.Span.Contains(reference.Declaration)
+                && !method.ParameterList.Span.Contains(reference.Declaration))
             {
                 yield return new(
                     Relative(identifier.Span, method.SpanStart),
@@ -282,6 +285,27 @@ internal sealed record PlanNodeSourceInfo(
                     NamesType = reference.NamesType,
                     NeedsDeclaration = reference.NeedsDeclaration
                 };
+            }
+        }
+    }
+
+    private static IEnumerable<(TextSpan Span, int Input)> ReadParameterReferences(
+        MethodDeclarationSyntax method,
+        SemanticModel model,
+        CancellationToken cancellationToken)
+    {
+        if (model.GetDeclaredSymbol(method, cancellationToken) is not { Parameters.Length: > 0 } symbol)
+        {
+            yield break;
+        }
+
+        foreach (var identifier in method.DescendantNodes().OfType<IdentifierNameSyntax>())
+        {
+            if (VariableReferences.IsVariableName(identifier)
+                && model.GetSymbolInfo(identifier, cancellationToken).Symbol is IParameterSymbol parameter
+                && SymbolEqualityComparer.Default.Equals(parameter.ContainingSymbol, symbol))
+            {
+                yield return (Relative(identifier.Span, method.SpanStart), parameter.Ordinal);
             }
         }
     }
@@ -350,6 +374,10 @@ internal sealed record PlanNodeSourceInfo(
             ChildNames = ReadChildNames(method, text),
             ConditionNames = new(ReadConditionNames(method, model, cancellationToken)),
             References = new(ReadReferences(method, model, cancellationToken)),
+            ParameterReferences =
+                method.ParameterList.Parameters.Count == 0
+                    ? default
+                    : new(ReadParameterReferences(method, model, cancellationToken)),
             OriginalPath = method.SyntaxTree.FilePath
         };
 

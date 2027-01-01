@@ -30,12 +30,11 @@ internal sealed partial class CompiledMethodPrinter
         }
 
         var value = _names.Take(name);
-        return Await(
-            $"{_context}.CallAsync<{node.Type}, {target.ReturnType}>"
-                + FormattableString.Invariant($"({create}, typeof({_owner}), {node.Number}).ConfigureAwait(false)"),
-            value,
-            node.CanFail ? Name(value + "Result") : null,
-            location);
+        var operation = node.Call.Call?.Step.PrivateOwnerArity is not null
+            ? $"{create}.__FoamRunPrivate({_context}).ConfigureAwait(false)"
+            : $"{_context}.CallAsync<{node.Type}, {target.ReturnType}>"
+                + FormattableString.Invariant($"({create}, typeof({_caller}), {node.Number}).ConfigureAwait(false)");
+        return Await(operation, value, node.CanFail ? Name(value + "Result") : null, location);
     }
 
     public override string? VisitInvoke(InvokeNode node)

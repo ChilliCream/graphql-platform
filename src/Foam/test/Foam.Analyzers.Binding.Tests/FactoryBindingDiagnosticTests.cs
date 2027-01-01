@@ -133,11 +133,11 @@ public sealed class FactoryBindingDiagnosticTests
     }
 
     [Theory]
-    [InlineData("private static IStep<int> Load(int id) => Flow.Ok(id);", "Load(Id)", "Projects.S.Load")]
-    [InlineData("private static IStep<int> Load(int id) => Flow.Ok(id);", "Flow.Ok(Id).Then(Load)", "Projects.S.Load")]
-    [InlineData("private static IStep<int> Keep(int id) => Flow.Ok(id);", "Keep(Id)", "Projects.S.Keep<T>")]
+    [InlineData("internal static IStep<int> Load(int id) => Flow.Ok(id);", "Load(Id)", "Projects.S.Load")]
+    [InlineData("internal static IStep<int> Load(int id) => Flow.Ok(id);", "Flow.Ok(Id).Then(Load)", "Projects.S.Load")]
+    [InlineData("internal static IStep<int> Keep(int id) => Flow.Ok(id);", "Keep(Id)", "Projects.S.Keep<T>")]
     [InlineData("", "Make(Id).Then(Load => Load(Id))", "Projects.S.Load")]
-    [InlineData("private static IStep<int> Ok(int id) => Load(id);", "Ok(Id)", "Foam operation Ok")]
+    [InlineData("internal static IStep<int> Ok(int id) => Load(id);", "Ok(Id)", "Foam operation Ok")]
     public async Task Analyze_Should_NameTheIntendedTarget_When_TheCompositionHidesIt(
         string member,
         string body,

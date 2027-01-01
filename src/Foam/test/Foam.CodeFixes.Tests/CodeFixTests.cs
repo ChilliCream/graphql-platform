@@ -973,6 +973,10 @@ public sealed class CodeFixTests
         "global::Foam.Flow.ForEach(Lines, line => Reserve(line)).Then(_ => Reserve(0))")]
     [InlineData(
         "FOAM220",
+        "Ok(Lines.Select(line => Make(line))).Then(_ => Reserve(0))",
+        "global::Foam.Flow.ForEach(Lines, line => Make(line)).Then(_ => Reserve(0))")]
+    [InlineData(
+        "FOAM220",
         "Reserve(0).Map(_ => Lines.Select(line => Reserve(line))).Then(_ => Reserve(0))",
         "Reserve(0).Then(_ => global::Foam.Flow.ForEach(Lines, line => Reserve(line))).Then(_ => Reserve(0))")]
     [InlineData(
@@ -1015,7 +1019,7 @@ public sealed class CodeFixTests
     [InlineData("int", "Ok(Lines.Select(line => Reserve(line)).Count())")]
     [InlineData("int", "Ok(Lines.Select((line, index) => Reserve(line + index))).Then(_ => Reserve(0))")]
     [InlineData("int", "Ok(Lines.Select(line => { return Reserve(line); })).Then(_ => Reserve(0))")]
-    [InlineData("int", "Ok(Lines.Select(line => Make(line))).Then(_ => Reserve(0))")]
+    [InlineData("int", "Ok(Lines.Select(line => Build(line))).Then(_ => Reserve(0))")]
     [InlineData(
         "IEnumerable<IStep<IEnumerable<Reserve>>>",
         "Ok(Lines.Select(line => Ok(Lines.Select(item => Reserve(item)))))")]
@@ -1289,6 +1293,7 @@ public sealed class CodeFixTests
             [Step] public sealed partial record Change(List<int> Lines)
             {
                 private static IStep<int> Make(int line) => Reserve(line);
+                internal static IStep<int> Build(int line) => Reserve(line);
                 private IStep<{{value}}> Execute() => {{plan}};
             }
             """;

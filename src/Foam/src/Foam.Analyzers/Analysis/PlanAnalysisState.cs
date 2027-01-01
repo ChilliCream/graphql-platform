@@ -16,7 +16,9 @@ namespace Foam.Analyzers.Analysis;
 /// </summary>
 internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationToken)
 {
-    public BoundPlan Plan { get; } = plan;
+    public BoundPlan Plan { get; set; } = plan;
+    public DeclarationInfo ContainingStep { get; } = plan.Owner;
+    public LocationInfo? PrivateCall { get; set; }
     public CancellationToken CancellationToken { get; } = cancellationToken;
     public List<DiagnosticInfo> Diagnostics { get; } = [];
 
@@ -169,5 +171,10 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
 
     // Diagnostic snippets can change layout; edit spans use the raw source above.
     public string? AuthoredText(LocationInfo location)
-        => DiagnosticChoices.AuthoredText(Plan.Owner, location) is { } source ? DiagnosticSource.Quote(source) : null;
+        => (
+            DiagnosticChoices.AuthoredText(Plan.Owner, location)
+            ?? (PrivateCall is null ? null : DiagnosticChoices.AuthoredText(ContainingStep, location)))
+            is { } source
+            ? DiagnosticSource.Quote(source)
+            : null;
 }

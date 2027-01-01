@@ -20,7 +20,8 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
     private readonly ResourceAnalysis _resources;
     private readonly RecoveryAnalysis _recovery;
     private readonly CallAnalysis _calls;
-    private readonly ForEachSourceBinding? _linkedTypes;
+    private readonly PrivatePlanBodies? _privateBodies;
+    private ForEachSourceBinding? _linkedTypes;
     private bool _hasInvalidRecovery;
     private bool _hasErrorNameConflict;
 
@@ -29,9 +30,11 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         CancellationToken cancellationToken,
         RecursiveAnalysisContext? recursion = null,
         bool childCannotSucceed = false,
-        ForEachSourceBinding? linkedTypes = null)
+        ForEachSourceBinding? linkedTypes = null,
+        PrivatePlanBodies? privateBodies = null)
     {
         _linkedTypes = linkedTypes;
+        _privateBodies = privateBodies;
         _state = recursion is null
             ? new PlanAnalysisState(plan, cancellationToken)
             : new RecursivePlanAnalysisState(plan, cancellationToken, recursion, childCannotSucceed);
@@ -56,7 +59,10 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
 
         var conditions = _conditions.CheckPostconditions(contract, inputs, state, result);
         _state.IncludeDiagnostics(conditions.Diagnostics);
-        var hasUnnameableErrors = ReportUnnameableErrors(contract, result, body.Location) || _hasErrorNameConflict;
+        // A private body emits no error contract. Only its containing operation can expose these errors.
+        var hasUnnameableErrors =
+            contract.PrivateOwnerArity is null && ReportUnnameableErrors(contract, result, body.Location)
+            || _hasErrorNameConflict;
         var hasRejectedPlan = _recovery.HasNonExhaustiveErrorSwitch || _hasInvalidRecovery || hasUnnameableErrors;
         var tree =
             hasRejectedPlan || hasReservedError ? null : PlanBuilder.Build(PlanNormalizer.Normalize(result.Node));
@@ -78,7 +84,14 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             body.Location,
             _state.Diagnostics,
             result.UnknownErrorCall);
-        ValueErrorCollision.Validate(linked, owner.Shape.ValueWithoutNullable, body.ValueLocation, _state.Diagnostics);
+        if (contract.PrivateOwnerArity is null)
+        {
+            ValueErrorCollision.Validate(
+                linked,
+                owner.Shape.ValueWithoutNullable,
+                body.ValueLocation,
+                _state.Diagnostics);
+        }
         var shape = owner.Shape;
         SortedSet<string>? aliases = null;
         foreach (var error in linked.Errors)
@@ -107,7 +120,11 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             CountedAnswers = new(_state.CountedAnswers),
             SelectedSteps = _state.SelectedSteps is { } selections ? new(selections) : default
         };
-        return new(output, new(_state.Diagnostics));
+        return new(output, new(_state.Diagnostics))
+        {
+            CheckedPrivateBodies = _checkedPrivateBodies is null ? default : new(_checkedPrivateBodies),
+            PrivateAnswers = _privateAnswers is null ? default : new(_privateAnswers)
+        };
 
         void ReadAliases(EquatableArray<string> types)
         {
@@ -138,6 +155,11 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
 
     private FlowValue[] BindInputs(StepContract contract, FlowState state)
     {
+        var body = _state.Plan.Owner.Body!;
+        foreach (var captured in body.CapturedInputs)
+        {
+            state.AddInput(captured.Name, new FlowValue(captured.Type, valueType: captured.StaticType));
+        }
         var inputs = new FlowValue[contract.Inputs.Count];
         for (var i = 0; i < inputs.Length; i++)
         {
@@ -150,10 +172,17 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                 };
             }
             inputs[i] = new FlowValue(input.Type, input.IsChild, input.StaticType);
-            state.AddInput(input.Name, inputs[i]);
-            if (!state.IsWrittenInput(input.Name, inputs[i]))
+            if (body.ParameterOffsets.Count != 0)
             {
-                state.Establish(inputs[i], input.Requires);
+                state.AddParameter(new(input.Name, body.ParameterOffsets[i]), inputs[i]);
+            }
+            else
+            {
+                state.AddInput(input.Name, inputs[i]);
+                if (!state.IsWrittenInput(input.Name, inputs[i]))
+                {
+                    state.Establish(inputs[i], input.Requires);
+                }
             }
         }
         return inputs;
@@ -335,7 +364,8 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         {
             Include(condition);
         }
-        foreach (var call in _state.Plan.Calls)
+        var calls = _privateCalls is null ? _state.Plan.Calls : _state.Plan.Calls.Concat(_privateCalls);
+        foreach (var call in calls)
         {
             if (call.Contract is not { } contract)
             {
@@ -503,7 +533,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             failure.Errors.Add(name);
             if (fail.ErrorType is { } type)
             {
-                failure.AddErrorType(type.AtExposure(_state.Plan.Owner.Shape.Visibility, fail.Location));
+                failure.AddErrorType(type.AtExposure(_state.ContainingStep.Shape.Visibility, fail.Location));
             }
         }
         _recovery.IncludeAliasedFailures(failure, fail.MappedSourceBinding, canUnwrapFailure ? null : fail.ErrorType);
@@ -774,11 +804,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                 if (test.Branch == (i == 0))
                 {
                     branch.Establish(proof.Subject, new([proof.Fact]));
-                    var answer = new CountedAnswerInfo(test.Source, proof.MethodCall);
-                    if (!_state.CountedAnswers.Contains(answer))
-                    {
-                        _state.CountedAnswers.Add(answer);
-                    }
+                    CountAnswer(test.Source, proof);
                 }
             }
             if (operation.FailureBinding is not { } binding || possible is null)
@@ -869,6 +895,14 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         var proofs = _linkedTypes?.ReadAnswer(call, state);
         if (proofs is not null)
         {
+            if (_privateBodies is not null)
+            {
+                var owner = _state.Plan.Owner.Contract.Identity;
+                for (var i = 0; i < proofs.Count; i++)
+                {
+                    proofs[i] = proofs[i] with { MethodOwner = owner };
+                }
+            }
             _state.AnswerProofs.AddRange(proofs);
         }
         return proofs;

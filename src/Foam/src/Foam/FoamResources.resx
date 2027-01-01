@@ -66,6 +66,9 @@
   <data name="ThrowHelper_FormatServiceSite_KnownLocation" xml:space="preserve">
     <value>'{0}' at {1}</value>
   </data>
+  <data name="ThrowHelper_FormatServiceSite_PrivatePath" xml:space="preserve">
+    <value>{0} via {1}</value>
+  </data>
   <data name="ThrowHelper_FormatServiceSite_UnknownLocation" xml:space="preserve">
     <value>'{0}' at an unknown location</value>
   </data>

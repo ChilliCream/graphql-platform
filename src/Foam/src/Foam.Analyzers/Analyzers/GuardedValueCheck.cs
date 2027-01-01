@@ -26,6 +26,7 @@ internal sealed class GuardedValueCheck(
     private PlanPositionCheck? _planPositions;
     private List<Diagnostic>? _projections;
     private List<Diagnostic>? _resultUses;
+    private List<Diagnostic>? _privateUses;
     private HashSet<TextSpan>? _reported;
 
     public IMethodSymbol? GetMethod(ExpressionSyntax expression) => ReadBinding(expression).Symbol as IMethodSymbol;
@@ -119,6 +120,25 @@ internal sealed class GuardedValueCheck(
 
     public void RecordResultUse(Diagnostic diagnostic) => (_resultUses ??= []).Add(diagnostic);
 
+    public void RecordPrivateUse(ExpressionSyntax use, Diagnostic diagnostic)
+    {
+        if (!use.Ancestors()
+                .OfType<InvocationExpressionSyntax>()
+                .Any(call =>
+                    HandlerRules.ReportsStepFromMapError(
+                        call,
+                        use,
+                        context.SemanticModel,
+                        symbols,
+                        context.CancellationToken)
+                    || GetMethod(call) is { } method
+                        && CompositionOperations.IsHiddenExecution(context, call, method, marker, symbols)
+                ))
+        {
+            (_privateUses ??= []).Add(diagnostic);
+        }
+    }
+
     public bool ReportProjections()
     {
         var reportedResultUse = _reported is { Count: > 0 };
@@ -143,6 +163,15 @@ internal sealed class GuardedValueCheck(
             {
                 context.ReportDiagnostic(diagnostic);
                 reportedResultUse = true;
+            }
+        }
+        foreach (var diagnostic in _privateUses ?? [])
+        {
+            var span = diagnostic.Location.SourceSpan;
+            if (_projections?.Any(projection => projection.Location.SourceSpan.Contains(span)) is not true
+                && (_reported ??= []).Add(span))
+            {
+                context.ReportDiagnostic(diagnostic);
             }
         }
         return reportedResultUse;

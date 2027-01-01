@@ -54,13 +54,13 @@ internal sealed class StepHandlers(ImmutableArray<StepListener> listeners, Immut
     // A compiled method passes no locations. They are read from the plan of the composition, which the runtime meets
     // before the composition makes its first call. No other plan is kept: a plan built at run time must stay
     // collectable, and its walk passes the locations.
-    public void AddPlan(PlanNode plan)
+    public void AddPlan<T>(IExecutablePlan<T> plan)
     {
         if (!listeners.IsEmpty
-            && plan.HasCompiledMethod
-            && _plans.TryAdd(plan.RequestType!, plan))
+            && plan.CallLocations is { } root
+            && _plans.TryAdd(root.RequestType!, root))
         {
-            ForgetCalls(plan.RequestType!);
+            ForgetCalls(root.RequestType!);
         }
     }
 
@@ -164,7 +164,7 @@ internal sealed class StepHandlers(ImmutableArray<StepListener> listeners, Immut
             // Listeners are not asked about the step, but about the calls that it makes as a composition.
             if (!listeners.IsEmpty && step.Plan is IExecutablePlan<T> composition)
             {
-                AddPlan(composition.RootNode);
+                AddPlan(composition);
             }
 
             return null;
@@ -194,13 +194,16 @@ internal sealed class StepHandlers(ImmutableArray<StepListener> listeners, Immut
     private StepHandler<T, TStep>? Observe<T, TStep>(Call call, TStep step, StepHandler<T, TStep>? handler)
         where TStep : IStep<T>
     {
-        var plan = (step.Plan as IExecutablePlan<T>)?.RootNode;
+        var plan = step.Plan as IExecutablePlan<T>;
         if (plan is not null)
         {
             AddPlan(plan);
         }
 
-        var info = new StepInfo(call.StepType, call.Location ?? FindLocation(call), plan?.IsSynchronous ?? false);
+        var info = new StepInfo(
+            call.StepType,
+            call.Location ?? FindLocation(call),
+            plan?.RootNode.IsSynchronous ?? false);
         foreach (var listener in listeners.Where(listener => listener.CanHandle(info)).Reverse())
         {
             var inner = handler ?? ([StackTraceHidden] static (in observed) => observed.RunAsync());

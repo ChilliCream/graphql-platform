@@ -72,6 +72,11 @@ internal sealed class CallAnalysis(
             }
         }
 
+        if (walker.AnalyzePrivateCall(operation, contract, state, region) is { } expanded)
+        {
+            return expanded;
+        }
+
         contract = OpenConditions.Close(operation, binding, state, out var unknownConditions)!;
         // FOAM206 rejects a method group of a generic step in the same project without a type argument.
         if (operation is { IsFactoryMethodGroup: true, FactoryArity: null }
@@ -97,7 +102,7 @@ internal sealed class CallAnalysis(
             || (contract.MessageErrorSource & (MessageErrorSource.UnknownCall | MessageErrorSource.ObjectArm)) != 0)
         {
             result.MessageErrorSource |= MessageErrorSource.UnknownCall;
-            if (analysis.Plan.Owner.Shape.Message is not null)
+            if (analysis.ContainingStep.Shape.Message is not null)
             {
                 result.UnknownErrorCall = operation.Source ?? analysis.AuthoredText(operation.Location) ?? call;
             }
@@ -194,7 +199,9 @@ internal sealed class CallAnalysis(
 
     internal static bool CanAccessError(DeclarationInfo owner, ErrorTypeInfo error)
     {
-        var name = owner.Contract.Identity.GetMetadataName(owner.Shape.Group);
+        var identity = owner.Contract.Identity;
+        var name = (identity.PrivateOwnerArity is null ? identity : identity.PrivateOwner).GetMetadataName(
+            owner.Shape.Group);
         foreach (var scope in error.AccessScopes)
         {
             if (scope.DeclaringType != name
@@ -490,7 +497,7 @@ internal sealed class CallAnalysis(
         result.Errors.UnionWith(contract.Errors);
         foreach (var type in contract.ErrorTypes)
         {
-            result.AddErrorType(imported ? type : type.AtExposure(analysis.Plan.Owner.Shape.Visibility, site));
+            result.AddErrorType(imported ? type : type.AtExposure(analysis.ContainingStep.Shape.Visibility, site));
         }
         return result;
     }

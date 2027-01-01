@@ -5,6 +5,7 @@ using Foam.Analyzers.Models;
 using HotChocolate.Types.Analyzers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Foam.Analyzers.Tests;
@@ -189,14 +190,21 @@ internal sealed class CompilationTest
                 continue;
             }
             var composition = plan.Step.DisplayName.Replace("@", "", StringComparison.Ordinal);
-            Assert.Contains(errors, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error
-                && (diagnostic.Properties.TryGetValue("foam.composition", out var owner)
-                    ? string.Equals(owner?.Replace("@", "", StringComparison.Ordinal), composition, StringComparison.Ordinal)
-                    : IsBindingErrorOnComposition(diagnostic, composition)));
+            Assert.Contains(
+                errors,
+                diagnostic =>
+                    diagnostic.Severity == DiagnosticSeverity.Error
+                    && (
+                        diagnostic.Properties.TryGetValue("foam.composition", out var owner)
+                            ? string.Equals(
+                                owner?.Replace("@", "", StringComparison.Ordinal),
+                                composition,
+                                StringComparison.Ordinal)
+                            : IsBindingErrorOnComposition(diagnostic, plan.Step, composition)));
         }
         return new(Compilation, (CSharpCompilation)output, run, diagnostics);
 
-        bool IsBindingErrorOnComposition(Diagnostic diagnostic, string composition)
+        bool IsBindingErrorOnComposition(Diagnostic diagnostic, StepIdentityInfo step, string composition)
         {
             if (!Errors.IsPlanBindingError(diagnostic.Id) && diagnostic.Id != Errors.CyclicDependency.Id
                 && !(allowAuthoredErrors && diagnostic.Location.SourceTree is { } authored && Compilation.ContainsSyntaxTree(authored)))
@@ -211,11 +219,22 @@ internal sealed class CompilationTest
                 {
                     continue;
                 }
-                var record = tree.GetRoot(cancellationToken).FindToken(span.Start).Parent?
-                    .AncestorsAndSelf().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.RecordDeclarationSyntax>().FirstOrDefault();
-                if (record is not null && Compilation.GetSemanticModel(tree).GetDeclaredSymbol(record, cancellationToken) is INamedTypeSymbol owner)
+                var syntax = tree.GetRoot(cancellationToken).FindToken(span.Start).Parent;
+                var record = syntax?.FirstAncestorOrSelf<RecordDeclarationSyntax>();
+                if (record is not null
+                    && Compilation.GetSemanticModel(tree).GetDeclaredSymbol(record, cancellationToken)
+                        is INamedTypeSymbol owner)
                 {
                     var name = owner.GetStepIdentity().DisplayName.Replace("@", "", StringComparison.Ordinal);
+                    if (step.PrivateOwnerArity is not null)
+                    {
+                        if (syntax!.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not { } method
+                            || method.Parent != record)
+                        {
+                            continue;
+                        }
+                        name += "." + method.Identifier.ValueText;
+                    }
                     if (name == composition)
                     {
                         return true;

@@ -12,6 +12,8 @@ internal sealed record RecordInfo(
     string RuntimeValue,
     string SourceFile)
 {
+    public string? PrivateCompositionOwner { get; init; }
+
     public StepGroupInfo? Group { get; init; }
 
     public bool OmitFactory { get; init; }

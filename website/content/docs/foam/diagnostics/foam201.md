@@ -620,7 +620,7 @@ public sealed partial record Register(bool Validate, string Email)
 
 ## A member of the composition hides a step
 
-A composition can have a method with the same name as a step that it calls. C# looks for a bare name among the members of the composition before it looks at `using static App.UsersExtensions`, so the call runs the method and not the step. Here `GetName(Id)` was meant for the step, but it calls the private method:
+A composition can have a method with the same name as a step that it calls. C# looks for a bare name among the members of the composition before it looks at `using static App.UsersExtensions`, so the call runs the method and not the step. Here `GetName(Id)` was meant for the step, but it calls the ordinary helper:
 
 ```csharp
 using Foam;
@@ -643,7 +643,7 @@ public sealed partial record Welcome(int Id)
 {
     private IStep<string> Execute() => GetName(Id).Map(name => $"Welcome, {name}");
 
-    private static IStep<string> GetName(int id) => Ok("guest");
+    internal static IStep<string> GetName(int id) => Ok("guest");
 }
 ```
 
@@ -673,7 +673,7 @@ public sealed partial record Welcome(int Id)
 {
     private IStep<string> Execute() => Users.GetName(Id).Map(name => $"Welcome, {name}");
 
-    private static IStep<string> GetName(int id) => Ok("guest");
+    internal static IStep<string> GetName(int id) => Ok("guest");
 }
 ```
 

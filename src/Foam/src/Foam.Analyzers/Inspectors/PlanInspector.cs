@@ -19,7 +19,8 @@ namespace Foam.Analyzers.Inspectors;
 internal sealed partial class PlanInspector(
     InspectionContext context,
     FactoryUsingResolver usingResolver,
-    OverloadBinder overloads) : ISyntaxInspector
+    OverloadBinder overloads,
+    PrivateCompositions? privateCompositions = null) : ISyntaxInspector
 {
     private SemanticModel Model => context.SemanticModel;
     private KnownTypeSymbols Symbols => context.Symbols;
@@ -72,7 +73,7 @@ internal sealed partial class PlanInspector(
             Writes = writes,
             HasUnresolvedForEach = _hasUnresolvedForEach,
             HasUnresolvedValues = _hasUnresolvedValues,
-            HasAnswerCalls = _hasAnswerCalls && _testsAnswers
+            HasAnswerCalls = _hasAnswerCalls && (_testsAnswers || privateCompositions?.Count > 0)
         };
         return true;
     }
@@ -830,6 +831,10 @@ internal sealed partial class PlanInspector(
         var site = At(call);
         var args = call.ArgumentList.Arguments;
         var name = SymbolExtensions.NameOf(call.Expression);
+        if (ReadPrivateCompositionCall(call) is { } composition)
+        {
+            return composition;
+        }
         if (name == "ForEach" && ReadCollectionForEach(call) is { } collectionForEach)
         {
             return collectionForEach;
@@ -1331,6 +1336,10 @@ internal sealed partial class PlanInspector(
                 {
                     AuthoredOperands = operands
                 };
+            }
+            if (ReadPrivateCompositionGroup(kind, site, expression, first, operands) is { } composition)
+            {
+                return composition;
             }
             var name = SymbolExtensions.NameOf(expression);
             var qualified = _factories.HasFactoryQualifier(expression, out var receiver);

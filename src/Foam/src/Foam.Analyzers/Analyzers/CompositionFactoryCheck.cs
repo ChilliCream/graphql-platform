@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Foam.Analyzers.Binding;
 using Foam.Analyzers.Generators;
 using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Inspectors;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
@@ -26,6 +27,7 @@ internal sealed class CompositionFactoryCheck
     private readonly KnownTypeSymbols _symbols;
     private readonly MethodDeclarationSyntax _syntax;
     private readonly INamedTypeSymbol _owner;
+    private readonly string _helperPrefix;
     private ILookup<(string Path, LinePositionSpan Span), QueryExpressionSyntax>? _copiedQueries;
     private HashSet<(string Path, LinePosition Start)>? _copiedResultUses;
     private bool _hasUnmappedResultUse;
@@ -47,17 +49,32 @@ internal sealed class CompositionFactoryCheck
         _owner = owner;
         var authoredTree = syntax.SyntaxTree;
         var path = PlanLowering.LineDirectiveFile(syntax.GetLocation().GetMappedLineSpan().Path);
-        PlanTree = FindPlanTree(owner);
+        var planOwner =
+            syntax.Identifier.ValueText == "Execute"
+                ? owner
+                : PrivateCompositions.FindGeneratedType(
+                    owner,
+                    syntax.Identifier.ValueText,
+                    cancellationToken,
+                    includeRejected: true);
+        PlanOwner = planOwner ?? owner;
+        _helperPrefix = PrivateCompositionNames.HelperPrefix(syntax.Identifier.ValueText);
+        PlanTree = planOwner is null ? null : FindPlanTree(planOwner);
         foreach (var member in owner.GetMembers())
         {
             if (member is not IMethodSymbol method
-                || !method.Name.StartsWith("Execute_Call_", StringComparison.Ordinal)
-                || !method.ReturnType.HasAttribute(symbols.StepContractAttribute)
+                || !method.Name.StartsWith(_helperPrefix + "Call_", StringComparison.Ordinal)
+                || (
+                    !method.ReturnType.HasAttribute(symbols.StepContractAttribute)
+                    && !IsPrivateTarget(method.ReturnType))
                 || method.DeclaringSyntaxReferences.FirstOrDefault() is not { } reference
                 || reference.SyntaxTree == authoredTree
                 || reference.GetSyntax(cancellationToken)
-                    is not MethodDeclarationSyntax { Body.Statements: { Count: 1 } statements }
-                || statements[0] is not ReturnStatementSyntax statement)
+                    is not MethodDeclarationSyntax { Body.Statements: { } statements }
+                || statements.Count != 1
+                    && SymbolEqualityComparer.Default.Equals(PlanOwner, owner)
+                    && !IsPrivateTarget(method.ReturnType)
+                || statements.LastOrDefault() is not ReturnStatementSyntax statement)
             {
                 continue;
             }
@@ -91,6 +108,44 @@ internal sealed class CompositionFactoryCheck
     /// The generated file with the plan, or <c>null</c> when the composition has none.
     /// </summary>
     public SyntaxTree? PlanTree { get; }
+
+    public INamedTypeSymbol PlanOwner { get; }
+
+    private bool IsPrivateTarget(ITypeSymbol? type)
+        => type is INamedTypeSymbol { ContainingType: { } owner } nested
+        && SymbolEqualityComparer.Default.Equals(owner, _owner)
+        && nested.DeclaringSyntaxReferences.Any(reference =>
+            GeneratedTree.IsFromFoam(reference.SyntaxTree, PrivateCompositions.PlanHintPrefix, _cancellationToken)
+        );
+
+    public bool BindsPrivateComposition(ExpressionSyntax expression, IMethodSymbol method)
+    {
+        var target = expression is InvocationExpressionSyntax invocation ? invocation.Expression : expression;
+        if (!PrivateCompositions.IsCandidate(method, _owner, _symbols)
+            || !method.IsStatic
+                && target is MemberAccessExpressionSyntax { Expression: var receiver }
+                && SymbolExtensions.Unwrap(receiver) is not ThisExpressionSyntax)
+        {
+            return false;
+        }
+        if (ExpectedTarget(expression) is { } expected)
+        {
+            return IsPrivateTarget(expected) && expected.Name == PrivateCompositionNames.Type(method.Name);
+        }
+
+        // A rejected plan has no call copies. Do not add a mismatch to its existing error.
+        return PlanTree is null
+            && (
+                SymbolEqualityComparer.Default.Equals(PlanOwner, _owner)
+                    ? _owner.GetTypeMembers("__FoamPlanHolder").Any(IsRejected)
+                    : IsRejected(PlanOwner))
+            && new PlanPositionCheck(_model, _syntax, _symbols, _cancellationToken).Contains(expression);
+
+        bool IsRejected(INamedTypeSymbol type)
+            => type.DeclaringSyntaxReferences.Any(reference =>
+                GeneratedTree.IsFromFoam(reference.SyntaxTree, "Foam.RejectedPlan.", _cancellationToken)
+            );
+    }
 
     public static SyntaxTree? FindPlanTree(INamedTypeSymbol owner)
         => owner
@@ -128,8 +183,11 @@ internal sealed class CompositionFactoryCheck
             return true;
         }
         return _model.GetSymbolInfo(expression, _cancellationToken).Symbol is not IMethodSymbol selected
-            || !IsFactory(selected, _model.Compilation, _symbols)
-            || !_model.Compilation.ClassifyCommonConversion(selected.ReturnType, expected).IsIdentity;
+            || (
+                IsPrivateTarget(expected)
+                    ? !BindsPrivateComposition(expression, selected)
+                    : !IsFactory(selected, _model.Compilation, _symbols)
+                        || !_model.Compilation.ClassifyCommonConversion(selected.ReturnType, expected).IsIdentity);
     }
 
     /// <summary>
@@ -247,10 +305,11 @@ internal sealed class CompositionFactoryCheck
     // Read only mapped copies that the walked plan calls. Lowering a query emits its clauses, not the whole query.
     private IEnumerable<QueryExpressionSyntax> ReadCopiedQueries(SyntaxTree plan, SemanticModel model)
     {
-        var builders = _owner
+        var builders = PlanOwner
             .GetMembers("__FoamBuildNodes")
             .OfType<IMethodSymbol>()
-            .Concat(_owner.GetTypeMembers("__FoamPlanHolder").SelectMany(static holder => holder.StaticConstructors));
+            .Concat(
+                PlanOwner.GetTypeMembers("__FoamPlanHolder").SelectMany(static holder => holder.StaticConstructors));
         var visited = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
         foreach (var builder in builders)
         {
@@ -267,7 +326,8 @@ internal sealed class CompositionFactoryCheck
                     .OfType<InvocationExpressionSyntax>())
             {
                 _cancellationToken.ThrowIfCancellationRequested();
-                if (SymbolExtensions.NameOf(call.Expression)?.StartsWith("Execute_", StringComparison.Ordinal) != true
+                if (SymbolExtensions.NameOf(call.Expression)?.StartsWith(_helperPrefix, StringComparison.Ordinal)
+                        != true
                     || model.GetSymbolInfo(call, _cancellationToken).Symbol is not IMethodSymbol helper
                     || !visited.Add(helper)
                     || helper.DeclaringSyntaxReferences.FirstOrDefault() is not { } declaration

@@ -158,7 +158,7 @@ public sealed partial class StepRuntime
                     IsAdmitted = true,
                     IsKnownSynchronous = node.IsSynchronous
                 },
-                typeof(TRoot),
+                PlanCaller<TRoot>.Type,
                 node.CallNumber,
                 node.RunLocation)
             : ExecutePlanAsync<TResult, TStep>(step.Plan, step, context, admitted: true, node.IsSynchronous);
@@ -173,11 +173,16 @@ public sealed partial class StepRuntime
     {
         var plan = node.Plan;
         var callee = node.Create(ref root.Value, scope);
+        if (node.IsPrivateComposition)
+        {
+            return ExecuteNodeAsync(plan, callee, node.CalleeScope(scope), context);
+        }
+
         return Handlers is { } handlers
             ? HandleAsync(
                 handlers,
                 new StepCall<TResult, TStep>(callee, context) { LinkedPlan = plan, Scope = node.CalleeScope(scope) },
-                typeof(TRoot),
+                PlanCaller<TRoot>.Type,
                 node.CallNumber,
                 node.RunLocation)
             : ExecuteNodeAsync(plan, callee, node.CalleeScope(scope), context);

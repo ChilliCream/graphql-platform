@@ -63,7 +63,10 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                             .What(string.Format(ResourceAnalysis_ReportSharedResources_What, left, right, type))
                             .Found(string.Format(ResourceAnalysis_ReportSharedResources_Found, type))
                             .Guide(string.Format(ResourceAnalysis_ReportSharedResources_Guide, type, type))
-                            .Build());
+                            .Build() with
+                        {
+                            Resource = resource
+                        });
                 }
             }
         }
@@ -82,7 +85,10 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                     .Found(string.Format(ResourceAnalysis_ReportSharedResources_FoundSharedScope, type))
                     .Guide(string.Format(ResourceAnalysis_ReportSharedResources_GuideSharedScope, type, type))
                     .Step(step)
-                    .Build());
+                    .Build() with
+                {
+                    Resource = resource
+                });
         }
     }
 
@@ -97,7 +103,7 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             {
                 var scope = DisplayType(fact);
                 var what = string.Format(ResourceAnalysis_CheckCall_What, callText, scope);
-                var site = state.PathStart;
+                var site = analysis.PrivateCall ?? state.PathStart;
                 var path = site is { } start
                     ? analysis.DescribePath(start)
                     : string.Format(ResourceAnalysis_AroundCall, callText);
@@ -129,7 +135,7 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         {
             if (!region.Supplies(resource))
             {
-                if (analysis.Plan.Owner.Shape.Message is null)
+                if (analysis.ContainingStep.Shape.Message is null)
                 {
                     analysis.Resources.Add(resource);
                 }
@@ -200,7 +206,7 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                     owner.Name,
                     DiagnosticSource.Quote(example)));
         }
-        return builder.Build();
+        return builder.Build() with { Resource = resource };
     }
 
     private void RecordDependencies(StepContract contract, Region region)

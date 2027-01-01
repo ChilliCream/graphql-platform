@@ -1,5 +1,6 @@
 using System.Globalization;
 using Foam.Analyzers.Analysis;
+using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis.Text;
 using static Foam.Analyzers.Models.PlanOperationKind;
@@ -114,22 +115,37 @@ internal sealed partial class PlanLowering
         {
             var argument = scope[scope.Count - 1];
             Slot[] operands = [argument];
-            var helper = Helper(
+            var privateCall = node.Call is { Step.PrivateOwnerArity: not null };
+            var factory = Helper(
                 new("Call", node.Call?.Step.Name ?? type, target.ReturnType),
                 expression,
                 operands,
-                new($"((global::System.Func<{argument.Type}, {target.ReturnType}>)", $")({argument.Name})"));
-            return EmitCall(node, type, target, ComputeHelper(helper, operands));
+                privateCall
+                    ? default
+                    : new($"((global::System.Func<{argument.Type}, {target.ReturnType}>)", $")({argument.Name})"),
+                privateCall ? $"{PrivateCompositionNames.Factory(node.Call!.Step.Name)}({argument.Name})" : null);
+            return EmitCall(node, type, target, factory);
         }
-
-        var reads = Reads(expression.Span, scope);
-        var factory = Helper(
-            new("Call", node.Call?.Step.Name ?? node.FlowName ?? type, target.ReturnType),
-            expression,
-            reads,
-            CallBoundary(node));
-        return EmitCall(node, type, target, ComputeHelper(factory, reads));
+        return EmitCall(node, type, target, CallFactory(node, type, scope, expression, target));
     }
+
+    private ScopedCompute CallFactory(
+        PlanOperationInfo node,
+        string type,
+        IReadOnlyList<Slot> scope,
+        OperandInfo expression,
+        CallTarget target)
+        => Function(
+            new("Call", node.Call?.Step.Name ?? node.FlowName ?? type, target.ReturnType),
+            scope,
+            expression,
+            CallBoundary(node),
+            node.Call is { Step.PrivateOwnerArity: not null } call && node.CallTarget?.PrivateCallName is { } name
+                ? RewriteMappedCall(
+                    expression.Span,
+                    [new(name, PrivateCompositionNames.Factory(call.Step.Name))],
+                    name.End)
+                : null);
 
     // Foam names an inferred type argument from the input compilation, which can lose a nullable
     // annotation that C# infers for the copied call. Execute's authored call reports real mismatches.
@@ -302,9 +318,6 @@ internal sealed partial class PlanLowering
             {
                 helperChild = helperChild with { Name = PadChildName(parameter.Name, childWidth) };
             }
-            arguments[arguments.Length - 1] = helperChild;
-            var parameters = string.Join(", ", arguments.Select(DeclareCopy));
-            arguments[arguments.Length - 1] = parameter;
             var span = _text.Lines.GetLinePositionSpan(site);
             var changes = new TextChange[preceding.Length + 1];
             for (var index = 0; index < preceding.Length; index++)
@@ -317,7 +330,7 @@ internal sealed partial class PlanLowering
             changes[preceding.Length] = new(childSite, replacement);
             var construction = RewriteMappedCall(site, changes, call.FirstTokenEnd);
             var target = GetTarget(node, site, type, childType);
-            var helper = UniqueName("Execute_Call_" + ShortName(node.Call?.Step.Name ?? type));
+            var helper = UniqueName(HelperPrefix + "Call_" + ShortName(node.Call?.Step.Name ?? type));
             // Inference can widen a wrapper's result through a sibling argument, and the plan's type of a choice
             // omits the annotation of an explicit Ok<T?>. The return to the generated capture must not introduce
             // another conversion warning.
@@ -331,6 +344,10 @@ internal sealed partial class PlanLowering
                     || target.ReturnType.EndsWith($"<{childType}?>", StringComparison.Ordinal)
                     || call.Arguments.Count > 1
                         && (type != record.Contract.Value || type.EndsWith("?", StringComparison.Ordinal)));
+            var inputs = PrivateInputs(call.Expression, arguments, out var nullFacts, replaced);
+            arguments[arguments.Length - 1] = helperChild;
+            var parameters = HelperParameters(arguments.Select(DeclareCopy), inputs);
+            arguments[arguments.Length - 1] = parameter;
             _helpers.Add(
                 new(
                     $"private {target.ReturnType} {helper}({parameters})",
@@ -338,18 +355,18 @@ internal sealed partial class PlanLowering
                     resultBoundary ? $"(({construction}))!" : construction)
                 {
                     ExpressionOffset = resultBoundary ? 2 : 0,
-                    NullFacts = NullFacts(call.Expression, arguments)
+                    NullFacts = nullFacts
                 });
             // Null forgiveness belongs at the synthetic step boundary. Nothing in the copied call is suppressed.
             var create =
                 convertedChild is null && declaredValue is null
-                    ? ComputeHelper(helper, arguments)
-                    : Compute(
-                        $"{ScopedCompute.Receiver}{helper}({string.Join(", ", arguments.Select(ReadArgument))}!)",
-                        arguments) with
-                    {
-                        UsesReceiver = true
-                    };
+                    ? ComputeHelper(helper, arguments, inputs)
+                    : ComputeHelperCall(
+                        helper,
+                        arguments,
+                        inputs,
+                        arguments.Select(
+                            (argument, index) => ReadArgument(argument) + (index == arguments.Length - 1 ? "!" : "")));
             var capture = Capture(
                 inner,
                 CaptureAt(target, node.MappedLocation),

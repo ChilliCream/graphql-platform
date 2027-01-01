@@ -514,6 +514,18 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             return RejectedTarget(node, rejection);
         }
         var identity = call.Step;
+        if (identity.PrivateOwnerArity is not null)
+        {
+            var type = PrivateCompositionNames.Type(identity.Name);
+            var callee = expression is InvocationExpressionSyntax invocation ? invocation.Expression : expression;
+            return new(node.Address, type)
+            {
+                ContractStepType = type,
+                LocalLink = identity,
+                SharedPlan = type,
+                PrivateCallName = new(callee.SpanStart - ownerPosition, callee.Span.Length)
+            };
+        }
         var isFactory = expression is not ObjectCreationExpressionSyntax;
         var childType =
             node.FlowKind == Wrapper

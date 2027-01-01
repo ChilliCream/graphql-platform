@@ -41,7 +41,8 @@ public sealed class ResourceAnalyzer : DiagnosticAnalyzer
         KnownTypeSymbols symbols,
         INamedTypeSymbol marker)
     {
-        if (StepExecution.FindMethod(context, marker) is not { } method
+        if ((StepExecution.FindMethod(context, marker) ?? StepExecution.FindPrivateComposition(context, symbols))
+                is not { } method
             || !StepExecution.IsComposition(context, method, symbols))
         {
             return;

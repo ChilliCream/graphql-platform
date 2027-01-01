@@ -11,7 +11,8 @@ internal sealed class RecursiveAnalysisContext(
     Dictionary<StepIdentityInfo, int> positions,
     Dictionary<StepIdentityInfo, StepContract> completed,
     CancellationToken cancellationToken,
-    Compilation? compilation)
+    Compilation? compilation,
+    PrivatePlanBodies? privateBodies)
 {
     private Dictionary<StepIdentityInfo, HashSet<string>?>? _successOnlyErrors;
 
@@ -50,7 +51,8 @@ internal sealed class RecursiveAnalysisContext(
                     cancellationToken,
                     this,
                     childCannotSucceed: true,
-                    linkedTypes: linked.BindLinkedTypes(compilation, cancellationToken));
+                    linkedTypes: linked.BindLinkedTypes(compilation, cancellationToken),
+                    privateBodies: privateBodies);
                 var split = analysis.AnalyzeWrapperErrors();
                 var full = completed[step].Errors;
                 if (split?.IsSubsetOf(full) == true)

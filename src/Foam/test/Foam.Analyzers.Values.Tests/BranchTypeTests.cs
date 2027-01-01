@@ -474,7 +474,7 @@ public sealed class BranchTypeTests
                 private static int Use(Result<Project> result) => 1;
                 private static Project Describe(object value) => new(9);
                 private static IStep<Project> Make<T>(T value) => Load(9);
-                private static IStep<Project> Opaque(int id) => Load(id);
+                internal static IStep<Project> Opaque(int id) => Load(id);
 
                 public static async Task<string[]> Probe()
                 {

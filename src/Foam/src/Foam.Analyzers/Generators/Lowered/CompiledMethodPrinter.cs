@@ -15,6 +15,7 @@ internal sealed partial class CompiledMethodPrinter : LoweredVisitor<string?>
     private const string HiddenLine = "#line hidden";
 
     private readonly string _owner;
+    private readonly string _caller;
     private readonly string _path;
     private readonly ISet<string> _helperNames;
     private readonly bool _hasUnderscoreMember;
@@ -32,13 +33,20 @@ internal sealed partial class CompiledMethodPrinter : LoweredVisitor<string?>
     /// <summary>
     /// Creates the printer of one composition.
     /// </summary>
-    /// <param name="owner">The composition, as its own members name it.</param>
+    /// <param name="owner">The type that contains the compiled method.</param>
+    /// <param name="caller">The operation that owns the authored calls.</param>
     /// <param name="path">The authored file.</param>
     /// <param name="helperNames">The generated members, which the locals must not hide.</param>
     /// <param name="hasUnderscoreMember">Whether an authored member is named <c>_</c>.</param>
-    public CompiledMethodPrinter(string owner, string path, ISet<string> helperNames, bool hasUnderscoreMember)
+    public CompiledMethodPrinter(
+        string owner,
+        string caller,
+        string path,
+        ISet<string> helperNames,
+        bool hasUnderscoreMember)
     {
         _owner = owner;
+        _caller = caller;
         _path = path;
         _helperNames = helperNames;
         _hasUnderscoreMember = hasUnderscoreMember;
@@ -213,6 +221,11 @@ internal sealed partial class CompiledMethodPrinter : LoweredVisitor<string?>
             expression = _captures is null
                 ? expression.Substring(ScopedCompute.Receiver.Length)
                 : ReadReceiver() + "." + expression.Substring(ScopedCompute.Receiver.Length);
+        }
+        if (compute.ReadsPrivateInputs)
+        {
+            var receiver = _captures is null ? "this" : ReadReceiver();
+            expression = expression.Replace(ScopedCompute.Receiver + "__FoamInput", receiver + ".__FoamInput");
         }
         foreach (var slot in compute.Reads)
         {

@@ -1,5 +1,6 @@
 using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Inspectors;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -18,13 +19,21 @@ internal static class MisplacedProof
         // The syntax rules out almost every attribute before it is bound.
         var attribute = (AttributeSyntax)context.Node;
         if (attribute.Parent is not AttributeListSyntax { Parent: { } owner } list
-            || (
-                owner is not ParameterSyntax
+            || owner is not (ParameterSyntax or MethodDeclarationSyntax)
                 && !IsOnAccessorValue(owner, list)
-                && list.Target?.Identifier.IsKind(SyntaxKind.ReturnKeyword) != true)
+                && list.Target?.Identifier.IsKind(SyntaxKind.ReturnKeyword) != true
             || context.SemanticModel.GetSymbolInfo(attribute, context.CancellationToken).Symbol?.ContainingType
-                is not { } type
-            || (!type.IsDefinition(symbols.ProvesAttribute) && !type.IsDefinition(symbols.ProvesNameAttribute)))
+                is not { } type)
+        {
+            return;
+        }
+        var proves = type.IsDefinition(symbols.ProvesAttribute) || type.IsDefinition(symbols.ProvesNameAttribute);
+        var condition =
+            proves ? "Proves"
+            : type.IsDefinition(symbols.RequiresAttribute) || type.IsDefinition(symbols.RequiresNameAttribute)
+                ? "Requires"
+            : type.IsDefinition(symbols.EnsuresAttribute) ? "Ensures" : null;
+        if (condition is null)
         {
             return;
         }
@@ -39,7 +48,26 @@ internal static class MisplacedProof
             target = accessor.Parameters.Last();
         }
         var declaring = target is IParameterSymbol ? target.ContainingSymbol : target;
-        if (declaring is null || IsPartOfStep(declaring, symbols))
+        if (declaring is IMethodSymbol method
+            && method.ContainingType is { } ownerType
+            && PrivateCompositions.IsCandidate(method, ownerType, symbols)
+            && ownerType.HasAttribute(symbols.StepAttribute)
+            && ownerType
+                .GetMembers("Execute")
+                .OfType<IMethodSymbol>()
+                .Any(execute => execute.ReturnType.IsDefinition(symbols.Step)))
+        {
+            context.ReportDiagnostic(
+                FoamDiagnosticBuilder
+                    .Create(Errors.WrongConditionAttribute, attribute.GetLocation())
+                    .What(string.Format(MisplacedProof_Analyze_PrivateComposition, condition, method.Name))
+                    .BuildDiagnostic());
+            return;
+        }
+        if (!proves
+            || declaring is null
+            || IsPartOfStep(declaring, symbols)
+            || owner is MethodDeclarationSyntax && list.Target?.Identifier.IsKind(SyntaxKind.ReturnKeyword) != true)
         {
             return;
         }

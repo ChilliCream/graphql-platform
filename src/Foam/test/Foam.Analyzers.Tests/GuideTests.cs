@@ -201,7 +201,7 @@ public partial class GuideTests
     [InlineData("FOAM201", "bool Validate, string Email)")]
     [InlineData("FOAM201", "public sealed partial record Validate(string Name, string City)")]
     [InlineData("FOAM201", "public sealed partial record FindTask(string Key)")]
-    [InlineData("FOAM201", "private static IStep<string> GetName(int id)", "FOAM206")]
+    [InlineData("FOAM201", "internal static IStep<string> GetName(int id)", "FOAM206")]
     [InlineData("FOAM201", "public sealed partial record ReserveAll(List<dynamic> Quantities)")]
     [InlineData("FOAM201", "public sealed partial record SelectQuantity(bool UseReadQuantity)", null, 2)]
     [InlineData("FOAM204", "public sealed partial record Validate(string Order)")]

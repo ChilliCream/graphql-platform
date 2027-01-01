@@ -1,5 +1,6 @@
 using System.Globalization;
 using Foam.Analyzers.Generators;
+using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Inspectors;
 using Foam.Analyzers.Models;
 
@@ -8,7 +9,7 @@ namespace Foam.Analyzers.FileBuilders;
 /// <summary>
 /// Prints the lowered tree and its already-mapped expression helpers.
 /// </summary>
-internal sealed class PlanFileBuilder(PlanFileInfo model) : FileBuilderBase
+internal sealed partial class PlanFileBuilder(PlanFileInfo model, string? privateCaller) : FileBuilderBase
 {
     private const string ReturnPrefix = "return ";
     private const string RestoreObsolete = PragmaWarningScope.Restore + " " + ObsoleteWarnings + "\n";
@@ -62,7 +63,12 @@ internal sealed class PlanFileBuilder(PlanFileInfo model) : FileBuilderBase
             }
         }
         BeginContainingTypes(model.Record.Shape.Group);
-        BeginType($"partial {model.Record.Shape.Declaration} {model.Owner}");
+        var outer = model.Record.Shape.PrivateCompositionOwner;
+        BeginType($"partial {model.Record.Shape.Declaration} {outer ?? model.Owner}");
+        if (outer is not null)
+        {
+            BeginPrivateComposition(outer);
+        }
         new RunMethodWriter(Writer, _step).WriteComposition(model);
         if (!model.CompiledMembers.IsDefaultOrEmpty)
         {
@@ -88,6 +94,10 @@ internal sealed class PlanFileBuilder(PlanFileInfo model) : FileBuilderBase
             Writer.Open($"private static {planType} __FoamBuildNodes()");
             WriteBuildNodes("return ", ";");
             Writer.Close();
+        }
+        if (outer is not null)
+        {
+            EndType();
         }
         // Obsolete checks apply to copies, but not to the generated signatures or bodies around them.
         var beforeCopy =
@@ -169,6 +179,14 @@ internal sealed class PlanFileBuilder(PlanFileInfo model) : FileBuilderBase
 
     private void WriteBuildNodes(string prefix, string suffix)
     {
+        if (model.Record.Shape.PrivateCompositionOwner is { } outer)
+        {
+            // The first caller builds the link to this method, without reading this method's plan.
+            var plan = privateCaller is null
+                ? $"{outer}.Plan"
+                : $"{PrivateCompositionNames.Type(privateCaller)}.__FoamSharedPlan";
+            Writer.Line($"var _ = {plan};");
+        }
         foreach (var statement in model.Statements)
         {
             Writer.Line(statement);

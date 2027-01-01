@@ -227,14 +227,15 @@ internal static partial class GuardedStepUse
         OperationAnalysisContext context,
         SyntaxNode site,
         KnownTypeSymbols symbols)
-        => site.FirstAncestorOrSelf<MethodDeclarationSyntax>()
-            is { Identifier.ValueText: "Execute", Parent: RecordDeclarationSyntax } declaration
+        => site.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { Parent: RecordDeclarationSyntax } declaration
         && (context.Operation.SemanticModel ?? context.Compilation.GetSemanticModel(site.SyntaxTree)).GetDeclaredSymbol(
             declaration,
             context.CancellationToken)
             is IMethodSymbol method
         && method.ContainingType.HasAttribute(symbols.StepAttribute)
-        && method.ReturnType.IsDefinition(symbols.Step);
+        && (
+            method.Name == "Execute" && method.ReturnType.IsDefinition(symbols.Step)
+            || StepExecution.IsPrivateComposition(method, symbols, context.CancellationToken, includeRejected: true));
 
     private static bool IsInStepType(ISymbol symbol, INamedTypeSymbol step)
     {

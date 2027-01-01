@@ -8,6 +8,8 @@ namespace Foam;
 /// </summary>
 public sealed class Plan<TRoot, TResult> : IPlan<TResult>, IExecutablePlan<TResult> where TRoot : IStep<TResult>
 {
+    private readonly bool _hasPrivateCalls;
+
     /// <summary>
     /// Creates a plan from its root node.
     /// </summary>
@@ -16,11 +18,13 @@ public sealed class Plan<TRoot, TResult> : IPlan<TResult>, IExecutablePlan<TResu
     {
         ArgumentNullException.ThrowIfNull(root);
 
-        var reads = new UnboundReadsVisitor().GetReads(root);
+        var visitor = new UnboundReadsVisitor();
+        var reads = visitor.GetReads(root);
         if (!reads.IsEmpty)
         {
             throw ThrowHelper.UnboundVariables(root, reads);
         }
+        _hasPrivateCalls = visitor.HasPrivateCalls;
         Root = root;
     }
 
@@ -56,6 +60,21 @@ public sealed class Plan<TRoot, TResult> : IPlan<TResult>, IExecutablePlan<TResu
         => runtime.ExecuteAsync(this, (TRoot)step, context);
 
     PlanNode IExecutablePlan<TResult>.RootNode => Root;
+
+    PlanNode? IExecutablePlan<TResult>.CallLocations => GetCallLocations();
+
+    private PlanNode? AuthoredCallLocations { get; init; }
+
+    private PlanNode? GetCallLocations()
+    {
+        if (PlanCaller<TRoot>.Type != typeof(TRoot))
+        {
+            return null;
+        }
+
+        // A walked operation can still link compiled private bodies, whose locations belong to the authored plan.
+        return AuthoredCallLocations ?? (Root.HasCompiledMethod || IsRunByStepEntry && _hasPrivateCalls ? Root : null);
+    }
 
     [StackTraceHidden]
     ValueTask<Result<TResult>> IExecutablePlan<TResult>.ExecuteAdmittedAsync(IStep<TResult> step, StepContext context)
@@ -93,7 +112,10 @@ public sealed class Plan<TRoot, TResult> : IPlan<TResult>, IExecutablePlan<TResu
     {
         ArgumentNullException.ThrowIfNull(visitor);
 
-        return new(visitor.VisitAndConvert(Root));
+        return new(visitor.VisitAndConvert(Root))
+        {
+            AuthoredCallLocations = AuthoredCallLocations ?? (_hasPrivateCalls ? GetCallLocations() : null)
+        };
     }
 
     /// <summary>

@@ -24,6 +24,10 @@ internal sealed record PlanBodyInfo(
 
     public bool HasUnresolvedTypes => HasUnresolvedForEach || HasUnresolvedValues;
 
+    public EquatableArray<StepInputInfo> CapturedInputs { get; init; }
+
+    public EquatableArray<int> ParameterOffsets { get; init; }
+
     public EquatableArray<ValueWrite> Writes { get; init; }
 
     public EquatableArray<string> BaseTypes { get; init; }

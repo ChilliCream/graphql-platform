@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Generators;
 using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Inspectors;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
@@ -16,7 +17,6 @@ internal sealed partial class CompositionErrorCheck
         Compilation,
         ConcurrentDictionary<(SyntaxTree, TextSpan), PlanEntry>
     > s_planSites = new();
-    private HashSet<(SyntaxTree Tree, TextSpan Span)>? _reportedOutcomes;
     private Dictionary<IMethodSymbol, (HashSet<ITypeSymbol> Errors, bool CanCompare)>? _resultContracts;
 
     public bool CheckResultCall(InvocationExpressionSyntax call, List<Diagnostic> diagnostics)
@@ -45,7 +45,7 @@ internal sealed partial class CompositionErrorCheck
         var contracts = _resultContracts ??= [with(SymbolEqualityComparer.Default)];
         if (!contracts.TryGetValue(definition, out var contract))
         {
-            contracts.Add(definition, contract = ReadResultContract(definition, call, diagnostics));
+            contracts.Add(definition, contract = ReadResultContract(definition));
         }
 
         // Compare the errors before recovery; the operation's error union may have mapped or handled them.
@@ -79,15 +79,10 @@ internal sealed partial class CompositionErrorCheck
         return true;
     }
 
-    private (HashSet<ITypeSymbol> Errors, bool CanCompare) ReadResultContract(
-        IMethodSymbol method,
-        InvocationExpressionSyntax call,
-        List<Diagnostic> diagnostics)
+    private (HashSet<ITypeSymbol> Errors, bool CanCompare) ReadResultContract(IMethodSymbol method)
     {
         if (PrivateResultMethods.FindBody(method, _cancellationToken) is not { } declaration)
         {
-            var site = method.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(_cancellationToken) ?? call;
-            diagnostics.Add(UnclearOutcome(site, method.Name));
             return ([], false);
         }
 
@@ -96,83 +91,127 @@ internal sealed partial class CompositionErrorCheck
         foreach (
             var outcome in BoundLeafOutcomes.Read(_model, declaration, contract: null, _symbols, _cancellationToken))
         {
-            switch (outcome.Kind)
+            if (outcome.Kind == BoundLeafOutcomes.OutcomeKind.Valid)
             {
-                case BoundLeafOutcomes.OutcomeKind.Valid when outcome.Method is { Name: "Error" } fail:
+                if (outcome.Method is { Name: "Error" } fail)
+                {
                     actual.Add(fail.TypeArguments[0]);
-                    break;
-                case BoundLeafOutcomes.OutcomeKind.Valid:
-                    break;
-                case BoundLeafOutcomes.OutcomeKind.NonConcreteError:
-                    canCompare = false;
-                    if (ReportOnce(outcome.Expression) && outcome.Expression is InvocationExpressionSyntax failure)
-                    {
-                        var error =
-                            SymbolExtensions.FindFailureType(outcome.Site.Model, failure, _cancellationToken)
-                            ?? outcome.Method!.TypeArguments[0];
-                        diagnostics.Add(
-                            ErrorTypeDiagnostic
-                                .At(
-                                    failure.GetLocation(),
-                                    _owner.TypeName(),
-                                    failure.ToString(),
-                                    error.ToDisplayString(),
-                                    null)
-                                .BuildDiagnostic());
-                    }
-                    break;
-                default:
-                    canCompare = false;
-                    if (ReportOnce(outcome.Expression))
-                    {
-                        diagnostics.Add(
-                            UnclearOutcome(outcome.Expression, outcome.Site.Declaration.Identifier.ValueText));
-                    }
-                    break;
+                }
+            }
+            else
+            {
+                canCompare = false;
             }
         }
-
         return (actual, canCompare);
+    }
+
+    public IEnumerable<Diagnostic> CheckResultOutcomes(MethodDeclarationSyntax execute)
+    {
+        foreach (var (declaration, site) in ReadResultSites(_model, execute, _owner, _symbols, _cancellationToken))
+        {
+            if (site is not { } outcome)
+            {
+                yield return UnclearOutcome(declaration, declaration.Identifier.ValueText);
+            }
+            else if (outcome.Kind == BoundLeafOutcomes.OutcomeKind.NonConcreteError
+                && outcome.Expression is InvocationExpressionSyntax failure)
+            {
+                var error =
+                    SymbolExtensions.FindFailureType(outcome.Site.Model, failure, _cancellationToken)
+                    ?? outcome.Method!.TypeArguments[0];
+                yield return ErrorTypeDiagnostic
+                    .At(failure.GetLocation(), _owner.TypeName(), failure.ToString(), error.ToDisplayString(), null)
+                    .BuildDiagnostic();
+            }
+            else if (outcome.Kind != BoundLeafOutcomes.OutcomeKind.Valid)
+            {
+                yield return UnclearOutcome(outcome.Expression, outcome.Site.Declaration.Identifier.ValueText);
+            }
+        }
     }
 
     public static IEnumerable<BoundLeafOutcomes.Outcome> ReadResultOutcomes(
         SemanticModel model,
         MethodDeclarationSyntax execute,
         INamedTypeSymbol owner,
-        SyntaxTree? plan,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
+        => ReadResultSites(model, execute, owner, symbols, cancellationToken)
+            .Select(static site => site.Outcome)
+            .OfType<BoundLeafOutcomes.Outcome>();
+
+    private static IEnumerable<(
+        MethodDeclarationSyntax Declaration,
+        BoundLeafOutcomes.Outcome? Outcome)> ReadResultSites(
+        SemanticModel model,
+        MethodDeclarationSyntax execute,
+        INamedTypeSymbol owner,
         KnownTypeSymbols symbols,
         CancellationToken cancellationToken)
     {
-        if (plan is null
-            || ReadPlanSites(model.Compilation, execute, owner, plan, cancellationToken).ResultCalls is not { } calls)
-        {
-            yield break;
-        }
-
+        // One operation owns the diagnostics for helpers reached from any of its plans.
         var methods = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
         var returned = new HashSet<(SyntaxTree, TextSpan)>();
-        foreach (var copy in calls.Values.SelectMany(static copies => copies))
+        foreach (var (syntax, plan) in Plans())
         {
-            if (copy is null
-                || !PrivateResultMethods.IsCandidate(copy, owner, symbols)
-                || !methods.Add(copy.OriginalDefinition)
-                || PrivateResultMethods.FindBody(copy, cancellationToken) is not { } declaration)
+            if (ReadPlanSites(model.Compilation, syntax, owner, plan, cancellationToken).ResultCalls is not { } calls)
             {
                 continue;
             }
-
-            foreach (
-                var outcome in BoundLeafOutcomes.Read(model, declaration, contract: null, symbols, cancellationToken))
+            foreach (var copy in calls.Values.SelectMany(static copies => copies))
             {
-                if (returned.Add((outcome.Expression.SyntaxTree, outcome.Expression.Span)))
+                if (copy is null
+                    || !PrivateResultMethods.IsCandidate(copy, owner, symbols)
+                    || !methods.Add(copy.OriginalDefinition))
                 {
-                    yield return outcome;
+                    continue;
+                }
+                if (PrivateResultMethods.FindBody(copy, cancellationToken) is not { } declaration)
+                {
+                    if (copy.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken)
+                        is MethodDeclarationSyntax unimplemented)
+                    {
+                        yield return (unimplemented, null);
+                    }
+                    continue;
+                }
+                foreach (
+                    var outcome in BoundLeafOutcomes.Read(
+                        model,
+                        declaration,
+                        contract: null,
+                        symbols,
+                        cancellationToken))
+                {
+                    if (returned.Add((outcome.Expression.SyntaxTree, outcome.Expression.Span)))
+                    {
+                        yield return (declaration, outcome);
+                    }
+                }
+            }
+        }
+
+        IEnumerable<(MethodDeclarationSyntax Syntax, SyntaxTree Plan)> Plans()
+        {
+            if (CompositionFactoryCheck.FindPlanTree(owner) is { } root)
+            {
+                yield return (execute, root);
+            }
+            foreach (var member in owner.GetMembers().OfType<IMethodSymbol>())
+            {
+                if (member.Name != "Execute"
+                    && member.ReturnType.IsDefinition(symbols.Step)
+                    && PrivateCompositions.FindGeneratedType(owner, member.Name, cancellationToken) is { } generated
+                    && CompositionFactoryCheck.FindPlanTree(generated) is { } plan
+                    && member.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken)
+                        is MethodDeclarationSyntax syntax)
+                {
+                    yield return (syntax, plan);
                 }
             }
         }
     }
-
-    private bool ReportOnce(SyntaxNode site) => (_reportedOutcomes ??= []).Add((site.SyntaxTree, site.Span));
 
     private Diagnostic UnclearOutcome(SyntaxNode site, string method)
         => FoamDiagnosticBuilder
@@ -201,7 +240,10 @@ internal sealed partial class CompositionErrorCheck
         CancellationToken cancellationToken)
     {
         var path = PlanLowering.LineDirectiveFile(syntax.GetLocation().GetMappedLineSpan().Path);
-        const string copyPrefix = "Execute_" + PrivateResultMethods.CopyOperation + "_";
+        var copyPrefix =
+            PrivateCompositionNames.HelperPrefix(syntax.Identifier.ValueText)
+            + PrivateResultMethods.CopyOperation
+            + "_";
         var sites = new PlanSites();
         SemanticModel? planModel = null;
         foreach (var member in owner.GetMembers())

@@ -34,11 +34,7 @@ internal sealed partial class PlanLowering
         if (node.FlowKind is Call or Variable && operands is not null && !node.IsMethodGroup)
         {
             var target = GetTarget(node, operands.Expression.Span, type);
-            var create = Function(
-                new("Call", node.Call?.Step.Name ?? node.FlowName ?? type, target.ReturnType),
-                scope,
-                operands.Expression,
-                CallBoundary(node));
+            var create = CallFactory(node, type, scope, operands.Expression, target);
             return Capture(
                 scope,
                 CaptureAt(target, node.MappedLocation),

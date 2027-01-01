@@ -13,5 +13,7 @@ internal sealed record AnswerProof(FlowValue Subject, string Fact, bool When, st
     /// </summary>
     public AnswerCallInfo? MethodCall { get; init; }
 
+    public StepIdentityInfo? MethodOwner { get; init; }
+
     public EquatableArray<string> PrivateScopes { get; init; }
 }

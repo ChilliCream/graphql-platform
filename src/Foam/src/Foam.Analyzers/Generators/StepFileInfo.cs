@@ -94,7 +94,7 @@ internal sealed class StepFileInfo
             hasValidResultContract && !flags.HasFlag(RecordFlags.HasResultConversion)
                 ? $"public static implicit operator {result}({Type} step) => global::Foam.Flow.Ok(({step})step);"
                 : null;
-        _explicitEntry = contract.Name == "RunAsync" ? step : null;
+        _explicitEntry = contract.Name == "RunAsync" && contract.PrivateOwnerArity is null ? step : null;
         var method = _explicitEntry is null ? "RunAsync" : $"{step}.RunAsync";
         var prefix =
             _explicitEntry is not null ? ""

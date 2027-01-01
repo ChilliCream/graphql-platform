@@ -20,6 +20,8 @@ internal interface IExecutablePlan<T>
 
     bool HasSynchronousEntry { get; }
 
+    PlanNode? CallLocations { get; }
+
     PlanNode RootNode { get; }
 
     ValueTask<Result<T>> ExecuteAdmittedAsync(IStep<T> step, StepContext context);

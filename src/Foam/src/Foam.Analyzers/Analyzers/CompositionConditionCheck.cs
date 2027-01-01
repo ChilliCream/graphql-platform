@@ -1,4 +1,5 @@
 using Foam.Analyzers.Generators;
+using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -36,7 +37,8 @@ internal static class CompositionConditionCheck
 
         // The innermost conditional around a copy is the last one.
         var path = PlanLowering.LineDirectiveFile(syntax.GetLocation().GetMappedLineSpan().Path);
-        return FindRejectedCopies(model.Compilation, planTree, path, cancellationToken)
+        var prefix = PrivateCompositionNames.HelperPrefix(syntax.Identifier.ValueText);
+        return FindRejectedCopies(model.Compilation, planTree, path, prefix, cancellationToken)
             .Select(copy => changed.LastOrDefault(item => Contains(item.Conditional, copy)))
             .Where(static item => item.Type is not null)
             .Distinct()
@@ -50,6 +52,7 @@ internal static class CompositionConditionCheck
         Compilation compilation,
         SyntaxTree planTree,
         string path,
+        string prefix,
         CancellationToken cancellationToken)
     {
         var plan = compilation.GetSemanticModel(planTree);
@@ -65,7 +68,7 @@ internal static class CompositionConditionCheck
         }
 
         bool ReturnsRejectedCondition(MethodDeclarationSyntax method, BlockSyntax body)
-            => method.Identifier.ValueText.StartsWith("Execute_Condition", StringComparison.Ordinal)
+            => method.Identifier.ValueText.StartsWith(prefix + "Condition", StringComparison.Ordinal)
             && method.ReturnType is PredefinedTypeSyntax { Keyword.RawKind: (int)SyntaxKind.BoolKeyword }
             && body.Statements.LastOrDefault() is ReturnStatementSyntax { Expression: { } condition }
             && !plan.ClassifyConversion(condition, boolean).IsImplicit;

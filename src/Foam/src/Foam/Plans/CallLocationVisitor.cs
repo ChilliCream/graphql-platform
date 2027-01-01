@@ -15,10 +15,14 @@ internal sealed class CallLocationVisitor(Type stepType, int number) : PlanVisit
 
     public override PlanNode Visit(PlanNode node) => _seen.Add(node) ? node.Accept(this) : node;
 
-    // The calls of a linked plan belong to another composition, so the visit stops at the call.
+    // Only private methods share their caller's call numbers.
     protected internal override PlanNode VisitCall<TRoot, TStep, TResult>(CallNode<TRoot, TStep, TResult> node)
     {
-        if (node.CallNumber == number
+        if (node.IsPrivateComposition && node.Plan is { } body)
+        {
+            Visit(body);
+        }
+        else if (node.CallNumber == number
             && node.KnownStepType?.IsAssignableFrom(stepType) != false)
         {
             _found.Add(node.RunLocation);

@@ -37,6 +37,7 @@ FOAM226 | Foam | Warning | ParallelForEach without asynchronous work
 FOAM227 | Foam | Error | Invalid maxDegreeOfParallelism
 FOAM229 | Foam | Error | Unsupported IfNull error
 FOAM230 | Foam | Error | Branches without a common type
+FOAM231 | Foam | Error | Private method that cannot be part of a plan
 FOAM301 | Foam | Error | Unclear leaf outcome
 FOAM302 | Foam | Error | Unknown error type
 FOAM304 | Foam | Warning | Untyped error fallback

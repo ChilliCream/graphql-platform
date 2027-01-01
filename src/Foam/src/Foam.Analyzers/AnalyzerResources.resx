@@ -492,6 +492,15 @@
   <data name="Errors_NonPrivateExecute_What" xml:space="preserve">
     <value>'{0}.Execute' is not private.</value>
   </data>
+  <data name="Errors_PrivateMethodOutsidePlan_Description" xml:space="preserve">
+    <value>A private method that returns an IStep&lt;T&gt; can run only as part of its operation's plan.</value>
+  </data>
+  <data name="Errors_PrivateMethodOutsidePlan_Title" xml:space="preserve">
+    <value>Private method that cannot be part of a plan</value>
+  </data>
+  <data name="Errors_PrivateMethodOutsidePlan_What" xml:space="preserve">
+    <value>'{0}.{1}' runs only as part of a plan. Call it in 'Execute' or in another private method that returns 'IStep&lt;T&gt;'.</value>
+  </data>
   <data name="ErrorTypeDiagnostic_At_Avoid" xml:space="preserve">
     <value>Do not use 'object' as the error type.</value>
   </data>
@@ -921,6 +930,9 @@
   <data name="MisplacedProof_Analyze_Guide" xml:space="preserve">
     <value>Declare it on an input of a method or leaf that returns 'bool'.</value>
   </data>
+  <data name="MisplacedProof_Analyze_PrivateComposition" xml:space="preserve">
+    <value>'{0}' has no effect on the private method '{1}'. Foam checks its body at each call. Remove the attribute.</value>
+  </data>
   <data name="MisplacedProof_Analyze_ResultGuide" xml:space="preserve">
     <value>Use a private 'bool' method or a '[Step]' to prove a condition.</value>
   </data>
@@ -971,6 +983,12 @@
   </data>
   <data name="PlanAnalysis_AnalyzeFail_ErrorExpression" xml:space="preserve">
     <value>error expression</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzePrivateCall_Limit" xml:space="preserve">
+    <value>The plan is too large to check the call to '{0}'. Move repeated private work into a separate step.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzePrivateCall_Unavailable" xml:space="preserve">
+    <value>Foam cannot check the call to '{0}' because its private body is unavailable.</value>
   </data>
   <data name="PlanAnalysis_AnalyzeUnsupported_AvoidDynamicComposition" xml:space="preserve">
     <value>Do not move dynamic plan construction into an 'IStep&lt;T&gt;' helper.</value>
@@ -1698,11 +1716,17 @@
   <data name="StepDependencyGraph_ReportCycle_GuideExitPath" xml:space="preserve">
     <value>Add a path that returns without the recursive call.</value>
   </data>
+  <data name="StepDependencyGraph_ReportCycle_GuidePrivateComposition" xml:space="preserve">
+    <value>Break the cycle, or move the recursion into a separate declared step.</value>
+  </data>
   <data name="StepDependencyGraph_ReportCycle_What" xml:space="preserve">
     <value>Wrapper '{0}' calls itself.</value>
   </data>
   <data name="StepDependencyGraph_ReportCycle_WhatNoExitPath" xml:space="preserve">
     <value>'{0}' never returns.</value>
+  </data>
+  <data name="StepDependencyGraph_ReportCycle_WhatPrivateComposition" xml:space="preserve">
+    <value>'{0}' is part of a cycle that calls a private composition method.</value>
   </data>
   <data name="StepDependencyGraph_ReportRoundLimit_Found" xml:space="preserve">
     <value>This is a limit of Foam, not an error in this code.</value>

@@ -667,6 +667,12 @@ internal static class Errors
         "{0}",
         AnalyzerResources.Errors_MissingOk_Description);
 
+    public static readonly DiagnosticDescriptor PrivateMethodOutsidePlan = Error(
+        "FOAM231",
+        AnalyzerResources.Errors_PrivateMethodOutsidePlan_Title,
+        "{0}",
+        AnalyzerResources.Errors_PrivateMethodOutsidePlan_Description);
+
     /// <summary>
     /// The project sets a language version that cannot compile the generated code.
     /// </summary>

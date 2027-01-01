@@ -234,6 +234,13 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
                 {
                     (pendingLoops ??= ImmutableArray.CreateBuilder<DeclarationInfo>()).Add(plan);
                 }
+                foreach (var method in inspection.PrivateCompositions)
+                {
+                    if (method.Body?.HasUnresolvedTypes == true)
+                    {
+                        (pendingLoops ??= ImmutableArray.CreateBuilder<DeclarationInfo>()).Add(method);
+                    }
+                }
             }
         }
 

@@ -13,6 +13,7 @@ await RunAsync_Should_Join_When_WhenAllRunsAFluentStep();
 await RunAsync_Should_CollectInOrder_When_ParallelForEachRunsAFluentStep();
 await RunAsync_Should_CollectEveryError_When_ValidateRunsGeneratedSteps();
 await RunAsync_Should_KeepTheSelectedOutcome_When_AResultBranchRunsAStep();
+await RunAsync_Should_ReplaceBothCalls_When_APrivateMethodRunsTwice();
 await MapErrorMarkerProbe.VerifyAsync();
 await StackFrameProbe.VerifyAsync();
 await ListenerProbe.VerifyAsync();
@@ -181,6 +182,27 @@ static async Task RunAsync_Should_KeepTheSelectedOutcome_When_AResultBranchRunsA
         Check("Converted branch", 7, converted.Value);
         Console.WriteLine($"Result branch: {failed.Error.Type.Name}, {value.Value}, {converted.Value}");
     }
+}
+
+static async Task RunAsync_Should_ReplaceBothCalls_When_APrivateMethodRunsTwice()
+{
+    // arrange
+    var request = new PrivatePipeline(7);
+    var plan = PrivatePipeline.Plan;
+    var walked = plan.WithoutCompiledMethods();
+    var replacement = Values.ReadValue.Replace(static (step, _) => new(step.Value + 10)).In<PrivatePipeline>(call: 1);
+    var runtime = new StepRuntime(replacement);
+
+    // act
+    var compiledResult = await runtime.ExecuteAsync(plan, request, default);
+    var walkedResult = await runtime.ExecuteAsync(walked, request, default);
+
+    // assert
+    Check("Private pipeline compiled", true, plan.Root.HasCompiledMethod);
+    Check("Private pipeline walked", false, walked.Root.HasCompiledMethod);
+    Check("Compiled private calls", 28, compiledResult.Value);
+    Check("Walked private calls", 28, walkedResult.Value);
+    Console.WriteLine($"Private calls: {compiledResult.Value}, {walkedResult.Value}");
 }
 
 static async Task RunAsync_Should_CollectInOrder_When_ParallelForEachRunsAFluentStep()

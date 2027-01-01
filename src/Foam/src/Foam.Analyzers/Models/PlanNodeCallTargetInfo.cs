@@ -6,6 +6,8 @@ internal readonly record struct PlanNodeCallTargetInfo(string Address, string? S
 {
     public StepIdentityInfo? LocalLink { get; init; }
 
+    public TextSpan? PrivateCallName { get; init; }
+
     public string? SharedPlan { get; init; }
 
     public string? Rejection { get; init; }

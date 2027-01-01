@@ -20,7 +20,7 @@ public static partial class S
 [Step]
 public partial record Read
 {
-    private static IStep<int> Load() => Ok(5);
+    internal static IStep<int> Load() => Ok(5);
     private IStep<int> Execute() => Load();
 }
 ```

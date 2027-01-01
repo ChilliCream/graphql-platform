@@ -224,7 +224,7 @@ public partial class GuideTests
             [Step]
             public sealed partial record ReadProject(int Id)
             {
-                private IStep<Project> Own() => Projects.GetById(Id);
+                internal IStep<Project> Own() => Projects.GetById(Id);
 
                 private {{type}} Execute() => {{expression}};
             }

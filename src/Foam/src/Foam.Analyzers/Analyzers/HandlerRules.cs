@@ -201,11 +201,13 @@ internal static class HandlerRules
         SemanticModel model,
         KnownTypeSymbols symbols,
         CancellationToken cancellationToken)
-        => call.FirstAncestorOrSelf<MethodDeclarationSyntax>()
-            is { Identifier.ValueText: "Execute", Parent: RecordDeclarationSyntax } method
+        => call.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { Parent: RecordDeclarationSyntax } method
         && model.GetDeclaredSymbol(method, cancellationToken) is { } declared
         && declared.ReturnType.IsDefinition(symbols.Step)
-        && declared.ContainingType.HasAttribute(symbols.StepAttribute);
+        && declared.ContainingType.HasAttribute(symbols.StepAttribute)
+        && (
+            declared.Name == "Execute"
+            || StepExecution.IsPrivateComposition(declared, symbols, cancellationToken, includeRejected: true));
 
     private static Handler? ReadHandler(
         InvocationExpressionSyntax call,

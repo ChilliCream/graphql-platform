@@ -79,7 +79,8 @@ internal sealed partial class PlanLowering
             errorSwitches?[0].Keyword,
             rethrowSites,
             capturedReads,
-            [.. changes.Select(static change => change.Span)]);
+            [.. changes.Select(static change => change.Span)],
+            copiedOffsets);
         return AddFailure(type, compute, handler.MappedLocation);
 
         bool Rewrite(PlanOperationInfo node)

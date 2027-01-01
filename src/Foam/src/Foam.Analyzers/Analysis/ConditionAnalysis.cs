@@ -242,6 +242,7 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                             ? ConditionAnalysis_CheckArgument_PrecedingResult
                             : name ?? ConditionAnalysis_UnnamedValue);
                 var (start, _) = state.FindUncheckedPath(variable, required);
+                start = analysis.PrivateCall ?? start;
                 var what = string.Format(
                     ConditionAnalysis_MissingInputCondition_What,
                     call,

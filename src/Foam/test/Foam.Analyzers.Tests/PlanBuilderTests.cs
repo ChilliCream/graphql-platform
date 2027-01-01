@@ -46,6 +46,8 @@ public sealed class PlanBuilderTests
         "CallOperationInfo.IsRejectedByHidingStep",
         "CallOperationInfo.Name",
         "CallOperationInfo.Overload",
+        // The linked call's StepIdentityInfo retains the private composition identity.
+        "CallOperationInfo.PrivateComposition",
         "CallOperationInfo.Source",
         "ChoiceOperationInfo.Binding",
         // Only flow analysis binds these. Lowering declares the variables of a condition from the pattern branches.

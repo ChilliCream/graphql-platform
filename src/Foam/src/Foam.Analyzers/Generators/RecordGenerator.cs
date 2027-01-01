@@ -21,6 +21,9 @@ internal sealed class RecordGenerator(
 
     private readonly List<IncrementalValuesProvider<RecordGenerationInfo>> _rejectedDeclarations = [];
     private readonly List<IncrementalValueProvider<EquatableArray<StepIdentityInfo>>> _planErrors = [];
+    private IncrementalValuesProvider<(
+        StepIdentityInfo Owner,
+        EquatableArray<DiagnosticInfo> Diagnostics)>? _privateFallbacks;
 
     public IncrementalValueProvider<ImmutableArray<StepContract>> GetInvalidContracts(
         IncrementalValuesProvider<InspectionInfo> inspections)
@@ -42,6 +45,9 @@ internal sealed class RecordGenerator(
         IncrementalValueProvider<EquatableArray<StepContract>> declarations,
         IncrementalValueProvider<(EquatableArray<BoundPlan> Dependencies, ImmutableArray<BoundPlan> Roots)> callers)
     {
+        _privateFallbacks = linked
+            .Where(static plan => plan.RejectedOwnerDiagnostics.Count != 0)
+            .Select(static (plan, _) => (plan.Output.Contract.Identity.PrivateOwner, plan.RejectedOwnerDiagnostics));
         // One declaration can be reached from several plans. Collect only diagnostics, not plans.
         var diagnostics = CollectDiagnostics(linked)
             .Combine(CollectDiagnostics(roots))
@@ -79,7 +85,10 @@ internal sealed class RecordGenerator(
             .Select(static (plan, _) => plan.Diagnostics)
             .Collect();
 
-    public void AddAnalyzed(IncrementalValuesProvider<PlanAnalysisInfo> plans, string stage)
+    public void AddAnalyzed(
+        IncrementalValuesProvider<PlanAnalysisInfo> plans,
+        string stage,
+        IncrementalValueProvider<ImmutableArray<PlanAnalysisInfo>>? linked = null)
     {
         _planErrors.Add(
             plans
@@ -107,21 +116,42 @@ internal sealed class RecordGenerator(
                                     ))
                         })
                 .WithTrackingName(stage),
-            stage);
+            stage,
+            linked);
     }
 
-    public void Add(IncrementalValuesProvider<RecordGenerationInfo> records, string stage)
+    public void Add(
+        IncrementalValuesProvider<RecordGenerationInfo> records,
+        string stage,
+        IncrementalValueProvider<ImmutableArray<PlanAnalysisInfo>>? linked = null)
     {
         var planContext = context.CompilationProvider.Combine(cache);
-        var drafts = records
+        var semantics = records
             .Where(static record => record.Authored is not null && record.Plan is not null)
             .Combine(planContext)
             .Select(static (input, _) => input.Right.Right.GetPlanInput(input.Right.Left, input.Left))
             .Select(static (input, token) => input.Read(token))
-            .WithTrackingName(stage + ".PlanNodeSemantics")
-            .Select(static (item, _) => PlanLowering.Draft(item.Left, item.Left.Authored!, item.Semantics))
-            .WithTrackingName(stage + ".PlanNodeDraft");
-        _drafts.Add(drafts);
+            .WithTrackingName(stage + ".PlanNodeSemantics");
+        // Use the linked batch, not the individual semantic reads: collecting those would make each draft
+        // depend on every other plan's semantic stage when the generator records its steps.
+        var drafts = linked is { } batch
+            ? semantics
+                .Combine(batch.Select(PlanLowering.NumberPrivateCalls))
+                .Select(
+                    static (pair, _) =>
+                        (
+                            pair.Left.Left,
+                            pair.Left.Semantics,
+                            Numbering: pair.Right.TryGetValue(pair.Left.Left.Contract.Identity, out var numbering)
+                                ? numbering
+                                : (PlanLowering.CallNumbering?)null))
+                .Select(
+                    static (item, _) =>
+                        PlanLowering.Draft(item.Left, item.Left.Authored!, item.Semantics, item.Numbering))
+            : semantics.Select(
+                static (item, _) =>
+                    PlanLowering.Draft(item.Left, item.Left.Authored!, item.Semantics, numbering: null));
+        _drafts.Add(drafts.WithTrackingName(stage + ".PlanNodeDraft"));
         var rejectedDeclarations = records.Where(static record =>
             record.Shape.Kind == ExecutionMethodKind.Composition && (record.Authored is null || record.Plan is null)
         );
@@ -202,6 +232,16 @@ internal sealed class RecordGenerator(
                 static (left, right) => left.Combine(right).Select(static (pair, _) => pair.Left.AddRange(pair.Right)))
             .Combine(reported)
             .Select(static (pair, token) => FindUnavailablePlans(pair.Left, pair.Right, token));
+        if (_privateFallbacks is { } fallbacks)
+        {
+            AddDiagnostics(
+                fallbacks
+                    .Combine(reported.Combine(unavailable))
+                    .Where(static pair =>
+                        pair.Right.Left.Contains(pair.Left.Owner) || pair.Right.Right.All.Contains(pair.Left.Owner)
+                    )
+                    .Select(static (pair, _) => pair.Left.Diagnostics));
+        }
         foreach (var drafts in _drafts)
         {
             var output = drafts
@@ -231,7 +271,12 @@ internal sealed class RecordGenerator(
                     .Select(static (pair, _) => new EquatableArray<StepIdentityInfo>(pair.Left.Concat(pair.Right))));
         var records = collected
             .Combine(planErrors)
-            .Select(static (pair, token) => WithUnprojectableMessages(pair.Left, pair.Right, token));
+            .Select(static (pair, token) => WithUnprojectableMessages(pair.Left, pair.Right, token))
+            .Select(
+                static (items, _) =>
+                    items.Any(static item => item.Record.Contract.PrivateOwnerArity is not null)
+                        ? items.Where(static item => item.Record.Contract.PrivateOwnerArity is null).ToImmutableArray()
+                        : items);
         MochaModuleGenerator.Register(context, records);
         HotChocolateGenerator.Register(context, records, isUnsupportedVersion);
         StepListGenerator.Register(context, records);
@@ -453,11 +498,17 @@ internal sealed class RecordGenerator(
         Compilation compilation)
     {
         var step = record.Contract.Identity;
+        var locations = step.PrivateOwnerArity is null
+            ? compilation.FindSourceStep(step)?.Locations ?? []
+            : compilation
+                .FindSourceStep(step.PrivateOwner)
+                ?.GetMembers(step.Name)
+                .OfType<IMethodSymbol>()
+                .FirstOrDefault()
+                ?.Locations
+                ?? [];
         var location =
-            compilation
-                .FindSourceStep(step)
-                ?.Locations.FirstOrDefault(site => site.SourceTree?.FilePath == record.Shape.SourceFile)
-            ?? Location.None;
+            locations.FirstOrDefault(site => site.SourceTree?.FilePath == record.Shape.SourceFile) ?? Location.None;
         return (PlanDiagnosticBuilder.Build(step, new("no liftable composition", null), location), location);
     }
 

@@ -19,9 +19,9 @@ public sealed class DiagnosticSplitTests
             [Step]
             public partial record Bad(dynamic Dynamic)
             {
-                private static IStep<int> Helper() => Flow.Ok(1);
-                private static IStep<int> Work(int value) => Flow.Ok(value);
-                private static IStep<Unit> Release(int value) => Flow.Ok();
+                internal static IStep<int> Helper() => Flow.Ok(1);
+                internal static IStep<int> Work(int value) => Flow.Ok(value);
+                internal static IStep<Unit> Release(int value) => Flow.Ok();
                 private static Failure Cancel() => Flow.Error("cancelled");
                 private IStep<int> Execute() => {{expression}};
             }
