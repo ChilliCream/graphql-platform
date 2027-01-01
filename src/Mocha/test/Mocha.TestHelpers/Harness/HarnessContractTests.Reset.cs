@@ -466,7 +466,7 @@ public abstract partial class HarnessContractTests
         }
     }
 
-    private sealed class OneDeliveryAtATime : IReceiveEndpointConvention
+    internal sealed class OneDeliveryAtATime : IReceiveEndpointConvention
     {
         public void Configure(
             IMessagingConfigurationContext context,
