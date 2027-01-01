@@ -245,6 +245,46 @@ internal static class CompositionOperations
         return false;
     }
 
+    public static ITypeSymbol? ReadMapStepProjection(
+        SemanticModel model,
+        ExpressionSyntax expression,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
+    {
+        expression = SymbolExtensions.Unwrap(expression);
+        SyntaxNode value = expression;
+        while (
+            value.Parent is ParenthesizedExpressionSyntax
+            || value.Parent.IsKind(SyntaxKind.SuppressNullableWarningExpression)
+        )
+        {
+            value = value.Parent;
+        }
+        if (value.Parent is LambdaExpressionSyntax lambda && lambda.Body == value)
+        {
+            value = lambda;
+        }
+        else if (expression is not (SimpleNameSyntax or MemberAccessExpressionSyntax))
+        {
+            return null;
+        }
+
+        if (value.Parent is not ArgumentSyntax
+            {
+                Parent: ArgumentListSyntax { Arguments.Count: 1, Parent: InvocationExpressionSyntax map }
+            })
+        {
+            return null;
+        }
+
+        return model.GetSymbolInfo(map, cancellationToken).Symbol is IMethodSymbol { Name: "Map" } projection
+            && projection.ContainingType.IsDefinition(symbols.StepExtensions)
+            && model.GetSymbolInfo(expression, cancellationToken).Symbol is IMethodSymbol { ReturnType: var returned }
+            && (IsComputation(returned, symbols) || returned.IsDefinition(symbols.Failure))
+            ? returned
+            : null;
+    }
+
     public static bool IsComputation(ITypeSymbol? type, KnownTypeSymbols symbols)
         => type is not null
         && (type.IsDefinition(symbols.Step) || type.AllInterfaces.Any(i => i.IsDefinition(symbols.Step)));

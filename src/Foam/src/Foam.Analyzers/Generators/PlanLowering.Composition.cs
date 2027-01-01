@@ -72,6 +72,23 @@ internal sealed partial class PlanLowering
         OperandInfo projection,
         LocationInfo? location)
     {
+        if (node is ContinuationOperationInfo { AuthoredOperands.ProjectionDelegate: { } selector })
+        {
+            var input = scope[scope.Count - 1];
+            var arguments =
+                selector.ParameterCount == 1
+                    ? input.Name
+                    : string.Join(
+                        ", ",
+                        Enumerable.Range(1, selector.ParameterCount).Select(i => $"{input.Name}.Item{i}"));
+            var call = Helper(
+                new("Map", type, type),
+                projection,
+                [input],
+                new($"(({selector.Type})", $")({arguments})"));
+            return AddScalar(type, call, location);
+        }
+
         var forgivesNull =
             node.ComputedType is { } computed
             && (

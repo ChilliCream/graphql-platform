@@ -228,7 +228,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             ReportErrorBindings(context, diagnostics);
         }
         CheckPlanConversions(context, syntax, symbols, factories);
-        CheckValues(context, syntax, owner, factories);
+        CheckValues(context, syntax, owner, factories, symbols);
         var changedConditions = CheckAnswers(context, syntax, symbols, owner, factories);
         CheckConditions(context, syntax, factories, changedConditions);
         HashSet<int>? selectedSteps = null;
@@ -573,7 +573,8 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         SyntaxNodeAnalysisContext context,
         MethodDeclarationSyntax syntax,
         INamedTypeSymbol owner,
-        CompositionFactoryCheck factories)
+        CompositionFactoryCheck factories,
+        KnownTypeSymbols symbols)
     {
         foreach (
             var (value, type, planType) in CompositionValueCheck.FindChanged(
@@ -583,7 +584,15 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 factories.PlanTree,
                 context.CancellationToken))
         {
-            if (factories.HasCompilerErrorBefore(value) || factories.HasBranchHint(value))
+            if (factories.HasCompilerErrorBefore(value)
+                || factories.HasBranchHint(value)
+                || value is ExpressionSyntax projection
+                    && CompositionOperations.ReadMapStepProjection(
+                        context.SemanticModel,
+                        projection,
+                        symbols,
+                        context.CancellationToken)
+                        is not null)
             {
                 continue;
             }
@@ -902,6 +911,18 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 call))
         {
             // Step usage checks private calls in data positions, even when lowering rejects the plan.
+            return;
+        }
+        if (CompositionOperations.IsComputation(method.ReturnType, symbols)
+            && !CompositionOperations.IsAssumption(method, symbols, context.CancellationToken)
+            && CompositionOperations.ReadMapStepProjection(
+                context.SemanticModel,
+                call,
+                symbols,
+                context.CancellationToken)
+                is not null)
+        {
+            // Step usage reports the projected step rather than an unexpected call at the same site.
             return;
         }
         if (isPrivateResult

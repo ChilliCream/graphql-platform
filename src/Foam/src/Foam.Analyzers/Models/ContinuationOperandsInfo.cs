@@ -7,8 +7,10 @@ internal sealed record ContinuationOperandsInfo(OperandInfo Source)
 {
     // The source has a span and flags only. Its names are recorded by the operations inside it.
 
-    // The lambda body or projection. A method group and a step value have none.
+    // The lambda body or projection. A step value and a Then or Do method group have none.
     public OperandInfo? Body { get; init; }
+
+    public (string Type, int ParameterCount)? ProjectionDelegate { get; init; }
 
     public string? ReturnType { get; init; }
 

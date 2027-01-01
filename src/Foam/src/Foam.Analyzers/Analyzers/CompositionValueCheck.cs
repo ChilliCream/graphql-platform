@@ -124,11 +124,22 @@ internal sealed class CompositionValueCheck
             _ => []
         };
         return values
-            .Select(pair => (pair.Copy, pair.Authored, Info: _model.GetTypeInfo(pair.Authored, _cancellationToken)))
+            .Select(pair =>
+            {
+                var info = _model.GetTypeInfo(pair.Authored, _cancellationToken);
+                // A Map helper invokes its copied method group. The delegate type belongs to the cast, not the return.
+                var planned =
+                    info.Type is null
+                    && pair.Copy.Parent is CastExpressionSyntax cast
+                    && _model.GetConversion(pair.Authored, _cancellationToken).IsMethodGroup
+                        ? Plan.GetTypeInfo(cast, _cancellationToken).Type ?? helper.ReturnType
+                        : helper.ReturnType;
+                return (pair.Copy, pair.Authored, Info: info, Planned: planned);
+            })
             .Where(item =>
                 (item.Info.Type ?? item.Info.ConvertedType) is { TypeKind: not TypeKind.Error }
-                && !IsSameType(item.Info.Type, helper.ReturnType)
-                && !IsSameType(item.Info.ConvertedType, helper.ReturnType)
+                && !IsSameType(item.Info.Type, item.Planned)
+                && !IsSameType(item.Info.ConvertedType, item.Planned)
                 // The copy reads an earlier value in the type of the plan. When only that value changed, the copy keeps
                 // the type that Foam read, and the earlier value is the one to report.
                 // A lambda has no type of its own that could tell.
@@ -137,10 +148,7 @@ internal sealed class CompositionValueCheck
                     || IsSameType(Plan.GetTypeInfo(item.Copy, _cancellationToken).Type, item.Info.Type))
                 && !IsInRejectedCall(item.Authored)
             )
-            .Select(item => new ChangedValue(
-                item.Authored,
-                (item.Info.Type ?? item.Info.ConvertedType)!,
-                helper.ReturnType))
+            .Select(item => new ChangedValue(item.Authored, (item.Info.Type ?? item.Info.ConvertedType)!, item.Planned))
             .FirstOrDefault();
     }
 

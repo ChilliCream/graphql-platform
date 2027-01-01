@@ -350,7 +350,14 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                     if (!factories.HasMismatch(call) && guardedValues.GetMethod(call) is { } method)
                     {
                         guardedValues.Check(call, method);
-                        CheckInvocation(context, call, method, marker, symbols, reportProjection);
+                        CheckInvocation(
+                            context,
+                            call,
+                            method,
+                            marker,
+                            symbols,
+                            factories.PlanTree is not null,
+                            reportProjection);
                     }
                     break;
                 case ExpressionSyntax expression:
@@ -794,6 +801,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         IMethodSymbol method,
         INamedTypeSymbol marker,
         KnownTypeSymbols symbols,
+        bool hasPlan,
         Action<Diagnostic> reportProjection)
     {
         var name = method.Name;
@@ -850,17 +858,35 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         {
             CheckProjection(context, args[0].Expression, name, symbols, reportProjection: reportProjection);
         }
-        if (name == "Map"
-            && args.Count == 1
-            && SymbolExtensions.Unwrap(args[0].Expression) is LambdaExpressionSyntax lambda)
+        if (name == "Map" && args.Count == 1)
         {
-            if (lambda.Body is ExpressionSyntax projection)
+            var selector = SymbolExtensions.Unwrap(args[0].Expression);
+            switch (selector)
             {
-                CheckProjection(context, projection, name, symbols, allowResultAdvice: true, reportProjection);
-            }
-            else if (lambda.Body is BlockSyntax block)
-            {
-                CheckMapBlock(context, block, symbols, reportProjection);
+                case LambdaExpressionSyntax { Body: ExpressionSyntax projection }:
+                    CheckProjection(context, projection, name, symbols, allowResultAdvice: true, reportProjection);
+                    break;
+                case LambdaExpressionSyntax { Body: BlockSyntax block }:
+                    CheckMapBlock(context, block, symbols, reportProjection);
+                    break;
+                case SimpleNameSyntax
+                or MemberAccessExpressionSyntax
+                    when hasPlan
+                        && CompositionOperations.ReadMapStepProjection(
+                            context.SemanticModel,
+                            selector,
+                            symbols,
+                            context.CancellationToken)
+                            is { } returned:
+                    // The converted delegate type can widen the return to object.
+                    CheckProjection(
+                        context,
+                        selector,
+                        name,
+                        symbols,
+                        reportProjection: reportProjection,
+                        runnableType: returned);
+                    break;
             }
         }
         if (name == "Provide" && args.Count is 2 or 3)

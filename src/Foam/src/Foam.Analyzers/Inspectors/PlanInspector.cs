@@ -1400,12 +1400,81 @@ internal sealed partial class PlanInspector(
                         ReturnType = ReadReturnType(map)
                     }
                 };
+            case "Map":
+                return ReadMapMethodGroup(call, site, source, SymbolExtensions.Unwrap(arg));
             case "IfNull":
                 return ReadIfNull(call, site, member, arg);
             case "Finally":
                 return new FinallyOperationInfo(site, new([Read(source), Read(arg)]));
         }
         return null;
+    }
+
+    private PlanOperationInfo? ReadMapMethodGroup(
+        InvocationExpressionSyntax call,
+        LocationInfo site,
+        ExpressionSyntax source,
+        ExpressionSyntax group)
+    {
+        if (group is not (SimpleNameSyntax or MemberAccessExpressionSyntax))
+        {
+            return null;
+        }
+
+        var model = Model;
+        var map = model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol;
+        if (map is null && overloads.BindInvocation(call, CancellationToken) is { } rebound)
+        {
+            map = rebound;
+            model = overloads.GetModel(call);
+        }
+
+        if (map is null
+            || !map.ContainingType.IsDefinition(Symbols.StepExtensions)
+            || model?.GetSymbolInfo(group, CancellationToken).Symbol
+                is not IMethodSymbol { MethodKind: MethodKind.Ordinary } method
+            || !method.IsStatic && group is MemberAccessExpressionSyntax { Expression: not ThisExpressionSyntax }
+            || map.Parameters.Last().Type is not INamedTypeSymbol { DelegateInvokeMethod: { } invoke } selector)
+        {
+            return null;
+        }
+
+        if (method.ReturnType.IsDefinition(Symbols.Result))
+        {
+            var diagnostic = FoamDiagnosticBuilder
+                .Create(Errors.UnrecognizedPlanConstruct, group.GetLocation())
+                .Step(Owner.GetStepIdentity().DisplayName)
+                .What(string.Format(PlanInspector_MapMethodGroup_What, method.Name, method.ReturnType))
+                .Guide(PlanInspector_MapMethodGroup_Guide)
+                .Build();
+            return new ContinuationOperationInfo(Bind, site, new([Read(source), RejectHelper(group, diagnostic)]));
+        }
+
+        var compilation = model.Compilation;
+        var owner = model == Model ? Owner : model.GetDeclaredSymbol(context.Syntax, CancellationToken);
+        var arguments = context.TypeArguments?.Rebind(model, group.SpanStart, CancellationToken);
+        var returnType = invoke.ReturnType.WithNullableAnnotation(invoke.ReturnNullableAnnotation);
+        returnType = arguments?.Apply(returnType) ?? returnType;
+        var names = GeneratedTypeNames.For(compilation);
+        if (names.Write(arguments?.Apply(selector) ?? selector, out _, out _) is not { } type
+            || FlowTypeInspector.Read(compilation, returnType, owner) is not { } result)
+        {
+            return null;
+        }
+
+        var value = new ValueExpressionInfo(null, result with { DisplayName = names.Format(returnType) }, false);
+        return new ContinuationOperationInfo(
+            Bind,
+            site,
+            new([Read(source), new ProjectionOperationInfo(Select, At(group), null, null, value)]))
+        {
+            Syntax = new() { Form = PlanForm.Map },
+            AuthoredOperands = new(OperandInspector.ReadSource(source, _methodStart))
+            {
+                Body = OperandInspector.ReadProjection(group, _methodStart),
+                ProjectionDelegate = (type, invoke.Parameters.Length)
+            }
+        };
     }
 
     private PlanOperationInfo? ReadIfNull(

@@ -162,15 +162,27 @@ internal sealed partial class PlanInspector
 
     private bool CreatesStep(ExpressionSyntax body)
     {
+        body = ValueExpressionInspector.UnwrapRead(body);
         var type = Model.GetTypeInfo(body, CancellationToken).Type;
-        if (type is not null && type.TypeKind != TypeKind.Error)
-        {
-            return type.IsDefinition(Symbols.Step)
+        if (type is { TypeKind: not TypeKind.Error }
+            && (
+                type.IsDefinition(Symbols.Step)
                 || type.AllInterfaces.Any(step => step.IsDefinition(Symbols.Step))
-                || type.HasAttribute(Symbols.StepAttribute);
+                || type.HasAttribute(Symbols.StepAttribute)))
+        {
+            return true;
         }
 
-        // Same-project factories are emitted after this pass.
+        if (body is ConditionalExpressionSyntax conditional)
+        {
+            return CreatesStep(conditional.WhenTrue) || CreatesStep(conditional.WhenFalse);
+        }
+        if (body is SwitchExpressionSyntax match)
+        {
+            return match.Arms.Any(arm => CreatesStep(arm.Expression));
+        }
+
+        // An unbound call can get a recovery type from an unrelated extension before the factory is generated.
         if (body is not InvocationExpressionSyntax factory
             || Model.GetSymbolInfo(factory, CancellationToken).Symbol is not null)
         {

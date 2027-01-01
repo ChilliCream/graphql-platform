@@ -50,6 +50,56 @@ public sealed class PrivateCompositionTests
     }
 
     [Theory]
+    [InlineData("Ok(Id).Map(Project)", "private static int Project(int n) => n + 1;", "4")]
+    [InlineData("Reads.Read(Id).Map(this.Project)", "private int Project(int n) => n + Id;", "6")]
+    [InlineData(
+        "Load(Id)",
+        "private IStep<int> Load(int n) => Reads.Read(n).Map(Project); private int Project(int n) => n + Id;",
+        "6")]
+    [InlineData(
+        "Ok(\"blue\").Map<string, object>(Project).Map(x => x.ToString()!.Length)",
+        "private static string Project(object x) => x.ToString()!;",
+        "4")]
+    [InlineData(
+        "Reads.Read(Id).Map(Project).Map(x => x * 2)",
+        "private static int Project(string n) => n.Length; private static int Project(int n) => n + 2;",
+        "10")]
+    [InlineData(
+        "WhenAll(Reads.Read(Id), Ok(4)).Map(Project)",
+        "private static int Project(int left, int right) => left * right;",
+        "12")]
+    public async Task Run_Should_ProjectTheValue_When_MapTakesAMethodGroup(string body, string method, string expected)
+    {
+        // arrange
+        var test = Create(body, method);
+
+        // act
+        var values = await Invoke(test.Run());
+
+        // assert
+        Assert.Equal([expected, expected], values);
+    }
+
+    [Theory]
+    [InlineData("Result<int>", "FOAM201")]
+    [InlineData("IStep<int>", "FOAM231")]
+    public async Task Analyze_Should_ReportOneIssue_When_MapTakesAPrivateComputation(string type, string expected)
+    {
+        // arrange
+        var test = Create("Reads.Read(Id).Map(Project).Map(_ => 1)", $"private {type} Project(int n) => Ok(n);");
+
+        // act
+        var run = test.Run();
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        var issue = Assert.Single(issues);
+        Assert.Equal(expected, issue.Id);
+        var text = run.Input.SyntaxTrees.Single().GetText(TestContext.Current.CancellationToken);
+        Assert.Equal("Project", text.ToString(issue.Location.SourceSpan));
+    }
+
+    [Theory]
     [InlineData(3, "4")]
     [InlineData(-1, "Missing { Id = -1 }")]
     public async Task Run_Should_MatchTheInlineResult_When_APrivatePlanCallsAPrivateResultMethod(

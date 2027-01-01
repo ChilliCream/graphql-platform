@@ -41,7 +41,12 @@ internal sealed class PlanBuilder : PlanOperationVisitor<AnalyzedNodeInfo, PlanO
         => new ContinuationOperationInfo(node.OperationKind, default, default)
         {
             AuthoredOperands = node.AuthoredOperands is { } operands
-                ? new(s_emptyOperand) { Body = operands.Body, ActionType = operands.ActionType }
+                ? new(s_emptyOperand)
+                {
+                    Body = operands.Body,
+                    ActionType = operands.ActionType,
+                    ProjectionDelegate = operands.ProjectionDelegate
+                }
                 : null,
             Analyzed = analyzed
         };

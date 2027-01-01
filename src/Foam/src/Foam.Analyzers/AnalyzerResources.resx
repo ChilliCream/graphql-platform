@@ -1443,6 +1443,12 @@
   <data name="PlanDiagnosticBuilder_Statements_What" xml:space="preserve">
     <value>'{0}.Execute' contains statements before its composition return.</value>
   </data>
+  <data name="PlanInspector_MapMethodGroup_Guide" xml:space="preserve">
+    <value>Call it in a 'from' clause or a 'Then' lambda and pass on its returned value.</value>
+  </data>
+  <data name="PlanInspector_MapMethodGroup_What" xml:space="preserve">
+    <value>'Map' uses '{0}' as a value selector, but it returns the computation type '{1}'.</value>
+  </data>
   <data name="PlanInspector_PrivateNullOperator_Coalesce" xml:space="preserve">
     <value>Do not use '??' after '{0}'. A plan call never returns null. Test the returned value after the step runs.</value>
   </data>
