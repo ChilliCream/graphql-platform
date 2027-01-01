@@ -5,18 +5,24 @@ namespace Mocha.Sagas.Tests;
 public static class TestExtensions
 {
     /// <summary>
-    /// Handles an event with the saga and then dispatches the messages that the saga produced, as the saga
-    /// consumer does after it commits the saga transaction.
+    /// Handles an event with the saga, then cancels the timeout of a saga that ended and dispatches the
+    /// messages that the saga produced, as the saga consumer does after it commits the saga transaction.
     /// </summary>
     public static async Task<bool> HandleEventAndDispatchAsync(this Saga saga, IConsumeContext context)
     {
-        var pendingDispatches = context.GetSagaFeature().PendingDispatches;
-        pendingDispatches.Clear();
+        var feature = context.GetSagaFeature();
+        feature.PendingDispatches.Clear();
 
         var handled = await saga.HandleEvent(context).ConfigureAwait(false);
 
         var bus = context.GetBus();
-        foreach (var dispatch in pendingDispatches)
+        if (feature.TimeoutCancellation is { } cancel)
+        {
+            feature.TimeoutCancellation = null;
+            await cancel(bus, context.CancellationToken).ConfigureAwait(false);
+        }
+
+        foreach (var dispatch in feature.PendingDispatches)
         {
             await dispatch(bus, context.CancellationToken).ConfigureAwait(false);
         }
