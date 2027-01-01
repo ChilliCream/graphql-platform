@@ -1,3 +1,5 @@
+using Mocha.Middlewares;
+
 namespace Mocha.Testing;
 
 /// <summary>
@@ -154,7 +156,7 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
     {
         lock (_sync)
         {
-            return RenderBusy(PendingCore());
+            return RenderBusy([this], []);
         }
     }
 
@@ -250,7 +252,7 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
             var pending = PendingCore();
             if (pending.Count > 0)
             {
-                throw ThrowHelper.EndedWhileBusy(RenderBusy(pending));
+                throw ThrowHelper.EndedWhileBusy(RenderBusy([this], []));
             }
 
             ThrowIfRedeliveryFailed();
@@ -278,26 +280,6 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
 
     private IReadOnlyList<PendingWork> PendingCore() => WorkLedger.Pending([_ledger]);
 
-    // A parked message can hold back pending work: a queued message waits for a place of its
-    // endpoint, and an outbox row can wait for a parked relay with its ordering key. So the text
-    // of a busy host names those parked messages too.
-    private string RenderBusy(IReadOnlyList<PendingWork> pending)
-    {
-        var queued = pending
-            .Where(p => p.Kind == PendingWorkKind.QueuedCopy)
-            .Select(p => p.Event.Address)
-            .ToHashSet();
-        var hasRow = pending.Any(p => p.Kind == PendingWorkKind.Outbox);
-        var holding = WorkLedger
-            .Parked([_ledger])
-            .Where(
-                p => (p.Queue is not null && queued.Contains(p.Queue))
-                    || (hasRow && p.Kind == ParkedDeliveryKind.OutboxRelay))
-            .ToList();
-
-        return _tree.Render(pending, holding, _clock.GetUtcNow());
-    }
-
     private void ThrowIfRedeliveryFailed()
     {
         if (_failedRedeliveries.TryPeek(out var failed))
@@ -320,7 +302,7 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
         var pending = PendingCore();
         if (pending.Count > 0)
         {
-            throw ThrowHelper.ReadWhileBusy(call, RenderBusy(pending));
+            throw ThrowHelper.ReadWhileBusy(call, RenderBusy([this], []));
         }
 
         ThrowIfRedeliveryFailed();
@@ -369,13 +351,15 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
     private UnansweredRequest Unanswered(HarnessEvent item)
     {
         var message = _tree.MessageOf(item);
-        var host = item.Host!;
 
-        return new UnansweredRequest(
-            message.Type,
-            message.Sender,
-            host.ServiceName ?? host.AssemblyName ?? host.InstanceId.ToString());
+        return new UnansweredRequest(message.Type, message.Sender, NameOf(item.Host!));
     }
+
+    /// <summary>
+    /// The name of the host in a text.
+    /// </summary>
+    public static string NameOf(IHostInfo host)
+        => host.ServiceName ?? host.AssemblyName ?? host.InstanceId.ToString();
 }
 
 /// <summary>

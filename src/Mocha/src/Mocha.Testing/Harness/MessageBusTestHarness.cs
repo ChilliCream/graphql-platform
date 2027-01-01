@@ -13,7 +13,8 @@ namespace Mocha.Testing;
 /// After a <see cref="ResetAsync"/> that did not finish, every method except
 /// <see cref="ToString"/> throws <see cref="MessageBusTestHarnessException"/>. After a failed
 /// <see cref="RedeliverAsync{T}"/>, <see cref="Verify"/> and the lists throw it until
-/// <see cref="WaitUntilIdleAsync"/> has thrown it or <see cref="ResetAsync"/> was called.
+/// <see cref="WaitUntilIdleAsync(CancellationToken)"/> has thrown it or
+/// <see cref="ResetAsync"/> was called.
 /// </remarks>
 public sealed class MessageBusTestHarness
 {
@@ -110,6 +111,61 @@ public sealed class MessageBusTestHarness
     }
 
     /// <summary>
+    /// Waits until all hosts are idle at the same moment, each as
+    /// <see cref="WaitUntilIdleAsync(CancellationToken)"/> judges it, and no message travels
+    /// between them. A message in a queue that any of the hosts consumes counts.
+    /// </summary>
+    /// <remarks>
+    /// The hosts must use the same clock and name their database server the same way. No call
+    /// advances or resets several hosts: the advance calls of a harness wait for its own host
+    /// only, and on a shared <see cref="FakeTimeProvider"/> they also move the clock of the other
+    /// hosts without stopping at their due times.
+    /// </remarks>
+    /// <param name="harnesses">
+    /// The harnesses of the hosts. A harness that is given twice counts once.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <exception cref="ArgumentException">No harness is given.</exception>
+    /// <exception cref="MessageBusTestHarnessException">
+    /// For one of the reasons of <see cref="WaitUntilIdleAsync(CancellationToken)"/>, in any of
+    /// the hosts.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The token was cancelled while a host was busy. The message lists the pending work of all
+    /// hosts.
+    /// </exception>
+    public static async Task WaitUntilIdleAsync(
+        IEnumerable<MessageBusTestHarness> harnesses,
+        CancellationToken cancellationToken)
+    {
+        const string call = "harness.WaitUntilIdleAsync";
+        ArgumentNullException.ThrowIfNull(harnesses);
+
+        var hosts = harnesses.Distinct().ToArray();
+        if (hosts.Length == 0)
+        {
+            throw ThrowHelper.NoHarnesses(nameof(harnesses));
+        }
+
+        foreach (var harness in hosts)
+        {
+            ArgumentNullException.ThrowIfNull(harness, nameof(harnesses));
+            harness.ThrowIfUnusable(call);
+            harness.ThrowIfQueueDeliveriesAreNotReported(call);
+        }
+
+        await HarnessRecorder
+            .WaitUntilIdleAsync(
+                Array.ConvertAll(hosts, h => h._recorder),
+                Array.ConvertAll(
+                    hosts,
+                    h => HarnessRecorder.NameOf(
+                        h._services.GetRequiredService<IMessagingRuntime>().Host)),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Moves the clock of the host by the amount and runs what comes due on the way, in order and
     /// each at its own due time. It returns when the host is idle.
     /// </summary>
@@ -131,7 +187,7 @@ public sealed class MessageBusTestHarness
     /// <exception cref="ArgumentOutOfRangeException">The amount is below zero.</exception>
     /// <exception cref="MessageBusTestHarnessException">
     /// The host uses another clock, or for one of the reasons of
-    /// <see cref="WaitUntilIdleAsync"/>.
+    /// <see cref="WaitUntilIdleAsync(CancellationToken)"/>.
     /// </exception>
     /// <exception cref="OperationCanceledException">
     /// The token was cancelled before the call ended.
@@ -155,7 +211,7 @@ public sealed class MessageBusTestHarness
     /// <exception cref="MessageBusTestHarnessException">
     /// No such retry is parked, the host uses another clock than a
     /// <see cref="FakeTimeProvider"/>, or for one of the reasons of
-    /// <see cref="WaitUntilIdleAsync"/>.
+    /// <see cref="WaitUntilIdleAsync(CancellationToken)"/>.
     /// </exception>
     /// <exception cref="OperationCanceledException">
     /// The token was cancelled before the call ended.
@@ -176,7 +232,7 @@ public sealed class MessageBusTestHarness
     /// <exception cref="MessageBusTestHarnessException">
     /// No such redelivery is parked, the host uses another clock than a
     /// <see cref="FakeTimeProvider"/>, or for one of the reasons of
-    /// <see cref="WaitUntilIdleAsync"/>.
+    /// <see cref="WaitUntilIdleAsync(CancellationToken)"/>.
     /// </exception>
     /// <exception cref="OperationCanceledException">
     /// The token was cancelled before the call ended.
@@ -219,7 +275,7 @@ public sealed class MessageBusTestHarness
     /// <summary>
     /// Delivers the message of a consumed entry once more, to the handler of that entry only, as
     /// a broker does that delivers a message twice. It returns when the delivery has started, so
-    /// await <see cref="WaitUntilIdleAsync"/> for its end.
+    /// await <see cref="WaitUntilIdleAsync(CancellationToken)"/> for its end.
     /// </summary>
     /// <remarks>
     /// The delivery adds an entry to <see cref="Consumed{T}"/> or <see cref="Failed{T}"/> with
@@ -233,7 +289,7 @@ public sealed class MessageBusTestHarness
     /// <exception cref="MessageBusTestHarnessException">
     /// This harness did not record the entry, or the transport cannot deliver a message to one
     /// handler again. An exception that leaves the receive pipeline is the inner exception of
-    /// what the next <see cref="WaitUntilIdleAsync"/> throws.
+    /// what the next <see cref="WaitUntilIdleAsync(CancellationToken)"/> throws.
     /// </exception>
     public Task RedeliverAsync<T>(Consumed<T> delivery, CancellationToken cancellationToken)
     {

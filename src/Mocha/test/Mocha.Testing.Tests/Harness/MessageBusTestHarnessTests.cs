@@ -182,6 +182,84 @@ public sealed class MessageBusTestHarnessTests
             .AddKeyedSingleton(worker.Name, worker)
             .AddMessagingHostedService<Worker>(MessagingWorkers.Outbox, worker.Name);
 
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_Throw_When_NoHarnessIsGiven()
+    {
+        // arrange
+        MessageBusTestHarness[] harnesses = [];
+
+        // act
+        var error = await Assert.ThrowsAsync<ArgumentException>(
+            () => MessageBusTestHarness.WaitUntilIdleAsync(harnesses, CT));
+
+        // assert
+        Assert.Equal(
+            "harness.WaitUntilIdleAsync needs at least one harness. (Parameter 'harnesses')",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_CountItOnce_When_OneHarnessIsGivenTwice()
+    {
+        // arrange
+        await using var provider = CreateProviderWithHeldHandler();
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await harness.StartAsync(CT);
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        await bus.PublishAsync(new OrderPlaced("o1"), CT);
+        var script = provider.GetRequiredService<OrderPlacedScript>();
+        await script.EnteredAsync(CT);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(CT);
+        var wait = MessageBusTestHarness.WaitUntilIdleAsync(
+            [harness, harness], cancellation.Token);
+
+        // act
+        await cancellation.CancelAsync();
+
+        // assert
+        var error = await Assert.ThrowsAsync<OperationCanceledException>(() => wait);
+        Assert.Matches(
+            "^The wait was cancelled while the host was still busy\\.\n\n"
+            + "  OrderPlaced  published outside a handler\n"
+            + "  └─ OrderPlacedHandler  running for \\d+\\.\\d s, attempt 1$",
+            error.Message);
+        script.Release();
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_Throw_When_OneHarnessCannotBeUsed()
+    {
+        // arrange
+        await using var used = CreateProviderWithHeldHandler();
+        await using var unusable = CreateProviderWithHeldHandler();
+        var first = used.GetRequiredService<MessageBusTestHarness>();
+        var second = unusable.GetRequiredService<MessageBusTestHarness>();
+        await first.StartAsync(CT);
+        await second.StartAsync(CT);
+        // A reset that is cancelled leaves the harness unusable.
+        await Assert.ThrowsAsync<MessageBusTestHarnessException>(
+            () => second.ResetAsync(new CancellationToken(canceled: true)));
+
+        // act
+        var error = await Assert.ThrowsAsync<MessageBusTestHarnessException>(
+            () => MessageBusTestHarness.WaitUntilIdleAsync([first, second], CT));
+
+        // assert
+        Assert.Equal(
+            "harness.WaitUntilIdleAsync cannot be used: an earlier harness.ResetAsync did not "
+            + "finish.\nBuild a new host.",
+            error.Message);
+    }
+
+    private static ServiceProvider CreateProviderWithHeldHandler()
+    {
+        var services = new ServiceCollection().AddMessageBusTestHarness();
+        services.AddSingleton(new OrderPlacedScript { Holds = true });
+        services.AddMessageBus().AddEventHandler<OrderPlacedHandler>().AddInMemory();
+        return services.BuildServiceProvider();
+    }
+
     private class Worker(string name, List<string> calls) : IMessagingHostedService
     {
         public string Name => name;

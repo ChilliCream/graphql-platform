@@ -141,10 +141,24 @@ internal sealed class WorkLedger(TimeProvider clock)
                 && _receivers.ContainsKey(new(c.Key.Broker, c.Key.Address)));
 
     /// <summary>
+    /// Whether the host of the ledger consumes the queue that the copy went to.
+    /// </summary>
+    public bool Consumes(HarnessEvent copy) => Consumes(copy.Broker, copy.Address!);
+
+    public bool Consumes(string? broker, string address)
+        => _receivers.ContainsKey(new(broker, address));
+
+    /// <summary>
     /// The work that has not finished in the hosts of the ledgers. The hosts are idle when the list
     /// is empty.
     /// </summary>
     public static IReadOnlyList<PendingWork> Pending(IReadOnlyList<WorkLedger> ledgers)
+        => [.. PendingByLedger(ledgers).SelectMany(p => p)];
+
+    /// <summary>
+    /// The entries of <see cref="Pending"/>, as one list for each ledger that holds them.
+    /// </summary>
+    public static IReadOnlyList<PendingWork>[] PendingByLedger(IReadOnlyList<WorkLedger> ledgers)
     {
         var closed = ledgers.SelectMany(l => l._closed).ToHashSet();
         var endedTokens = ledgers.SelectMany(l => l._endedTokens).ToHashSet();
@@ -161,10 +175,13 @@ internal sealed class WorkLedger(TimeProvider clock)
             .Select(w => w.Delivery)
             .ToHashSet();
         var relayed = ledgers.SelectMany(l => l._relayed).ToHashSet();
-        var pending = new List<PendingWork>();
+        var byLedger = new IReadOnlyList<PendingWork>[ledgers.Count];
 
-        foreach (var ledger in ledgers)
+        for (var i = 0; i < ledgers.Count; i++)
         {
+            var ledger = ledgers[i];
+            var pending = new List<PendingWork>();
+
             foreach (var scope in ledger._scopes.Values)
             {
                 if (scope.Stage == HarnessStage.DispatchStarted)
@@ -229,9 +246,11 @@ internal sealed class WorkLedger(TimeProvider clock)
                     pending.Add(new(PendingWorkKind.Redelivery, redelivery));
                 }
             }
+
+            byLedger[i] = pending;
         }
 
-        return pending;
+        return byLedger;
     }
 
     /// <summary>
@@ -239,15 +258,25 @@ internal sealed class WorkLedger(TimeProvider clock)
     /// has not reached. None of them is pending work.
     /// </summary>
     public static IReadOnlyList<ParkedWork> Parked(IReadOnlyList<WorkLedger> ledgers)
+        => [.. ParkedByLedger(ledgers).SelectMany(p => p)];
+
+    /// <summary>
+    /// The entries of <see cref="Parked(IReadOnlyList{WorkLedger})"/>, as one list for each ledger
+    /// that holds them.
+    /// </summary>
+    public static IReadOnlyList<ParkedWork>[] ParkedByLedger(IReadOnlyList<WorkLedger> ledgers)
     {
         var endedTokens = ledgers.SelectMany(l => l._endedTokens).ToHashSet();
         var cancelledTokens = ledgers.SelectMany(l => l._cancelledTokens).ToHashSet();
         var relayed = ledgers.SelectMany(l => l._relayed).ToHashSet();
         var unanswered = Unanswered(ledgers);
-        var parked = new List<ParkedWork>();
+        var byLedger = new IReadOnlyList<ParkedWork>[ledgers.Count];
 
-        foreach (var ledger in ledgers)
+        for (var i = 0; i < ledgers.Count; i++)
         {
+            var ledger = ledgers[i];
+            var parked = new List<ParkedWork>();
+
             foreach (var wait in ledger.Waits(unanswered))
             {
                 // A request that outlives its delivery holds back nothing.
@@ -276,9 +305,11 @@ internal sealed class WorkLedger(TimeProvider clock)
                     parked.Add(new(ParkedDeliveryKind.OutboxRelay, committed, due, null));
                 }
             }
+
+            byLedger[i] = parked;
         }
 
-        return parked;
+        return byLedger;
     }
 
     /// <summary>

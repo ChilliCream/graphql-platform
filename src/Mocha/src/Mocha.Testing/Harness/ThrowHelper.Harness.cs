@@ -2,6 +2,9 @@ namespace Mocha.Testing;
 
 internal static partial class ThrowHelper
 {
+    public static ArgumentException NoHarnesses(string parameter)
+        => new("harness.WaitUntilIdleAsync needs at least one harness.", parameter);
+
     public static InvalidOperationException MessageBusAlreadyRunning()
         => new(
             "The message bus of this host is already running. Call harness.StartAsync once, "

@@ -69,49 +69,85 @@ internal sealed class HarnessTree
                 IsRequest: false);
 
     /// <summary>
-    /// Renders the pending work, and the parked messages that hold it back.
+    /// Renders the pending work of the hosts, and the parked messages that hold it back, one host
+    /// after the other.
     /// </summary>
-    public string Render(
-        IReadOnlyList<PendingWork> pending,
-        IReadOnlyList<ParkedWork> holding,
-        DateTimeOffset now)
+    public static string Render(IReadOnlyList<HostWork> hosts, DateTimeOffset now)
     {
-        var received = pending
+        var trees = hosts.Select(h => h.Tree).ToArray();
+        var received = hosts
+            .SelectMany(h => h.Pending)
             .Where(p => p.Kind == PendingWorkKind.Receive)
             .Select(p => (p.Event.Source, p.Event.DeliveryId))
             .ToHashSet();
 
-        var messages = pending
-            // The line of the running receive covers the copy that it took from the queue.
-            .Where(p => p.Kind != PendingWorkKind.QueuedCopy
-                || !received.Contains((p.Event.Address, p.Event.DeliveryId)))
-            .Select(p => (p.Event, Line: LineOf(p)))
-            .Concat(holding.Select(p => (p.Event, Line: LineOf(p, now))))
-            .GroupBy(p => KeyOf(p.Event))
-            .OrderBy(g => MessageOf(g.First().Event).Order);
-
         var text = new StringBuilder();
 
-        foreach (var work in messages)
+        foreach (var host in hosts)
         {
-            AppendMessage(text, work.First().Event);
+            var messages = host
+                .Pending
+                // The line of the running receive covers the copy that it took from the queue.
+                .Where(p => p.Kind != PendingWorkKind.QueuedCopy
+                    || !received.Contains((p.Event.Address, p.Event.DeliveryId)))
+                .Select(p => (p.Event, Line: host.Tree.LineOf(p)))
+                .Concat(host.Holding.Select(p => (p.Event, Line: LineOf(p, now))))
+                .GroupBy(p => KeyOf(p.Event))
+                .Select(g => (Work: g, Described: Describe(trees, g.First().Event)))
+                .OrderBy(m => m.Described.Tree)
+                .ThenBy(m => m.Described.Message.Order);
 
-            var all = work.Select(p => p.Line).ToList();
-            var lines = all.Where(l => l != BeingSent).Order(StringComparer.Ordinal).ToList();
-
-            // A dispatch and the send of its transport are one line.
-            if (all.Contains(BeingSent))
+            foreach (var (work, described) in messages)
             {
-                lines.Add(BeingSent);
-            }
+                var label = host.Name is null ? "" : $"[{host.Name}] ";
+                AppendMessage(text, label, described.Message);
 
-            for (var i = 0; i < lines.Count; i++)
-            {
-                text.Append(i < lines.Count - 1 ? "\n  ├─ " : "\n  └─ ").Append(lines[i]);
+                var all = work.Select(p => p.Line).ToList();
+                var lines = all.Where(l => l != BeingSent).Order(StringComparer.Ordinal).ToList();
+
+                // A dispatch and the send of its transport are one line.
+                if (all.Contains(BeingSent))
+                {
+                    lines.Add(BeingSent);
+                }
+
+                for (var i = 0; i < lines.Count; i++)
+                {
+                    text.Append(i < lines.Count - 1 ? "\n  ├─ " : "\n  └─ ").Append(lines[i]);
+                }
             }
         }
 
         return text.ToString().TrimStart('\n');
+    }
+
+    /// <summary>
+    /// Describes the message of the event with the first tree whose host made its bus call, or
+    /// else the first that knows it, and tells which tree that is.
+    /// </summary>
+    public static (Message Message, int Tree) Describe(
+        IReadOnlyList<HarnessTree> trees,
+        HarnessEvent item)
+    {
+        var key = KeyOf(item);
+        (Message, int)? received = null;
+
+        for (var i = 0; i < trees.Count; i++)
+        {
+            if (!trees[i]._messages.TryGetValue(key, out var message))
+            {
+                continue;
+            }
+
+            if (!message.IsReceived)
+            {
+                return (message, i);
+            }
+
+            received ??= (message, i);
+        }
+
+        return received ?? (trees[0].MessageOf(item), 0);
     }
 
     /// <summary>
@@ -148,7 +184,7 @@ internal sealed class HarnessTree
 
         foreach (var failed in messages)
         {
-            AppendMessage(text, failed.First().Event);
+            AppendMessage(text, label: "", MessageOf(failed.First().Event));
 
             // No attempt of a handler failed for a dead letter or a dropped message, so it has no
             // line of its own.
@@ -172,11 +208,10 @@ internal sealed class HarnessTree
         return text.ToString().TrimStart('\n');
     }
 
-    private void AppendMessage(StringBuilder text, HarnessEvent item)
+    private static void AppendMessage(StringBuilder text, string label, Message message)
     {
-        var message = MessageOf(item);
         var sender = message.Sender is null ? "outside a handler" : $"by {message.Sender}";
-        text.Append($"\n  {message.Type}  {message.Verb} {sender}");
+        text.Append($"\n  {label}{message.Type}  {message.Verb} {sender}");
     }
 
     private static void AppendException(StringBuilder text, string indent, Exception? exception)
@@ -351,6 +386,16 @@ internal sealed class HarnessTree
         string? Sender,
         bool IsReceived,
         bool IsRequest);
+
+    /// <summary>
+    /// The work of one host that a text lists, with the tree that knows its messages. A null name
+    /// leaves the host unnamed.
+    /// </summary>
+    internal sealed record HostWork(
+        HarnessTree Tree,
+        string? Name,
+        IReadOnlyList<PendingWork> Pending,
+        IReadOnlyList<ParkedWork> Holding);
 
     private sealed record Attempt(string? Handler, int? Number, long StartedAt);
 

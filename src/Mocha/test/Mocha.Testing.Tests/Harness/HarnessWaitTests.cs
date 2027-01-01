@@ -3,7 +3,7 @@ using Mocha.Middlewares;
 
 namespace Mocha.Testing.Tests.Harness;
 
-public sealed class HarnessWaitTests
+public sealed partial class HarnessWaitTests
 {
     private const string Busy = "The wait was cancelled while the host was still busy.\n\n";
 

@@ -16,13 +16,23 @@ internal sealed partial class HarnessRecorder
     /// the token is cancelled first. An idle host fails once for each failed redelivery.
     /// </summary>
     public Task WaitUntilIdleAsync(CancellationToken cancellationToken)
-        => WaitUntilIdleAsync([this], cancellationToken);
+        => WaitUntilIdleAsync([this], [], cancellationToken);
 
-    private static async Task WaitUntilIdleAsync(
+    /// <summary>
+    /// Completes when the hosts have no pending work at the same moment, and fails as the wait for
+    /// one host does. A message in a queue that any of them consumes is pending work.
+    /// </summary>
+    /// <param name="hosts">The recorders of the hosts, each once.</param>
+    /// <param name="names">
+    /// The names of the hosts in the same order, which texts use when there are several hosts.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    public static async Task WaitUntilIdleAsync(
         HarnessRecorder[] hosts,
+        string[] names,
         CancellationToken cancellationToken)
     {
-        var waiter = new Waiter(hosts);
+        var waiter = new Waiter(hosts, names);
 
         await WaitForNoPendingWorkAsync(waiter, cancellationToken).ConfigureAwait(false);
 
@@ -84,7 +94,7 @@ internal sealed partial class HarnessRecorder
                     return;
                 }
 
-                busy = waiter.Hosts[0].RenderBusy(pending);
+                busy = RenderBusy(waiter.Hosts, waiter.Names);
             }
 
             throw ThrowHelper.WaitCancelled(busy, cancellationToken);
@@ -184,6 +194,50 @@ internal sealed partial class HarnessRecorder
             ? ThrowHelper.NothingAnswers(unanswered)
             : UnknownOutcome(hosts, "harness.WaitUntilIdleAsync");
 
+    // A parked message can hold back pending work: a queued message waits for a place of its
+    // endpoint, and an outbox row can wait for a parked relay with its ordering key. So the text
+    // of a busy host names those parked messages too.
+    private static string RenderBusy(HarnessRecorder[] hosts, string[] names)
+    {
+        var ledgers = Ledgers(hosts);
+        var pending = WorkLedger.PendingByLedger(ledgers);
+        var parked = WorkLedger.ParkedByLedger(ledgers);
+        var queued = pending
+            .SelectMany(p => p)
+            .Where(p => p.Kind == PendingWorkKind.QueuedCopy)
+            .Select(p => (p.Event.Broker, Address: p.Event.Address!))
+            .ToHashSet();
+        var hasRow = pending.Any(p => p.Any(w => w.Kind == PendingWorkKind.Outbox));
+
+        // A queued message is work of the host that consumes its queue, whoever sent it.
+        var listed = pending
+            .SelectMany(
+                (work, sender) => work.Select(
+                    p => (
+                        Host: p.Kind == PendingWorkKind.QueuedCopy
+                            ? Array.FindIndex(ledgers, l => l.Consumes(p.Event))
+                            : sender,
+                        Work: p)))
+            .ToLookup(p => p.Host, p => p.Work);
+
+        var work = hosts
+            .Select(
+                (host, i) => new HarnessTree.HostWork(
+                    host._tree,
+                    hosts.Length > 1 ? names[i] : null,
+                    [.. listed[i]],
+                    [
+                        .. parked[i].Where(
+                            p => (hasRow && p.Kind == ParkedDeliveryKind.OutboxRelay)
+                                || queued.Any(
+                                    q => q.Address == p.Queue
+                                        && ledgers[i].Consumes(q.Broker, q.Address)))
+                    ]))
+            .ToArray();
+
+        return HarnessTree.Render(work, hosts[0]._clock.GetUtcNow());
+    }
+
     // A candidate becomes the verdict only when a wait fails for it, and the verdict stays.
     private static UnansweredRequest? Verdict(HarnessRecorder[] hosts)
         => hosts[0]._unanswered
@@ -200,18 +254,22 @@ internal sealed partial class HarnessRecorder
             return null;
         }
 
+        var trees = Array.ConvertAll(hosts, h => h._tree);
+
         return ThrowHelper.OutcomeUnknown(
             call,
             unknown
-                .Select(e => (Message: hosts[0]._tree.MessageOf(e), Cause: e.Exception))
-                .OrderBy(row => row.Message.Order),
+                .Select(e => (Described: HarnessTree.Describe(trees, e), Cause: e.Exception))
+                .OrderBy(row => row.Described.Tree)
+                .ThenBy(row => row.Described.Message.Order)
+                .Select(row => (row.Described.Message, row.Cause)),
             unknown.Count == 1 ? unknown[0].Exception : null);
     }
 
     /// <summary>
     /// One running wait, which each of its hosts holds.
     /// </summary>
-    private sealed class Waiter(HarnessRecorder[] hosts)
+    private sealed class Waiter(HarnessRecorder[] hosts, string[] names)
     {
         private readonly HarnessRecorder[] _inLockOrder = [.. hosts.OrderBy(h => h._lockOrder)];
 
@@ -219,6 +277,8 @@ internal sealed partial class HarnessRecorder
         /// The recorders of the hosts, in the order the caller gave them.
         /// </summary>
         public HarnessRecorder[] Hosts => hosts;
+
+        public string[] Names => names;
 
         public TaskCompletionSource Completion { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
