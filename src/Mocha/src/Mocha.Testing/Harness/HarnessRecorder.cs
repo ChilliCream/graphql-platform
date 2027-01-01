@@ -5,7 +5,7 @@ namespace Mocha.Testing;
 /// </summary>
 // The runtime resolves its listeners while it is built, so neither the listener nor the recorder
 // can depend on it.
-internal sealed class HarnessRecorder(TimeProvider? clock = null)
+internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
 {
     private readonly object _sync = new();
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -13,7 +13,7 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     private readonly HarnessTree _tree = new();
     private readonly OutgoingLog _outgoing = new();
     private readonly AttemptLog _attempts = new();
-    private readonly List<TaskCompletionSource> _waiters = [];
+    private readonly List<Waiter> _waiters = [];
     private readonly List<(string? MessageId, UnansweredRequest Request)> _candidates = [];
     private UnansweredRequest? _unanswered;
 
@@ -39,7 +39,7 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
 
     public void Record(HarnessEvent item)
     {
-        (TaskCompletionSource Waiter, MessageBusTestHarnessException? Failure)[] ended;
+        Waiter[] joint;
 
         lock (_sync)
         {
@@ -50,10 +50,10 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
             // A receiver that started since the send makes the copy count as pending.
             _candidates.RemoveAll(c => _ledger.HasConsumedCopy(c.MessageId));
             JudgeRequest(item);
-            ended = TakeEndedWaiters();
+            joint = CheckWaits();
         }
 
-        Complete(ended);
+        Check(joint);
     }
 
     /// <summary>
@@ -87,7 +87,7 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     /// </summary>
     public void EndRedelivery(HarnessEvent redelivery, int generation, Exception? exception)
     {
-        (TaskCompletionSource Waiter, MessageBusTestHarnessException? Failure)[] ended;
+        Waiter[] joint;
 
         lock (_sync)
         {
@@ -98,10 +98,10 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
                 _failedRedeliveries.Enqueue((redelivery, exception));
             }
 
-            ended = TakeEndedWaiters();
+            joint = CheckWaits();
         }
 
-        Complete(ended);
+        Check(joint);
     }
 
     /// <summary>
@@ -159,11 +159,12 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// Forgets everything recorded and completes the running waits. The consumed queues stay.
+    /// Forgets everything recorded and checks the running waits again. A wait for this host alone
+    /// completes. The consumed queues stay.
     /// </summary>
     public void Clear()
     {
-        TaskCompletionSource[] ended;
+        Waiter[] joint;
 
         lock (_sync)
         {
@@ -174,14 +175,10 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
             _candidates.Clear();
             _unanswered = null;
             DiscardRedeliveries();
-            ended = [.. _waiters];
-            _waiters.Clear();
+            joint = CheckWaits();
         }
 
-        foreach (var waiter in ended)
-        {
-            waiter.SetResult();
-        }
+        Check(joint);
     }
 
     /// <summary>
@@ -279,106 +276,6 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
         }
     }
 
-    /// <summary>
-    /// Completes when the host has no pending work. Fails for a request that nothing can answer
-    /// and for an outbox row with an unknown outcome, and with the list of the pending work when
-    /// the token is cancelled first. An idle host fails once for each failed redelivery.
-    /// </summary>
-    public async Task WaitUntilIdleAsync(CancellationToken cancellationToken)
-    {
-        await WaitForNoPendingWorkAsync(cancellationToken).ConfigureAwait(false);
-
-        lock (_sync)
-        {
-            // The wait that throws it has read it.
-            if (_failedRedeliveries.TryDequeue(out var failed))
-            {
-                throw RedeliveryFailure(failed);
-            }
-        }
-    }
-
-    private async Task WaitForNoPendingWorkAsync(CancellationToken cancellationToken)
-    {
-        var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        lock (_sync)
-        {
-            ThrowIfWaitCannotSucceed();
-
-            if (PendingCore().Count == 0)
-            {
-                return;
-            }
-
-            _waiters.Add(waiter);
-        }
-
-        try
-        {
-            await waiter.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            string busy;
-
-            lock (_sync)
-            {
-                ThrowIfWaitCannotSucceed();
-                var pending = PendingCore();
-
-                // The last work can finish between the cancellation and this lock.
-                if (pending.Count == 0)
-                {
-                    return;
-                }
-
-                busy = RenderBusy(pending);
-            }
-
-            throw ThrowHelper.WaitCancelled(busy, cancellationToken);
-        }
-        finally
-        {
-            lock (_sync)
-            {
-                _waiters.Remove(waiter);
-            }
-        }
-    }
-
-    // Called under the lock. The waiters that can be completed, each with its failure.
-    private (TaskCompletionSource Waiter, MessageBusTestHarnessException? Failure)[]
-        TakeEndedWaiters()
-    {
-        if (_waiters.Count == 0 || (WaitFailure() is null && PendingCore().Count > 0))
-        {
-            return [];
-        }
-
-        // Each waiter gets an exception of its own.
-        (TaskCompletionSource, MessageBusTestHarnessException?)[] ended =
-            [.. _waiters.Select(w => (w, WaitFailure()))];
-        _waiters.Clear();
-        return ended;
-    }
-
-    private static void Complete(
-        (TaskCompletionSource Waiter, MessageBusTestHarnessException? Failure)[] ended)
-    {
-        foreach (var (waiter, failure) in ended)
-        {
-            if (failure is null)
-            {
-                waiter.SetResult();
-            }
-            else
-            {
-                waiter.SetException(failure);
-            }
-        }
-    }
-
     private IReadOnlyList<PendingWork> PendingCore() => WorkLedger.Pending([_ledger]);
 
     // A parked message can hold back pending work: a queued message waits for a place of its
@@ -429,47 +326,13 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
         ThrowIfRedeliveryFailed();
     }
 
-    private void ThrowIfWaitCannotSucceed()
-    {
-        if (WaitFailure() is { } failure)
-        {
-            throw failure;
-        }
-    }
-
-    private MessageBusTestHarnessException? WaitFailure()
-        => Verdict() is { } unanswered
-            ? ThrowHelper.NothingAnswers(unanswered)
-            : UnknownOutcome("harness.WaitUntilIdleAsync");
-
     private void ThrowIfOutcomeUnknown(string call)
     {
-        if (UnknownOutcome(call) is { } failure)
+        if (UnknownOutcome([this], call) is { } failure)
         {
             throw failure;
         }
     }
-
-    private MessageBusTestHarnessException? UnknownOutcome(string call)
-    {
-        var unknown = WorkLedger.Unknown([_ledger]);
-
-        if (unknown.Count == 0)
-        {
-            return null;
-        }
-
-        return ThrowHelper.OutcomeUnknown(
-            call,
-            unknown
-                .Select(e => (Message: _tree.MessageOf(e), Cause: e.Exception))
-                .OrderBy(row => row.Message.Order),
-            unknown.Count == 1 ? unknown[0].Exception : null);
-    }
-
-    // A candidate becomes the verdict only when a wait fails for it, and the verdict stays.
-    private UnansweredRequest? Verdict()
-        => _unanswered ??= _candidates.Count > 0 ? _candidates[0].Request : null;
 
     private void JudgeRequest(HarnessEvent item)
     {

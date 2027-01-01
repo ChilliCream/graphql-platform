@@ -1,0 +1,254 @@
+namespace Mocha.Testing;
+
+// The wait for a set of hosts, of which a single host is a set of one. The state of several
+// recorders is read under all their locks, which are taken in the order the recorders were
+// created in.
+internal sealed partial class HarnessRecorder
+{
+    private static int s_created;
+
+    // The place of the lock of this recorder among the locks of all recorders.
+    private readonly int _lockOrder = Interlocked.Increment(ref s_created);
+
+    /// <summary>
+    /// Completes when the host has no pending work. Fails for a request that nothing can answer
+    /// and for an outbox row with an unknown outcome, and with the list of the pending work when
+    /// the token is cancelled first. An idle host fails once for each failed redelivery.
+    /// </summary>
+    public Task WaitUntilIdleAsync(CancellationToken cancellationToken)
+        => WaitUntilIdleAsync([this], cancellationToken);
+
+    private static async Task WaitUntilIdleAsync(
+        HarnessRecorder[] hosts,
+        CancellationToken cancellationToken)
+    {
+        var waiter = new Waiter(hosts);
+
+        await WaitForNoPendingWorkAsync(waiter, cancellationToken).ConfigureAwait(false);
+
+        using (waiter.Lock())
+        {
+            foreach (var host in hosts)
+            {
+                // The wait that throws it has read it.
+                if (host._failedRedeliveries.TryDequeue(out var failed))
+                {
+                    throw host.RedeliveryFailure(failed);
+                }
+            }
+        }
+    }
+
+    private static async Task WaitForNoPendingWorkAsync(
+        Waiter waiter,
+        CancellationToken cancellationToken)
+    {
+        using (waiter.Lock())
+        {
+            if (WaitFailure(waiter.Hosts) is { } failure)
+            {
+                throw failure;
+            }
+
+            if (Pending(waiter.Hosts).Count == 0)
+            {
+                return;
+            }
+
+            foreach (var host in waiter.Hosts)
+            {
+                host._waiters.Add(waiter);
+            }
+        }
+
+        try
+        {
+            await waiter.Completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            string busy;
+
+            using (waiter.Lock())
+            {
+                if (WaitFailure(waiter.Hosts) is { } failure)
+                {
+                    throw failure;
+                }
+
+                var pending = Pending(waiter.Hosts);
+
+                // The last work can finish between the cancellation and this lock.
+                if (pending.Count == 0)
+                {
+                    return;
+                }
+
+                busy = waiter.Hosts[0].RenderBusy(pending);
+            }
+
+            throw ThrowHelper.WaitCancelled(busy, cancellationToken);
+        }
+        finally
+        {
+            using (waiter.Lock())
+            {
+                Remove(waiter);
+            }
+        }
+    }
+
+    // Called under the lock of this recorder, after a change. A wait for this host alone ends at
+    // once. A wait for several hosts needs their locks too, so it is returned, to be checked
+    // after this lock is released.
+    private Waiter[] CheckWaits()
+    {
+        if (_waiters.Count == 0)
+        {
+            return [];
+        }
+
+        var joint = new List<Waiter>();
+
+        foreach (var waiter in _waiters.ToArray())
+        {
+            if (waiter.Hosts.Length == 1)
+            {
+                TryEnd(waiter);
+            }
+            else
+            {
+                joint.Add(waiter);
+            }
+        }
+
+        return [.. joint];
+    }
+
+    private static void Check(Waiter[] waiters)
+    {
+        foreach (var waiter in waiters)
+        {
+            using (waiter.Lock())
+            {
+                TryEnd(waiter);
+            }
+        }
+    }
+
+    // Called under the locks of all hosts of the wait.
+    private static void TryEnd(Waiter waiter)
+    {
+        // Another event can have ended the wait, or its caller has given up.
+        if (!waiter.Hosts[0]._waiters.Contains(waiter))
+        {
+            return;
+        }
+
+        var failure = WaitFailure(waiter.Hosts);
+
+        if (failure is null && Pending(waiter.Hosts).Count > 0)
+        {
+            return;
+        }
+
+        Remove(waiter);
+
+        // The continuations run on the thread pool, so no code of the caller runs under a lock.
+        if (failure is null)
+        {
+            waiter.Completion.SetResult();
+        }
+        else
+        {
+            waiter.Completion.SetException(failure);
+        }
+    }
+
+    private static void Remove(Waiter waiter)
+    {
+        foreach (var host in waiter.Hosts)
+        {
+            host._waiters.Remove(waiter);
+        }
+    }
+
+    private static IReadOnlyList<PendingWork> Pending(HarnessRecorder[] hosts)
+        => WorkLedger.Pending(Ledgers(hosts));
+
+    private static WorkLedger[] Ledgers(HarnessRecorder[] hosts)
+        => Array.ConvertAll(hosts, h => h._ledger);
+
+    private static MessageBusTestHarnessException? WaitFailure(HarnessRecorder[] hosts)
+        => Verdict(hosts) is { } unanswered
+            ? ThrowHelper.NothingAnswers(unanswered)
+            : UnknownOutcome(hosts, "harness.WaitUntilIdleAsync");
+
+    // A candidate becomes the verdict only when a wait fails for it, and the verdict stays.
+    private static UnansweredRequest? Verdict(HarnessRecorder[] hosts)
+        => hosts[0]._unanswered
+            ??= hosts[0]._candidates.Count > 0 ? hosts[0]._candidates[0].Request : null;
+
+    private static MessageBusTestHarnessException? UnknownOutcome(
+        HarnessRecorder[] hosts,
+        string call)
+    {
+        var unknown = WorkLedger.Unknown(Ledgers(hosts));
+
+        if (unknown.Count == 0)
+        {
+            return null;
+        }
+
+        return ThrowHelper.OutcomeUnknown(
+            call,
+            unknown
+                .Select(e => (Message: hosts[0]._tree.MessageOf(e), Cause: e.Exception))
+                .OrderBy(row => row.Message.Order),
+            unknown.Count == 1 ? unknown[0].Exception : null);
+    }
+
+    /// <summary>
+    /// One running wait, which each of its hosts holds.
+    /// </summary>
+    private sealed class Waiter(HarnessRecorder[] hosts)
+    {
+        private readonly HarnessRecorder[] _inLockOrder = [.. hosts.OrderBy(h => h._lockOrder)];
+
+        /// <summary>
+        /// The recorders of the hosts, in the order the caller gave them.
+        /// </summary>
+        public HarnessRecorder[] Hosts => hosts;
+
+        public TaskCompletionSource Completion { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Locks Lock() => new(_inLockOrder);
+    }
+
+    /// <summary>
+    /// Holds the locks of several recorders until it is disposed.
+    /// </summary>
+    private readonly struct Locks : IDisposable
+    {
+        private readonly HarnessRecorder[] _locked;
+
+        public Locks(HarnessRecorder[] inLockOrder)
+        {
+            _locked = inLockOrder;
+
+            foreach (var recorder in _locked)
+            {
+                Monitor.Enter(recorder._sync);
+            }
+        }
+
+        public void Dispose()
+        {
+            for (var i = _locked.Length - 1; i >= 0; i--)
+            {
+                Monitor.Exit(_locked[i]._sync);
+            }
+        }
+    }
+}
