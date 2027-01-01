@@ -60,7 +60,7 @@ public sealed partial record SaveOrder(int Id)
 
 ## The expression has no plan node
 
-This composition uses `??` to select a step. Foam cannot represent null coalescing between steps in the plan.
+This composition uses `??` to select a step. Foam cannot represent null coalescing between steps in the plan. Use a conditional expression to choose which step runs, including when a private method is the fallback. Call a private plan method directly rather than using `?.`, and test its returned value after it runs.
 
 ```csharp
 using Foam;
@@ -121,6 +121,10 @@ Some values have no type of their own in C#, such as a collection expression, `n
 ```
 
 Put the type argument on `Flow.Ok`, not on the enclosing step factory: `Operators.Echo(Flow.Ok<int[]>([y, 1]))`.
+
+## A callback passes a private result method as a method group
+
+In `ForEach` and `ParallelForEach`, pass a lambda that calls the method, such as `item => Check(item)`. To use a private result method after another step, call it in a `Then` lambda and use `Map` on the resulting value. `Map` on its own would pass the whole `Result<T>` along as data.
 
 ## A loop runs over `dynamic` items
 

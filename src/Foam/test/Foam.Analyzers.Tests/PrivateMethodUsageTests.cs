@@ -286,12 +286,11 @@ public sealed partial class PrivateMethodUsageTests
     }
 
     [Theory]
-    [InlineData("Find(Id).IsOk", "FOAM205", "FOAM211")]
-    [InlineData("Load().GetHashCode() != 0", "FOAM211", "FOAM231")]
-    public async Task Analyze_Should_StillReportTheDataUse_When_StatementsRejectThePlan(
+    [InlineData("Find(Id).IsOk", "FOAM211")]
+    [InlineData("Load().GetHashCode() != 0", "FOAM211,FOAM231")]
+    public async Task Analyze_Should_KeepTheRelevantErrors_When_StatementsRejectThePlan(
         string expression,
-        string first,
-        string second)
+        string expected)
     {
         // arrange
         var test = Create(
@@ -305,7 +304,7 @@ public sealed partial class PrivateMethodUsageTests
         var issues = await Analyze(test);
 
         // assert
-        Assert.Equal([first, second], issues.Select(static issue => issue.Id));
+        Assert.Equal(expected.Split(','), issues.Select(static issue => issue.Id));
     }
 
     [Theory]

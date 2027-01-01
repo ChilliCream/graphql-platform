@@ -441,7 +441,7 @@ public sealed class ReferencedStepGroupTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Link_Should_LeaveTheDiagnosticToCSharp_When_TheReferencedMemberBindsToAType(bool metadata)
+    public async Task Link_Should_ReportAFactoryBindingError_When_TheReferencedMemberBindsToAType(bool metadata)
     {
         // arrange
         var library = new CompilationTest(Library, "Library").Run();
@@ -453,7 +453,7 @@ public sealed class ReferencedStepGroupTests
         var issues = await run.AnalyzeAsync();
 
         // assert
-        Assert.Empty(issues);
+        Assert.Equal("FOAM206", Assert.Single(issues).Id);
         Assert.Equal(
             ["CS0119"],
             run.Output.GetDiagnostics(TestContext.Current.CancellationToken)

@@ -17,6 +17,9 @@ internal static class PrivateMethodDiagnostics
         && method.ReturnType.IsDefinition(symbols.Step)
         && SymbolEqualityComparer.Default.Equals(method.ContainingType, owner);
 
+    public static bool HasOverloads(IMethodSymbol method)
+        => method.ContainingType.GetMembers(method.Name).Count(static member => !member.IsImplicitlyDeclared) > 1;
+
     public static DiagnosticInfo? Declaration(IMethodSymbol method, INamedTypeSymbol owner, KnownTypeSymbols symbols)
     {
         if (!IsPrivateStepMethod(method, owner, symbols))
@@ -56,7 +59,7 @@ internal static class PrivateMethodDiagnostics
         {
             message = string.Format(PrivateMethodDiagnostics_ReservedName, step, name);
         }
-        else if (owner.GetMembers(name).Count(static member => !member.IsImplicitlyDeclared) > 1)
+        else if (HasOverloads(method))
         {
             declaration = owner
                 .GetMembers(name)
@@ -113,8 +116,7 @@ internal static class PrivateMethodDiagnostics
         var owner = site.Model.GetDeclaredSymbol(site.Declaration)?.ContainingType;
         var step = owner?.GetStepIdentity().DisplayName ?? "";
         var message =
-            site.UnboundResultCall is { } unresolved
-                ? string.Format(PrivateMethodDiagnostics_MissingTypeArguments, step, unresolved.Name)
+            site.UnboundResultCall is { } unresolved ? UnboundMessage(step, unresolved)
             : site.RecursiveConstruction is { } recursive
                 ? string.Format(PrivateMethodDiagnostics_ResultCycle, step, recursive.Name)
             : PrivateMethodDiagnostics_ResultLimit;
@@ -158,6 +160,18 @@ internal static class PrivateMethodDiagnostics
             step,
             string.Format(PrivateMethodDiagnostics_MissingTypeArguments, step, method.Name));
     }
+
+    public static DiagnosticInfo UnboundCall(ExpressionSyntax expression, IMethodSymbol method)
+    {
+        var step = method.ContainingType.GetStepIdentity().DisplayName;
+        return Build(expression.GetLocation(), step, UnboundMessage(step, method));
+    }
+
+    private static string UnboundMessage(string step, IMethodSymbol method)
+        => string.Format(
+            method.Arity == 0 ? PrivateMethodDiagnostics_UnboundCall : PrivateMethodDiagnostics_MissingTypeArguments,
+            step,
+            method.Name);
 
     public static DiagnosticInfo? ChildUse(
         SemanticModel model,

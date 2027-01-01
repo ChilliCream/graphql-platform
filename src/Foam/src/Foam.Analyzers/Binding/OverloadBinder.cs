@@ -95,6 +95,10 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
         => BindMethod(call, cancellationToken);
 
     public IMethodSymbol? BindMethod(ExpressionSyntax expression, CancellationToken cancellationToken)
+        => GetMethodModel(expression, cancellationToken)?.GetSymbolInfo(expression, cancellationToken).Symbol
+        as IMethodSymbol;
+
+    private SemanticModel? GetMethodModel(ExpressionSyntax expression, CancellationToken cancellationToken)
     {
         if (GetModel(expression) is not { } model)
         {
@@ -114,7 +118,7 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
                 return null;
             }
         }
-        return model.GetSymbolInfo(expression, cancellationToken).Symbol as IMethodSymbol;
+        return model;
     }
 
     public bool BindsFactory(ExpressionSyntax call, CancellationToken cancellationToken)

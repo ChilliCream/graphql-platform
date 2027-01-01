@@ -127,68 +127,18 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
         var root = construction ?? model.GetDeclaredSymbol(syntax, cancellationToken);
         var owner = root?.ContainingType;
         var models = new Dictionary<SyntaxTree, SemanticModel> { [model.SyntaxTree] = model };
-        if (construction is not { Arity: > 0 } && ReadDefinitions())
-        {
-            return outcomes;
-        }
-
-        outcomes.Clear();
+        var definitions = new Dictionary<IMethodSymbol, List<(OutcomeSite Site, IMethodSymbol Target)>?>(
+            SymbolEqualityComparer.Default);
         var active = new Dictionary<IMethodSymbol, IMethodSymbol>(SymbolEqualityComparer.Default);
         var completed = new Dictionary<IMethodSymbol, HashSet<IMethodSymbol>>(SymbolEqualityComparer.Default);
+        var cyclicVisits = new HashSet<(int Target, EquatableArray<int> Callers)>();
+        var constructionIds = new Dictionary<IMethodSymbol, int>(SymbolEqualityComparer.Default);
         var changes = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
         var visits = 0;
         var reentries = 0;
         var reportedLimit = false;
         ReadMethod(syntax, model, root, forwardingCall: null);
         return outcomes;
-
-        bool ReadDefinitions()
-        {
-            var pending =
-                new Stack<(
-                    MethodDeclarationSyntax Declaration,
-                    SemanticModel Model,
-                    InvocationExpressionSyntax? Call)>();
-            var visited = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
-            if (root is not null)
-            {
-                visited.Add(root.OriginalDefinition);
-            }
-
-            pending.Push((syntax, model, null));
-            while (pending.Count != 0)
-            {
-                var item = pending.Pop();
-                foreach (var site in ReadSites(item.Declaration, item.Model, item.Call))
-                {
-                    if (ReadTarget(site, out var unresolved) is not { } selected)
-                    {
-                        outcomes.Add(site with { UnboundResultCall = unresolved });
-                        continue;
-                    }
-                    if (readConstructions && selected.Arity != 0)
-                    {
-                        return false;
-                    }
-
-                    var definition = selected.OriginalDefinition;
-                    if (visited.Contains(definition))
-                    {
-                        continue;
-                    }
-                    if (FindBody(definition) is { } body)
-                    {
-                        visited.Add(definition);
-                        pending.Push((body.Declaration, body.Model, (InvocationExpressionSyntax)site.Expression));
-                    }
-                    else
-                    {
-                        outcomes.Add(site);
-                    }
-                }
-            }
-            return true;
-        }
 
         IEnumerable<OutcomeSite> ReadSites(
             MethodDeclarationSyntax declaration,
@@ -247,10 +197,10 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
             if (overloads is not null
                 && PrivateResultMethods.NeedsFactoryBinding(site.Model, site.Binding, call, cancellationToken))
             {
-                if (overloads.GetModel(call) is { } augmented
-                    && augmented.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol bound
+                if (overloads.BindMethod(call, cancellationToken) is { } bound
                     && !PrivateResultMethods.HasUnknownArguments(bound))
                 {
+                    var augmented = overloads.GetModel(call)!;
                     var augmentedOwner = augmented
                         .GetEnclosingSymbol(call.SpanStart, cancellationToken)
                         ?.ContainingType;
@@ -300,6 +250,30 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
             return FailingPattern.Find(helperModel, helper, cancellationToken) is null ? (helper, helperModel) : null;
         }
 
+        List<(OutcomeSite Site, IMethodSymbol Target)> ReadCalls(
+            MethodDeclarationSyntax declaration,
+            SemanticModel currentModel,
+            InvocationExpressionSyntax? forwardingCall,
+            IMethodSymbol? construction)
+        {
+            var typeArguments = construction is null ? null : new MethodTypeArguments(model.Compilation, construction);
+            var calls = new List<(OutcomeSite, IMethodSymbol)>();
+            foreach (var site in ReadSites(declaration, currentModel, forwardingCall))
+            {
+                var target = ReadTarget(site, out var unresolved);
+                var outcome = site with { TypeArguments = typeArguments, UnboundResultCall = unresolved };
+                if (target is null)
+                {
+                    outcomes.Add(outcome);
+                }
+                else
+                {
+                    calls.Add((outcome, typeArguments?.Apply(target) ?? target));
+                }
+            }
+            return calls;
+        }
+
         HashSet<IMethodSymbol> ReadMethod(
             MethodDeclarationSyntax declaration,
             SemanticModel currentModel,
@@ -308,38 +282,75 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
         {
             var targets = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
             var started = reentries;
-            if (method is not null)
+            var constructed = readConstructions && method is { Arity: > 0 } ? method : null;
+            if (constructed is not null)
             {
-                active.Add(method.OriginalDefinition, method);
-                targets.Add(method);
+                active.Add(constructed.OriginalDefinition, constructed);
+                targets.Add(constructed);
             }
-            var typeArguments = method is { Arity: > 0 } ? new MethodTypeArguments(model.Compilation, method) : null;
-            foreach (var site in ReadSites(declaration, currentModel, forwardingCall))
+
+            // A non-generic body has fixed calls. Read it once, but follow its edges from each generic path.
+            var visited = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
+            var pending = new Stack<List<(OutcomeSite Site, IMethodSymbol Target)>>();
+            var calls = ReadCalls(declaration, currentModel, forwardingCall, constructed);
+            if (constructed is null && method is not null)
             {
-                if (ReadTarget(site, out var unresolved) is { } selected
-                    && Follow(typeArguments?.Apply(selected) ?? selected, (InvocationExpressionSyntax)site.Expression))
+                visited.Add(method.OriginalDefinition);
+                definitions.Add(method.OriginalDefinition, calls);
+            }
+            pending.Push(calls);
+            while (pending.Count != 0)
+            {
+                foreach (var (site, target) in pending.Pop())
                 {
-                    continue;
+                    if (readConstructions && target.Arity > 0)
+                    {
+                        if (!Follow(target, site))
+                        {
+                            outcomes.Add(site);
+                        }
+                        continue;
+                    }
+
+                    var definition = target.OriginalDefinition;
+                    if (!visited.Add(definition))
+                    {
+                        continue;
+                    }
+                    if (!definitions.TryGetValue(definition, out var edges))
+                    {
+                        edges = FindBody(definition) is { } body
+                            ? ReadCalls(body.Declaration, body.Model, (InvocationExpressionSyntax)site.Expression, null)
+                            : null;
+                        definitions.Add(definition, edges);
+                    }
+                    if (edges is not null)
+                    {
+                        pending.Push(edges);
+                    }
+                    else
+                    {
+                        outcomes.Add(site);
+                    }
                 }
-                outcomes.Add(site with { TypeArguments = typeArguments, UnboundResultCall = unresolved });
             }
-            if (method is not null)
+            if (constructed is not null)
             {
-                active.Remove(method.OriginalDefinition);
+                active.Remove(constructed.OriginalDefinition);
                 // A recursion cut depends on which callers are already on the path.
                 if (reentries == started)
                 {
-                    completed.Add(method, targets);
+                    completed.Add(constructed, targets);
                 }
             }
             return targets;
 
-            bool Follow(IMethodSymbol target, InvocationExpressionSyntax call)
+            bool Follow(IMethodSymbol target, OutcomeSite site)
             {
                 if (active.TryGetValue(target.OriginalDefinition, out var previous))
                 {
                     reentries++;
-                    RejectChangedArguments(target, previous, call);
+                    RejectChangedArguments(target, previous, site);
                     return true;
                 }
                 if (completed.TryGetValue(target, out var reached))
@@ -349,31 +360,56 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
                     {
                         if (active.TryGetValue(item.OriginalDefinition, out previous))
                         {
-                            RejectChangedArguments(item, previous, call);
+                            RejectChangedArguments(item, previous, site);
                         }
                     }
                     targets.UnionWith(reached);
                     return true;
                 }
+                if (reportedLimit)
+                {
+                    return true;
+                }
+
+                // A recursion cut depends on the active constructions, not the order in which they were reached.
+                var callers = new EquatableArray<int>(active.Values.Select(ConstructionId).OrderBy(static id => id));
+                var visit = (ConstructionId(target), callers);
+                if (cyclicVisits.Contains(visit))
+                {
+                    reentries++;
+                    return true;
+                }
                 if (active.Count >= 128 || ++visits > 8192)
                 {
-                    if (!reportedLimit)
-                    {
-                        outcomes.Add(
-                            new(call, declaration, currentModel, default, forwardingCall) { TraversalLimit = true });
-                        reportedLimit = true;
-                    }
+                    outcomes.Add(site with { TraversalLimit = true });
+                    reportedLimit = true;
                     return true;
                 }
                 if (FindBody(target.OriginalDefinition) is not { } body)
                 {
                     return false;
                 }
-                targets.UnionWith(ReadMethod(body.Declaration, body.Model, target, call));
+                var before = reentries;
+                targets.UnionWith(
+                    ReadMethod(body.Declaration, body.Model, target, (InvocationExpressionSyntax)site.Expression));
+                if (before != reentries)
+                {
+                    cyclicVisits.Add(visit);
+                }
                 return true;
             }
 
-            void RejectChangedArguments(IMethodSymbol target, IMethodSymbol previous, InvocationExpressionSyntax call)
+            int ConstructionId(IMethodSymbol method)
+            {
+                if (!constructionIds.TryGetValue(method, out var id))
+                {
+                    id = constructionIds.Count;
+                    constructionIds.Add(method, id);
+                }
+                return id;
+            }
+
+            void RejectChangedArguments(IMethodSymbol target, IMethodSymbol previous, OutcomeSite site)
             {
                 // The emitted private step template cannot tell whether T equals a fixed argument. Each use
                 // checks its constructed body before the enclosing operation can get a plan.
@@ -381,11 +417,7 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
                     && !(deferOpenRecursion && (HasMethodTypeArgument(target) || HasMethodTypeArgument(previous)))
                     && changes.Add(target.OriginalDefinition))
                 {
-                    outcomes.Add(
-                        new(call, declaration, currentModel, default, forwardingCall)
-                        {
-                            RecursiveConstruction = target
-                        });
+                    outcomes.Add(site with { RecursiveConstruction = target });
                 }
             }
         }

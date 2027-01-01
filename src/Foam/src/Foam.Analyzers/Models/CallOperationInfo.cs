@@ -72,6 +72,8 @@ internal sealed record CallOperationInfo(
 
     public string? HelperResultType { get; init; }
 
+    public bool IsPrivateHelperOnOwner { get; init; }
+
     public string? Source { get; init; }
 
     public override TResult Accept<TArg, TResult>(PlanOperationVisitor<TArg, TResult> visitor, TArg argument)

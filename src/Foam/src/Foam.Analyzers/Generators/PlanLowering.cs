@@ -86,7 +86,11 @@ internal sealed partial class PlanLowering(
             var rejection =
                 writer._rejection ?? new PlanNodeRejectionInfo("no liftable composition", writer.ReadLocation(default));
             return new(
-                new(step, null, rejection) { RejectedText = Reject(record), BindingErrors = record.BindingErrors },
+                new(step, null, rejection)
+                {
+                    RejectedText = Reject(record, rejection),
+                    BindingErrors = record.BindingErrors
+                },
                 default);
         }
         return new(
@@ -108,14 +112,14 @@ internal sealed partial class PlanLowering(
         }
     }
 
-    public static string Reject(RecordGenerationInfo record)
+    public static string Reject(RecordGenerationInfo record, PlanNodeRejectionInfo? rejection = null)
     {
         // Keep the declaration available for existing semantic checks. A rejected build has
         // no node and no link target, and the generator reports an error at the source.
         var owner =
             record.Shape.PrivateCompositionOwner
             ?? CSharpIdentifier.Escape(record.Contract.Name) + record.Shape.TypeParameters;
-        using var builder = new RejectedPlanFileBuilder(record, owner);
+        using var builder = new RejectedPlanFileBuilder(record, owner, rejection);
         return builder.Build(CancellationToken.None);
     }
 

@@ -16,6 +16,8 @@ description: "Step used as data: what this Foam build error means and how to fix
 
 A call to a step factory creates a step; it does not run it. If a projection, outcome, or resource argument treats the step as data, Foam cannot schedule that work or account for its failures. A `Failure` wrapped as data is also not a failure on the plan's path.
 
+When an outcome returns a guarded step as data, Foam names the required condition. This includes outcomes returned by leaves and their private methods. Run the check and the guarded step in a composition, and return the value the step produces.
+
 # How to fix it
 
 Compile these declarations with one example at a time:

@@ -195,6 +195,7 @@ partial class S
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
+// Rejected expression U3RlcHMuY3M= 352 6
 partial record Read
 {
     [global::System.Diagnostics.StackTraceHidden]

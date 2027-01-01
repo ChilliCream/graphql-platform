@@ -56,6 +56,13 @@ internal static class PlanDiagnosticBuilder
                 .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnknownTypeArgument, unknown, expression, owner))
                 .Found(PlanDiagnosticBuilder_Build_FoundUnknownTypeArgument)
                 .Guide(string.Format(PlanDiagnosticBuilder_Build_GuideUnknownTypeArgument, unknown)),
+            PlanNodeSemanticInspector.AuthoredBindingError => FoamDiagnosticBuilder
+                .Create(Errors.UnexpectedOperation, location)
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatGroupBinding, expression, owner))
+                .Guide(
+                    node is InvocationExpressionSyntax
+                        ? PlanDiagnosticBuilder_Build_GuideGroupCall
+                        : PlanDiagnosticBuilder_Build_GuideGroupMethod),
             "statements before return" => Statements(location, node, owner),
             "step-returning helper" => FoamDiagnosticBuilder
                 .Create(Errors.StepReturningHelper, location)

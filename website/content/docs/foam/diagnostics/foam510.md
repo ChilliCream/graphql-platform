@@ -18,7 +18,7 @@ description: "Unsupported Using callback: what this Foam build error means and h
 
 # How to fix it
 
-Use the slot named in the message. If both callbacks have unsupported shapes, Foam reports FOAM510 for `body` first; fix it to see the report for `release`.
+Use the slot named in the message. If both callbacks have unsupported shapes, Foam reports FOAM510 for `body` first; fix it to see the report for `release`. If the callback is a private `Result<T>` method of the operation, pass a lambda that calls it, such as `stream => Measure(stream)`.
 
 Both callbacks take exactly one parameter, even if you name it `_` because you do not use it. A lambda with zero or two parameters can also produce C# error `CS1593`. Passing a delegate field or casting a lambda to a delegate can also report [FOAM212](./foam212.md) on the same `Using` call.
 

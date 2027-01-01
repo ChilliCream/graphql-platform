@@ -26,6 +26,11 @@ internal sealed class CallAnalysis(
         var call = operation.Source ?? operation.Name ?? contract?.Name ?? "call";
         if (contract is null)
         {
+            if (operation.BindingDiagnostic?.DescriptorId == Errors.PrivateMethodUsage.Id
+                && analysis.ContainingStep.Contract.HasChild)
+            {
+                state.VisitUnknownChild();
+            }
             return AnalyzeUnboundCall(operation, call, binding);
         }
         if (operation is { IsHiddenByMember: true, HiddenOperation: { } member })
@@ -56,7 +61,8 @@ internal sealed class CallAnalysis(
         }
         if (contract.IsPlanUnavailable)
         {
-            if (contract.PrivateOwnerArity is not null && analysis.Plan.Owner.Contract.HasChild)
+            if (contract.PrivateOwnerArity is not null
+                && analysis.ContainingStep.Contract.HasChild)
             {
                 state.VisitUnknownChild();
             }
@@ -309,7 +315,10 @@ internal sealed class CallAnalysis(
                             CallAnalysis_AnalyzeUnboundCall_FoundStepReturningHelper,
                             call,
                             operation.HelperResultType))
-                    .Guide(PlanDiagnosticBuilder_Build_GuideStepHelper)
+                    .Guide(
+                        operation.IsPrivateHelperOnOwner
+                            ? string.Format(CallAnalysis_AnalyzeUnboundCall_GuideReturnType, helper)
+                            : PlanDiagnosticBuilder_Build_GuideStepHelper)
                     .PlanRejection("step-returning helper", step)
                     .Build());
             return FlowResult.Leaf(PlanOperationKind.Unknown);

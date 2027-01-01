@@ -33,6 +33,9 @@
   <data name="CallAnalysis_AnalyzeUnboundCall_FoundUnknownStep" xml:space="preserve">
     <value>No visible Foam factory matches '{0}'.</value>
   </data>
+  <data name="CallAnalysis_AnalyzeUnboundCall_GuideReturnType" xml:space="preserve">
+    <value>Change the return type of '{0}' to 'IStep&lt;T&gt;', or compose a '[Step]' record directly.</value>
+  </data>
   <data name="CallAnalysis_AnalyzeUnboundCall_GuideUnknownStep" xml:space="preserve">
     <value>Call the intended '[Step]' record as '&lt;Group&gt;.&lt;Step&gt;(...)' or create it with 'new'.</value>
   </data>
@@ -1320,6 +1323,12 @@
   <data name="PlanDiagnosticBuilder_Build_GuideExpressionWritesSlot" xml:space="preserve">
     <value>Compute the new value with let or Map, or change it inside a leaf.</value>
   </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideGroupCall" xml:space="preserve">
+    <value>Qualify the intended step group with its namespace, or use 'extern alias' if two assemblies declare the same type.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideGroupMethod" xml:space="preserve">
+    <value>Pass a lambda that calls the factory instead of naming the nested step type.</value>
+  </data>
   <data name="PlanDiagnosticBuilder_Build_GuideGuessedType" xml:space="preserve">
     <value>Cast the value to its type: '({0})({1})'.</value>
   </data>
@@ -1395,6 +1404,9 @@
   <data name="PlanDiagnosticBuilder_Build_WhatDynamicSteps" xml:space="preserve">
     <value>'{0}' builds steps dynamically in '{1}'.</value>
   </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatGroupBinding" xml:space="preserve">
+    <value>Foam cannot bind '{0}' to a step factory in '{1}' while generating the plan.</value>
+  </data>
   <data name="PlanDiagnosticBuilder_Build_WhatHiddenSlot" xml:space="preserve">
     <value>'{0}' cannot compose the expression.</value>
   </data>
@@ -1452,6 +1464,9 @@
   <data name="PlanInspector_PrivateNullOperator_Coalesce" xml:space="preserve">
     <value>Do not use '??' after '{0}'. A plan call never returns null. Test the returned value after the step runs.</value>
   </data>
+  <data name="PlanInspector_PrivateNullOperator_CoalesceFallback" xml:space="preserve">
+    <value>Use a conditional expression instead of '??' to run '{0}' as a fallback step.</value>
+  </data>
   <data name="PlanInspector_PrivateNullOperator_Conditional" xml:space="preserve">
     <value>Call '{0}' without '?.'. To choose whether the step runs, use a conditional expression.</value>
   </data>
@@ -1463,6 +1478,9 @@
   </data>
   <data name="PlanInspector_PrivateResultMethodGroup_Guide" xml:space="preserve">
     <value>Pass a lambda that calls the method.</value>
+  </data>
+  <data name="PlanInspector_PrivateResultMethodGroup_GuideProjection" xml:space="preserve">
+    <value>Use 'Then' with a lambda that calls the method, then map its returned value.</value>
   </data>
   <data name="PlanInspector_PrivateResultMethodGroup_What" xml:space="preserve">
     <value>'{1}' passes the private result method '{0}' as a method group.</value>
@@ -1520,6 +1538,9 @@
   </data>
   <data name="PrivateMethodDiagnostics_TypeParameterName" xml:space="preserve">
     <value>'{0}.{1}' has a type parameter named '{2}', which the operation already uses. Give it another name.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_UnboundCall" xml:space="preserve">
+    <value>Foam cannot bind the call to '{0}.{1}'. Correct the arguments, or read the value from generated code inside the method.</value>
   </data>
   <data name="PrivateMethodDiagnostics_UsesChild" xml:space="preserve">
     <value>'{0}.{1}' uses the child step '{2}'. Only 'Execute' of a wrapper can use its child. Move that part into 'Execute'.</value>

@@ -20,7 +20,7 @@ Foam reads the composition to build its plan. A method on another type or a non-
 
 # How to fix it
 
-For work that belongs to this operation alone, declare a private `IStep<T>` or `Result<T>` method on the operation, as shown in [Write steps](../writing-steps.md). If two operations need the same work, declare a `[Step]` record and call it from both.
+For work that belongs to this operation alone, declare a private `IStep<T>` or `Result<T>` method on the operation, as shown in [Write steps](../writing-steps.md). If the method is already private but returns a concrete step record, change its return type to `IStep<T>`, where `T` is the value the step produces. For a delegate, replace the delegate with a private method or compose the step it returns directly. If two operations need the same work, declare a `[Step]` record and call it from both.
 
 You can also compose the steps directly. For example, if `ProjectQueries.BuildLookup(Id)` just returns `Projects.GetById(Id)`, use the factory call itself:
 

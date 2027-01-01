@@ -103,20 +103,40 @@ internal sealed partial class PlanInspector
 
     private CallOperationInfo? RejectPrivateNullOperator(ExpressionSyntax expression)
     {
-        var (operand, message) = expression switch
+        string message;
+        LocationInfo[] sites;
+        if (expression is ConditionalAccessExpressionSyntax access)
         {
-            ConditionalAccessExpressionSyntax access => (
-                access.WhenNotNull,
-                PlanInspector_PrivateNullOperator_Conditional),
-            BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.CoalesceExpression) => (
-                binary.Left,
-                PlanInspector_PrivateNullOperator_Coalesce),
-            _ => (null, null)
-        };
-        if (operand is null
-            || SymbolExtensions.Unwrap(operand) is not InvocationExpressionSyntax call
-            || Model.GetSymbolInfo(call, CancellationToken).Symbol is not IMethodSymbol method
-            || !PrivateMethodDiagnostics.IsPrivateStepMethod(method, Owner, Symbols))
+            var operand = SymbolExtensions.Unwrap(access.WhenNotNull);
+            while (operand is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member })
+            {
+                operand = SymbolExtensions.Unwrap(member.Expression);
+            }
+            if (ReadCall(operand) is not { } call)
+            {
+                return null;
+            }
+            var name = (call.Expression as MemberBindingExpressionSyntax)?.Name.Identifier.ValueText;
+            message = string.Format(PlanInspector_PrivateNullOperator_Conditional, name ?? Source(call.Expression));
+            sites = [At(call)];
+        }
+        else if (expression is BinaryExpressionSyntax binary
+            && binary.IsKind(SyntaxKind.CoalesceExpression))
+        {
+            var left = ReadCall(binary.Left);
+            var right = ReadCall(binary.Right);
+            if (left is null && right is null)
+            {
+                return null;
+            }
+            message = left is null
+                ? string.Format(PlanInspector_PrivateNullOperator_CoalesceFallback, DiagnosticSource.Quote(right!))
+                : string.Format(PlanInspector_PrivateNullOperator_Coalesce, DiagnosticSource.Quote(left));
+            sites =
+                left is null ? [At(right!)]
+                : right is null ? [At(left)] : [At(left), At(right)];
+        }
+        else
         {
             return null;
         }
@@ -125,20 +145,59 @@ internal sealed partial class PlanInspector
         var diagnostic = FoamDiagnosticBuilder
             .Create(Errors.UnrecognizedPlanConstruct, expression.GetLocation())
             .Step(step)
-            .What(
-                string.Format(
-                    message,
-                    expression is ConditionalAccessExpressionSyntax ? method.Name : DiagnosticSource.Quote(call)))
+            .What(message)
             .PlanRejection(PrivateMethodDiagnostics.NullOperatorRejection, step)
             .Build();
-        return RejectHelper(call, diagnostic);
+        return RejectHelper(expression, diagnostic with { AdditionalLocations = new(sites) });
+
+        InvocationExpressionSyntax? ReadCall(ExpressionSyntax operand)
+            => SymbolExtensions.Unwrap(operand) is InvocationExpressionSyntax call
+            && Model.GetSymbolInfo(call, CancellationToken).Symbol is IMethodSymbol method
+            && PrivateMethodDiagnostics.IsPrivateStepMethod(method, Owner, Symbols)
+                ? call
+                : null;
+    }
+
+    private CallOperationInfo? RejectResultMethodGroup(
+        ExpressionSyntax expression,
+        DiagnosticDescriptor descriptor,
+        bool projection = false)
+    {
+        expression = SymbolExtensions.Unwrap(expression);
+        if (expression is not (SimpleNameSyntax or MemberAccessExpressionSyntax))
+        {
+            return null;
+        }
+        var binding = Model.GetSymbolInfo(expression, CancellationToken);
+        if ((binding.Symbol ?? (binding.CandidateSymbols.Length == 1 ? binding.CandidateSymbols[0] : null))
+                is not IMethodSymbol method
+            || !PrivateResultMethods.IsCandidate(method, Owner, Symbols))
+        {
+            return null;
+        }
+
+        var step = Owner.GetStepIdentity().DisplayName;
+        var diagnostic = FoamDiagnosticBuilder
+            .Create(descriptor, expression.GetLocation())
+            .Step(step)
+            .What(string.Format(PlanInspector_PrivateResultMethodGroup_What, method.Name, step))
+            .Guide(
+                projection
+                    ? PlanInspector_PrivateResultMethodGroup_GuideProjection
+                    : PlanInspector_PrivateResultMethodGroup_Guide)
+            .PlanRejection(PrivateResultMethods.MethodGroupRejection, step)
+            .Build();
+        return RejectHelper(expression, diagnostic);
     }
 
     private CallOperationInfo RejectHelper(ExpressionSyntax expression, DiagnosticInfo issue)
         => new(At(expression), null, default, _calls++)
         {
             Source = Source(expression),
-            BindingDiagnostic = issue with { AdditionalLocations = new([At(expression)]) }
+            BindingDiagnostic =
+                issue.AdditionalLocations.Count == 0
+                    ? issue with { AdditionalLocations = new([At(expression)]) }
+                    : issue
         };
 
     private string? ReadPrivateTypeArguments(IMethodSymbol method)
@@ -183,22 +242,8 @@ internal sealed partial class PlanInspector
         }
         if (found is not { } composition)
         {
-            var binding = Model.GetSymbolInfo(expression, CancellationToken);
-            if ((binding.Symbol ?? (binding.CandidateSymbols.Length == 1 ? binding.CandidateSymbols[0] : null))
-                    is IMethodSymbol method
-                && PrivateResultMethods.IsCandidate(method, Owner, Symbols))
-            {
-                var step = Owner.GetStepIdentity().DisplayName;
-                var diagnostic = FoamDiagnosticBuilder
-                    .Create(Errors.UnexpectedOperation, expression.GetLocation())
-                    .Step(step)
-                    .What(string.Format(PlanInspector_PrivateResultMethodGroup_What, method.Name, step))
-                    .Guide(PlanInspector_PrivateResultMethodGroup_Guide)
-                    .PlanRejection(PrivateResultMethods.MethodGroupRejection, step)
-                    .Build();
-                return new(kind, site, new([first, RejectHelper(expression, diagnostic)]));
-            }
-            return null;
+            var rejected = RejectResultMethodGroup(expression, Errors.UnexpectedOperation);
+            return rejected is null ? null : new(kind, site, new([first, rejected]));
         }
 
         var factoryOperands = OperandInspector.ReadCall(expression, _methodStart);

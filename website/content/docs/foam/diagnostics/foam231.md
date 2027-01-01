@@ -16,10 +16,11 @@ description: "How to fix the declaration or use of a private Foam composition me
 - **Partial method.** Write one declaration with a body and remove `partial`.
 - **`params` parameter.** Take an array or a list and pass it as one argument.
 - **Missing type arguments.** Write the type arguments at the call if C# cannot infer them.
+- **Arguments that Foam cannot bind.** Correct the arguments. If an argument reads generated code that Foam cannot see while building the plan, read that value inside the private `Result<T>` method instead.
 - **Overloaded or reserved name.** Give the method a name that no other member or generated member uses.
 - **Type parameter name.** Use a name distinct from the operation name, its type parameters and Foam's reserved names, such as `Plan` or names that start with `__Foam`.
 
-A private `Result<T>` method can recurse. Each time a recursive call chain reaches that method, it must use the same type arguments. Foam cannot check a call that C# binds through `dynamic`.
+A private `Result<T>` method can recurse. Each time a recursive call chain reaches that method, it must use the same type arguments. Foam cannot check a call that C# binds through `dynamic`. If a chain of generic result methods exceeds the analysis limit, move part of the work into a `[Step]` record. Methods without type parameters do not count as generic calls. A cycle through one of those methods can still reach a generic method along several paths, and Foam limits how many distinct generic paths it checks.
 
 # Related
 

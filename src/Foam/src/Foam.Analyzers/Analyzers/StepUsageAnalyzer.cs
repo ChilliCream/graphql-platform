@@ -272,6 +272,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                             context.CancellationToken) != "let")
                     {
                         guardedValues.RecordResultUse(
+                            use,
                             FoamDiagnosticBuilder
                                 .Create(Errors.UnexecutedStep, use.GetLocation())
                                 .Step(owner.TypeName())
@@ -299,7 +300,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                 }
                 else
                 {
-                    guardedValues.RecordResultUse(ResultUseDiagnostic(resultSite, owner));
+                    guardedValues.RecordResultUse(resultSite, ResultUseDiagnostic(resultSite, owner));
                 }
             }
         }
@@ -1189,7 +1190,6 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         if (stepType is not null)
         {
             if (model is not null
-                && inspectStoredValues
                 && typeInfo.Type is INamedTypeSymbol concrete
                 && StepRequirement.HasContract(concrete, context.Compilation, symbols)
                 && StepRequirement.Read(concrete, context.Compilation, symbols, context.CancellationToken)

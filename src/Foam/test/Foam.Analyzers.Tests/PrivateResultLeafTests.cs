@@ -539,19 +539,26 @@ public sealed class PrivateResultLeafTests
     }
 
     [Theory]
-    [InlineData(9, true, false)]
-    [InlineData(140, false, false)]
-    [InlineData(9, true, true)]
+    [InlineData(9, true, false, false)]
+    [InlineData(140, false, false, false)]
+    [InlineData(9, true, true, false)]
+    [InlineData(9, true, true, true)]
+    [InlineData(140, false, true, true)]
     public async Task Analyze_Should_MatchInlineErrors_When_ResultHelpersShareTheirCalls(
         int count,
         bool recursive,
-        bool composition)
+        bool composition,
+        bool generic)
     {
         // arrange
         var helpers = new System.Text.StringBuilder();
+        if (generic)
+        {
+            helpers.AppendLine("private static Result<int> Fail<T>() where T : notnull, new() => Error(new T());");
+        }
         for (var i = 0; i < count; i++)
         {
-            var outcome = "Error(new Missing())";
+            var outcome = generic ? "Fail<Missing>()" : "Error(new Missing())";
             if (recursive)
             {
                 foreach (var next in Enumerable.Range(0, count).Where(next => next != i))
@@ -592,6 +599,95 @@ public sealed class PrivateResultLeafTests
                     {{methods}}
                 }
                 """);
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(8)]
+    public async Task Analyze_Should_ReadErrorsWithoutHittingTheLimit_When_GenericHelpersCallTheSameHub(int count)
+    {
+        // arrange
+        var branches = string.Join(", ", Enumerable.Range(0, count).Select(i => $"{i} => Find{i}<Missing>(n)"));
+        var helpers = string.Join(
+            '\n',
+            Enumerable
+                .Range(0, count)
+                .Select(i =>
+                    $"private static Result<int> Find{i}<T>(int n) where T : notnull, new() => n > 0 ? Hub(n - 1) : Error(new T());"
+                ));
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            using static Foam.Flow;
+            public sealed record Missing;
+            [Step] public sealed partial record Read(int Id)
+            {
+                private IStep<int> Execute() => Hub(Id);
+                private static Result<int> Hub(int n) => n switch { {{branches}}, _ => Ok(n) };
+                {{helpers}}
+            }
+            """);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        Assert.Empty(await run.AnalyzeAsync());
+        run.AssertValid();
+        Assert.Equal(["Missing"], ReadErrors(run));
+    }
+
+    [Fact]
+    public async Task Analyze_Should_KeepTheTraversalLimit_When_AChainHasTooManyGenericCalls()
+    {
+        // arrange
+        var helpers = new System.Text.StringBuilder();
+        for (var i = 0; i < 140; i++)
+        {
+            var outcome = i == 139 ? "Ok(1)" : $"Find{i + 1}<T>()";
+            helpers.AppendLine($"private static Result<int> Find{i}<T>() => {outcome};");
+        }
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            using static Foam.Flow;
+            [Step] public sealed partial record Read
+            {
+                private IStep<int> Execute() => Find0<int>();
+                {{helpers}}
+            }
+            """);
+
+        // act
+        var diagnostics = await test.Run().AnalyzeAsync();
+
+        // assert
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(("FOAM231", "Find128<T>()"), (diagnostic.Id, ReadSite(diagnostic)));
+    }
+
+    [Fact]
+    public async Task Analyze_Should_RejectChangedRecursion_When_ItGoesThroughANonGenericMethod()
+    {
+        // arrange
+        var test = new CompilationTest(
+            """
+            using Foam;
+            using static Foam.Flow;
+            [Step] public sealed partial record Read(int Id)
+            {
+                private IStep<int> Execute() => Find<string>(Id);
+                private static Result<int> Find<T>(int n) => n > 0 ? Next(n - 1) : Ok(n);
+                private static Result<int> Next(int n) => Find<int>(n);
+            }
+            """);
+
+        // act
+        var diagnostics = await test.Run().AnalyzeAsync();
+
+        // assert
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(("FOAM231", "Find<int>(n)"), (diagnostic.Id, ReadSite(diagnostic)));
     }
 
     private static string ReadSite(Diagnostic diagnostic)

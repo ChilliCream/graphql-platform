@@ -20,7 +20,7 @@ When Foam cannot verify the type arguments of an imported wrapper, it suggests e
 
 A factory, composition operation, or outcome must bind to the operation Foam analyzed. If C# picks a different method or Foam cannot verify a generic factory's type arguments, Foam cannot guarantee that the code runs the work and produces the failures described by the plan.
 
-When C# already rejects the call with an error of its own, Foam does not report FOAM206 as well. If only an import is missing or hidden, it reports [FOAM210](./foam210.md) next to the C# error.
+Foam can report FOAM206 alongside a C# error when it cannot bind a grouped step during generation. This can happen when a method group names a nested step type or when two imported groups have the same name. Pass a lambda that calls the factory for the first case. Qualify the group with its namespace for the second, or use `extern alias` if two assemblies declare the same group in the same namespace. Foam reports the error even if code from another source generator makes the C# error go away. If only an import is missing or hidden, Foam reports [FOAM210](./foam210.md) next to the C# error.
 
 # How to fix it
 

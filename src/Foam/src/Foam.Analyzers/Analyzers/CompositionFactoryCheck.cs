@@ -30,6 +30,7 @@ internal sealed class CompositionFactoryCheck
     private readonly INamedTypeSymbol _owner;
     private readonly string _helperPrefix;
     private readonly HashSet<string>? _reportedBindingErrors;
+    private readonly List<TextSpan>? _rejectedExpressions;
     private ILookup<(string Path, LinePositionSpan Span), QueryExpressionSyntax>? _copiedQueries;
     private HashSet<(string Path, LinePosition Start)>? _copiedResultUses;
     private bool _hasUnmappedResultUse;
@@ -64,6 +65,7 @@ internal sealed class CompositionFactoryCheck
         PlanTree = planOwner is null ? null : FindPlanTree(planOwner);
         if (PlanTree is null && planOwner is not null)
         {
+            var expressionPrefix = RejectedPlanFileBuilder.RejectedExpressionPrefix(authoredTree.FilePath);
             var declarations = SymbolEqualityComparer.Default.Equals(planOwner, owner)
                 ? owner.GetTypeMembers("__FoamPlanHolder").SelectMany(static type => type.DeclaringSyntaxReferences)
                 : planOwner.DeclaringSyntaxReferences.AsEnumerable();
@@ -77,6 +79,19 @@ internal sealed class CompositionFactoryCheck
                         if (text.StartsWith(RejectedPlanFileBuilder.BindingErrorPrefix, StringComparison.Ordinal))
                         {
                             (_reportedBindingErrors ??= [with(StringComparer.Ordinal)]).Add(text);
+                        }
+                        else if (text.StartsWith(expressionPrefix, StringComparison.Ordinal))
+                        {
+                            var coordinates = text.Substring(expressionPrefix.Length).Split(' ');
+                            if (coordinates.Length == 2
+                                && int.TryParse(coordinates[0], out var start)
+                                && int.TryParse(coordinates[1], out var count)
+                                && start >= 0
+                                && count >= 0
+                                && start <= authoredTree.Length - count)
+                            {
+                                (_rejectedExpressions ??= []).Add(new(start, count));
+                            }
                         }
                     }
                 }
@@ -212,6 +227,9 @@ internal sealed class CompositionFactoryCheck
     public bool HasReportedBindingError(ExpressionSyntax site)
         => _reportedBindingErrors?.Contains(
             RejectedPlanFileBuilder.BindingErrorMarker(site.SyntaxTree.FilePath, site.SpanStart)) == true;
+
+    public bool IsRejectedExpression(SyntaxNode site)
+        => _rejectedExpressions?.Any(span => span.Contains(site.Span)) is true;
 
     public bool HasBranchHint(SyntaxNode site) => BranchTypeCheck.Covers(BranchHints, site.Span);
 

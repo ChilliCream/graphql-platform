@@ -896,6 +896,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 return;
         }
 
+        var isAssumption = CompositionOperations.IsAssumption(method, symbols, context.CancellationToken);
         var name = method.Name;
         var isPrivateResult = PrivateResultMethods.IsCandidate(method, owner, symbols);
         var isPrivatePlan = PrivateMethodDiagnostics.IsPrivateStepMethod(method, owner, symbols);
@@ -914,7 +915,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             return;
         }
         if (CompositionOperations.IsComputation(method.ReturnType, symbols)
-            && !CompositionOperations.IsAssumption(method, symbols, context.CancellationToken)
+            && !isAssumption
             && CompositionOperations.ReadMapStepProjection(
                 context.SemanticModel,
                 call,
@@ -929,7 +930,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 ? factories.PlanTree is not null
                 : CompositionOperations.IsUnexpectedInvocation(context, call, method, marker, symbols))
         {
-            if (CompositionOperations.IsAssumption(method, symbols, context.CancellationToken))
+            if (isAssumption)
             {
                 var quoted = DiagnosticSource.Quote(call);
                 var suffix =

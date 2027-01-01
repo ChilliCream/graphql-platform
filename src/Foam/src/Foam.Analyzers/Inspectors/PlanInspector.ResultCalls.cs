@@ -40,7 +40,7 @@ internal sealed partial class PlanInspector
             method = overloads.BindInvocation(call, CancellationToken);
             if (method is null || PrivateResultMethods.HasUnknownArguments(method))
             {
-                return RejectHelper(call, PrivateMethodDiagnostics.MissingTypeArguments(call, candidate));
+                return RejectHelper(call, PrivateMethodDiagnostics.UnboundCall(call, candidate));
             }
             var compilation = overloads.CompilationWithFactories;
             model = compilation.GetSemanticModel(call.SyntaxTree);
@@ -76,7 +76,7 @@ internal sealed partial class PlanInspector
             }
             else
             {
-                return RejectHelper(call, PrivateMethodDiagnostics.MissingTypeArguments(call, method));
+                return RejectHelper(call, PrivateMethodDiagnostics.UnboundCall(call, method));
             }
         }
         var (errors, hasRejectedOutcome, hasOpenErrors, rejection) = ReadResultContract(method, model, symbols);

@@ -9,13 +9,25 @@ namespace Foam.Analyzers.FileBuilders;
 /// <summary>
 /// Prints the declaration needed for semantic checks after a plan has been rejected.
 /// </summary>
-internal sealed class RejectedPlanFileBuilder(RecordGenerationInfo record, string owner) : FileBuilderBase
+internal sealed class RejectedPlanFileBuilder(
+    RecordGenerationInfo record,
+    string owner,
+    PlanNodeRejectionInfo? rejection) : FileBuilderBase
 {
     protected override void WriteFile(CancellationToken cancellationToken)
     {
         WriteHeader("#nullable enable");
+        if (rejection is { Reason: "statements before return" or TypeNameDiagnostic.Anonymous, Location: { } site })
+        {
+            WriteRejectedExpression(site);
+        }
         foreach (var issue in record.BindingErrors)
         {
+            if (issue.DescriptorId == Errors.UnrecognizedPlanConstruct.Id
+                || issue.DescriptorId == Errors.TypeCannotBeNamed.Id)
+            {
+                WriteRejectedExpression(issue.Location);
+            }
             if (issue.DescriptorId == Errors.ErrorSwitchWithoutCatchAll.Id)
             {
                 Writer.Line(ErrorSwitchMarker(issue.Location.Path, issue.Location.Span.Start));
@@ -69,6 +81,15 @@ internal sealed class RejectedPlanFileBuilder(RecordGenerationInfo record, strin
         EndType();
         EndContainingTypes(record.Shape.Group);
     }
+
+    private void WriteRejectedExpression(LocationInfo site)
+    {
+        var prefix = RejectedExpressionPrefix(site.Path);
+        Writer.Line(FormattableString.Invariant($"{prefix}{site.Span.Start} {site.Span.Length}"));
+    }
+
+    internal static string RejectedExpressionPrefix(string path)
+        => "// Rejected expression " + Convert.ToBase64String(Encoding.UTF8.GetBytes(path)) + " ";
 
     internal const string BindingErrorPrefix = "// Rejected call ";
 

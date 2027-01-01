@@ -96,7 +96,7 @@ public sealed class ReferencedGroupNamespaceTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Link_Should_LeaveTheAmbiguityToCSharp_When_TwoLibrariesDefineTheSameGroup(bool metadata)
+    public async Task Link_Should_SuggestAnAssemblyAlias_When_TwoLibrariesDefineTheSameGroup(bool metadata)
     {
         // arrange
         var test = Consumer(Library(metadata), "Acme.Shop", "G.Num(1)");
@@ -109,7 +109,9 @@ public sealed class ReferencedGroupNamespaceTests
         Assert.Contains(
             run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
             issue => issue.Id == "CS0433");
-        Assert.Empty(await run.AnalyzeAsync());
+        var diagnostic = Assert.Single(await run.AnalyzeAsync());
+        Assert.Equal("FOAM206", diagnostic.Id);
+        Assert.Contains("extern alias", diagnostic.GetMessage());
     }
 
     [Theory]

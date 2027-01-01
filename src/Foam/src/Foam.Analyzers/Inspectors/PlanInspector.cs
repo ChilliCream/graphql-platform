@@ -1300,7 +1300,8 @@ internal sealed partial class PlanInspector(
         var bodyArgument = SymbolExtensions.ArgumentFor(args, 1, "body");
         if (ReadLambda(bodyArgument) is not { } body)
         {
-            return Unsupported(call, Errors.UnsupportedUsingCallback.Id, "body", Source(bodyArgument));
+            return (PlanOperationInfo?)RejectResultMethodGroup(bodyArgument, Errors.UnsupportedUsingCallback)
+                ?? Unsupported(call, Errors.UnsupportedUsingCallback.Id, "body", Source(bodyArgument));
         }
         var acquire = Read(SymbolExtensions.ArgumentFor(args, 0, "acquire"));
         var binding = body.Input.Identifier.ValueText;
@@ -1314,7 +1315,8 @@ internal sealed partial class PlanInspector(
         var releaseArgument = SymbolExtensions.ArgumentFor(args, 2, "release");
         if (ReadLambda(releaseArgument) is not { } release)
         {
-            return Unsupported(call, Errors.UnsupportedUsingCallback.Id, "release", Source(releaseArgument));
+            return (PlanOperationInfo?)RejectResultMethodGroup(releaseArgument, Errors.UnsupportedUsingCallback)
+                ?? Unsupported(call, Errors.UnsupportedUsingCallback.Id, "release", Source(releaseArgument));
         }
         return new UsingOperationInfo(
             site,
@@ -1353,6 +1355,15 @@ internal sealed partial class PlanInspector(
                 return ReadWholeRecovery(call, member, arg, map: false);
             case "MapError":
                 return ReadWholeRecovery(call, member, arg, map: true);
+            case "Map"
+                when SymbolExtensions.Unwrap(arg) is SimpleNameSyntax or MemberAccessExpressionSyntax
+                    && (
+                        Model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol
+                        ?? overloads.BindInvocation(call, CancellationToken))
+                        is { } projection
+                    && PlanPositionCheck.IsFrameworkOperation(projection, Symbols)
+                    && RejectResultMethodGroup(arg, Errors.UnrecognizedPlanConstruct, projection: true) is { } rejected:
+                return new ContinuationOperationInfo(Bind, site, new([Read(source), rejected]));
             case "Map"
                 when SymbolExtensions.Unwrap(arg)
                     is AnonymousFunctionExpressionSyntax { AsyncKeyword.RawKind: not 0 } asyncProjection:
@@ -1632,6 +1643,7 @@ internal sealed partial class PlanInspector(
                 IsFactoryMethodGroup = true,
                 BoundStepHelper = helper?.Name,
                 HelperResultType = helper?.ReturnType.ToDisplayString(),
+                IsPrivateHelperOnOwner = IsPrivateHelperOnOwner(helper),
                 HasAuthoredBindingError =
                     expression is MemberAccessExpressionSyntax access
                     && FactoryNameResolver.CanBindToGroupedType(Model, access, Symbols, CancellationToken)
@@ -1854,8 +1866,12 @@ internal sealed partial class PlanInspector(
                     imported is null && ambiguous.Count == 0 && helper is null
                         ? ReadUnboundCallDiagnostic(call, method, extensionBinding, factory, inaccessibleError)
                         : null),
-            BoundStepHelper = helper?.Name,
+            BoundStepHelper =
+                helper?.MethodKind == MethodKind.DelegateInvoke
+                    ? SymbolExtensions.NameOf(target) ?? Source(target)
+                    : helper?.Name,
             HelperResultType = helper?.ReturnType.ToDisplayString(),
+            IsPrivateHelperOnOwner = IsPrivateHelperOnOwner(helper),
             Source = Source(call),
             ExpressionOperands = operands
         };
@@ -1900,6 +1916,10 @@ internal sealed partial class PlanInspector(
             return true;
         }
     }
+
+    private bool IsPrivateHelperOnOwner(IMethodSymbol? method)
+        => method is { MethodKind: MethodKind.Ordinary, DeclaredAccessibility: Accessibility.Private }
+        && method.ContainingType.GetStepIdentity() == Owner.GetStepIdentity();
 
     private IMethodSymbol? ReadBoundStepHelper(ExpressionSyntax expression, IMethodSymbol? method = null)
     {

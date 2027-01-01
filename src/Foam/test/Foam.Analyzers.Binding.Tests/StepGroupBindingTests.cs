@@ -189,7 +189,7 @@ public sealed class StepGroupBindingTests
     [Theory]
     [InlineData("Clients.Write.Delete")]
     [InlineData("Clients.Write.Hold<int>")]
-    public async Task Link_Should_LeaveTheQualifiedMethodGroupToTheCompiler_When_TheMemberIsAType(string operand)
+    public async Task Link_Should_ReportAFactoryBindingError_When_TheQualifiedMemberIsAType(string operand)
     {
         // arrange
         var test = Create("using Shop;", $"Clients.Write.Delete(1).Then({operand})");
@@ -199,7 +199,7 @@ public sealed class StepGroupBindingTests
         var run = test.Run(allowAuthoredErrors: true);
 
         // assert
-        Assert.Empty(await run.AnalyzeAsync());
+        Assert.Equal("FOAM206", Assert.Single(await run.AnalyzeAsync()).Id);
         Assert.Equal(
             ["CS0119"],
             run.Output.GetDiagnostics(TestContext.Current.CancellationToken)

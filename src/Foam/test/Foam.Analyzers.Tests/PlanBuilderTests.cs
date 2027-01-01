@@ -43,6 +43,7 @@ public sealed class PlanBuilderTests
         "CallOperationInfo.HiddenOperation",
         "CallOperationInfo.Imported",
         "CallOperationInfo.IsHiddenByMember",
+        "CallOperationInfo.IsPrivateHelperOnOwner",
         "CallOperationInfo.IsRejectedByHidingStep",
         "CallOperationInfo.Name",
         "CallOperationInfo.Overload",

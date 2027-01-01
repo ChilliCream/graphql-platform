@@ -296,6 +296,7 @@ namespace Alpha
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
+// Rejected expression UmVhZC5jcw== 115 8
 namespace App;
 partial record Read
 {

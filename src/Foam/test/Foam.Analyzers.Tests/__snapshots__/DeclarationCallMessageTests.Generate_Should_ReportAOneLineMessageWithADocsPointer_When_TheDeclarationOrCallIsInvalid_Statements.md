@@ -48,6 +48,7 @@ namespace App;
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
+// Rejected expression U3RlcHMuY3M= 94 22
 namespace App;
 partial record Job
 {

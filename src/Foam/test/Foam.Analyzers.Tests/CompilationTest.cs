@@ -113,6 +113,9 @@ internal sealed class CompilationTest
 
     public CSharpCompilation Compilation { get; private set; }
 
+    public void AddGenerator(IIncrementalGenerator generator)
+        => _driver = _driver.AddGenerators([generator.AsSourceGenerator()]);
+
     public void Add(string source, string path)
         => Compilation = Compilation.AddSyntaxTrees(Parse(source, path));
 

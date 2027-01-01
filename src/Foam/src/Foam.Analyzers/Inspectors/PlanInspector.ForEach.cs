@@ -19,7 +19,8 @@ internal sealed partial class PlanInspector
         var callback = SymbolExtensions.ArgumentFor(args, 1, "body");
         if (ReadLambda(callback) is not { } body)
         {
-            return Unsupported(call);
+            return (PlanOperationInfo?)RejectResultMethodGroup(callback, Errors.UnrecognizedPlanConstruct)
+                ?? Unsupported(call);
         }
 
         var source = SymbolExtensions.ArgumentFor(args, 0, "source");

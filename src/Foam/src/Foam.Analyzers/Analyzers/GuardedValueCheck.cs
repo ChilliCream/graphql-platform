@@ -167,26 +167,36 @@ internal sealed class GuardedValueCheck(
 
     public void RecordProjection(Diagnostic diagnostic) => (_projections ??= []).Add(diagnostic);
 
-    public void RecordResultUse(Diagnostic diagnostic) => (_resultUses ??= []).Add(diagnostic);
+    public void RecordResultUse(SyntaxNode use, Diagnostic diagnostic)
+    {
+        if (!factories.IsRejectedExpression(use) && !HasDedicatedCallError(use))
+        {
+            (_resultUses ??= []).Add(diagnostic);
+        }
+    }
 
     public void RecordPrivateUse(ExpressionSyntax use, Diagnostic diagnostic)
     {
-        if (!use.Ancestors()
-                .OfType<InvocationExpressionSyntax>()
-                .Any(call =>
-                    HandlerRules.ReportsStepFromMapError(
-                        call,
-                        use,
-                        context.SemanticModel,
-                        symbols,
-                        context.CancellationToken)
-                    || GetMethod(call) is { } method
-                        && CompositionOperations.IsHiddenExecution(context, call, method, marker, symbols)
-                ))
+        if (!HasDedicatedCallError(use))
         {
             (_privateUses ??= []).Add(diagnostic);
         }
     }
+
+    private bool HasDedicatedCallError(SyntaxNode use)
+        => use.Ancestors()
+            .OfType<InvocationExpressionSyntax>()
+            .Any(call =>
+                use is ExpressionSyntax result
+                    && HandlerRules.ReportsStepFromMapError(
+                        call,
+                        result,
+                        context.SemanticModel,
+                        symbols,
+                        context.CancellationToken)
+                || GetMethod(call) is { } method
+                    && CompositionOperations.IsHiddenExecution(context, call, method, marker, symbols)
+            );
 
     public bool ReportProjections()
     {
