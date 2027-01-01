@@ -33,6 +33,8 @@ public sealed class InMemorySagaStore : ISagaStore
             return Task.FromResult<ISagaTransaction>(NoOpSagaTransaction.Instance);
         }
 
+        // The transaction can change the states seen before it, so their versions are outdated.
+        _versions.Clear();
         _transaction = new InMemorySagaTransaction(_storage);
 
         return Task.FromResult<ISagaTransaction>(_transaction);

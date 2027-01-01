@@ -237,6 +237,56 @@ public sealed class InMemorySagaConcurrencyTests
     }
 
     [Fact]
+    public async Task DeleteAsync_Should_RemoveState_When_ATransactionOfTheScopeChangedIt()
+    {
+        // arrange
+        var saga = new CounterSaga();
+        var storage = new InMemorySagaStateStorage();
+        var id = Seed(storage, saga);
+        var store = new InMemorySagaStore(storage);
+        await LoadAsync(store, saga, id);
+        var transaction = await BeginAsync(store, inTransaction: true);
+        var loaded = await LoadAsync(store, saga, id);
+        await store.SaveAsync(saga, loaded!, CancellationToken.None);
+        await CommitAsync(transaction);
+
+        // act
+        await store.DeleteAsync(saga, id, CancellationToken.None);
+
+        // assert
+        Assert.Equal(0, storage.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveAsync_Should_Throw_When_ALaterLoadFoundNoState(bool inTransaction)
+    {
+        // arrange
+        var saga = new CounterSaga();
+        var storage = new InMemorySagaStateStorage();
+        var id = Seed(storage, saga);
+        var store = new InMemorySagaStore(storage);
+        var transaction = await BeginAsync(store, inTransaction);
+        await LoadAsync(store, saga, id);
+        storage.Delete(saga.Name, id);
+        var missing = await LoadAsync(store, saga, id);
+
+        // act
+        var error = await Assert.ThrowsAsync<SagaConcurrencyException>(async () =>
+        {
+            var created = new CounterState { Id = id, Count = 1 };
+            await store.SaveAsync(saga, created, CancellationToken.None);
+            await CommitAsync(transaction);
+        });
+
+        // assert
+        Assert.Null(missing);
+        Assert.Equal(ConflictMessage(saga, id), error.Message);
+        Assert.Equal(0, storage.Count);
+    }
+
+    [Fact]
     public async Task CommitAsync_Should_WriteNothing_When_OneStateOfTheTransactionConflicts()
     {
         // arrange
