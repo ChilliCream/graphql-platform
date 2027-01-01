@@ -54,6 +54,9 @@ public abstract partial class Saga : IFeatureProvider
             ?? throw ThrowHelper.InvalidSagaSnapshot(typeof(TState));
     }
 
+    // Reads the copy back as the state type of the saga, which is how a store reads a state.
+    internal virtual SagaStateBase CopyStateAsStored(SagaStateBase state) => CopyState(state);
+
     /// <summary>
     /// Gets the logical name of this saga, used for logging, diagnostics, and state store identification.
     /// </summary>
@@ -246,6 +249,9 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
     /// <inheritdoc />
     public override Type StateType => typeof(TState);
+
+    internal override SagaStateBase CopyStateAsStored(SagaStateBase state)
+        => CopyState((TState)state);
 
     /// <summary>
     /// Defines the saga state machine by configuring states, transitions, and side-effects on the provided descriptor.

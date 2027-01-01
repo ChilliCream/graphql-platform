@@ -1,4 +1,5 @@
 using Mocha.Middlewares;
+using Mocha.Sagas;
 
 namespace Mocha;
 
@@ -76,6 +77,11 @@ public readonly record struct MessageDeliveryEvent(
     /// <c>null</c> when the event does not report a waiting message.
     /// </summary>
     public DateTimeOffset? DueTime { get; init; }
+
+    /// <summary>
+    /// The saga step, or <c>null</c> when the event does not report one.
+    /// </summary>
+    public SagaStep? SagaStep { get; init; }
 }
 
 /// <summary>
@@ -223,5 +229,11 @@ public enum MessageDeliveryKind
     /// The outbox relay could not complete a row, which stays in the outbox and is tried again
     /// after <see cref="MessageDeliveryEvent.Delay"/>.
     /// </summary>
-    OutboxRelayFailed
+    OutboxRelayFailed,
+
+    /// <summary>
+    /// A saga saved or removed the state of an instance. It is reported before the messages that
+    /// the saga publishes, sends or replies with after the step.
+    /// </summary>
+    SagaTransitioned
 }

@@ -333,6 +333,33 @@ public sealed class TrackingRegressionTests
             error.Message);
     }
 
+    [Fact]
+    public async Task RunAsync_Should_LeaveSagaStepsOutOfTheTimeline_When_ASagaRuns()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var steps = new SagaStepCounter();
+        await using var host = await InMemoryTestHost.StartAsync(
+            b => b
+                .AddDiagnosticEventListener(steps)
+                .AddSaga<RunMembershipTests.LoanSaga>()
+                .AddTestRequestHandler<RunMembershipTests.Find, RunMembershipTests.Book>(
+                    f => new RunMembershipTests.Book(f.Id)),
+            ct);
+
+        // act
+        var run = await host.RunAsync(
+            async bus => await bus.RequestAsync(new RunMembershipTests.Borrow(25), ct),
+            s_noDeadline,
+            ct);
+
+        // assert
+        Assert.Equal(2, steps.Count);
+        Assert.Equal(
+            0,
+            run.Timeline.Count(m => m.Delivery == MessageDeliveryKind.SagaTransitioned));
+    }
+
     public sealed record Booked(int Id, decimal Amount);
 
     public record Quote : IEventRequest<decimal>;
@@ -343,5 +370,21 @@ public sealed class TrackingRegressionTests
     {
         public ValueTask HandleAsync(Booked message, CancellationToken cancellationToken)
             => throw new InvalidOperationException("payment provider rejected the booking");
+    }
+
+    private sealed class SagaStepCounter
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        private int _count;
+
+        public int Count => Volatile.Read(ref _count);
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.SagaTransitioned)
+            {
+                Interlocked.Increment(ref _count);
+            }
+        }
     }
 }

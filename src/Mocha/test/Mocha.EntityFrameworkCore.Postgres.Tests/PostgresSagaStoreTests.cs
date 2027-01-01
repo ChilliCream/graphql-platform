@@ -400,6 +400,7 @@ public sealed class PostgresSagaStoreTests(PostgresFixture fixture) : IClassFixt
 
         // Assert
         Assert.IsType<EfCoreSagaTransaction>(transaction);
+        Assert.False(transaction.IsNested);
 
         await transaction.DisposeAsync();
     }
@@ -418,6 +419,7 @@ public sealed class PostgresSagaStoreTests(PostgresFixture fixture) : IClassFixt
 
         // Assert - when a transaction is already active, the store returns a non-EfCore transaction.
         Assert.IsNotType<EfCoreSagaTransaction>(transaction);
+        Assert.True(transaction.IsNested);
 
         await transaction.DisposeAsync();
         await context.Database.CurrentTransaction!.DisposeAsync();

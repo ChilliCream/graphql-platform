@@ -123,6 +123,9 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             sagaFeature.Complete(saga, sagaFeature.Outcome);
 
+            // Reported before the dispatches, so a fast answer cannot run the next step first.
+            ReportStep(context, sagaFeature, isCommitted: !transaction.IsNested);
+
             // Replies must see the state that handles them.
             var bus = context.GetBus();
             foreach (var dispatch in sagaFeature.PendingDispatches)
@@ -135,5 +138,23 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
             sagaFeature.Complete(saga, SagaOutcome.Faulted);
             throw;
         }
+    }
+
+    private void ReportStep(IConsumeContext context, SagaFeature feature, bool isCommitted)
+    {
+        if (context.Runtime.GetDeliveryObservers() is not { } observers
+            || feature.Result is not { Outcome: SagaOutcome.Saved or SagaOutcome.Removed } result)
+        {
+            return;
+        }
+
+        observers.Report(
+            new MessageDeliveryEvent(
+                MessageDeliveryKind.SagaTransitioned,
+                context,
+                context.Envelope)
+            {
+                SagaStep = new SagaStep(saga, feature.State!, result, isCommitted)
+            });
     }
 }
