@@ -14,7 +14,8 @@ internal sealed class WorkLedger(TimeProvider clock)
     private readonly HashSet<string> _endedTokens = [];
     private readonly HashSet<string> _cancelledTokens = [];
     private readonly HashSet<DeliveryKey> _startedDeliveries = [];
-    private readonly HashSet<DeliveryKey> _parkedRetries = [];
+    // The deliveries that wait in their pipeline, each with the report that says until when.
+    private readonly Dictionary<DeliveryKey, HarnessEvent> _waiting = [];
 
     // The outbox rows that bus calls staged, each with the event that describes its message.
     private readonly Dictionary<Guid, HarnessEvent> _staged = [];
@@ -115,7 +116,7 @@ internal sealed class WorkLedger(TimeProvider clock)
         _endedTokens.Clear();
         _cancelledTokens.Clear();
         _startedDeliveries.Clear();
-        _parkedRetries.Clear();
+        _waiting.Clear();
         _staged.Clear();
         _committed.Clear();
         _unknown.Clear();
@@ -154,11 +155,11 @@ internal sealed class WorkLedger(TimeProvider clock)
             .Select(c => c.Token)
             .ToHashSet();
         var consumed = ledgers.SelectMany(l => l._receivers.Keys).ToHashSet();
-        var parked = ledgers.SelectMany(l => l._parkedRetries).ToHashSet();
-        var unanswered = ledgers
-            .SelectMany(l => l._unanswered)
-            .ToLookup(u => u.Key, u => u.Value);
-        parked.UnionWith(ledgers.SelectMany(l => l.WaitingForNoAnswer(unanswered)));
+        var unanswered = Unanswered(ledgers);
+        var parked = ledgers
+            .SelectMany(l => l.Waits(unanswered))
+            .Select(w => w.Delivery)
+            .ToHashSet();
         var relayed = ledgers.SelectMany(l => l._relayed).ToHashSet();
         var pending = new List<PendingWork>();
 
@@ -209,9 +210,11 @@ internal sealed class WorkLedger(TimeProvider clock)
                 }
             }
 
+            var held = ledger.HeldTransactions(relayed);
+
             foreach (var (row, committed) in ledger._committed)
             {
-                if (!relayed.Contains(row) && ledger.IsDue(committed))
+                if (!relayed.Contains(row) && ledger.RelayDue(committed, held) is null)
                 {
                     pending.Add(new(PendingWorkKind.Outbox, committed));
                 }
@@ -232,6 +235,53 @@ internal sealed class WorkLedger(TimeProvider clock)
     }
 
     /// <summary>
+    /// The messages in the hosts of the ledgers that wait for a time that the clock of their host
+    /// has not reached. None of them is pending work.
+    /// </summary>
+    public static IReadOnlyList<ParkedWork> Parked(IReadOnlyList<WorkLedger> ledgers)
+    {
+        var endedTokens = ledgers.SelectMany(l => l._endedTokens).ToHashSet();
+        var cancelledTokens = ledgers.SelectMany(l => l._cancelledTokens).ToHashSet();
+        var relayed = ledgers.SelectMany(l => l._relayed).ToHashSet();
+        var unanswered = Unanswered(ledgers);
+        var parked = new List<ParkedWork>();
+
+        foreach (var ledger in ledgers)
+        {
+            foreach (var wait in ledger.Waits(unanswered))
+            {
+                // A request that outlives its delivery holds back nothing.
+                if (EventOf(ledgers, wait) is { } item)
+                {
+                    parked.Add(new(wait.Kind, item, wait.Due, wait.Delivery.Address));
+                }
+            }
+
+            foreach (var (token, scheduled) in ledger._scheduled)
+            {
+                if (!endedTokens.Contains(token)
+                    && !cancelledTokens.Contains(token)
+                    && !ledger.IsDue(scheduled))
+                {
+                    parked.Add(new(scheduled.Parked, scheduled, scheduled.DueTime!.Value, null));
+                }
+            }
+
+            var held = ledger.HeldTransactions(relayed);
+
+            foreach (var (row, committed) in ledger._committed)
+            {
+                if (!relayed.Contains(row) && ledger.RelayDue(committed, held) is { } due)
+                {
+                    parked.Add(new(ParkedDeliveryKind.OutboxRelay, committed, due, null));
+                }
+            }
+        }
+
+        return parked;
+    }
+
+    /// <summary>
     /// The outbox rows of which nobody can tell whether they will be sent, each with the event
     /// that said so.
     /// </summary>
@@ -248,14 +298,78 @@ internal sealed class WorkLedger(TimeProvider clock)
         ];
     }
 
-    // The deliveries whose handler waits for a request that gets no answer and is not due.
-    private IEnumerable<DeliveryKey> WaitingForNoAnswer(
-        ILookup<string, DateTimeOffset> unanswered)
-        => _requesters
-            .Where(
-                r => unanswered[r.Key].Any(due => due > clock.GetUtcNow())
-                    && r.Value.IsAwaited())
-            .Select(r => r.Value.Delivery);
+    private static ILookup<string, DateTimeOffset> Unanswered(IReadOnlyList<WorkLedger> ledgers)
+        => ledgers.SelectMany(l => l._unanswered).ToLookup(u => u.Key, u => u.Value);
+
+    // The report of a wait says which message waits, unless it has no envelope. A copy in a queue
+    // or the receive scope of the delivery says it then.
+    private static HarnessEvent? EventOf(IReadOnlyList<WorkLedger> ledgers, Wait wait)
+    {
+        if (wait.Report is { Envelope: not null } report)
+        {
+            return report;
+        }
+
+        var (address, deliveryId) = wait.Delivery;
+
+        return ledgers
+            .SelectMany(l => l._opened)
+            .Where(c => c.Key.Address == address && c.Key.DeliveryId == deliveryId)
+            .Select(c => c.Value)
+            .Concat(
+                ledgers
+                    .SelectMany(l => l._scopes.Values)
+                    .Where(s => s.Source == address && s.DeliveryId == deliveryId))
+            .FirstOrDefault()
+            ?? wait.Report;
+    }
+
+    // The deliveries that only a later time on the clock lets go on: those that wait in their
+    // pipeline, and those whose handler waits for a request that gets no answer.
+    private IEnumerable<Wait> Waits(ILookup<string, DateTimeOffset> unanswered)
+    {
+        foreach (var (delivery, report) in _waiting)
+        {
+            if (!IsDue(report))
+            {
+                yield return new(delivery, report.Parked, report.DueTime!.Value, report);
+            }
+        }
+
+        foreach (var (requestId, requester) in _requesters)
+        {
+            foreach (var due in unanswered[requestId])
+            {
+                if (due > clock.GetUtcNow() && requester.IsAwaited())
+                {
+                    yield return new(requester.Delivery, Kind: null, due, Report: null);
+                }
+            }
+        }
+    }
+
+    // The transactions with a row that the relay tries again later, each with that time.
+    private ILookup<Guid, DateTimeOffset> HeldTransactions(HashSet<Guid> relayed)
+        => _committed
+            .Where(c => !relayed.Contains(c.Key) && !IsDue(c.Value))
+            .Where(c => c.Value.TransactionId is not null)
+            .ToLookup(c => c.Value.TransactionId!.Value, c => c.Value.DueTime!.Value);
+
+    // When the relay tries the row, or null when that can happen now. The relay sends the rows of
+    // a transaction in order, so the rows behind one that failed wait with it.
+    private DateTimeOffset? RelayDue(
+        HarnessEvent committed,
+        ILookup<Guid, DateTimeOffset> held)
+    {
+        if (!IsDue(committed))
+        {
+            return committed.DueTime;
+        }
+
+        return committed.TransactionId is { } transaction && held.Contains(transaction)
+            ? held[transaction].Max()
+            : null;
+    }
 
     private void AccountOutbox(HarnessEvent item)
     {
@@ -385,16 +499,11 @@ internal sealed class WorkLedger(TimeProvider clock)
                 _cancelledTokens.Add(token);
                 break;
 
-            case MessageDeliveryKind.Retrying
-                when item is
-                {
-                    Parked: ParkedDeliveryKind.Retry,
-                    Source: { } source,
-                    DeliveryId: { } id
-                }
-                // On the system clock the retry comes by itself, so the delivery stays pending.
+            case MessageDeliveryKind.Retrying or MessageDeliveryKind.CircuitOpen
+                when item is { Parked: not null, Source: { } source, DeliveryId: { } id }
+                // On the system clock the wait ends by itself, so the delivery stays pending.
                 && clock != TimeProvider.System:
-                _parkedRetries.Add(new(source, id));
+                _waiting[new(source, id)] = item;
                 break;
 
             case MessageDeliveryKind.AttemptStarted:
@@ -425,7 +534,7 @@ internal sealed class WorkLedger(TimeProvider clock)
         if (item is { Source: { } source, DeliveryId: { } id })
         {
             var delivery = new DeliveryKey(source, id);
-            _parkedRetries.Remove(delivery);
+            _waiting.Remove(delivery);
 
             // The handler has ended or starts again, so it does not wait for a request any more.
             foreach (var (requestId, requester) in _requesters)
@@ -446,4 +555,10 @@ internal sealed class WorkLedger(TimeProvider clock)
     private readonly record struct QueueKey(string? Broker, string Address);
 
     private readonly record struct DeliveryKey(string Address, string DeliveryId);
+
+    private readonly record struct Wait(
+        DeliveryKey Delivery,
+        ParkedDeliveryKind? Kind,
+        DateTimeOffset Due,
+        HarnessEvent? Report);
 }

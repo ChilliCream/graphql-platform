@@ -677,23 +677,220 @@ public sealed class WorkLedgerTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Pending_Should_StayTheSame_When_AMessageWaitsAtAnOpenCircuit(bool isDelivering)
+    public void Pending_Should_ParkTheDelivery_When_ItWaitsAtAnOpenCircuit(bool isDelivering)
+    {
+        // arrange
+        // A message at the breaker of the transport has no receive scope yet.
+        var clock = new FakeTimeProvider(s_now);
+        var ledger = isDelivering ? Delivering(clock) : Consuming(clock, Orders);
+        ledger.Account(Copy(MessageDeliveryKind.Enqueued, Orders));
+        var before = Kinds(ledger);
+
+        // act
+        ledger.Account(CircuitOpen());
+        var parked = Kinds(ledger);
+        clock.Advance(TimeSpan.FromHours(1));
+
+        // assert
+        Assert.NotEmpty(before);
+        Assert.Empty(parked);
+        Assert.Equal(before, Kinds(ledger));
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("d1", true)]
+    public void Pending_Should_KeepTheDelivery_When_TheCircuitWaitCannotBeParked(
+        string? deliveryId,
+        bool systemClock)
+    {
+        // arrange
+        var ledger = Delivering(systemClock ? TimeProvider.System : new FakeTimeProvider(s_now));
+
+        // act
+        ledger.Account(CircuitOpen() with { DeliveryId = deliveryId });
+
+        // assert
+        Assert.Equal([PendingWorkKind.Receive, PendingWorkKind.QueuedCopy], Kinds(ledger));
+    }
+
+    [Fact]
+    public void Parked_Should_ListEachWaitWithItsDueTime_When_WorkOfEveryKindWaits()
     {
         // arrange
         var clock = new FakeTimeProvider(s_now);
-        var ledger = isDelivering ? Delivering(clock) : Consuming(clock, Orders);
-        var before = Pending(ledger).ToArray();
+        var ledger = Delivering(clock);
+        ledger.Account(Retrying());
+        Request(ledger, "r1");
+        ledger.LeaveUnanswered("r1", s_later.AddMinutes(1));
+        ledger.Account(Scheduled("t1", s_later.AddMinutes(2)) with
+        {
+            Parked = ParkedDeliveryKind.Scheduled
+        });
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxStaged));
 
         // act
-        ledger.Account(
-            Retrying() with
-            {
-                Delivery = MessageDeliveryKind.CircuitOpen,
-                Parked = ParkedDeliveryKind.CircuitBreaker
-            });
+        ledger.Account(ParkedRelayFailed(new InvalidOperationException()));
 
         // assert
-        Assert.Equal(before, Pending(ledger));
+        Assert.Equal(
+            [
+                (ParkedDeliveryKind.Retry, s_later, Orders),
+                (null, s_later.AddMinutes(1), Orders),
+                (ParkedDeliveryKind.Scheduled, s_later.AddMinutes(2), null),
+                (ParkedDeliveryKind.OutboxRelay, s_later, null)
+            ],
+            Parked(ledger).Select(p => (p.Kind, p.Due, p.Queue)));
+    }
+
+    [Fact]
+    public void Parked_Should_BeEmpty_When_TheDueTimesHaveCome()
+    {
+        // arrange
+        var clock = new FakeTimeProvider(s_now);
+        var ledger = Delivering(clock);
+        ledger.Account(Retrying());
+        ledger.Account(Scheduled("t1", s_later));
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxStaged));
+        ledger.Account(ParkedRelayFailed(new InvalidOperationException()));
+
+        // act
+        clock.Advance(TimeSpan.FromHours(1));
+
+        // assert
+        Assert.Empty(Parked(ledger));
+    }
+
+    [Theory]
+    [InlineData(MessageDeliveryKind.ScheduleCancelled)]
+    [InlineData(MessageDeliveryKind.ScheduleReleased)]
+    public void Parked_Should_BeEmpty_When_TheScheduleEnds(MessageDeliveryKind ending)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_now));
+        ledger.Account(Scheduled("t1", s_later));
+
+        // act
+        ledger.Account(Scheduled("t1", null) with { Delivery = ending });
+
+        // assert
+        Assert.Empty(Parked(ledger));
+    }
+
+    [Fact]
+    public void Parked_Should_DescribeTheWaitByItsCopy_When_TheReportHasNoEnvelope()
+    {
+        // arrange
+        var ledger = Consuming(new FakeTimeProvider(s_now), Orders);
+        var copy = Copy(MessageDeliveryKind.Enqueued, Orders) with { MessageId = "m1" };
+        ledger.Account(copy);
+
+        // act
+        ledger.Account(CircuitOpen());
+
+        // assert
+        Assert.Same(copy, Assert.Single(Parked(ledger)).Event);
+    }
+
+    [Fact]
+    public void Parked_Should_BeEmpty_When_ARequestOutlivesItsDelivery()
+    {
+        // arrange
+        // The handler sent the request without awaiting it, and its delivery has ended.
+        var ledger = Consuming(new FakeTimeProvider(s_now), Orders);
+        Request(ledger, "r1");
+
+        // act
+        ledger.LeaveUnanswered("r1", s_later);
+
+        // assert
+        Assert.Empty(Parked(ledger));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Pending_Should_ParkTheLaterRows_When_AnEarlierRowOfTheirTransactionFailed(
+        bool commitFirst)
+    {
+        // arrange
+        var clock = new FakeTimeProvider(s_now);
+        var ledger = new WorkLedger(clock);
+        var transaction = Guid.NewGuid();
+        var first = Outbox(MessageDeliveryKind.OutboxStaged) with
+        {
+            TransactionId = transaction
+        };
+        var second = first with { OutboxRowId = s_otherRow };
+        ledger.Account(first);
+        ledger.Account(second);
+        var commit = () =>
+        {
+            ledger.Account(first with { Delivery = MessageDeliveryKind.OutboxCommitted });
+            ledger.Account(second with { Delivery = MessageDeliveryKind.OutboxCommitted });
+        };
+        var fail = () => ledger.Account(ParkedRelayFailed(new InvalidOperationException()));
+        var (earlier, later) = commitFirst ? (commit, fail) : (fail, commit);
+        earlier();
+
+        // act
+        later();
+        var parked = Kinds(ledger);
+        var waits = Parked(ledger).Select(p => p.Due).ToArray();
+        clock.Advance(TimeSpan.FromHours(1));
+
+        // assert
+        Assert.Empty(parked);
+        Assert.Equal([s_later, s_later], waits);
+        Assert.Equal([PendingWorkKind.Outbox, PendingWorkKind.Outbox], Kinds(ledger));
+    }
+
+    [Fact]
+    public void Pending_Should_KeepTheRow_When_AnotherTransactionWaitsForTheRelay()
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_now));
+        var failing = Outbox(MessageDeliveryKind.OutboxStaged) with
+        {
+            TransactionId = Guid.NewGuid()
+        };
+        var other = failing with { OutboxRowId = s_otherRow, TransactionId = Guid.NewGuid() };
+        ledger.Account(failing);
+        ledger.Account(other);
+        ledger.Account(other with { Delivery = MessageDeliveryKind.OutboxCommitted });
+
+        // act
+        ledger.Account(ParkedRelayFailed(new InvalidOperationException()));
+
+        // assert
+        Assert.Equal([other], Pending(ledger).Select(p => p.Event));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Pending_Should_StayTheSame_When_TheSystemClockRunsTheRelay(bool relayed)
+    {
+        // arrange
+        var ledger = new WorkLedger(TimeProvider.System);
+        var first = Outbox(MessageDeliveryKind.OutboxStaged) with
+        {
+            TransactionId = Guid.NewGuid()
+        };
+        var second = first with { OutboxRowId = s_otherRow };
+        ledger.Account(first);
+        ledger.Account(second);
+        ledger.Account(second with { Delivery = MessageDeliveryKind.OutboxCommitted });
+        ledger.Account(ParkedRelayFailed(new InvalidOperationException()));
+
+        // act
+        if (relayed)
+        {
+            ledger.Account(Outbox(MessageDeliveryKind.OutboxRelayed));
+        }
+
+        // assert
+        Assert.Equal(relayed ? 1 : 2, Pending(ledger).Count);
     }
 
     [Fact]
@@ -1233,6 +1430,9 @@ public sealed class WorkLedgerTests
     private static IReadOnlyList<PendingWork> Pending(params WorkLedger[] ledgers)
         => WorkLedger.Pending([.. ledgers.Distinct()]);
 
+    private static IReadOnlyList<ParkedWork> Parked(WorkLedger ledger)
+        => WorkLedger.Parked([ledger]);
+
     private static PendingWorkKind[] Kinds(WorkLedger ledger)
         => [.. Pending(ledger).Select(p => p.Kind)];
 
@@ -1293,6 +1493,13 @@ public sealed class WorkLedgerTests
             DeliveryId = "d1",
             Parked = ParkedDeliveryKind.Retry,
             DueTime = s_later
+        };
+
+    private static HarnessEvent CircuitOpen()
+        => Retrying() with
+        {
+            Delivery = MessageDeliveryKind.CircuitOpen,
+            Parked = ParkedDeliveryKind.CircuitBreaker
         };
 
     private static HarnessEvent Outbox(MessageDeliveryKind kind)
