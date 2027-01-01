@@ -306,8 +306,14 @@ internal sealed class WorkLedger(TimeProvider clock)
                 var failed = _committed.GetValueOrDefault(row)
                     ?? _staged.GetValueOrDefault(row)
                     ?? item;
-                // The harness does not move the clock to the retry, so the row stays pending.
-                _committed[row] = failed with { Exception = item.Exception, DueTime = null };
+                _committed[row] = failed with
+                {
+                    Exception = item.Exception,
+                    // On the system clock the retry comes by itself, so the row stays pending.
+                    DueTime = item.Parked is not null && clock != TimeProvider.System
+                        ? item.DueTime
+                        : null
+                };
                 break;
         }
     }
