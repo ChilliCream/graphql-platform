@@ -369,7 +369,7 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
         Assert.Equal(
             "The wait was cancelled while the host was still busy.\n\n"
             + "  HarnessOutboxTests.OrderPlaced  published outside a handler\n"
-            + "  └─ outbox relay waiting, due in 10 s\n"
+            + "  └─ outbox relay parked, due in 10 s\n"
             + "  HarnessOutboxTests.OrderPlaced  published outside a handler\n"
             + "  └─ committed to the outbox, not sent",
             error.Message);

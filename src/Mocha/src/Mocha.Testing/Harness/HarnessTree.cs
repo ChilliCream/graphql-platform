@@ -268,7 +268,7 @@ internal sealed class HarnessTree
         // A relay holds no place of an endpoint, but rows wait for it.
         if (parked.Kind == ParkedDeliveryKind.OutboxRelay)
         {
-            return $"outbox relay waiting, due in {Format(parked.Due - now)}";
+            return $"outbox relay parked, due in {Format(parked.Due - now)}";
         }
 
         var waits = parked.Kind switch

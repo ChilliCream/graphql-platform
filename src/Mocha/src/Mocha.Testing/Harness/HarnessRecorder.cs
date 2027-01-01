@@ -382,33 +382,24 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     private IReadOnlyList<PendingWork> PendingCore() => WorkLedger.Pending([_ledger]);
 
     // A parked message can hold back pending work: a queued message waits for a place of its
-    // endpoint, and an outbox row for a parked relay with its ordering key. So the text of a busy
-    // host names those parked messages too.
+    // endpoint, and an outbox row can wait for a parked relay with its ordering key. So the text
+    // of a busy host names those parked messages too.
     private string RenderBusy(IReadOnlyList<PendingWork> pending)
     {
         var queued = pending
             .Where(p => p.Kind == PendingWorkKind.QueuedCopy)
             .Select(p => p.Event.Address)
             .ToHashSet();
-        var orderingKeys = pending
-            .Where(p => p.Kind == PendingWorkKind.Outbox)
-            .Select(p => OrderingKeyOf(p.Event))
-            .OfType<string>()
-            .ToHashSet();
+        var hasRow = pending.Any(p => p.Kind == PendingWorkKind.Outbox);
         var holding = WorkLedger
             .Parked([_ledger])
             .Where(
                 p => (p.Queue is not null && queued.Contains(p.Queue))
-                    || (p.Kind == ParkedDeliveryKind.OutboxRelay
-                        && OrderingKeyOf(p.Event) is { } key
-                        && orderingKeys.Contains(key)))
+                    || (hasRow && p.Kind == ParkedDeliveryKind.OutboxRelay))
             .ToList();
 
         return _tree.Render(pending, holding, _clock.GetUtcNow());
     }
-
-    private static string? OrderingKeyOf(HarnessEvent item)
-        => item.Envelope?.Headers?.Get(MessageHeaders.OrderingKey);
 
     private void ThrowIfRedeliveryFailed()
     {
