@@ -17,7 +17,9 @@ namespace Mocha.Sagas.EfCore;
 /// lock to safely reuse pooled buffers.
 /// </remarks>
 /// <param name="context">The EF Core <see cref="DbContext"/> used for saga state persistence.</param>
-internal sealed class DbContextSagaStore(DbContext context) : ISagaStore, IDisposable
+/// <param name="timeProvider">The clock that gives the creation and update times of a saga state.</param>
+internal sealed class DbContextSagaStore(DbContext context, TimeProvider timeProvider)
+    : ISagaStore, IDisposable
 {
     private readonly object _lock = new();
     private readonly List<JsonDocument> _documents = [];
@@ -28,12 +30,12 @@ internal sealed class DbContextSagaStore(DbContext context) : ISagaStore, IDispo
     /// Creates a new <see cref="DbContextSagaStore"/> by resolving the specified DbContext type from the service provider.
     /// </summary>
     /// <param name="contextType">The <see cref="Type"/> of the DbContext to resolve.</param>
-    /// <param name="services">The service provider used to resolve the DbContext.</param>
+    /// <param name="services">The service provider used to resolve the DbContext and the clock.</param>
     /// <returns>A new <see cref="DbContextSagaStore"/> backed by the resolved DbContext.</returns>
     public static DbContextSagaStore Create(Type contextType, IServiceProvider services)
     {
         var dbContext = (DbContext)services.GetRequiredService(contextType);
-        return new DbContextSagaStore(dbContext);
+        return new DbContextSagaStore(dbContext, services.GetTimeProvider());
     }
 
     /// <summary>
@@ -78,15 +80,16 @@ internal sealed class DbContextSagaStore(DbContext context) : ISagaStore, IDispo
         var document = ToJsonDocument(saga, state);
         _documents.Add(document);
 
+        var now = timeProvider.GetUtcNow();
+
         if (sagaState is null)
         {
             sagaState ??= new SagaState(
                 state.Id,
                 saga.Name,
                 document,
-                // TODO TimeProvider
-                DateTimeOffset.UtcNow,
-                DateTimeOffset.UtcNow);
+                now,
+                now);
             sagaState.Version = NewVersion();
             set.Add(sagaState);
         }
@@ -96,7 +99,7 @@ internal sealed class DbContextSagaStore(DbContext context) : ISagaStore, IDispo
             // than on load, so the entity never holds a disposed document while it is tracked.
             var previous = sagaState.State;
             sagaState.State = document;
-            sagaState.UpdatedAt = DateTimeOffset.UtcNow;
+            sagaState.UpdatedAt = now;
             sagaState.Version = NewVersion();
             set.Entry(sagaState).Property(x => x.State).IsModified = true;
             previous.Dispose();

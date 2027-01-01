@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Sagas.EfCore;
 
@@ -79,6 +81,45 @@ public sealed class DbContextSagaStoreConcurrencyTests(PostgresFixture fixture)
         Assert.Equal("winner", committed!.Data);
     }
 
+    [Fact]
+    public async Task SaveAsync_Should_WriteTheTimesOfTheHost_When_StateIsAddedAndUpdated()
+    {
+        // arrange
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var (context, _) = await CreateStoreAsync(connectionString, ensureCreated: true);
+        var created = new DateTimeOffset(2050, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        var clock = new FakeTimeProvider(created);
+        await using var services = new ServiceCollection()
+            .AddSingleton<TimeProvider>(clock)
+            .AddSingleton(context)
+            .BuildServiceProvider();
+        using var store = DbContextSagaStore.Create(typeof(TestDbContext), services);
+        var saga = new TestSaga();
+        var state = new TestSagaState(Guid.NewGuid(), "Initial");
+
+        // act
+        await store.SaveAsync(saga, state, TestContext.Current.CancellationToken);
+        var added = await ReadTimesAsync(context);
+        clock.Advance(TimeSpan.FromMinutes(5));
+        await store.SaveAsync(saga, state, TestContext.Current.CancellationToken);
+        var updated = await ReadTimesAsync(context);
+
+        // assert
+        Assert.Equal((created, created), added);
+        Assert.Equal((created, created.AddMinutes(5)), updated);
+    }
+
+    private static async Task<(DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt)> ReadTimesAsync(
+        TestDbContext context)
+    {
+        var state = await context
+            .Set<SagaState>()
+            .AsNoTracking()
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        return (state.CreatedAt, state.UpdatedAt);
+    }
+
     private async Task<(TestSaga Saga, Guid Id, string ConnectionString)> SeedAsync(
         string state,
         string? data = null)
@@ -106,7 +147,7 @@ public sealed class DbContextSagaStoreConcurrencyTests(PostgresFixture fixture)
             await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         }
 
-        var store = new DbContextSagaStore(context);
+        var store = new DbContextSagaStore(context, TimeProvider.System);
         _disposables.Add(context);
 
         return (context, store);
