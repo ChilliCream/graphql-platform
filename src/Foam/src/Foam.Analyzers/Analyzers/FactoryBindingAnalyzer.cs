@@ -93,13 +93,16 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                     canCompare = false;
                     break;
                 case BoundLeafOutcomes.OutcomeKind.NonConcreteError:
+                    var authored = outcome.Expression is InvocationExpressionSyntax error
+                        ? SymbolExtensions.FindFailureType(outcome.Site.Model, error, context.CancellationToken)
+                        : null;
                     context.ReportDiagnostic(
                         ErrorTypeDiagnostic
                             .At(
                                 outcome.Expression.GetLocation(),
                                 StepName(context),
                                 outcome.Expression.ToString(),
-                                outcome.Method?.TypeArguments[0].ToDisplayString(),
+                                (authored ?? outcome.Method?.TypeArguments[0])?.ToDisplayString(),
                                 ExpectedErrors())
                             .BuildDiagnostic());
                     canCompare = false;

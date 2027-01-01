@@ -429,9 +429,12 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             execution.Return == ExecutionReturn.Result
                 ? LeafInspector.Read(symbols, body, model, cancellationToken, context)
                 : null;
-        if (leaf?.OpenErrorType is { } openError)
+        if (leaf?.OpenError is { } openError)
         {
-            diagnostics.Add(OpenGenericLeafResult(context, execution, openError, isError: true));
+            diagnostics.Add(
+                openError.Helper is { } helper
+                    ? OpenHelperError(context, helper, openError.Type, openError.Location)
+                    : OpenGenericLeafResult(context, execution, openError.Type, isError: true));
             return null;
         }
         if (context.HasUnnameableType)

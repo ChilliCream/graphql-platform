@@ -253,14 +253,21 @@ public sealed class LeafOutcomeAnalyzer : DiagnosticAnalyzer
         AttributeData contract,
         KnownTypeSymbols symbols)
     {
+        HashSet<InvocationExpressionSyntax>? reportedCalls = null;
         foreach (var outcome in BoundLeafOutcomes.Read(context, contract, symbols))
         {
+            if (outcome.Kind == BoundLeafOutcomes.OutcomeKind.UnverifiedHelperError
+                && outcome.Site.ForwardingCall is { } call
+                && (reportedCalls ??= []).Add(call))
+            {
+                ReportHelperError(context, method, call);
+            }
             if (outcome.Kind != BoundLeafOutcomes.OutcomeKind.Unclear)
             {
                 continue;
             }
-            var step = method.ContainingType.ToDisplayString();
-            var expression = outcome.Expression;
+            var (expression, declaration, model, _, _) = outcome.Site;
+            var methodName = $"{method.ContainingType.ToDisplayString()}.{declaration.Identifier.ValueText}";
             var found =
                 expression.FirstAncestorOrSelf<SwitchExpressionArmSyntax>() is { } arm
                     ? string.Format(LeafOutcomeAnalyzer_AnalyzeMethod_FoundArm, expression, arm.Pattern)
@@ -279,10 +286,12 @@ public sealed class LeafOutcomeAnalyzer : DiagnosticAnalyzer
             var diagnostic = FoamDiagnosticBuilder
                 .Create(Errors.UnclearLeafOutcome, expression.GetLocation())
                 .Step(method.ContainingType.TypeName())
-                .What(string.Format(LeafOutcomeAnalyzer_AnalyzeMethod_What, step))
+                .What(string.Format(LeafOutcomeAnalyzer_AnalyzeMethod_What, methodName))
                 .Found(found);
-            var type = context.SemanticModel.GetTypeInfo(expression, context.CancellationToken).Type;
-            var result = method.ReturnType as INamedTypeSymbol;
+            var type = model.GetTypeInfo(expression, context.CancellationToken).Type;
+            var outcomeMethod =
+                declaration == context.Node ? method : model.GetDeclaredSymbol(declaration, context.CancellationToken);
+            var result = outcomeMethod?.ReturnType as INamedTypeSymbol;
             if (result?.IsTask() == true)
             {
                 result = result.TypeArguments[0] as INamedTypeSymbol;
@@ -302,5 +311,24 @@ public sealed class LeafOutcomeAnalyzer : DiagnosticAnalyzer
             }
             context.ReportDiagnostic(diagnostic.Avoid(LeafOutcomeAnalyzer_AnalyzeMethod_Avoid).BuildDiagnostic());
         }
+    }
+
+    private static void ReportHelperError(
+        SyntaxNodeAnalysisContext context,
+        IMethodSymbol method,
+        InvocationExpressionSyntax call)
+    {
+        var caller = call.FirstAncestorOrSelf<MethodDeclarationSyntax>()!.Identifier.ValueText;
+        context.ReportDiagnostic(
+            FoamDiagnosticBuilder
+                .Create(Errors.UnclearLeafOutcome, call.GetLocation())
+                .Step(method.ContainingType.TypeName())
+                .What(
+                    string.Format(
+                        LeafOutcomeAnalyzer_ReportHelperError_What,
+                        DiagnosticSource.Quote(call),
+                        $"{method.ContainingType.ToDisplayString()}.{caller}"))
+                .Guide(LeafOutcomeAnalyzer_ReportHelperError_Guide)
+                .BuildDiagnostic());
     }
 }

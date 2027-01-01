@@ -12,7 +12,7 @@ public partial record Read
     [GeneratedCode("Sample", "1")]
     private Result<int> Execute() => Flow.Error((object)new Missing());
 
-    private static Result<int> ReadResult() => Flow.Error(new Missing());
+    internal static Result<int> ReadResult() => Flow.Error(new Missing());
 }
 ```
 

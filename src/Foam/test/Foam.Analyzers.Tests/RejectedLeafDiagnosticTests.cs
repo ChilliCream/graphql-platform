@@ -19,13 +19,13 @@ public class RejectedLeafDiagnosticTests
             [Step] public sealed partial record Pure { private Result<int> Execute() => Ok(2); }
             [Step] public sealed partial record Helped
             {
-                private static Result<int> Go() => Error(new Stale());
+                internal static Result<int> Go() => Error(new Stale());
 
                 private Result<int> Execute() => Go();
             }
             [Step] public sealed partial record Partly(bool Known)
             {
-                private static Result<int> Go() => Error(new Stale());
+                internal static Result<int> Go() => Error(new Stale());
 
                 private Result<int> Execute() => Known ? Error(new Busy()) : Go();
             }

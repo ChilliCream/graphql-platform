@@ -44,21 +44,33 @@ internal sealed class LeafInspector : ISyntaxInspector
         var errors = new SortedDictionary<string, ErrorTypeInfo>(StringComparer.Ordinal);
         var canFail = false;
         var hasRejectedOutcome = false;
-        string? openErrorType = null;
-        foreach (var outcome in new LeafOutcomes(model, symbols, cancellationToken).ReadProvisional(method))
+        (string Type, string? Helper, LocationInfo Location)? openError = null;
+        var reader = new LeafOutcomes(model, symbols, cancellationToken);
+        foreach (
+            var (outcome, declaration, outcomeModel, binding, _) in reader.ReadResultProvisional(
+                method,
+                context is null ? null : context.AddDependency))
         {
             // A parameter named Error hides Flow.Error, so a call named Error counts even when it does not bind to it.
-            canFail |=
-                outcome is InvocationExpressionSyntax failure && SymbolExtensions.NameOf(failure.Expression) == "Error";
-            var type =
-                outcome is InvocationExpressionSyntax error && IsFlowCall(error, "Error")
-                    ? SymbolExtensions.FindFailureType(model, error, cancellationToken)
-                    : null;
+            var nameOfCall = outcome is InvocationExpressionSyntax call
+                ? SymbolExtensions.NameOf(call.Expression)
+                : null;
+            canFail |= nameOfCall == "Error";
+            ITypeSymbol? type = null;
+            if (nameOfCall == "Error"
+                && IsFlowCall(binding)
+                && outcome is InvocationExpressionSyntax error)
+            {
+                type = SymbolExtensions.FindFailureType(outcomeModel, error, cancellationToken);
+            }
             if (type is not null && SymbolExtensions.HasOpenType(type))
             {
                 // The annotation is the null state of the argument, which the author did not write.
-                openErrorType ??= type.WithNullableAnnotation(NullableAnnotation.None)
-                    .ToDisplayString(SymbolExtensions.s_nestedTypeFormat);
+                openError ??= (
+                    type.WithNullableAnnotation(NullableAnnotation.None)
+                        .ToDisplayString(SymbolExtensions.s_nestedTypeFormat),
+                    declaration == method ? null : declaration.Identifier.ValueText,
+                    LocationInfo.At(outcome.GetLocation()));
                 hasRejectedOutcome = true;
             }
             else if (type is not null && SymbolExtensions.IsConcreteErrorType(type))
@@ -85,25 +97,15 @@ internal sealed class LeafInspector : ISyntaxInspector
                     errors.Add(name, metadata);
                 }
             }
-            else if (outcome is not InvocationExpressionSyntax success
-                || !IsFlowCall(success, "Ok"))
+            else if (nameOfCall != "Ok" || !IsFlowCall(binding))
             {
                 hasRejectedOutcome = true;
             }
         }
-        return new(new(errors.Keys), new(errors.Values), canFail, hasRejectedOutcome)
-        {
-            OpenErrorType = openErrorType
-        };
+        return new(new(errors.Keys), new(errors.Values), canFail, hasRejectedOutcome) { OpenError = openError };
 
-        bool IsFlowCall(InvocationExpressionSyntax call, string name)
+        bool IsFlowCall(SymbolInfo info)
         {
-            if (SymbolExtensions.NameOf(call.Expression) != name)
-            {
-                return false;
-            }
-
-            var info = model.GetSymbolInfo(call, cancellationToken);
             // A generated factory in the argument may prevent binding the invocation yet.
             if (info.Symbol is { } selected)
             {

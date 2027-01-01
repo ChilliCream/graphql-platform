@@ -11,7 +11,7 @@ public partial record Read
 {
     private Result<int> Execute() => ReadResult();
 
-    private static Result<int> ReadResult() => Flow.Error(new Missing());
+    internal static Result<int> ReadResult() => Flow.Error(new Missing());
 }
 ```
 

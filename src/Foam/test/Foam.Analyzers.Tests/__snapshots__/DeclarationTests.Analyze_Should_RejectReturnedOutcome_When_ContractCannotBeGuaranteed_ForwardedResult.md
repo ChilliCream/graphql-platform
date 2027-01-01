@@ -6,7 +6,7 @@
 using Foam;
 using static Foam.Flow;
 
-[Step] partial record Bad { private Result<int> Execute() => Read(); private Result<int> Read() => Error(42); }
+[Step] partial record Bad { private Result<int> Execute() => Read(); internal Result<int> Read() => Error(42); }
 ```
 
 ## Diagnostics

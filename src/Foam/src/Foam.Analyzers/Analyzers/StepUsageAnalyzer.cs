@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
@@ -150,7 +151,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                     && outcome.Method is { } target
                     && !CompositionOperations.IsOkOfStep(target, symbols))
                 {
-                    CheckProjection(context, args[0].Expression, target.Name, symbols);
+                    CheckProjection(context, args[0].Expression, target.Name, symbols, model: outcome.Site.Model);
                 }
             }
         }
@@ -296,22 +297,15 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
 
         for (var owner = context.ContainingSymbol; owner is IMethodSymbol method; owner = method.ContainingSymbol)
         {
-            if (!IsStepExecute(method, symbols))
+            var isExecute = IsStepExecute(method, symbols);
+            var execute = isExecute ? method : FindExecuteForHelper(method, symbols);
+            if (execute is null)
             {
                 continue;
             }
 
-            if (IsComposition(method, context.IsGeneratedCode, symbols)
-                || context.Operation is IConversionOperation or ICoalesceOperation
-                    && StepExecution.FindLeafContract(method, symbols) is { } contract
-                    && context.Operation.SemanticModel is { } model
-                    && site.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { } execute
-                    && BoundLeafOutcomes
-                        .Read(model, execute, contract, symbols, context.CancellationToken)
-                        .Any(outcome =>
-                            outcome.Kind == BoundLeafOutcomes.OutcomeKind.Unclear
-                            && outcome.Expression.Span == context.Operation.Syntax.Span
-                        ))
+            if (isExecute && IsComposition(execute, context.IsGeneratedCode, symbols)
+                || IsUnclearLeafReturn(context, execute, symbols))
             {
                 return;
             }
@@ -330,6 +324,37 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             advice = BranchResultAdvice(semanticModel, expression, branch, step, context.CancellationToken);
         }
         context.ReportDiagnostic(ResultUseDiagnostic(site, context.ContainingSymbol.ContainingType, advice));
+    }
+
+    private static IMethodSymbol? FindExecuteForHelper(IMethodSymbol method, KnownTypeSymbols symbols)
+        => method.ContainingType is { } owner && LeafOutcomes.IsPrivateResultMethod(method, owner, symbols)
+            ? owner.GetMembers("Execute").OfType<IMethodSymbol>().FirstOrDefault(item => IsStepExecute(item, symbols))
+            : null;
+
+    private static bool IsUnclearLeafReturn(
+        OperationAnalysisContext context,
+        IMethodSymbol execute,
+        KnownTypeSymbols symbols)
+    {
+        if (context.Operation is not (IConversionOperation or ICoalesceOperation)
+            || context.Operation.SemanticModel is not { } model
+            || StepExecution.FindLeafContract(execute, symbols) is not { } contract
+            || (execute.PartialImplementationPart ?? execute)
+                .DeclaringSyntaxReferences.FirstOrDefault()
+                ?.GetSyntax(context.CancellationToken)
+                is not MethodDeclarationSyntax declaration)
+        {
+            return false;
+        }
+
+        var site = context.Operation.Syntax;
+        return BoundLeafOutcomes
+            .Read(model, declaration, contract, symbols, context.CancellationToken)
+            .Any(outcome =>
+                outcome.Kind == BoundLeafOutcomes.OutcomeKind.Unclear
+                && outcome.Expression.SyntaxTree == site.SyntaxTree
+                && outcome.Expression.Span == site.Span
+            );
     }
 
     private static string BranchResultAdvice(
@@ -908,8 +933,10 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         string kind,
         KnownTypeSymbols symbols,
         bool allowResultAdvice = false,
-        Action<Diagnostic>? reportProjection = null)
+        Action<Diagnostic>? reportProjection = null,
+        SemanticModel? model = null)
     {
+        var projectionModel = model ?? context.SemanticModel;
         expression = SymbolExtensions.Unwrap(expression);
         while (
             expression is PostfixUnaryExpressionSyntax suppression
@@ -920,11 +947,11 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             allowResultAdvice = false;
         }
 
-        var typeInfo = context.SemanticModel.GetTypeInfo(expression, context.CancellationToken);
+        var typeInfo = projectionModel.GetTypeInfo(expression, context.CancellationToken);
         var stepType =
             CompositionOperations.IsComputation(typeInfo.Type, symbols) || typeInfo.Type.IsDefinition(symbols.Failure)
                 ? typeInfo.Type
-                : FindComputationConversion(context, expression, typeInfo, symbols);
+                : FindComputationConversion(projectionModel, expression, typeInfo, symbols, context.CancellationToken);
         if (stepType is not null)
         {
             var step = ((IMethodSymbol)context.ContainingSymbol!).ContainingType;
@@ -936,6 +963,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             AddProjectionFix(
                 diagnostic,
                 context,
+                projectionModel,
                 expression,
                 kind,
                 symbols,
@@ -948,36 +976,44 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         switch (expression)
         {
             case CastExpressionSyntax cast:
-                CheckProjection(context, cast.Expression, kind, symbols, reportProjection: reportProjection);
+                CheckChild(cast.Expression);
                 break;
             case BinaryExpressionSyntax conversion when conversion.IsKind(SyntaxKind.AsExpression):
-                CheckProjection(context, conversion.Left, kind, symbols, reportProjection: reportProjection);
+                CheckChild(conversion.Left);
                 break;
             case BinaryExpressionSyntax coalesce when coalesce.IsKind(SyntaxKind.CoalesceExpression):
-                CheckProjection(context, coalesce.Left, kind, symbols, reportProjection: reportProjection);
-                CheckProjection(context, coalesce.Right, kind, symbols, reportProjection: reportProjection);
+                CheckChild(coalesce.Left);
+                CheckChild(coalesce.Right);
                 break;
             case ConditionalExpressionSyntax conditional:
-                CheckProjection(context, conditional.WhenTrue, kind, symbols, reportProjection: reportProjection);
-                CheckProjection(context, conditional.WhenFalse, kind, symbols, reportProjection: reportProjection);
+                CheckChild(conditional.WhenTrue);
+                CheckChild(conditional.WhenFalse);
                 break;
             case SwitchExpressionSyntax match:
                 foreach (var arm in match.Arms)
                 {
-                    CheckProjection(context, arm.Expression, kind, symbols, reportProjection: reportProjection);
+                    CheckChild(arm.Expression);
                 }
                 break;
         }
+
+        void CheckChild(ExpressionSyntax child)
+            => CheckProjection(
+                context,
+                child,
+                kind,
+                symbols,
+                reportProjection: reportProjection,
+                model: projectionModel);
     }
 
     private static ITypeSymbol? FindComputationConversion(
-        SyntaxNodeAnalysisContext context,
+        SemanticModel model,
         ExpressionSyntax expression,
         TypeInfo typeInfo,
-        KnownTypeSymbols symbols)
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
     {
-        var model = context.SemanticModel;
-        var cancellationToken = context.CancellationToken;
         var contextualConversion = SymbolEqualityComparer.Default.Equals(typeInfo.Type, typeInfo.ConvertedType)
             ? default
             : model.GetConversion(expression, cancellationToken);
@@ -1031,12 +1067,13 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
     private static void AddProjectionFix(
         FoamDiagnosticBuilder diagnostic,
         SyntaxNodeAnalysisContext context,
+        SemanticModel model,
         ExpressionSyntax expression,
         string kind,
         KnownTypeSymbols symbols,
         bool canContinueWithResult)
     {
-        if (canContinueWithResult && IsInlineResult(context, expression, symbols))
+        if (canContinueWithResult && IsInlineResult(model, expression, symbols, context.CancellationToken))
         {
             diagnostic.Guide(
                 kind == "Map"
@@ -1047,8 +1084,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
 
         diagnostic.Guide(StepUsageAnalyzer_AddProjectionFix_GuideReturnedStep);
         if (expression is not InvocationExpressionSyntax projected
-            || context.SemanticModel.GetSymbolInfo(projected, context.CancellationToken).Symbol
-                is not IMethodSymbol factory
+            || model.GetSymbolInfo(projected, context.CancellationToken).Symbol is not IMethodSymbol factory
             || !CompositionFactoryCheck.IsFactory(factory, context.Compilation, symbols))
         {
             return;
@@ -1113,18 +1149,20 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
     }
 
     private static bool IsInlineResult(
-        SyntaxNodeAnalysisContext context,
+        SemanticModel model,
         ExpressionSyntax expression,
-        KnownTypeSymbols symbols)
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
         => SymbolExtensions.Unwrap(expression) switch
         {
-            ConditionalExpressionSyntax conditional => IsInlineResult(context, conditional.WhenTrue, symbols)
-                && IsInlineResult(context, conditional.WhenFalse, symbols),
+            ConditionalExpressionSyntax conditional => IsInlineResult(
+                model,
+                conditional.WhenTrue,
+                symbols,
+                cancellationToken) && IsInlineResult(model, conditional.WhenFalse, symbols, cancellationToken),
             SwitchExpressionSyntax match => match.Arms.Count > 0
-                && match.Arms.All(arm => IsInlineResult(context, arm.Expression, symbols)),
-            InvocationExpressionSyntax call => context
-                .SemanticModel.GetSymbolInfo(call, context.CancellationToken)
-                .Symbol
+                && match.Arms.All(arm => IsInlineResult(model, arm.Expression, symbols, cancellationToken)),
+            InvocationExpressionSyntax call => model.GetSymbolInfo(call, cancellationToken).Symbol
                 is IMethodSymbol { Name: "Ok" or "Error" } method
                 && method.ContainingType.IsDefinition(symbols.Flow),
             _ => false

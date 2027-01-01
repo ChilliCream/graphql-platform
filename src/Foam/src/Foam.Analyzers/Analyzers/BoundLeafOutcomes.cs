@@ -49,10 +49,14 @@ internal static class BoundLeafOutcomes
         Unclear,
         Foreign,
         NonConcreteError,
+        UnverifiedHelperError,
         Valid
     }
 
-    internal readonly record struct Outcome(ExpressionSyntax Expression, IMethodSymbol? Method, OutcomeKind Kind);
+    internal readonly record struct Outcome(LeafOutcomes.OutcomeSite Site, IMethodSymbol? Method, OutcomeKind Kind)
+    {
+        public ExpressionSyntax Expression => Site.Expression;
+    }
 
     private sealed class Entry
     {
@@ -74,28 +78,50 @@ internal static class BoundLeafOutcomes
                     return _outcomes;
                 }
 
+                if (model.SyntaxTree != syntax.SyntaxTree)
+                {
+                    model = model.Compilation.GetSemanticModel(syntax.SyntaxTree);
+                }
+
                 var flow = symbols.FindFlowIn(contract.AttributeClass!.ContainingAssembly);
-                var outcomes = new LeafOutcomes(model, symbols, cancellationToken).ReadBound(syntax);
+                var outcomes = new LeafOutcomes(model, symbols, cancellationToken).ReadResultBound(syntax);
                 var bound = ImmutableArray.CreateBuilder<Outcome>(outcomes.Count);
-                foreach (var outcome in outcomes)
+                foreach (var site in outcomes)
                 {
                     var method =
-                        outcome is InvocationExpressionSyntax call
+                        site.Expression is InvocationExpressionSyntax call
                         && CompositionOperationTable.Has(
                             SymbolExtensions.NameOf(call.Expression),
                             CompositionOperationFlags.LeafOutcome)
-                            ? model.GetSymbolInfo(call, cancellationToken).Symbol as IMethodSymbol
+                            ? site.Binding.Symbol as IMethodSymbol
                             : null;
                     var kind =
                         method is null ? OutcomeKind.Unclear
                         : !SymbolEqualityComparer.Default.Equals(method.ContainingType, flow) ? OutcomeKind.Foreign
                         : method.Name == "Error" && !SymbolExtensions.IsConcreteErrorType(method.TypeArguments[0])
                             ? OutcomeKind.NonConcreteError : OutcomeKind.Valid;
-                    bound.Add(new(outcome, method, kind));
+                    if (site.ForwardingCall is not null)
+                    {
+                        kind = kind switch
+                        {
+                            OutcomeKind.Foreign => OutcomeKind.Unclear,
+                            OutcomeKind.Valid
+                                when method is { Name: "Error" }
+                                    && !ContainsError(contract.ConstructorArguments[0], method.TypeArguments[0]) =>
+                                OutcomeKind.UnverifiedHelperError,
+                            _ => kind
+                        };
+                    }
+                    bound.Add(new(site, method, kind));
                 }
                 // Publish only complete results; a canceled analysis can be retried.
                 return _outcomes = bound.MoveToImmutable();
             }
         }
+
+        private static bool ContainsError(TypedConstant contractErrors, ITypeSymbol error)
+            => contractErrors.Values.Any(item =>
+                item.Value is ITypeSymbol declared && SymbolExtensions.HaveSameRuntimeErrorType(error, declared)
+            );
     }
 }

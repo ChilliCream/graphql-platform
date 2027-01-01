@@ -97,7 +97,7 @@ public sealed class CallQuotationTests
 
             [Step] public sealed partial record Run
             {
-                private static Result<int> Ok(string text) => Foam.Flow.Ok(text.Length);
+                internal static Result<int> Ok(string text) => Foam.Flow.Ok(text.Length);
                 private Result<int> Execute() => Ok({{argument}});
             }
             """);

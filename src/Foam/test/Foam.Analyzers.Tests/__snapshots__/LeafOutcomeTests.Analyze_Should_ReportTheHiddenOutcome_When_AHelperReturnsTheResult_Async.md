@@ -13,7 +13,7 @@ public partial record Read
 {
     private async Task<Result<int>> Execute() => await Task.FromResult(true) ? ReadResult(Flow.Ok(1)) : Flow.Ok(2);
 
-    private static Result<int> ReadResult(Result<int> result) => Flow.Error(new Missing());
+    internal static Result<int> ReadResult(Result<int> result) => Flow.Error(new Missing());
 }
 ```
 

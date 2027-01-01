@@ -291,6 +291,12 @@
   <data name="DeclarationInspector_OpenGenericLeafResult_Guide" xml:space="preserve">
     <value>In a generic leaf that can fail, use a value type and error types without type parameters, such as 'Result&lt;Unit&gt;'. A generic leaf that cannot fail can return any value.</value>
   </data>
+  <data name="DeclarationInspector_OpenHelperError_Guide" xml:space="preserve">
+    <value>Use a concrete error type in this method.</value>
+  </data>
+  <data name="DeclarationInspector_OpenHelperError_What" xml:space="preserve">
+    <value>The private result method '{0}' has an error type '{1}' that depends on a type parameter.</value>
+  </data>
   <data name="DeclarationInspector_ReadExecutionMethod_Avoid" xml:space="preserve">
     <value>Do not use 'dynamic' in a leaf's success type.</value>
   </data>
@@ -838,7 +844,7 @@
     <value>Return an explicit Foam outcome: use 'Ok(value)' for success or 'Error(error)' for failure, with the actual payload.</value>
   </data>
   <data name="LeafOutcomeAnalyzer_AnalyzeMethod_What" xml:space="preserve">
-    <value>'{0}.Execute' returns an unclear outcome.</value>
+    <value>'{0}' returns an unclear outcome.</value>
   </data>
   <data name="LeafOutcomeAnalyzer_DroppedResult_Discard" xml:space="preserve">
     <value>Return 'Ok()' on success and 'Error(error)' with the concrete error on failure. If a call returns a result, check it before returning either outcome. To ignore the result intentionally, write '_ = {0}'.</value>
@@ -848,6 +854,12 @@
   </data>
   <data name="LeafOutcomeAnalyzer_DroppedResult_Explicit" xml:space="preserve">
     <value>Return '{0}' on each success path and 'Error(error)' with the concrete error on each failure path. If a call returns a result, check it before returning either outcome.</value>
+  </data>
+  <data name="LeafOutcomeAnalyzer_ReportHelperError_Guide" xml:space="preserve">
+    <value>Give the argument an explicit type or give the intended method its own name.</value>
+  </data>
+  <data name="LeafOutcomeAnalyzer_ReportHelperError_What" xml:space="preserve">
+    <value>The call '{0}' in '{1}' can return an error not in the generated contract.</value>
   </data>
   <data name="MessageContractValidator_IncompatibleResponse_Avoid" xml:space="preserve">
     <value>Do not discard declared failures to keep a response-free command.</value>

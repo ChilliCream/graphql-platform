@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 [Step] public partial record Load { private Result<int> Execute() => Flow.Ok(1); }
 [Step] public partial record Read(bool Active)
 {
-    private static Result<object> Ok(int value) => Flow.Ok<object>(value);
+    internal static Result<object> Ok(int value) => Flow.Ok<object>(value);
     private Task<Result<object>> Execute()
         => Task.FromResult(Active ? Flow.Ok<object>(new Load()) : Flow.Ok<object>(0));
 }

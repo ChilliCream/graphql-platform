@@ -9,7 +9,7 @@ internal sealed record LeafSyntaxInfo(
     bool HasRejectedOutcome) : SyntaxInfo
 {
     /// <summary>
-    /// Gets the first error type that mentions a type parameter of the step.
+    /// Gets the first error that mentions a type parameter, and where it was returned.
     /// </summary>
-    public string? OpenErrorType { get; init; }
+    public (string Type, string? Helper, LocationInfo Location)? OpenError { get; init; }
 }

@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Foam.Analyzers.Analysis;
 
 /// <summary>
-/// Finds the expressions that can leave a leaf as its result.
+/// Finds the expressions that can leave a method as its result.
 /// </summary>
 internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols, CancellationToken cancellationToken)
 {
@@ -30,14 +30,24 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
         return type.IsDefinition(symbols.Result);
     }
 
-    public List<ExpressionSyntax> ReadProvisional(MethodDeclarationSyntax syntax)
-        => Read(syntax, BindingPhase.Provisional);
+    internal static bool IsPrivateResultMethod(IMethodSymbol method, INamedTypeSymbol? owner, KnownTypeSymbols symbols)
+        => owner is { IsRecord: true }
+        && method.MethodKind == MethodKind.Ordinary
+        && method.DeclaredAccessibility == Accessibility.Private
+        && method.OriginalDefinition.ReturnType.IsDefinition(symbols.Result)
+        && SymbolEqualityComparer.Default.Equals(method.ContainingType.OriginalDefinition, owner.OriginalDefinition);
+
+    public List<OutcomeSite> ReadResultProvisional(MethodDeclarationSyntax syntax, Action<SyntaxTree>? addDependency)
+        => ReadResult(syntax, BindingPhase.Provisional, addDependency);
+
+    public List<OutcomeSite> ReadResultBound(MethodDeclarationSyntax syntax)
+        => ReadResult(syntax, BindingPhase.Final, addDependency: null);
 
     public List<ExpressionSyntax> ReadBound(
         MethodDeclarationSyntax syntax,
         bool droppingResult = false,
         bool noValue = false)
-        => Read(syntax, BindingPhase.Final, droppingResult, noValue);
+        => Read(syntax, model, BindingPhase.Final, droppingResult, noValue, unwrapCastsAndSuppressions: false);
 
     // A generated instance method can replace an extension that binds successfully in the first pass.
     public bool MayChangeBinding(ExpressionSyntax outcome)
@@ -77,11 +87,112 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
             );
     }
 
-    private List<ExpressionSyntax> Read(
+    private List<OutcomeSite> ReadResult(
         MethodDeclarationSyntax syntax,
         BindingPhase phase,
-        bool droppingResult = false,
-        bool noValue = false)
+        Action<SyntaxTree>? addDependency)
+    {
+        var outcomes = new List<OutcomeSite>();
+        INamedTypeSymbol? owner = null;
+        HashSet<IMethodSymbol>? visited = null;
+        Stack<(MethodDeclarationSyntax, SemanticModel, InvocationExpressionSyntax)>? pending = null;
+        Dictionary<SyntaxTree, SemanticModel>? models = null;
+        ReadMethod(syntax, model, forwardingCall: null);
+        while (pending is { Count: > 0 })
+        {
+            var (declaration, currentModel, call) = pending.Pop();
+            ReadMethod(declaration, currentModel, call);
+        }
+        return outcomes;
+
+        void ReadMethod(
+            MethodDeclarationSyntax declaration,
+            SemanticModel currentModel,
+            InvocationExpressionSyntax? forwardingCall)
+        {
+            foreach (
+                var expression in Read(
+                    declaration,
+                    currentModel,
+                    phase,
+                    droppingResult: false,
+                    noValue: false,
+                    unwrapCastsAndSuppressions: true))
+            {
+                var call = expression as InvocationExpressionSyntax;
+                var binding = call is null ? default : currentModel.GetSymbolInfo(call, cancellationToken);
+                var target = binding.Symbol;
+                if (call is not null
+                    && phase == BindingPhase.Provisional
+                    && target is null
+                    && binding.CandidateSymbols.Length == 1)
+                {
+                    target = binding.CandidateSymbols[0];
+                }
+                if (call is not null
+                    && target is IMethodSymbol selected
+                    && IsPrivateResultMethod(
+                        selected,
+                        owner ??= model.GetDeclaredSymbol(syntax, cancellationToken)?.ContainingType,
+                        symbols)
+                    && Schedule(selected.OriginalDefinition, call))
+                {
+                    continue;
+                }
+                outcomes.Add(new(expression, declaration, currentModel, binding, forwardingCall));
+            }
+        }
+
+        bool Schedule(IMethodSymbol method, InvocationExpressionSyntax call)
+        {
+            method = method.PartialImplementationPart ?? method;
+            if (visited?.Contains(method) == true)
+            {
+                return true;
+            }
+            if (method.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken)
+                    is not MethodDeclarationSyntax declaration
+                || declaration is not ({ Body: not null } or { ExpressionBody: not null }))
+            {
+                return false;
+            }
+
+            var tree = declaration.SyntaxTree;
+            if (tree == syntax.SyntaxTree && declaration.Span == syntax.Span)
+            {
+                return true;
+            }
+
+            var currentModel = model;
+            if (tree != model.SyntaxTree)
+            {
+                models ??= [];
+                if (!models.TryGetValue(tree, out var helperModel))
+                {
+                    helperModel = model.Compilation.GetSemanticModel(tree);
+                    models.Add(tree, helperModel);
+                    addDependency?.Invoke(tree);
+                }
+                currentModel = helperModel;
+            }
+            if (FailingPattern.Find(currentModel, declaration, cancellationToken) is not null)
+            {
+                return false;
+            }
+
+            (visited ??= [with(SymbolEqualityComparer.Default)]).Add(method);
+            (pending ??= new()).Push((declaration, currentModel, call));
+            return true;
+        }
+    }
+
+    private List<ExpressionSyntax> Read(
+        MethodDeclarationSyntax syntax,
+        SemanticModel currentModel,
+        BindingPhase phase,
+        bool droppingResult,
+        bool noValue,
+        bool unwrapCastsAndSuppressions)
     {
         var outcomes = new List<ExpressionSyntax>();
         if (syntax.ExpressionBody is { } expression)
@@ -113,10 +224,21 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
                     return;
                 case AssignmentExpressionSyntax when noValue:
                     return;
+                case PostfixUnaryExpressionSyntax suppression
+                    when unwrapCastsAndSuppressions && suppression.IsKind(SyntaxKind.SuppressNullableWarningExpression):
+                    Collect(suppression.Operand);
+                    return;
+                case CastExpressionSyntax cast
+                    when unwrapCastsAndSuppressions
+                        && currentModel.GetTypeInfo(cast.Type, cancellationToken).Type is { } target
+                        && target.IsDefinition(symbols.Result)
+                        && currentModel.ClassifyConversion(cast.Expression, target).IsIdentity:
+                    Collect(cast.Expression);
+                    return;
                 case BaseObjectCreationExpressionSyntax { ArgumentList.Arguments.Count: 1 } creation
                     when noValue
                         && SymbolEqualityComparer.Default.Equals(
-                            model.GetTypeInfo(creation, cancellationToken).Type,
+                            currentModel.GetTypeInfo(creation, cancellationToken).Type,
                             symbols.ValueTask):
                     Collect(creation.ArgumentList.Arguments[0].Expression);
                     return;
@@ -142,10 +264,10 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
                 case AwaitExpressionSyntax awaited
                     when droppingResult
                         && SymbolExtensions.Unwrap(awaited.Expression) is InvocationExpressionSyntax factory
-                        && IsTaskResultFactory(factory, phase):
+                        && IsTaskResultFactory(currentModel, factory, phase):
                     Collect(factory.ArgumentList.Arguments[0].Expression);
                     return;
-                case InvocationExpressionSyntax call when IsTaskResultFactory(call, phase):
+                case InvocationExpressionSyntax call when IsTaskResultFactory(currentModel, call, phase):
                     Collect(call.ArgumentList.Arguments[0].Expression);
                     return;
                 default:
@@ -160,14 +282,21 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
         && model.ClassifyConversion(cast.Expression, target) is { IsImplicit: true } conversion
         && (conversion.IsBoxing || conversion.IsReference);
 
-    private bool IsTaskResultFactory(InvocationExpressionSyntax call, BindingPhase phase)
+    internal readonly record struct OutcomeSite(
+        ExpressionSyntax Expression,
+        MethodDeclarationSyntax Declaration,
+        SemanticModel Model,
+        SymbolInfo Binding,
+        InvocationExpressionSyntax? ForwardingCall);
+
+    private bool IsTaskResultFactory(SemanticModel currentModel, InvocationExpressionSyntax call, BindingPhase phase)
     {
         if (call.ArgumentList.Arguments.Count != 1
             || SymbolExtensions.NameOf(call.Expression) != "FromResult")
         {
             return false;
         }
-        if (IsFrameworkFactory(model.GetSymbolInfo(call, cancellationToken).Symbol))
+        if (IsFrameworkFactory(currentModel.GetSymbolInfo(call, cancellationToken).Symbol))
         {
             return true;
         }
@@ -176,7 +305,7 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
         // member group includes framework overloads that Roslyn cannot select yet.
         if (phase == BindingPhase.Provisional)
         {
-            foreach (var candidate in model.GetMemberGroup(call.Expression, cancellationToken))
+            foreach (var candidate in currentModel.GetMemberGroup(call.Expression, cancellationToken))
             {
                 if (IsFrameworkFactory(candidate))
                 {

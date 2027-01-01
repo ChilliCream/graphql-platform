@@ -77,11 +77,9 @@ For asynchronous work, wrap the type from the table in `ValueTask<...>` or `Task
 
 ## Return Ok and Error directly
 
-When a step returns a `Result`, call `Ok` or `Error` directly where `Execute` returns. Foam reads these calls at build time to determine which errors the step can return to its caller.
+When a leaf returns a `Result<T>`, return `Ok(...)`, `Error(...)`, or the result of a private `Result<T>` method declared on the same record. Foam follows those return paths at build time to determine which errors the step can return to its caller.
 
-This version of `Projects.Write.Delete` creates the result in a helper method:
-
-<Dont title="Creates the result in a helper method (FOAM301)">
+This version of `Projects.Write.Delete` calls `Remove`. `ProjectNotFound` is still part of the step's error type:
 
 ```csharp
 public static partial class Projects
@@ -103,13 +101,9 @@ public static partial class Projects
 }
 ```
 
-</Dont>
+Private `Result<T>` methods can call one another, and their bodies can use statements. They can be in another file of the partial record. A helper can also return an ordinary value, such as a `bool` or a nullable `Project`, for `Execute` to use when choosing an outcome.
 
-Foam does not look inside the helper method, so the build fails with [FOAM301](./diagnostics/foam301.md). In a `Result<Project>` step, writing `return project;` instead of `return Ok(project);` also produces FOAM301.
-
-A helper method can still return an ordinary value, such as a `bool` or a nullable `Project`, which `Execute` then uses to decide whether to return `Ok` or `Error`.
-
-The same applies when another class returns a `Result`. Foam cannot see which errors it contains, so read the result in the step and return each error with `Error(...)`.
+Foam does not read results stored in variables or returned by local functions, asynchronous helpers, or methods on other types. Read those results in the step and return each outcome explicitly. Returning a bare value such as `project` instead of `Ok(project)` also produces [FOAM301](./diagnostics/foam301.md).
 
 ## Return several kinds of success
 

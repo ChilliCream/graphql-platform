@@ -551,7 +551,8 @@ public class DeclarationTests
         "FOAM302")]
     [InlineData(
         "ForwardedResult",
-        "[Step] partial record Bad { private Result<int> Execute() => Read(); private Result<int> Read() => Error(42); }",
+        "[Step] partial record Bad { private Result<int> Execute() => Read(); "
+            + "internal Result<int> Read() => Error(42); }",
         "FOAM301")]
     public async Task Analyze_Should_RejectReturnedOutcome_When_ContractCannotBeGuaranteed(
         string caseName,

@@ -105,7 +105,7 @@ public class LeafOutcomeTests
             {
                 private {{signature}} Execute() => {{outcome}};
 
-                private static Result<int> ReadResult(Result<int> result) => Flow.Error(new Missing());
+                internal static Result<int> ReadResult(Result<int> result) => Flow.Error(new Missing());
             }
             """);
 
@@ -150,7 +150,7 @@ public class LeafOutcomeTests
             {
                 {{attribute}}private Result<int> Execute() => {{outcome}};
 
-                private static Result<int> ReadResult() => Flow.Error(new Missing());
+                internal static Result<int> ReadResult() => Flow.Error(new Missing());
             }
             """, path);
 

@@ -305,6 +305,21 @@ internal sealed partial class DeclarationInspector
                 type),
             DeclarationInspector_OpenGenericLeafResult_Guide);
 
+    private static DiagnosticInfo OpenHelperError(
+        InspectionContext context,
+        string helper,
+        string type,
+        LocationInfo location)
+    {
+        var step = context.Type.GetStepIdentity().DisplayName;
+        return FoamDiagnosticBuilder
+            .Create(Errors.InvalidWrapperSignature, location.ToLocation())
+            .Step(step)
+            .What(string.Format(DeclarationInspector_OpenHelperError_What, $"{step}.{helper}", type))
+            .Guide(DeclarationInspector_OpenHelperError_Guide)
+            .Build();
+    }
+
     private static DiagnosticInfo InvalidGenericLeaf(InspectionContext context, string found, string guide)
         => FoamDiagnosticBuilder
             .Create(Errors.InvalidWrapperSignature, context.Site.ToLocation())

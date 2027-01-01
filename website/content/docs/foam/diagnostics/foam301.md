@@ -14,7 +14,11 @@ description: "Unclear leaf outcome: what this Foam build error means and how to 
 
 # Why it fires
 
-When a leaf declares a `Result<T>` return (including inside `Task` or `ValueTask`), each `Execute()` path that returns must expose an `Ok(value)`, `Ok()`, or `Error(error)` call from `Foam.Flow`. Foam checks the return expressions, including conditional branches and switch arms, but does not follow whole results through variables or helper bodies. Without explicit outcomes, Foam cannot tell which failures a composition must be ready to handle.
+When a leaf returns `Result<T>`, including inside `Task` or `ValueTask`, Foam reads each return path to find its `Ok(value)`, `Ok()`, or `Error(error)` call. It follows conditional branches, switch arms and calls to private `Result<T>` methods declared on the same record. If a return in one of those methods is unclear, FOAM301 points to that return, not the call in `Execute`.
+
+The build also reports FOAM301 at a call if the method selected after code generation can return an error that is missing from the generated contract. Give the argument an explicit type so C# selects the same overload before and after generation, or give the intended method its own name.
+
+Foam does not follow results through variables, local functions, asynchronous helpers or methods on another type. Without an explicit outcome, Foam cannot tell which failures a composition must handle.
 
 # How to fix it
 
