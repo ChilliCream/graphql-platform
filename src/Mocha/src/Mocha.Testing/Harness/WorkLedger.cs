@@ -313,6 +313,74 @@ internal sealed class WorkLedger(TimeProvider clock)
     }
 
     /// <summary>
+    /// For hosts that are idle together: forgets the copies, schedules and outbox rows that have
+    /// finished, and tells each ledger which of its requests get no answer. A later
+    /// <see cref="Clear"/> of one ledger then brings back no work of another.
+    /// </summary>
+    public static void Settle(IReadOnlyList<WorkLedger> ledgers)
+    {
+        var closed = ledgers.SelectMany(l => l._closed).ToHashSet();
+        var endedTokens = ledgers.SelectMany(l => l._endedTokens).ToHashSet();
+        var cancelledTokens = ledgers.SelectMany(l => l._cancelledTokens).ToHashSet();
+        var started = ledgers.SelectMany(l => l._startedDeliveries).ToHashSet();
+        var relayed = ledgers.SelectMany(l => l._relayed).ToHashSet();
+        var unanswered = Unanswered(ledgers);
+
+        var finished = ledgers
+            .SelectMany(l => l._opened)
+            .Where(
+                c => closed.Contains(c.Key)
+                    || (c.Value.Token is { } token
+                        && (endedTokens.Contains(token)
+                            || (cancelledTokens.Contains(token)
+                                && !started.Contains(new(c.Key.Address, c.Key.DeliveryId))))))
+            .ToList();
+
+        foreach (var ledger in ledgers)
+        {
+            foreach (var (key, _) in finished)
+            {
+                ledger._opened.Remove(key);
+            }
+        }
+
+        // One schedule can have a copy in more than one queue.
+        var queuedTokens = ledgers
+            .SelectMany(l => l._opened.Values)
+            .Select(c => c.Token)
+            .ToHashSet();
+        var finishedTokens = finished
+            .Select(c => c.Value.Token)
+            .OfType<string>()
+            .Where(t => !queuedTokens.Contains(t))
+            .Concat(endedTokens)
+            .Concat(cancelledTokens)
+            .ToList();
+
+        foreach (var ledger in ledgers)
+        {
+            foreach (var token in finishedTokens)
+            {
+                ledger._scheduled.Remove(token);
+            }
+
+            foreach (var row in relayed)
+            {
+                ledger._committed.Remove(row);
+                ledger._unknown.Remove(row);
+            }
+
+            foreach (var requestId in ledger._requesters.Keys)
+            {
+                foreach (var due in unanswered[requestId])
+                {
+                    ledger._unanswered[requestId] = due;
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// The outbox rows of which nobody can tell whether they will be sent, each with the event
     /// that said so.
     /// </summary>

@@ -270,6 +270,153 @@ public sealed partial class HarnessWaitTests
         Assert.Equal((1, 1), waitingAfterTheClear);
     }
 
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_Return_When_TheReceiverAloneWasReset()
+    {
+        // arrange
+        var (orders, payments) = (new HarnessRecorder(), new HarnessRecorder());
+        payments.Record(Queue(MessageDeliveryKind.ReceiverStarted, First));
+        Send(orders, First);
+        payments.Record(Queue(MessageDeliveryKind.Acknowledged, First));
+        await HarnessRecorder.WaitUntilIdleAsync([orders, payments], s_names, CT);
+
+        // act
+        payments.Clear();
+        var next = HarnessRecorder.WaitUntilIdleAsync([orders, payments], s_names, CT);
+
+        // assert
+        Assert.True(next.IsCompletedSuccessfully);
+        await next;
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_KeepTheCopy_When_NoHostConsumedItsQueue()
+    {
+        // arrange
+        var (orders, payments) = (new HarnessRecorder(), new HarnessRecorder());
+        Send(orders, First);
+        await HarnessRecorder.WaitUntilIdleAsync([orders, payments], s_names, CT);
+        payments.Record(Queue(MessageDeliveryKind.ReceiverStarted, First));
+
+        // act
+        var next = HarnessRecorder.WaitUntilIdleAsync([orders, payments], s_names, CT);
+        var completedWithTheCopyQueued = next.IsCompleted;
+        payments.Record(Queue(MessageDeliveryKind.Acknowledged, First));
+        await next;
+
+        // assert
+        Assert.False(completedWithTheCopyQueued);
+    }
+
+    [Theory]
+    [InlineData(MessageDeliveryKind.Acknowledged, false)]
+    [InlineData(MessageDeliveryKind.Acknowledged, true)]
+    [InlineData(MessageDeliveryKind.ScheduleReleased, false)]
+    [InlineData(MessageDeliveryKind.ScheduleCancelled, false)]
+    [InlineData(MessageDeliveryKind.ScheduleCancelled, true)]
+    public async Task WaitUntilIdleAsync_Should_Return_When_TheHostThatEndedAScheduleWasReset(
+        MessageDeliveryKind ending,
+        bool hasCopy)
+    {
+        // arrange
+        var (orders, payments) = (new HarnessRecorder(), new HarnessRecorder());
+        payments.Record(Queue(MessageDeliveryKind.ReceiverStarted, First));
+        orders.Record(
+            Event(MessageDeliveryKind.Scheduled, "m1") with
+            {
+                Token = "t1",
+                DueTime = DateTimeOffset.MinValue
+            });
+        if (hasCopy || ending == MessageDeliveryKind.Acknowledged)
+        {
+            orders.Record(Queue(MessageDeliveryKind.Enqueued, First) with { Token = "t1" });
+        }
+
+        payments.Record(Queue(ending, First) with { Token = "t1" });
+        await HarnessRecorder.WaitUntilIdleAsync([orders, payments], s_names, CT);
+
+        // act
+        payments.Clear();
+        var next = HarnessRecorder.WaitUntilIdleAsync([orders, payments], s_names, CT);
+
+        // assert
+        Assert.True(next.IsCompletedSuccessfully);
+        await next;
+    }
+
+    [Theory]
+    [InlineData(MessageDeliveryKind.OutboxCommitted)]
+    [InlineData(MessageDeliveryKind.OutboxOutcomeUnknown)]
+    public async Task WaitUntilIdleAsync_Should_Return_When_TheHostThatRelayedARowWasReset(
+        MessageDeliveryKind outcome)
+    {
+        // arrange
+        var (orders, payments) = (new HarnessRecorder(), new HarnessRecorder());
+        var row = Guid.NewGuid();
+        var origin = new MessageOrigin(new OrderPlaced("o1"), MessageKind.Publish, false, false);
+        orders.Record(
+            Event(MessageDeliveryKind.OutboxStaged, "m1", origin: origin) with
+            {
+                OutboxRowId = row
+            });
+        orders.Record(Event(outcome, "m1") with { OutboxRowId = row });
+        payments.Record(
+            Event(MessageDeliveryKind.OutboxRelayed, "m1") with { OutboxRowId = row });
+        await HarnessRecorder.WaitUntilIdleAsync([orders, payments], s_names, CT);
+
+        // act
+        payments.Clear();
+        var next = HarnessRecorder.WaitUntilIdleAsync([orders, payments], s_names, CT);
+
+        // assert
+        Assert.True(next.IsCompletedSuccessfully);
+        await next;
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_LetTheRequesterBeRead_When_TheOtherHostNeverAnswers()
+    {
+        // arrange
+        var clock = new FakeTimeProvider();
+        var (orders, payments) = (new HarnessRecorder(clock), new HarnessRecorder(clock));
+        var receive = new HarnessEvent
+        {
+            Stage = HarnessStage.ReceiveStarted,
+            Work = new object(),
+            MessageId = "m0",
+            Source = ChargeQueue,
+            DeliveryId = "d0"
+        };
+        orders.Record(receive);
+        var dispatch = new object();
+        orders.Record(
+            new HarnessEvent
+            {
+                Stage = HarnessStage.DispatchStarted,
+                Work = dispatch,
+                MessageId = "m1",
+                Requester = (ChargeQueue, "d0", static () => true)
+            });
+        orders.Record(
+            new HarnessEvent
+            {
+                Stage = HarnessStage.DispatchEnded,
+                Work = dispatch,
+                MessageId = "m1"
+            });
+        payments.LeaveUnanswered("m1", clock.GetUtcNow().AddMinutes(1));
+        await HarnessRecorder.WaitUntilIdleAsync([orders, payments], s_names, CT);
+
+        // act
+        payments.Clear();
+
+        // assert
+        Assert.Empty(orders.Pending());
+        var next = HarnessRecorder.WaitUntilIdleAsync([orders, payments], s_names, CT);
+        Assert.True(next.IsCompletedSuccessfully);
+        await next;
+    }
+
     /// <summary>
     /// Records a sent message whose copy went to the queue of the broker.
     /// </summary>

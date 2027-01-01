@@ -62,6 +62,7 @@ internal sealed partial class HarnessRecorder
 
             if (Pending(waiter.Hosts).Count == 0)
             {
+                Settle(waiter.Hosts);
                 return;
             }
 
@@ -91,6 +92,7 @@ internal sealed partial class HarnessRecorder
                 // The last work can finish between the cancellation and this lock.
                 if (pending.Count == 0)
                 {
+                    Settle(waiter.Hosts);
                     return;
                 }
 
@@ -167,11 +169,25 @@ internal sealed partial class HarnessRecorder
         // The continuations run on the thread pool, so no code of the caller runs under a lock.
         if (failure is null)
         {
+            Settle(waiter.Hosts);
             waiter.Completion.SetResult();
         }
         else
         {
             waiter.Completion.SetException(failure);
+        }
+    }
+
+    // Called under the locks of the hosts, which are idle and have no request that nothing can
+    // answer. Both harnesses are reset one after the other, so what one host knows about the work
+    // of another must not be needed after its reset.
+    private static void Settle(HarnessRecorder[] hosts)
+    {
+        WorkLedger.Settle(Ledgers(hosts));
+
+        foreach (var host in hosts)
+        {
+            host._candidates.Clear();
         }
     }
 
