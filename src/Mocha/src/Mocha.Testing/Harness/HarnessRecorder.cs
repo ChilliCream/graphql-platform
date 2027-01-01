@@ -188,6 +188,19 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
+    /// The saga steps to another state. Fails while the outcome of an outbox row is unknown, and
+    /// with the list of the pending work while the host has some.
+    /// </summary>
+    public RecordedTransition[] Transitions(string call)
+    {
+        lock (_sync)
+        {
+            ThrowIfBusy(call);
+            return _attempts.Transitions();
+        }
+    }
+
+    /// <summary>
     /// The entries of a list of failures or dead letters. The call reads the failures recorded so
     /// far whose message it covers. A call that fails reads nothing.
     /// </summary>

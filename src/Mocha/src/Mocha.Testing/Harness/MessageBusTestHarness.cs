@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Mocha.Sagas;
 
 namespace Mocha.Testing;
 
@@ -358,6 +359,35 @@ public sealed class MessageBusTestHarness
         => ReadDeadLettered<T>(
             $"harness.DeadLettered<{MessageTypeName.Format(typeof(T))}>",
             static message => message is T);
+
+    /// <summary>
+    /// The times a saga moved to another state. A step that stays in its state has no entry, and
+    /// neither has one that was rolled back with its failed attempt.
+    /// </summary>
+    /// <typeparam name="TState">A type that the saga states are assignable to.</typeparam>
+    /// <returns>A new list, in the order things happened.</returns>
+    /// <exception cref="MessageBusTestHarnessException">
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
+    /// </exception>
+    public IReadOnlyList<Transitioned<TState>> Transitioned<TState>()
+        where TState : SagaStateBase
+    {
+        var call = $"harness.Transitioned<{MessageTypeName.Format(typeof(TState))}>";
+        ThrowIfUnusable($"{call}()");
+        ThrowIfQueueDeliveriesAreNotReported(call);
+
+        var entries = new List<Transitioned<TState>>();
+        foreach (var transition in _recorder.Transitions(call))
+        {
+            if (transition.State is TState state)
+            {
+                entries.Add(new(transition.From, transition.To, state));
+            }
+        }
+
+        return [.. entries];
+    }
 
     /// <summary>
     /// The entries of <see cref="Published{T}"/> for every message type.

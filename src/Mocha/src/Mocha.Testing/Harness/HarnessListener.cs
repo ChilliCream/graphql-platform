@@ -56,6 +56,7 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
                 or MessageDeliveryKind.HandlerFailed
                 or MessageDeliveryKind.AttemptSucceeded
                 or MessageDeliveryKind.AttemptFailed
+                or MessageDeliveryKind.SagaTransitioned
                     ? context
                     : null,
             Message = delivery.Kind is MessageDeliveryKind.AttemptSucceeded
@@ -86,7 +87,11 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
             Endpoint = (context as IMessageContext)?.Endpoint,
             Sender = delivery.Sender,
             Attempt = delivery.Attempt,
-            Origin = context is IDispatchContext dispatch ? OriginOf(dispatch) : null
+            Origin = context is IDispatchContext dispatch ? OriginOf(dispatch) : null,
+            // The state can be copied only while the step is being reported.
+            Transition = delivery.SagaStep is { } step && step.From != step.To
+                ? new RecordedTransition(step.From, step.To, step.CopyState(), step.IsCommitted)
+                : null
         });
     }
 

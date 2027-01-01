@@ -657,6 +657,24 @@ public sealed class WorkLedgerTests
     }
 
     [Fact]
+    public void Pending_Should_BeEmpty_When_ASagaReportsAStep()
+    {
+        // arrange
+        var ledger = Consuming(Orders);
+        var step = Copy(MessageDeliveryKind.SagaTransitioned, Orders) with
+        {
+            Work = new object(),
+            Source = Orders
+        };
+
+        // act
+        ledger.Account(step);
+
+        // assert
+        Assert.Empty(Pending(ledger));
+    }
+
+    [Fact]
     public void Pending_Should_BeEmpty_When_AMessageIsOnlyStaged()
     {
         // arrange

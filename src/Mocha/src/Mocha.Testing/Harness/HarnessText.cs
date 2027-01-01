@@ -157,6 +157,11 @@ internal static class HarnessText
         var text = new StringBuilder(
             $"{attempt.Event.Consumer!.Name}  {outcome}, attempt {attempt.Attempt}");
 
+        if (attempt.Transition is { } transition)
+        {
+            text.Append($"\n  moved from {transition.From} to {transition.To}");
+        }
+
         if (attempt.Exception is { } exception)
         {
             var type = exception.GetType();

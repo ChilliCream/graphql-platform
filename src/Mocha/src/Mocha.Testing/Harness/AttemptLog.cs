@@ -4,7 +4,7 @@ namespace Mocha.Testing;
 
 /// <summary>
 /// Holds one entry for each ended attempt of a handler and for each message that went to an error
-/// queue, and what was lost without a failed handler.
+/// queue, what was lost without a failed handler, and the saga steps to another state.
 /// </summary>
 internal sealed class AttemptLog
 {
@@ -26,6 +26,12 @@ internal sealed class AttemptLog
     // their delivery.
     private readonly List<HarnessEvent> _ended = [];
 
+    // In the order of their reports, which is the order of the steps of a saga instance.
+    private readonly List<RecordedTransition> _transitions = [];
+
+    // The step of each running attempt, by the context of the attempt.
+    private readonly Dictionary<object, RecordedTransition> _stepped = [];
+
     public void Observe(HarnessEvent item)
     {
         // What the harness plays is the other service, whose attempts and losses do not count.
@@ -41,10 +47,26 @@ internal sealed class AttemptLog
                 _running[attempt] = item;
                 break;
 
+            case MessageDeliveryKind.SagaTransitioned
+                when item is { Work: { } attempt, Transition: { } transition }:
+                _transitions.Add(transition);
+                _stepped[attempt] = transition;
+                break;
+
             case MessageDeliveryKind.AttemptSucceeded or MessageDeliveryKind.AttemptFailed
                 when item.Work is { } attempt:
                 _running.Remove(attempt, out var handled);
-                End(item, handled);
+                _stepped.Remove(attempt, out var stepped);
+
+                // The transaction that the step joined is rolled back with its attempt.
+                if (item.Delivery == MessageDeliveryKind.AttemptFailed
+                    && stepped is { IsCommitted: false })
+                {
+                    _transitions.Remove(stepped);
+                    stepped = null;
+                }
+
+                End(item, handled, stepped);
                 break;
 
             case MessageDeliveryKind.DeadLettered:
@@ -74,7 +96,11 @@ internal sealed class AttemptLog
         _lost.Clear();
         _running.Clear();
         _ended.Clear();
+        _transitions.Clear();
+        _stepped.Clear();
     }
+
+    public RecordedTransition[] Transitions() => [.. _transitions];
 
     public AttemptEntry[] Of(AttemptKind kind) => [.. _entries.Where(e => e.Kind == kind)];
 
@@ -94,7 +120,7 @@ internal sealed class AttemptLog
     /// </summary>
     public AttemptEntry[] Unread() => [.. _unread, .. _lost];
 
-    private void End(HarnessEvent end, HarnessEvent? handled)
+    private void End(HarnessEvent end, HarnessEvent? handled, RecordedTransition? transition)
     {
         if (HandlerOf(end.Consumer) is not { } handler)
         {
@@ -127,7 +153,10 @@ internal sealed class AttemptLog
             end.Envelope,
             handler,
             end.Attempt,
-            failure);
+            failure)
+        {
+            Transition = transition
+        };
         _entries.Add(entry);
 
         if (entry.Kind == AttemptKind.Failed)
@@ -229,4 +258,10 @@ internal sealed record AttemptEntry(
     MessageEnvelope? Envelope,
     Type? Handler,
     int? Attempt,
-    Exception? Exception);
+    Exception? Exception)
+{
+    /// <summary>
+    /// The saga step of the attempt, or null when it moved no saga to another state.
+    /// </summary>
+    public RecordedTransition? Transition { get; init; }
+}

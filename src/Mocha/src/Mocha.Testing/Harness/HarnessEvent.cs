@@ -1,4 +1,5 @@
 using Mocha.Middlewares;
+using Mocha.Sagas;
 
 namespace Mocha.Testing;
 
@@ -100,6 +101,11 @@ internal sealed record HarnessEvent
     public MessageOrigin? Origin { get; init; }
 
     /// <summary>
+    /// The saga step of the event, or null when it reports no step to another state.
+    /// </summary>
+    public RecordedTransition? Transition { get; init; }
+
+    /// <summary>
     /// Completed once a redelivery has started, on the event of that redelivery.
     /// </summary>
     public TaskCompletionSource? Started { get; init; }
@@ -113,3 +119,22 @@ internal sealed record MessageOrigin(
     string? Kind,
     bool IsScheduled,
     bool IsInternal);
+
+/// <summary>
+/// One saga step to another state, with a copy of the state as saved after it. A step that is not
+/// committed is part of a transaction of its attempt.
+/// </summary>
+internal sealed class RecordedTransition(
+    string from,
+    string to,
+    SagaStateBase state,
+    bool isCommitted)
+{
+    public string From => from;
+
+    public string To => to;
+
+    public SagaStateBase State => state;
+
+    public bool IsCommitted => isCommitted;
+}
