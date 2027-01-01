@@ -16,7 +16,7 @@ public interface ISagaStateSerializer
     T? Deserialize<T>(ReadOnlyMemory<byte> body);
 
     /// <summary>
-    /// Deserializes a saga state from binary data to an untyped object.
+    /// Deserializes a saga state from binary data to an instance of the saga's state type.
     /// </summary>
     /// <param name="body">The binary data containing the serialized state.</param>
     /// <returns>The deserialized state, or <c>null</c> if deserialization fails.</returns>
@@ -31,7 +31,8 @@ public interface ISagaStateSerializer
     void Serialize<T>(T message, IBufferWriter<byte> writer);
 
     /// <summary>
-    /// Serializes a saga state object to the specified buffer writer.
+    /// Serializes a saga state object, with all members of the saga's state type, to the specified
+    /// buffer writer.
     /// </summary>
     /// <param name="message">The state object to serialize.</param>
     /// <param name="writer">The buffer writer to write the serialized data to.</param>
