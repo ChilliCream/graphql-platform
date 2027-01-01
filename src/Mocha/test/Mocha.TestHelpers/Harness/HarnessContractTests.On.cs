@@ -257,7 +257,11 @@ public abstract partial class HarnessContractTests
         await wait.ConfigureAwait(false);
 
         // assert
-        Assert.Contains("GivingUpOrderHandler", busy?.Message);
+        Assert.Equal(
+            "The test ended while the host was still busy.\n\n"
+            + "  HarnessContractTests.OrderPlaced  published outside a handler\n"
+            + "  └─ GivingUpOrderHandler  running for <time> s, attempt 1",
+            RunningTime().Replace(busy?.Message ?? "", "<time> s"));
         Assert.False(completedWhileHeld);
         Assert.Equal(["gave up o1"], gates.Handled);
         host.Harness.Verify();
