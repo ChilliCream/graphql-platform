@@ -600,11 +600,15 @@ This produces the same state machine as the class-based approach. The fluent API
 
 # Concurrency
 
-If two messages for the same saga instance arrive simultaneously - for example, two parallel replies landing within milliseconds of each other - one succeeds and the other retries. Saga stores use optimistic concurrency. The second writer detects that the state changed since it was loaded, and the saga step runs again on the latest state. This holds for every store: the Postgres store, the Entity Framework Core store, and the in-memory store. A custom `ISagaStore` reports its conflicts through `IsConflict`.
+If two messages for the same saga instance arrive simultaneously - for example, two parallel replies landing within milliseconds of each other - one succeeds and the other retries. Saga stores use optimistic concurrency. The second writer detects that the state changed since it was loaded, and the saga step runs again on the latest state. This holds for every store: the Postgres store, the Entity Framework Core store, and the in-memory store, apart from the limits below. A custom `ISagaStore` reports its conflicts through `IsConflict`.
 
 This retry is automatic and transparent. It needs no exception policy and no code in your saga. The step runs again at once, at most 10 times. A repeat is not a new attempt, so `ImmediateRetryCount` does not change. When the step still conflicts after 10 repeats, the exception goes to your [exception policies](./exception-policies.md), and without one the message is handled like any other failed message, see [Handle faults](./reliability.md#handle-faults).
 
 Your saga code can run more than once for one message, so it must not have side effects outside the saga state and the messages that the saga publishes, sends, or replies with. A run that conflicts sends none of these messages. With `UseTransaction()`, its transaction is rolled back and the repeat gets a new one.
+
+If you use the [transactional inbox](./reliability.md#deduplicate-messages-with-the-transactional-inbox), the automatic repeat needs `UseTransaction()`, registered before `UsePostgresInbox()`. The repeat claims the message again, so the claim of the run that conflicted must be rolled back with it. With `UsePostgresInbox()` alone, or registered before `UseTransaction()`, that claim is committed on its own. The repeat then fails with the conflict, which goes to your exception policies. As after any failed attempt without that transaction, the inbox skips a retry or redelivery of the message.
+
+With the Postgres store and the Entity Framework Core store, two overlapping steps that both end the saga are not detected as a conflict. Both can commit, and each sends its messages.
 
 When the repeat finds no instance because the other message completed the saga, it is handled like any [event for a missing saga instance](#events-for-a-missing-saga-instance).
 

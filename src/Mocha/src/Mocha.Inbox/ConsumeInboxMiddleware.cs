@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -41,6 +42,8 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
     /// <list type="bullet">
     /// <item>If <see cref="IMessageInbox.TryClaimAsync"/> throws a transient error, the message is
     /// passed through to the handler to guarantee at-least-once delivery.</item>
+    /// <item>If a repeat after a saga concurrency conflict finds the claim that an earlier run of
+    /// the same delivery made, the attempt fails with that conflict.</item>
     /// </list>
     /// </remarks>
     /// <param name="context">The current consume context containing the message envelope and metadata.</param>
@@ -119,19 +122,15 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
 
         // Claim-before-process: atomically insert the message ID and consumer type into the inbox.
         // Only the consumer instance that successfully claims the message will process it.
+        var retry = context.Features.GetOrSet<RetryFeature>();
+        var isDuplicate = false;
+
         try
         {
-            if (!await inbox
+            isDuplicate = !await inbox
                 .TryClaimAsync(context.Envelope, consumerType, context.CancellationToken)
-                .ConfigureAwait(false))
-            {
-                // This consumer type already claimed this message, skip.
-                logger.MessageSkippedDueToInboxExists(messageId, consumerType);
-                context.ReportDelivery(MessageDeliveryKind.InboxDuplicate);
-
-                activity?.SetTag("inbox.claimed", false);
-                return;
-            }
+                .ConfigureAwait(false);
+            retry.HasInboxClaim |= !isDuplicate;
         }
         catch (OperationCanceledException)
         {
@@ -139,10 +138,30 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
         }
         catch (Exception ex)
         {
+            // The claim may have been made before it failed.
+            retry.HasInboxClaim = true;
+
             // The claim failed (e.g. transient DB error). We pass through to the handler
             // rather than dropping the message, preferring at-least-once over at-most-once delivery.
             logger.InboxClaimFailed(messageId, ex);
             context.ReportDelivery(MessageDeliveryKind.InboxSkipped, ex);
+        }
+
+        if (isDuplicate)
+        {
+            // A repeat after a conflict can find the claim of an earlier run of this delivery,
+            // which was not rolled back. Skipping would lose the message.
+            if (retry is { HasInboxClaim: true, RepeatedConflict: { } conflict })
+            {
+                ExceptionDispatchInfo.Throw(conflict);
+            }
+
+            // This consumer type already claimed this message, skip.
+            logger.MessageSkippedDueToInboxExists(messageId, consumerType);
+            context.ReportDelivery(MessageDeliveryKind.InboxDuplicate);
+
+            activity?.SetTag("inbox.claimed", false);
+            return;
         }
 
         activity?.SetTag("inbox.claimed", true);

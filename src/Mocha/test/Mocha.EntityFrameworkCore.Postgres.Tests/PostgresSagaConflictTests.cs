@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
+using Mocha.Inbox;
+using Mocha.Middlewares;
 using Mocha.Outbox;
 using Mocha.Sagas;
 using Mocha.Testing;
@@ -381,12 +383,150 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         harness.Verify();
     }
 
+    [Theory]
+    [InlineData(StoreKind.Postgres)]
+    [InlineData(StoreKind.DbContext)]
+    public async Task Saga_Should_CompleteAndPublishOnce_When_TheInboxClaimIsRolledBack(
+        StoreKind store)
+    {
+        // arrange
+        await using var provider = await StartAsync(
+            store,
+            useTransaction: false,
+            persistence: ef => ef.UseTransaction().UsePostgresInbox());
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new StartParallel(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        var states = await CountSagaStatesAsync(provider);
+        Assert.Equal(
+            (1, 0, 0, 0),
+            (
+                harness.Published<ParallelDone>().Count,
+                harness.Failed().Count,
+                harness.DeadLettered().Count,
+                states
+            ));
+        harness.Verify();
+    }
+
+    [Theory]
+    [InlineData(StoreKind.Postgres, InboxSetup.Alone)]
+    [InlineData(StoreKind.Postgres, InboxSetup.BeforeTransaction)]
+    [InlineData(StoreKind.DbContext, InboxSetup.Alone)]
+    [InlineData(StoreKind.DbContext, InboxSetup.BeforeTransaction)]
+    public async Task Saga_Should_FailTheAttempt_When_TheInboxClaimIsCommittedOnItsOwn(
+        StoreKind store,
+        InboxSetup setup)
+    {
+        // arrange
+        var runs = new Runs();
+        await using var provider = await StartAsync(
+            store,
+            useTransaction: false,
+            persistence: ef =>
+            {
+                ef.UsePostgresInbox();
+                if (setup == InboxSetup.BeforeTransaction)
+                {
+                    ef.UseTransaction();
+                }
+            },
+            configure: bus => bus.AddDiagnosticEventListener(runs));
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new StartParallel(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        var report = Assert.Throws<MessageBusTestHarnessException>(harness.Verify);
+        Assert.StartsWith("A handler failed and the test never read", report.Message);
+        Assert.Equal(
+            [AttemptStarted, SagaConflict, AttemptStarted, AttemptFailed],
+            runs.OfTheConflictedMessage().Select(r => r.Kind));
+        var dead = Assert.Single(harness.DeadLettered());
+        Assert.IsType<DbUpdateConcurrencyException>(dead.Exception);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Saga_Should_FailTheAttempt_When_TheRepeatFindsItsClaimInAnyInbox(
+        bool claimThrows)
+    {
+        // arrange
+        var runs = new Runs();
+        var inbox = new KeepingInbox(claimThrows);
+        await using var provider = await StartAsync(
+            StoreKind.Postgres,
+            useTransaction: false,
+            configure: bus =>
+            {
+                bus.Services.AddSingleton<IMessageInbox>(inbox);
+                bus.UseInboxCore().AddDiagnosticEventListener(runs);
+            });
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new StartParallel(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Equal(
+            [AttemptStarted, SagaConflict, AttemptStarted, AttemptFailed],
+            runs.OfTheConflictedMessage().Select(r => r.Kind));
+        var dead = Assert.Single(harness.DeadLettered());
+        Assert.IsType<DbUpdateConcurrencyException>(dead.Exception);
+    }
+
+    [Fact]
+    public async Task Saga_Should_SkipThePolicyRetryByTheInbox_When_TheClaimIsCommittedOnItsOwn()
+    {
+        // arrange
+        var runs = new Runs();
+        await using var provider = await StartAsync(
+            StoreKind.Postgres,
+            useTransaction: false,
+            persistence: ef => ef.UsePostgresInbox(),
+            configure: bus => bus
+                .AddDiagnosticEventListener(runs)
+                .AddResilience(
+                    policy => policy
+                        .Default()
+                        .Retry(1, TimeSpan.Zero, RetryBackoffType.Constant)));
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new StartParallel(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        // The conflict of the repeat is not carried into the attempt of the policy.
+        Assert.Equal(
+            [
+                (AttemptStarted, 1),
+                (SagaConflict, 1),
+                (AttemptStarted, 1),
+                (AttemptFailed, 1),
+                (AttemptStarted, 2),
+                (InboxDuplicate, 2),
+                (AttemptSucceeded, 2)
+            ],
+            runs.OfTheConflictedMessage().Select(r => (r.Kind, r.Attempt!.Value)));
+        Assert.Empty(harness.DeadLettered());
+    }
+
     private async Task<ServiceProvider> StartAsync(
         StoreKind store,
         bool useTransaction,
         bool useOutbox = false,
         ISagaStore? sagaStore = null,
         Overlap? creation = null,
+        Action<IEntityFrameworkCoreBuilder>? persistence = null,
         Action<IMessageBusHostBuilder>? configure = null)
     {
         var connectionString = await fixture.CreateDatabaseAsync();
@@ -420,6 +560,8 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
                 {
                     ef.UseTransaction();
                 }
+
+                persistence?.Invoke(ef);
 
                 if (store == StoreKind.Postgres)
                 {
@@ -466,6 +608,12 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
     {
         Postgres,
         DbContext
+    }
+
+    public enum InboxSetup
+    {
+        Alone,
+        BeforeTransaction
     }
 
     public sealed class ParallelState : SagaStateBase;
@@ -645,9 +793,19 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
     {
         public ConcurrentQueue<Run> All { get; } = new();
 
+        public IEnumerable<Run> OfTheConflictedMessage()
+        {
+            var conflict = Assert.Single(All, r => r.Kind == SagaConflict);
+            return All.Where(r => r.MessageId == conflict.MessageId);
+        }
+
         public void OnDelivery(in MessageDeliveryEvent delivery)
         {
-            if (delivery.Kind is AttemptStarted or SagaConflict or AttemptSucceeded or AttemptFailed
+            if (delivery.Kind is AttemptStarted
+                    or SagaConflict
+                    or InboxDuplicate
+                    or AttemptSucceeded
+                    or AttemptFailed
                 && delivery.Context is IConsumeContext context)
             {
                 All.Enqueue(
@@ -683,6 +841,40 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
                 Interlocked.Increment(ref _count);
             }
         }
+    }
+
+    // An inbox without a database: it keeps every claim, whatever the attempt does.
+    private sealed class KeepingInbox(bool claimThrows) : IMessageInbox
+    {
+        private readonly ConcurrentDictionary<(string, string), bool> _claims = new();
+
+        public ValueTask<bool> ExistsAsync(
+            string messageId,
+            string consumerType,
+            CancellationToken cancellationToken)
+            => new(_claims.ContainsKey((messageId, consumerType)));
+
+        public ValueTask<bool> TryClaimAsync(
+            MessageEnvelope envelope,
+            string consumerType,
+            CancellationToken cancellationToken)
+        {
+            var isClaimed = _claims.TryAdd((envelope.MessageId!, consumerType), true);
+
+            // The claim is made, but its caller never learns the outcome.
+            return isClaimed && claimThrows
+                ? throw new TimeoutException()
+                : new(isClaimed);
+        }
+
+        public ValueTask RecordAsync(
+            MessageEnvelope envelope,
+            string consumerType,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public ValueTask<int> CleanupAsync(TimeSpan maxAge, CancellationToken cancellationToken)
+            => new(0);
     }
 
     private sealed class StaleStateException : Exception;

@@ -82,6 +82,8 @@ internal sealed class ConsumerRetryMiddleware(
         CancellationToken cancellationToken)
     {
         var repeats = 0;
+        retryState.RepeatedConflict = null;
+        retryState.HasInboxClaim = false;
 
         while (await ExecuteAttemptAsync(
                 next,
@@ -158,6 +160,7 @@ internal sealed class ConsumerRetryMiddleware(
                 {
                     // The repeat is the same attempt, so this run is not a failed one.
                     attempt.ReportDelivery(MessageDeliveryKind.SagaConflict, ex);
+                    retryState.RepeatedConflict = ex;
                     return true;
                 }
 

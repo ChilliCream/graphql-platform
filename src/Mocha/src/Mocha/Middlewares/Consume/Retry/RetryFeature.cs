@@ -26,4 +26,14 @@ public sealed class RetryFeature
     /// when no attempt has started.
     /// </summary>
     internal int CurrentAttempt { get; set; }
+
+    /// <summary>
+    /// The conflict that the running attempt is repeated for, or null.
+    /// </summary>
+    internal Exception? RepeatedConflict { get; set; }
+
+    /// <summary>
+    /// Whether this delivery has made an inbox claim, or tried to and did not learn the outcome.
+    /// </summary>
+    internal bool HasInboxClaim { get; set; }
 }
