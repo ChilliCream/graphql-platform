@@ -17,6 +17,9 @@ internal static class ThrowHelper
     public static InvalidOperationException InvalidSagaSnapshot(Type type)
         => new(string.Format(MochaResources.Saga_CopyState_InvalidSnapshot, type.FullName));
 
+    public static SagaConcurrencyException SagaStateConcurrency(string sagaName, Guid id)
+        => new(string.Format(MochaResources.InMemorySagaStore_Apply_StateChanged, sagaName, id));
+
     public static Exception HeaderDictionaryKeyMustBeString(string headerKey, object? dictionaryKey)
     {
         var keyType = dictionaryKey?.GetType().FullName ?? "null";

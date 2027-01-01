@@ -53,3 +53,9 @@ internal readonly struct InMemorySagaState
         throw ThrowHelper.SagaNotInitialized();
     }
 }
+
+/// <summary>
+/// A save of <paramref name="State"/>, or a delete when it is null, that applies only to a stored
+/// state of <paramref name="ExpectedVersion"/>. A null version applies to any stored state.
+/// </summary>
+internal readonly record struct InMemorySagaChange(InMemorySagaState? State, long? ExpectedVersion);

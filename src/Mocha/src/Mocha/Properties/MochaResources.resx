@@ -58,6 +58,9 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="InMemorySagaStore_Apply_StateChanged" xml:space="preserve">
+    <value>The state '{1}' of the saga '{0}' was changed, deleted or inserted since it was loaded.</value>
+  </data>
   <data name="MessageBusBuilder_Build_DuplicateSagaFactory" xml:space="preserve">
     <value>More than one registration produced the saga type '{0}'.</value>
   </data>

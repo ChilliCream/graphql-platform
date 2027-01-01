@@ -1,0 +1,520 @@
+using System.Collections.Concurrent;
+using Microsoft.Extensions.DependencyInjection;
+using Mocha.Sagas;
+using Mocha.Transport.InMemory;
+
+namespace Mocha.Tests;
+
+public sealed class InMemorySagaConcurrencyTests
+{
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveAsync_Should_Throw_When_StateWasChangedSinceItWasLoaded(bool inTransaction)
+    {
+        // arrange
+        var saga = new CounterSaga();
+        var storage = new InMemorySagaStateStorage();
+        var id = Seed(storage, saga);
+        var store = new InMemorySagaStore(storage);
+        var transaction = await BeginAsync(store, inTransaction);
+        var loaded = await LoadAsync(store, saga, id);
+        await ChangeAsync(storage, saga, id, count: 7);
+        loaded!.Count = 1;
+
+        // act
+        var error = await Assert.ThrowsAsync<SagaConcurrencyException>(async () =>
+        {
+            await store.SaveAsync(saga, loaded, CancellationToken.None);
+            await CommitAsync(transaction);
+        });
+
+        // assert
+        Assert.Equal(ConflictMessage(saga, id), error.Message);
+        Assert.Equal(7, storage.Load<CounterState>(saga.Name, id)!.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveAsync_Should_Throw_When_StateWasDeletedSinceItWasLoaded(bool inTransaction)
+    {
+        // arrange
+        var saga = new CounterSaga();
+        var storage = new InMemorySagaStateStorage();
+        var id = Seed(storage, saga);
+        var store = new InMemorySagaStore(storage);
+        var transaction = await BeginAsync(store, inTransaction);
+        var loaded = await LoadAsync(store, saga, id);
+        storage.Delete(saga.Name, id);
+
+        // act
+        var error = await Assert.ThrowsAsync<SagaConcurrencyException>(async () =>
+        {
+            await store.SaveAsync(saga, loaded!, CancellationToken.None);
+            await CommitAsync(transaction);
+        });
+
+        // assert
+        Assert.Equal(ConflictMessage(saga, id), error.Message);
+        Assert.Equal(0, storage.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveAsync_Should_Throw_When_StateOfNewSagaAlreadyExists(bool inTransaction)
+    {
+        // arrange
+        var saga = new CounterSaga();
+        var storage = new InMemorySagaStateStorage();
+        var id = Seed(storage, saga);
+        var store = new InMemorySagaStore(storage);
+        var transaction = await BeginAsync(store, inTransaction);
+
+        // act
+        var error = await Assert.ThrowsAsync<SagaConcurrencyException>(async () =>
+        {
+            var created = new CounterState { Id = id, Count = 1 };
+            await store.SaveAsync(saga, created, CancellationToken.None);
+            await CommitAsync(transaction);
+        });
+
+        // assert
+        Assert.Equal(ConflictMessage(saga, id), error.Message);
+        Assert.Equal(0, storage.Load<CounterState>(saga.Name, id)!.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveAsync_Should_Throw_When_StateWasInsertedAfterTheLoadFoundNone(bool inTransaction)
+    {
+        // arrange
+        var saga = new CounterSaga();
+        var storage = new InMemorySagaStateStorage();
+        var id = Guid.NewGuid();
+        var store = new InMemorySagaStore(storage);
+        var transaction = await BeginAsync(store, inTransaction);
+        var missing = await LoadAsync(store, saga, id);
+        var other = new InMemorySagaStore(storage);
+        var winner = new CounterState { Id = id, Count = 7 };
+        await other.SaveAsync(saga, winner, CancellationToken.None);
+
+        // act
+        var error = await Assert.ThrowsAsync<SagaConcurrencyException>(async () =>
+        {
+            var created = new CounterState { Id = id, Count = 1 };
+            await store.SaveAsync(saga, created, CancellationToken.None);
+            await CommitAsync(transaction);
+        });
+
+        // assert
+        Assert.Null(missing);
+        Assert.Equal(ConflictMessage(saga, id), error.Message);
+        Assert.Equal(7, storage.Load<CounterState>(saga.Name, id)!.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeleteAsync_Should_Throw_When_StateWasChangedSinceItWasLoaded(bool inTransaction)
+    {
+        // arrange
+        var saga = new CounterSaga();
+        var storage = new InMemorySagaStateStorage();
+        var id = Seed(storage, saga);
+        var store = new InMemorySagaStore(storage);
+        var transaction = await BeginAsync(store, inTransaction);
+        await LoadAsync(store, saga, id);
+        await ChangeAsync(storage, saga, id, count: 7);
+
+        // act
+        var error = await Assert.ThrowsAsync<SagaConcurrencyException>(async () =>
+        {
+            await store.DeleteAsync(saga, id, CancellationToken.None);
+            await CommitAsync(transaction);
+        });
+
+        // assert
+        Assert.Equal(ConflictMessage(saga, id), error.Message);
+        Assert.Equal(7, storage.Load<CounterState>(saga.Name, id)!.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeleteAsync_Should_Throw_When_StateWasDeletedSinceItWasLoaded(bool inTransaction)
+    {
+        // arrange
+        var saga = new CounterSaga();
+        var storage = new InMemorySagaStateStorage();
+        var id = Seed(storage, saga);
+        var store = new InMemorySagaStore(storage);
+        var transaction = await BeginAsync(store, inTransaction);
+        await LoadAsync(store, saga, id);
+        storage.Delete(saga.Name, id);
+
+        // act
+        var error = await Assert.ThrowsAsync<SagaConcurrencyException>(async () =>
+        {
+            await store.DeleteAsync(saga, id, CancellationToken.None);
+            await CommitAsync(transaction);
+        });
+
+        // assert
+        Assert.Equal(ConflictMessage(saga, id), error.Message);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeleteAsync_Should_RemoveState_When_StateWasNotLoaded(bool inTransaction)
+    {
+        // arrange
+        var saga = new CounterSaga();
+        var storage = new InMemorySagaStateStorage();
+        var id = Seed(storage, saga);
+        var store = new InMemorySagaStore(storage);
+        var transaction = await BeginAsync(store, inTransaction);
+        await ChangeAsync(storage, saga, id, count: 7);
+
+        // act
+        await store.DeleteAsync(saga, id, CancellationToken.None);
+        await CommitAsync(transaction);
+
+        // assert
+        Assert.Equal(0, storage.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveAsync_Should_Write_When_SameScopeChangesTheStateAgain(bool inTransaction)
+    {
+        // arrange
+        var saga = new CounterSaga();
+        var storage = new InMemorySagaStateStorage();
+        var store = new InMemorySagaStore(storage);
+        var state = new CounterState { Count = 1 };
+        var transaction = await BeginAsync(store, inTransaction);
+
+        // act
+        await store.SaveAsync(saga, state, CancellationToken.None);
+        state.Count = 2;
+        await store.SaveAsync(saga, state, CancellationToken.None);
+        var saved = await LoadAsync(store, saga, state.Id);
+        await store.DeleteAsync(saga, state.Id, CancellationToken.None);
+        await CommitAsync(transaction);
+
+        // assert
+        Assert.Equal(2, saved!.Count);
+        Assert.Equal(0, storage.Count);
+    }
+
+    [Fact]
+    public async Task SaveAsync_Should_Write_When_StateIsReloadedAfterAConflict()
+    {
+        // arrange
+        var saga = new CounterSaga();
+        var storage = new InMemorySagaStateStorage();
+        var id = Seed(storage, saga);
+        var store = new InMemorySagaStore(storage);
+        var stale = await LoadAsync(store, saga, id);
+        await ChangeAsync(storage, saga, id, count: 7);
+        await Assert.ThrowsAsync<SagaConcurrencyException>(
+            () => store.SaveAsync(saga, stale!, CancellationToken.None));
+
+        // act
+        var reloaded = await LoadAsync(store, saga, id);
+        reloaded!.Count++;
+        await store.SaveAsync(saga, reloaded, CancellationToken.None);
+
+        // assert
+        Assert.Equal(8, storage.Load<CounterState>(saga.Name, id)!.Count);
+    }
+
+    [Fact]
+    public async Task CommitAsync_Should_WriteNothing_When_OneStateOfTheTransactionConflicts()
+    {
+        // arrange
+        var saga = new CounterSaga();
+        var storage = new InMemorySagaStateStorage();
+        var unchanged = Seed(storage, saga);
+        var changed = Seed(storage, saga);
+        var store = new InMemorySagaStore(storage);
+        var transaction = await store.StartTransactionAsync(CancellationToken.None);
+        var first = await LoadAsync(store, saga, unchanged);
+        var second = await LoadAsync(store, saga, changed);
+        first!.Count = 1;
+        await store.SaveAsync(saga, first, CancellationToken.None);
+        await store.SaveAsync(saga, new CounterState(), CancellationToken.None);
+        await store.SaveAsync(saga, second!, CancellationToken.None);
+        await ChangeAsync(storage, saga, changed, count: 7);
+
+        // act
+        await Assert.ThrowsAsync<SagaConcurrencyException>(
+            () => transaction.CommitAsync(CancellationToken.None));
+
+        // assert
+        Assert.Equal(0, storage.Load<CounterState>(saga.Name, unchanged)!.Count);
+        Assert.Equal(7, storage.Load<CounterState>(saga.Name, changed)!.Count);
+        Assert.Equal(2, storage.Count);
+    }
+
+    [Fact]
+    public async Task Saga_Should_CompleteAndPublishOnce_When_OverlappingRepliesAreRetried()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var probe = new Probe();
+        await using var provider = await CreateBusAsync(
+            probe,
+            b => b.AddResilience(p => p.Default().Retry(3, TimeSpan.FromMilliseconds(1))));
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(new StartParallel(), ct);
+        await probe.Done.Task.WaitAsync(s_timeout, ct);
+
+        // assert
+        Assert.Equal(2, probe.Arrived);
+        Assert.Equal(1, probe.Published);
+        Assert.Equal(0, provider.GetRequiredService<InMemorySagaStateStorage>().Count);
+        Assert.IsType<SagaConcurrencyException>(Assert.Single(probe.Errors));
+    }
+
+    [Fact]
+    public async Task Saga_Should_FailOneAttempt_When_OverlappingRepliesAreNotRetried()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var probe = new Probe();
+        await using var provider = await CreateBusAsync(probe, _ => { });
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(new StartParallel(), ct);
+        await probe.BothRepliesEnded.Task.WaitAsync(s_timeout, ct);
+
+        // assert
+        Assert.Equal(2, probe.Arrived);
+        Assert.IsType<SagaConcurrencyException>(Assert.Single(probe.Errors));
+        Assert.Equal(0, probe.Published);
+        Assert.Equal(1, provider.GetRequiredService<InMemorySagaStateStorage>().Count);
+    }
+
+    private static Guid Seed(InMemorySagaStateStorage storage, CounterSaga saga)
+    {
+        var state = new CounterState();
+        storage.Save(saga.Name, state.Id, state);
+        return state.Id;
+    }
+
+    private static Task<CounterState?> LoadAsync(InMemorySagaStore store, CounterSaga saga, Guid id)
+        => store.LoadAsync<CounterState>(saga, id, CancellationToken.None);
+
+    // Changes the state the way another consumer does, in a store of its own.
+    private static async Task ChangeAsync(
+        InMemorySagaStateStorage storage,
+        CounterSaga saga,
+        Guid id,
+        int count)
+    {
+        var other = new InMemorySagaStore(storage);
+        var state = await LoadAsync(other, saga, id);
+        state!.Count = count;
+        await other.SaveAsync(saga, state, CancellationToken.None);
+    }
+
+    private static async Task<ISagaTransaction?> BeginAsync(
+        InMemorySagaStore store,
+        bool inTransaction)
+        => inTransaction ? await store.StartTransactionAsync(CancellationToken.None) : null;
+
+    private static Task CommitAsync(ISagaTransaction? transaction)
+        => transaction?.CommitAsync(CancellationToken.None) ?? Task.CompletedTask;
+
+    private static string ConflictMessage(CounterSaga saga, Guid id)
+        => $"The state '{id}' of the saga '{saga.Name}' was changed, deleted or inserted "
+            + "since it was loaded.";
+
+    private static async Task<ServiceProvider> CreateBusAsync(
+        Probe probe,
+        Action<IMessageBusHostBuilder> configure)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(probe);
+        services.AddInMemorySagas();
+        var builder = services
+            .AddMessageBus()
+            .AddSaga(() => new ParallelSaga(probe))
+            .AddRequestHandler<FirstHandler>()
+            .AddRequestHandler<SecondHandler>()
+            .AddEventHandler<ParallelDoneHandler>();
+        builder.ConfigureMessageBus(h => h.UseConsume(probe.CreateMiddleware()));
+        configure(builder);
+        builder.AddInMemory();
+
+        var provider = services.BuildServiceProvider();
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        return provider;
+    }
+
+    public sealed class CounterState : SagaStateBase
+    {
+        public int Count { get; set; }
+    }
+
+    private sealed class CounterSaga : Saga<CounterState>
+    {
+        protected override void Configure(ISagaDescriptor<CounterState> descriptor)
+        {
+        }
+    }
+
+    public sealed record StartParallel;
+
+    public sealed record First : IEventRequest<FirstDone>;
+
+    public sealed record FirstDone;
+
+    public sealed record Second : IEventRequest<SecondDone>;
+
+    public sealed record SecondDone;
+
+    public sealed record ParallelDone;
+
+    public sealed class FirstHandler : IEventRequestHandler<First, FirstDone>
+    {
+        public ValueTask<FirstDone> HandleAsync(First request, CancellationToken cancellationToken)
+            => new(new FirstDone());
+    }
+
+    public sealed class SecondHandler : IEventRequestHandler<Second, SecondDone>
+    {
+        public ValueTask<SecondDone> HandleAsync(
+            Second request,
+            CancellationToken cancellationToken)
+            => new(new SecondDone());
+    }
+
+    public sealed class ParallelDoneHandler(Probe probe) : IEventHandler<ParallelDone>
+    {
+        public ValueTask HandleAsync(ParallelDone message, CancellationToken cancellationToken)
+        {
+            probe.RecordPublished();
+            return default;
+        }
+    }
+
+    public sealed class ParallelSaga : Saga<CounterState>
+    {
+        private readonly Probe _probe;
+
+        public ParallelSaga(Probe probe)
+        {
+            _probe = probe;
+        }
+
+        protected override void Configure(ISagaDescriptor<CounterState> descriptor)
+        {
+            descriptor
+                .Initially()
+                .OnEvent<StartParallel>()
+                .StateFactory(_ => new CounterState())
+                .Send((_, _) => new First())
+                .Send((_, _) => new Second())
+                .TransitionTo("AwaitingBoth");
+
+            descriptor
+                .During("AwaitingBoth")
+                .OnReply<FirstDone>()
+                .Then((_, _) => _probe.Overlap())
+                .TransitionTo("AwaitingSecond");
+
+            descriptor
+                .During("AwaitingBoth")
+                .OnReply<SecondDone>()
+                .Then((_, _) => _probe.Overlap())
+                .TransitionTo("AwaitingFirst");
+
+            descriptor
+                .During("AwaitingSecond")
+                .OnReply<SecondDone>()
+                .Publish((_, _) => new ParallelDone())
+                .TransitionTo("Done");
+
+            descriptor
+                .During("AwaitingFirst")
+                .OnReply<FirstDone>()
+                .Publish((_, _) => new ParallelDone())
+                .TransitionTo("Done");
+
+            descriptor.Finally("Done");
+        }
+    }
+
+    public sealed class Probe
+    {
+        private readonly Barrier _barrier = new(2);
+        private int _arrived;
+        private int _published;
+        private int _repliesEnded;
+
+        public int Arrived => Volatile.Read(ref _arrived);
+
+        public int Published => Volatile.Read(ref _published);
+
+        public ConcurrentQueue<Exception> Errors { get; } = new();
+
+        public TaskCompletionSource Done { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource BothRepliesEnded { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Holds both replies until each has loaded the state that the other one changes.
+        public void Overlap()
+        {
+            Interlocked.Increment(ref _arrived);
+            _barrier.SignalAndWait(TestContext.Current.CancellationToken);
+        }
+
+        public void RecordPublished()
+        {
+            Interlocked.Increment(ref _published);
+            Done.TrySetResult();
+        }
+
+        public ConsumerMiddlewareConfiguration CreateMiddleware()
+            => new(
+                (_, next) => async context =>
+                {
+                    try
+                    {
+                        await next(context);
+                    }
+                    catch (Exception ex)
+                    {
+                        Errors.Enqueue(ex);
+                        throw;
+                    }
+                    finally
+                    {
+                        var result = context.Features.Get<SagaFeature>()?.Result;
+                        if (result is { PreviousState: "AwaitingBoth" }
+                            && Interlocked.Increment(ref _repliesEnded) == 2)
+                        {
+                            BothRepliesEnded.TrySetResult();
+                        }
+                    }
+                },
+                "ObserveOverlap");
+    }
+}

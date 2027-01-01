@@ -6,7 +6,8 @@ namespace Mocha.Sagas;
 internal sealed class InMemorySagaTransaction : ISagaTransaction
 {
     private readonly InMemorySagaStateStorage _storage;
-    private readonly Dictionary<(string SagaName, Guid Id), InMemorySagaState?> _stagedChanges = [];
+    private readonly Dictionary<(string SagaName, Guid Id), long> _loadedVersions = [];
+    private readonly Dictionary<(string SagaName, Guid Id), InMemorySagaChange> _stagedChanges = [];
     private bool _isActive = true;
 
     public InMemorySagaTransaction(InMemorySagaStateStorage storage)
@@ -16,34 +17,24 @@ internal sealed class InMemorySagaTransaction : ISagaTransaction
 
     public bool IsActive => _isActive;
 
+    public void TrackLoaded(string sagaName, Guid id, long version)
+        => _loadedVersions[(sagaName, id)] = version;
+
     public void StageSave(string sagaName, Guid id, SagaStateBase state)
         => StageSave(sagaName, id, new InMemorySagaState(state));
 
+    // A state that was not loaded is an insert.
     public void StageSave(string sagaName, Guid id, InMemorySagaState state)
-    {
-        if (!_isActive)
-        {
-            throw new InvalidOperationException("Transaction is no longer active.");
-        }
-
-        _stagedChanges[(sagaName, id)] = state;
-    }
+        => Stage((sagaName, id), state, InMemorySagaStateStorage.NotStored);
 
     public void StageDelete(string sagaName, Guid id)
-    {
-        if (!_isActive)
-        {
-            throw new InvalidOperationException("Transaction is no longer active.");
-        }
-
-        _stagedChanges[(sagaName, id)] = null;
-    }
+        => Stage((sagaName, id), state: null, unloadedVersion: null);
 
     public bool TryGetStagedState<T>(string sagaName, Guid id, out T? state)
     {
         if (_stagedChanges.TryGetValue((sagaName, id), out var staged))
         {
-            state = staged.HasValue ? staged.Value.Read<T>() : default;
+            state = staged.State is { } value ? value.Read<T>() : default;
             return true;
         }
 
@@ -59,19 +50,7 @@ internal sealed class InMemorySagaTransaction : ISagaTransaction
         }
 
         _isActive = false;
-
-        foreach (var ((sagaName, id), state) in _stagedChanges)
-        {
-            if (state is null)
-            {
-                _storage.Delete(sagaName, id);
-            }
-            else
-            {
-                _storage.Save(sagaName, id, state.Value);
-            }
-        }
-
+        _storage.Apply(_stagedChanges);
         _stagedChanges.Clear();
 
         return Task.CompletedTask;
@@ -99,5 +78,25 @@ internal sealed class InMemorySagaTransaction : ISagaTransaction
         }
 
         return ValueTask.CompletedTask;
+    }
+
+    private void Stage(
+        (string SagaName, Guid Id) key,
+        InMemorySagaState? state,
+        long? unloadedVersion)
+    {
+        if (!_isActive)
+        {
+            throw new InvalidOperationException("Transaction is no longer active.");
+        }
+
+        // The first change of a state decides which stored version the commit expects.
+        var expectedVersion = _stagedChanges.TryGetValue(key, out var staged)
+            ? staged.ExpectedVersion
+            : _loadedVersions.TryGetValue(key, out var version)
+                ? version
+                : unloadedVersion;
+
+        _stagedChanges[key] = new InMemorySagaChange(state, expectedVersion);
     }
 }
