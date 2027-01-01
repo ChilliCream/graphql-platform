@@ -12,22 +12,29 @@ public sealed class FaultHandlingTests
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<ThrowingEventHandler>(),
-            ct);
+        var recorder = new DeliveryRecorder();
+        var services = new ServiceCollection().AddMessageBusTestHarness();
+        services
+            .AddMessageBus()
+            .AddDiagnosticEventListener(recorder)
+            .AddEventHandler<ThrowingEventHandler>()
+            .AddInMemory();
+        await using var provider = services.BuildServiceProvider();
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await harness.StartAsync(ct);
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var run = await host.RunAsync(
-            bus => bus.PublishAsync(new TestEvent { Data = "will-fail" }, ct),
-            s_allowFailures,
-            ct);
+        await bus.PublishAsync(new TestEvent { Data = "will-fail" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert
         Assert.Equal(
             ["Handler failed for: will-fail"],
-            run.Failed.Select(f => f.Error?.Message).Distinct());
-        Assert.Equal(1, Discarded(run));
-        Assert.True(IsStarted(host));
+            harness.Failed<TestEvent>().Select(f => f.Exception.Message).Distinct());
+        Assert.Single(recorder.Of(MessageDeliveryKind.Discarded));
+        Assert.True(IsStarted(provider));
     }
 
     [Fact]
@@ -80,28 +87,33 @@ public sealed class FaultHandlingTests
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<ThrowingEventHandler>(),
-            ct);
+        var recorder = new DeliveryRecorder();
+        var services = new ServiceCollection().AddMessageBusTestHarness();
+        services
+            .AddMessageBus()
+            .AddDiagnosticEventListener(recorder)
+            .AddEventHandler<ThrowingEventHandler>()
+            .AddInMemory();
+        await using var provider = services.BuildServiceProvider();
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await harness.StartAsync(ct);
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var run = await host.RunAsync(
-            async bus =>
-            {
-                for (var i = 0; i < 10; i++)
-                {
-                    await bus.PublishAsync(new TestEvent { Data = $"fail-{i}" }, ct);
-                }
-            },
-            s_allowFailures,
-            ct);
+        for (var i = 0; i < 10; i++)
+        {
+            await bus.PublishAsync(new TestEvent { Data = $"fail-{i}" }, ct);
+        }
+
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert
         Assert.Equal(
             Enumerable.Range(0, 10).Select(i => $"Handler failed for: fail-{i}").Order(),
-            run.Failed.Select(f => f.Error?.Message).Distinct().Order());
-        Assert.Equal(10, Discarded(run));
-        Assert.True(IsStarted(host));
+            harness.Failed<TestEvent>().Select(f => f.Exception.Message).Distinct().Order());
+        Assert.Equal(10, recorder.Of(MessageDeliveryKind.Discarded).Count);
+        Assert.True(IsStarted(provider));
     }
 
     [Fact]
@@ -132,22 +144,29 @@ public sealed class FaultHandlingTests
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddRequestHandler<ThrowingSendHandler>(),
-            ct);
+        var recorder = new DeliveryRecorder();
+        var services = new ServiceCollection().AddMessageBusTestHarness();
+        services
+            .AddMessageBus()
+            .AddDiagnosticEventListener(recorder)
+            .AddRequestHandler<ThrowingSendHandler>()
+            .AddInMemory();
+        await using var provider = services.BuildServiceProvider();
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await harness.StartAsync(ct);
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var run = await host.RunAsync(
-            bus => bus.SendAsync(new TestSendRequest { Data = "will-fail" }, ct),
-            s_allowFailures,
-            ct);
+        await bus.SendAsync(new TestSendRequest { Data = "will-fail" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert
         Assert.Equal(
             ["Send failed for: will-fail"],
-            run.Failed.Select(f => f.Error?.Message).Distinct());
-        Assert.Equal(1, Discarded(run));
-        Assert.True(IsStarted(host));
+            harness.Failed<TestSendRequest>().Select(f => f.Exception.Message).Distinct());
+        Assert.Single(recorder.Of(MessageDeliveryKind.Discarded));
+        Assert.True(IsStarted(provider));
     }
 
     [Fact]
@@ -192,13 +211,8 @@ public sealed class FaultHandlingTests
 
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 
-    private static readonly TestRunOptions s_allowFailures = new() { AllowFailures = true };
-
-    private static int Discarded(TestRun run)
-        => run.Timeline.Count(m => m.Delivery == MessageDeliveryKind.Discarded);
-
-    private static bool IsStarted(InMemoryTestHost host)
-        => ((MessagingRuntime)host.Services.GetRequiredService<IMessagingRuntime>()).IsStarted;
+    private static bool IsStarted(IServiceProvider provider)
+        => ((MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>()).IsStarted;
 
     private static async Task<ServiceProvider> CreateBusAsync(Action<IMessageBusHostBuilder> configure)
     {
