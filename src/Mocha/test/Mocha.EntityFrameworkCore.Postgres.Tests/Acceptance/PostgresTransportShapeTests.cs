@@ -1,50 +1,47 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Sagas;
+using Mocha.TestHelpers;
 using Mocha.Testing;
 using Mocha.Transport.Postgres;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests.Acceptance;
 
-public sealed class PostgresTransportRunShapeTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
+public sealed class PostgresTransportShapeTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
-    private static readonly TestRunOptions s_options = new()
-    {
-        Timeout = TimeSpan.FromMinutes(1),
-        StopTimeout = TimeSpan.FromMinutes(1)
-    };
-
     [Fact]
-    public async Task RunAsync_Should_ReturnAfterBothSubscribers_When_EventHasTwoSubscribers()
+    public async Task PublishAsync_Should_BeConsumedByBothHandlers_When_TheEventHasTwoSubscribers()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var tracker = new MessageTracker();
         await using var host = await StartAsync(
-            tracker,
             bus => bus.AddEventHandler<LedgerHandler>().AddEventHandler<NotifyHandler>());
         await using var scope = host.Services.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var run = await tracker.RunAsync(() => bus.PublishAsync(new Paid(1), ct), s_options, ct);
+        await bus.PublishAsync(new Paid(1), ct);
+        await host.Harness.WaitUntilIdleAsync(ct);
 
         // assert
-        run.ShouldHaveConsumed<Paid, LedgerHandler>(p => p.Id == 1);
-        run.ShouldHaveConsumed<Paid, NotifyHandler>(p => p.Id == 1);
-        Assert.Equal(2, run.Deliveries(MessageDeliveryKind.Acknowledged).Count);
-        run.ShouldNotHaveConsumed<Overflow>();
-        run.ShouldHaveNoFailures();
+        Assert.Equal(
+            [
+                (typeof(LedgerHandler), new Paid(1)),
+                (typeof(NotifyHandler), new Paid(1))
+            ],
+            host.Harness.Consumed()
+                .Select(c => (c.Handler, c.Message))
+                .OrderBy(c => c.Handler.Name));
+        host.Harness.Verify();
     }
 
     [Fact]
-    public async Task RunAsync_Should_ReturnAfterLastHandler_When_ThreeHandlersFormAChain()
+    public async Task PublishAsync_Should_BeConsumedByEveryHandler_When_ThreeHandlersFormAChain()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var tracker = new MessageTracker();
         await using var host = await StartAsync(
-            tracker,
             bus => bus.AddEventHandler<FirstHandler>()
                 .AddEventHandler<SecondHandler>()
                 .AddEventHandler<ThirdHandler>());
@@ -52,108 +49,112 @@ public sealed class PostgresTransportRunShapeTests(PostgresFixture fixture) : IC
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var run = await tracker.RunAsync(() => bus.PublishAsync(new First(1), ct), s_options, ct);
+        await bus.PublishAsync(new First(1), ct);
+        await host.Harness.WaitUntilIdleAsync(ct);
 
         // assert
-        run.ShouldHaveConsumed<Third>(t => t.Id == 1);
-        Assert.Equal(3, run.Deliveries(MessageDeliveryKind.Acknowledged).Count);
-        run.ShouldNotHaveConsumed<Overflow>();
-        run.ShouldHaveNoFailures();
+        Assert.Equal(
+            [
+                (typeof(FirstHandler), new First(1)),
+                (typeof(SecondHandler), new Second(1)),
+                (typeof(ThirdHandler), new Third(1))
+            ],
+            host.Harness.Consumed()
+                .Select(c => (c.Handler, c.Message))
+                .OrderBy(c => c.Handler.Name));
+        host.Harness.Verify();
     }
 
     [Fact]
-    public async Task RunAsync_Should_ReturnAfterTheReplyIsSettled_When_ActionAwaitsARequest()
+    public async Task RequestAsync_Should_ReturnTheReplyAndLeaveNoWork_When_AHandlerAnswers()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var tracker = new MessageTracker();
-        await using var host = await StartAsync(tracker, bus => bus.AddRequestHandler<QuoteHandler>());
+        await using var host = await StartAsync(bus => bus.AddRequestHandler<QuoteHandler>());
         await using var scope = host.Services.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-        Quote? quote = null;
 
         // act
-        var run = await tracker.RunAsync(
-            async () => quote = await bus.RequestAsync(new GetQuote(1), ct),
-            s_options,
-            ct);
+        var quote = await bus.RequestAsync(new GetQuote(1), ct);
+        await host.Harness.WaitUntilIdleAsync(ct);
 
         // assert
         Assert.Equal(new Quote(1), quote);
-        run.ShouldHaveConsumed<GetQuote>(q => q.Id == 1);
-        Assert.Equal(2, run.Deliveries(MessageDeliveryKind.Acknowledged).Count);
-        run.ShouldNotHaveConsumed<Overflow>();
-        run.ShouldHaveNoFailures();
+        Assert.Single(host.Harness.Requested());
+        Assert.Single(host.Harness.Replied());
+        Assert.Equal(new GetQuote(1), Assert.Single(host.Harness.Consumed()).Message);
+        host.Harness.Verify();
     }
 
     [Fact]
-    public async Task RunAsync_Should_ReturnAfterTheSagaResponds_When_SagaSendsARequest()
+    public async Task RequestAsync_Should_ReturnTheReceipt_When_ASagaSendsARequest()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var tracker = new MessageTracker();
         await using var host = await StartAsync(
-            tracker,
             bus => bus.AddSaga<LoanSaga>().AddRequestHandler<FindHandler>());
         await using var scope = host.Services.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-        Receipt? receipt = null;
 
         // act
-        var run = await tracker.RunAsync(
-            async () => receipt = await bus.RequestAsync(new Borrow(25), ct),
-            s_options,
-            ct);
+        var receipt = await bus.RequestAsync(new Borrow(25), ct);
+        await host.Harness.WaitUntilIdleAsync(ct);
 
         // assert
         Assert.Equal(new Receipt(25), receipt);
-        run.ShouldHaveConsumed<Find>(f => f.Id == 25);
-        Assert.Equal(4, run.Deliveries(MessageDeliveryKind.Acknowledged).Count);
-        run.ShouldNotHaveConsumed<Overflow>();
-        run.ShouldHaveNoFailures();
+        Assert.Equal(
+            [
+                (typeof(LoanSaga), new Book(25)),
+                (typeof(LoanSaga), new Borrow(25)),
+                (typeof(FindHandler), new Find(25))
+            ],
+            host.Harness.Consumed()
+                .Select(c => (c.Handler, c.Message))
+                .OrderBy(c => c.Message.GetType().Name));
+        host.Harness.Verify();
     }
 
     [Fact]
-    public async Task RunAsync_Should_ReturnAfterTheOtherProvider_When_TwoProvidersShareOneDatabase()
+    public async Task WaitUntilIdleAsync_Should_CoverBothHosts_When_TheyShareOneDatabase()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var tracker = new MessageTracker();
         var connectionString = await fixture.CreateDatabaseAsync();
         await using var shipping = await StartAsync(
-            tracker,
             bus => bus.AddEventHandler<ShipHandler>().AddEventHandler<ShippedHandler>(),
-            "shipping",
             connectionString);
         await using var orders = await StartAsync(
-            tracker,
             bus => bus.AddEventHandler<LedgerHandler>(),
-            "orders",
             connectionString);
         await using var scope = orders.Services.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var run = await tracker.RunAsync(() => bus.PublishAsync(new Paid(1), ct), s_options, ct);
+        await bus.PublishAsync(new Paid(1), ct);
+        await MessageBusTestHarness.WaitUntilIdleAsync([orders.Harness, shipping.Harness], ct);
 
         // assert
-        run.ShouldHaveConsumed<Shipped>(s => s.Id == 1);
+        Assert.Equal(typeof(LedgerHandler), Assert.Single(orders.Harness.Consumed()).Handler);
         Assert.Equal(
-            ["orders", "shipping"],
-            run.Consumed<Paid>().Select(m => m.Host).Order());
-        Assert.Equal(3, run.Deliveries(MessageDeliveryKind.Acknowledged).Count);
-        run.ShouldNotHaveConsumed<Overflow>();
-        run.ShouldHaveNoFailures();
+            [
+                (typeof(ShipHandler), new Paid(1)),
+                (typeof(ShippedHandler), new Shipped(1))
+            ],
+            shipping.Harness.Consumed()
+                .Select(c => (c.Handler, c.Message))
+                .OrderBy(c => c.Handler.Name, StringComparer.Ordinal));
+        orders.Harness.Verify();
+        shipping.Harness.Verify();
+        await orders.Harness.ResetAsync(ct);
+        await shipping.Harness.ResetAsync(ct);
     }
 
     [Fact]
-    public async Task RunAsync_Should_ReturnAfterTheBatchIsHandled_When_HandlerCollectsABatch()
+    public async Task WaitUntilIdleAsync_Should_CoverThePublishOfTheBatch_When_AHandlerCollectsABatch()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var tracker = new MessageTracker();
         await using var host = await StartAsync(
-            tracker,
             bus => bus.AddBatchHandler<Shelver>(o =>
                 {
                     o.MaxBatchSize = 2;
@@ -164,89 +165,87 @@ public sealed class PostgresTransportRunShapeTests(PostgresFixture fixture) : IC
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var run = await tracker.RunAsync(
-            async () =>
-            {
-                await bus.PublishAsync(new Loan(1), ct);
-                await bus.PublishAsync(new Loan(2), ct);
-            },
-            s_options,
-            ct);
+        await bus.PublishAsync(new Loan(1), ct);
+        await bus.PublishAsync(new Loan(2), ct);
+        await host.Harness.WaitUntilIdleAsync(ct);
 
         // assert
-        Assert.Equal([1, 2], run.Consumed<Loan>().Select(m => ((Loan)m.Message!).Id).Order());
-        Assert.Equal(2, run.Consumed<Shelved>().Sum(m => ((Shelved)m.Message!).Count));
-        run.ShouldNotHaveConsumed<Overflow>();
-        run.ShouldHaveNoFailures();
+        Assert.Equal(
+            [1, 2],
+            host.Harness.Consumed<Shelved>().SelectMany(c => c.Message.Loans).Order());
+        host.Harness.Verify();
     }
 
     [Fact]
-    public async Task RunAsync_Should_FailWithTheHandlerFailure_When_HandlerThrows()
+    public async Task PublishAsync_Should_BeListedAsFailedUntilTheReset_When_TheHandlerThrows()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var tracker = new MessageTracker();
         await using var host = await StartAsync(
-            tracker,
             bus => bus.AddEventHandler<ChargeHandler>().AddEventHandler<LedgerHandler>());
         await using var scope = host.Services.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var error = await Record.ExceptionAsync(
-            () => tracker.RunAsync(() => bus.PublishAsync(new Charge(1), ct), s_options, ct));
-        var next = await tracker.RunAsync(() => bus.PublishAsync(new Paid(2), ct), s_options, ct);
+        await bus.PublishAsync(new Charge(1), ct);
+        await host.Harness.WaitUntilIdleAsync(ct);
+        var failed = Assert.Single(host.Harness.Failed<Charge>());
+        await host.Harness.ResetAsync(ct);
+        await bus.PublishAsync(new Paid(2), ct);
+        await host.Harness.WaitUntilIdleAsync(ct);
 
         // assert
-        var failed = Assert.IsType<MessageTrackingException>(error);
         Assert.Equal(
-            "The run failed: Charge HandlerFailed at ChargeHandler: InvalidOperationException: "
-                + "declined. Set TestRunOptions.AllowFailures to assert on failures instead.",
-            failed.Message[..^(Environment.NewLine.Length + failed.DiagnosticOutput.Length)]);
-        Assert.Equal("declined", failed.InnerException?.Message);
-        next.ShouldHaveConsumed<Paid, LedgerHandler>(p => p.Id == 2);
-        next.ShouldNotHaveConsumed<Charge>();
+            (typeof(ChargeHandler), "declined"),
+            (failed.Handler, failed.Exception.Message));
+        Assert.Equal(new Paid(2), Assert.Single(host.Harness.Consumed()).Message);
+        Assert.Empty(host.Harness.Failed());
     }
 
     [Fact]
-    public async Task RunAsync_Should_Complete_When_AcknowledgementIsObservedBeforeEnqueued()
+    public async Task WaitUntilIdleAsync_Should_Return_When_TheAcknowledgementIsObservedBeforeEnqueued()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var tracker = new MessageTracker();
         var connectionString = await fixture.CreateDatabaseAsync();
-        var acknowledged = new ManualResetEventSlim();
-        await using var host = await AcceptanceHost.StartAsync((_, bus) =>
-            bus.AddDiagnosticEventListener(new HoldEnqueued(acknowledged))
-                .AddMessageTracking(tracker)
-                .AddDiagnosticEventListener(new SignalAcknowledged(acknowledged))
+        var recorder = new DeliveryRecorder();
+        await using var host = await AcceptanceHost.StartAsync((services, bus) =>
+        {
+            // Before the listener of the harness, so that the harness hears Enqueued late.
+            services.Insert(
+                0,
+                ServiceDescriptor.Singleton<IMessagingDiagnosticEventListener>(
+                    new HoldEnqueued(recorder, ct)));
+            bus.AddDiagnosticEventListener(recorder)
                 .AddEventHandler<LedgerHandler>()
-                .AddPostgres(t => t.ConnectionString(connectionString)));
+                .AddPostgres(t => t.ConnectionString(connectionString));
+        });
         await using var scope = host.Services.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var run = await tracker.RunAsync(() => bus.PublishAsync(new Paid(1), ct), s_options, ct);
+        await bus.PublishAsync(new Paid(1), ct);
+        await host.Harness.WaitUntilIdleAsync(ct);
 
         // assert
-        var enqueued = Assert.Single(run.Deliveries(MessageDeliveryKind.Enqueued));
-        var settled = Assert.Single(run.Deliveries(MessageDeliveryKind.Acknowledged));
-        Assert.True(settled.Sequence < enqueued.Sequence);
-        run.ShouldHaveConsumed<Paid, LedgerHandler>(p => p.Id == 1);
-        run.ShouldNotHaveConsumed<Overflow>();
+        Assert.Equal(
+            [MessageDeliveryKind.Acknowledged, MessageDeliveryKind.Enqueued],
+            recorder
+                .Of(MessageDeliveryKind.Enqueued, MessageDeliveryKind.Acknowledged)
+                .Select(f => f.Kind));
+        Assert.Equal(new Paid(1), Assert.Single(host.Harness.Consumed()).Message);
+        host.Harness.Verify();
     }
 
     private async Task<AcceptanceHost> StartAsync(
-        MessageTracker tracker,
         Action<IMessageBusHostBuilder> configure,
-        string name = "default",
         string? connectionString = null)
     {
         connectionString ??= await fixture.CreateDatabaseAsync();
         return await AcceptanceHost.StartAsync((services, bus) =>
         {
             services.AddInMemorySagas();
-            configure(bus.AddMessageTracking(tracker, name).AddEventHandler<OverflowHandler>());
+            configure(bus);
             bus.AddPostgres(t => t.ConnectionString(connectionString));
         });
     }
@@ -254,8 +253,6 @@ public sealed class PostgresTransportRunShapeTests(PostgresFixture fixture) : IC
     public sealed record Paid(int Id);
 
     public sealed record Shipped(int Id);
-
-    public sealed record Overflow(int Id);
 
     public sealed record First(int Id);
 
@@ -277,24 +274,18 @@ public sealed class PostgresTransportRunShapeTests(PostgresFixture fixture) : IC
 
     public sealed record Loan(int Id);
 
-    public sealed record Shelved(int Count);
+    public sealed record Shelved(int[] Loans);
 
     public sealed record Charge(int Id);
-
-    public sealed class OverflowHandler : IEventHandler<Overflow>
-    {
-        public ValueTask HandleAsync(Overflow message, CancellationToken cancellationToken) => default;
-    }
 
     public sealed class LedgerHandler : IEventHandler<Paid>
     {
         public ValueTask HandleAsync(Paid message, CancellationToken cancellationToken) => default;
     }
 
-    public sealed class NotifyHandler(IMessageBus bus) : IEventHandler<Paid>
+    public sealed class NotifyHandler : IEventHandler<Paid>
     {
-        public ValueTask HandleAsync(Paid message, CancellationToken cancellationToken)
-            => message.Id < 0 ? bus.PublishAsync(new Overflow(message.Id), cancellationToken) : default;
+        public ValueTask HandleAsync(Paid message, CancellationToken cancellationToken) => default;
     }
 
     public sealed class ShipHandler(IMessageBus bus) : IEventHandler<Paid>
@@ -303,10 +294,10 @@ public sealed class PostgresTransportRunShapeTests(PostgresFixture fixture) : IC
             => bus.PublishAsync(new Shipped(message.Id), cancellationToken);
     }
 
-    public sealed class ShippedHandler(IMessageBus bus) : IEventHandler<Shipped>
+    public sealed class ShippedHandler : IEventHandler<Shipped>
     {
         public ValueTask HandleAsync(Shipped message, CancellationToken cancellationToken)
-            => message.Id < 0 ? bus.PublishAsync(new Overflow(message.Id), cancellationToken) : default;
+            => default;
     }
 
     public sealed class FirstHandler(IMessageBus bus) : IEventHandler<First>
@@ -321,10 +312,9 @@ public sealed class PostgresTransportRunShapeTests(PostgresFixture fixture) : IC
             => bus.PublishAsync(new Third(message.Id), cancellationToken);
     }
 
-    public sealed class ThirdHandler(IMessageBus bus) : IEventHandler<Third>
+    public sealed class ThirdHandler : IEventHandler<Third>
     {
-        public ValueTask HandleAsync(Third message, CancellationToken cancellationToken)
-            => message.Id < 0 ? bus.PublishAsync(new Overflow(message.Id), cancellationToken) : default;
+        public ValueTask HandleAsync(Third message, CancellationToken cancellationToken) => default;
     }
 
     public sealed class QuoteHandler : IEventRequestHandler<GetQuote, Quote>
@@ -342,13 +332,13 @@ public sealed class PostgresTransportRunShapeTests(PostgresFixture fixture) : IC
     public sealed class Shelver(IMessageBus bus) : IBatchEventHandler<Loan>
     {
         public ValueTask HandleAsync(IMessageBatch<Loan> batch, CancellationToken cancellationToken)
-            => bus.PublishAsync(new Shelved(batch.Count), cancellationToken);
+            => bus.PublishAsync(new Shelved([.. batch.Select(l => l.Id)]), cancellationToken);
     }
 
-    public sealed class ShelvedHandler(IMessageBus bus) : IEventHandler<Shelved>
+    public sealed class ShelvedHandler : IEventHandler<Shelved>
     {
         public ValueTask HandleAsync(Shelved message, CancellationToken cancellationToken)
-            => message.Count < 0 ? bus.PublishAsync(new Overflow(0), cancellationToken) : default;
+            => default;
     }
 
     public sealed class ChargeHandler : IEventHandler<Charge>
@@ -376,27 +366,20 @@ public sealed class PostgresTransportRunShapeTests(PostgresFixture fixture) : IC
         }
     }
 
-    private sealed class HoldEnqueued(ManualResetEventSlim acknowledged)
+    // Holds the report of the queued message until the recorder has its acknowledgement.
+    private sealed class HoldEnqueued(
+        DeliveryRecorder recorder,
+        CancellationToken cancellationToken)
         : MessagingDiagnosticEventListener, IMessageDeliveryObserver
     {
         public void OnDelivery(in MessageDeliveryEvent delivery)
         {
-            if (delivery.Kind == MessageDeliveryKind.Enqueued
-                && !acknowledged.Wait(AcceptanceHost.Deadline))
+            if (delivery.Kind == MessageDeliveryKind.Enqueued)
             {
-                throw new TimeoutException("The queued message was not acknowledged.");
-            }
-        }
-    }
-
-    private sealed class SignalAcknowledged(ManualResetEventSlim acknowledged)
-        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
-    {
-        public void OnDelivery(in MessageDeliveryEvent delivery)
-        {
-            if (delivery.Kind == MessageDeliveryKind.Acknowledged)
-            {
-                acknowledged.Set();
+                recorder
+                    .WaitAsync(MessageDeliveryKind.Acknowledged, 1, cancellationToken)
+                    .GetAwaiter()
+                    .GetResult();
             }
         }
     }
