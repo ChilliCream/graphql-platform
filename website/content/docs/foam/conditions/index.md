@@ -78,8 +78,7 @@ Now look at the original operation. It passes `project` straight from the lookup
 
 ```csharp
 from project in Projects.GetById(Id)
-from renamed in Projects.Write.Rename(project, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(project, Name) // FOAM401
 ```
 
 </Linq>
@@ -113,8 +112,7 @@ Run `Projects.CanWrite` between the lookup and the write, on the same project th
 ```csharp
 from project in Projects.GetById(Id)
 where Projects.CanWrite(project)
-from renamed in Projects.Write.Rename(project, Name)
-select renamed
+select Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
@@ -194,8 +192,7 @@ The operation runs both checks on the same project:
 from project in Projects.GetById(Id)
 where Projects.CanWrite(project)
 where Projects.CanPublish(project)
-from published in Projects.Write.Publish(project)
-select published
+select Projects.Write.Publish(project)
 ```
 
 </Linq>
@@ -225,8 +222,7 @@ In this example, the checks are grouped so that the caller can find out both tha
 ```csharp
 from project in Projects.GetById(Id)
 from _ in Validate(Projects.CanWrite(project), Projects.CanPublish(project))
-from published in Projects.Write.Publish(project)
-select published
+select Projects.Write.Publish(project)
 ```
 
 </Linq>
@@ -274,8 +270,7 @@ The caller now runs one step before `Projects.Write.Publish`. If that step succe
 ```csharp
 from project in Projects.GetById(Id)
 where Projects.CanWriteAndPublish(project)
-from published in Projects.Write.Publish(project)
-select published
+select Projects.Write.Publish(project)
 ```
 
 </Linq>
@@ -337,8 +332,7 @@ An operation can now pass the draft directly to `Projects.Write.Rename` without 
 
 ```csharp
 from draft in Projects.Write.CreateDraft(Id)
-from renamed in Projects.Write.Rename(draft, Name)
-select renamed
+select Projects.Write.Rename(draft, Name)
 ```
 
 </Linq>
@@ -383,8 +377,7 @@ Test the answer before calling `Projects.Write.Rename`. Here the operation retur
 from project in Projects.GetById(Id)
 from allowed in Projects.HasWriteAccess(project)
 where allowed ? Ok() : Error(new ProjectNotFound(project.Id))
-from renamed in Projects.Write.Rename(project, Name)
-select renamed
+select Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
@@ -458,8 +451,7 @@ from project in Projects.GetById(Id)
 where project.IsWritable()
     ? Ok()
     : Error(new AccessDenied(project.Id))
-from renamed in Projects.Write.Rename(project, Name)
-select renamed
+select Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
@@ -554,8 +546,7 @@ Call `Projects.RequirePermission<Exportable>(project)` to check `project:export`
 ```csharp
 from project in Projects.GetById(Id)
 where Projects.RequirePermission<Exportable>(project)
-from line in Projects.Export(project)
-select line
+select Projects.Export(project)
 ```
 
 </Linq>
@@ -578,8 +569,7 @@ Change the type argument to `Readable` and the operation no longer builds. The c
 ```csharp
 from project in Projects.GetById(Id)
 where Projects.RequirePermission<Readable>(project)
-from line in Projects.Export(project) // FOAM401
-select line
+select Projects.Export(project) // FOAM401
 ```
 
 </Linq>
@@ -663,8 +653,7 @@ from current in Projects.CountMembers(Id)
 from limit in Projects.GetMemberLimit(Id)
 let count = new MemberCount(current, limit)
 where Projects.CanAddMember(count)
-from added in Projects.Write.AddMember(Id, count)
-select added
+select Projects.Write.AddMember(Id, count)
 ```
 
 </Linq>

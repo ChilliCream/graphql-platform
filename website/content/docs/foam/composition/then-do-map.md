@@ -13,7 +13,7 @@ These three functions connect the steps of an operation. They differ in the valu
 
 # Then
 
-`Then` runs the next step after the current one succeeds and passes it the value. In LINQ, `from` does the same.
+`Then` runs the next step after the current one succeeds and passes it the value. In LINQ, `from` does the same. For the last step, use `select` if you only need to return its value.
 
 This example loads a project and then counts its members:
 
@@ -22,8 +22,7 @@ This example loads a project and then counts its members:
 
 ```csharp
 from project in Projects.GetById(Id)
-from members in Projects.CountMembers(project.Id)
-select members
+select Projects.CountMembers(project.Id)
 ```
 
 </Linq>
@@ -90,8 +89,7 @@ In a fluent chain, each lambda receives only the current value. `Then` and `Map`
 
 ```csharp
 from _ in Calls.LogStart("Load project")
-from project in Projects.GetById(Id)
-select project
+select Projects.GetById(Id)
 ```
 
 </Linq>
@@ -207,8 +205,7 @@ In LINQ, `let` computes a value in the middle of a query. This example builds th
 ```csharp
 from project in Projects.GetById(Id)
 let copyName = $"{project.Name} (copy)"
-from copy in Projects.Write.Add(copyName, Owner)
-select copy
+select Projects.Write.Add(copyName, Owner)
 ```
 
 </Linq>
@@ -275,7 +272,7 @@ Projects.GetById(Id)
 </Do>
 </DoDont>
 
-In a query, `select` runs a step that it holds and returns the value of that step. The two queries below do the same:
+In a query, `select` runs a step that it holds and returns the value of that step. The two queries below do the same. Prefer the first unless another line needs `members`:
 
 <SyntaxTabs>
 <Linq>

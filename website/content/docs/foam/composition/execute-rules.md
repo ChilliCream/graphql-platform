@@ -21,8 +21,7 @@ private IStep<Project> Execute()
     var name = Name.Trim();
     return from project in Projects.GetById(Id)
            where Projects.CanWrite(project)
-           from renamed in Projects.Write.Rename(project, name)
-           select renamed;
+           select Projects.Write.Rename(project, name);
 }
 ```
 
@@ -52,8 +51,7 @@ private IStep<Project> Execute()
 private IStep<Project> Execute()
     => from project in Projects.GetById(Id)
        where Projects.CanWrite(project)
-       from renamed in Projects.Write.Rename(project, Name.Trim())
-       select renamed;
+       select Projects.Write.Rename(project, Name.Trim());
 ```
 
 </Linq>
@@ -84,6 +82,7 @@ This table lists code that causes an error or a warning in an operation. Each li
 | ----------------------------------------------------------------- | ------------------------------------ |
 | A statement before `return`                                       | [FOAM211](../diagnostics/foam211.md) |
 | A `{ }` body in a lambda that picks steps                         | [FOAM201](../diagnostics/foam201.md) |
+| `throw` in a branch (throw in a leaf instead)                     | [FOAM201](../diagnostics/foam201.md) |
 | `async` on `Execute`                                              | [FOAM103](../diagnostics/foam103.md) |
 | `await` in a lambda in `Execute`                                  | [FOAM201](../diagnostics/foam201.md) |
 | A service as a parameter of the operation's `Execute`             | [FOAM103](../diagnostics/foam103.md) |

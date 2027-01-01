@@ -176,8 +176,7 @@ public static partial class Projects
 
 ```csharp
 from project in Projects.FindById(Id).IfNull(() => Error(new ProjectNotFound(Id)))
-from members in Projects.CountMembers(project.Id)
-select members
+select Projects.CountMembers(project.Id)
 ```
 
 </Linq>

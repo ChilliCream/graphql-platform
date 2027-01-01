@@ -105,8 +105,7 @@ If you want to return an error first, test `!allowed`. This time you can put `Pr
 from project in Projects.GetById(Id)
 from allowed in Projects.HasWriteAccess(project)
 where !allowed ? Error(new AccessDenied(project.Id)) : Ok()
-from renamed in Projects.Write.Rename(project, Name)
-select renamed
+select Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
@@ -261,8 +260,7 @@ When each item needs its own check, put the check inside the loop. In this examp
 ForEach(Ids, id =>
     from project in Projects.GetById(id)
     where Projects.CanWrite(project)
-    from renamed in Projects.Write.Rename(project, Name)
-    select renamed)
+    select Projects.Write.Rename(project, Name))
 ```
 
 </Linq>
@@ -296,8 +294,7 @@ In this example, the group loads a project with `Projects.GetById` and counts it
 from both in WhenAll(Projects.GetById(Id), Projects.CountMembers(Id))
 let project = both.Item1
 where Projects.CanWrite(project)
-from renamed in Projects.Write.Rename(project, Name)
-select renamed
+select Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
@@ -318,8 +315,7 @@ Take the project out of the tuple only once. Foam treats every `both.Item1` as a
 from both in WhenAll(Projects.GetById(Id), Projects.CountMembers(Id))
 let project = both.Item1
 where Projects.CanWrite(project)
-from renamed in Projects.Write.Rename(both.Item1, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(both.Item1, Name) // FOAM401
 ```
 
 A step in the group can also prove a condition on the value it returns. That condition is lost when you take the value out of the tuple. Use `Do` and `Then` with separate lambda parameters to keep it, also inside a LINQ query.

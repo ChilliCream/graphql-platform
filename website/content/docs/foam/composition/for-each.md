@@ -7,23 +7,9 @@ description: "Run a Foam step for every item of a collection, or write an operat
 
 In this example, `Lines` contains the lines of an order. The `Orders.Write.Reserve` step reserves stock for one line and returns its SKU, the code that identifies the product.
 
-<SyntaxTabs>
-<Linq>
-
-```csharp
-from skus in ForEach(Lines, line => Orders.Write.Reserve(line))
-select skus
-```
-
-</Linq>
-<Fluent>
-
 ```csharp
 ForEach(Lines, line => Orders.Write.Reserve(line))
 ```
-
-</Fluent>
-</SyntaxTabs>
 
 The operation returns an `ImmutableArray` with the SKUs in the order of the lines. The first error, such as `OutOfStock`, ends the loop and is returned instead of the collected values.
 
@@ -47,8 +33,7 @@ public sealed partial record NotifyOwners(ImmutableArray<int> Ids)
     private IStep<Unit> Execute()
         => ForEach(Ids, id =>
             from project in Projects.GetById(id)
-            from sent in Projects.NotifyOwner(project)
-            select sent);
+            select Projects.NotifyOwner(project));
 }
 ```
 
@@ -68,7 +53,7 @@ public sealed partial record NotifyOwners(ImmutableArray<int> Ids)
 </Fluent>
 </SyntaxTabs>
 
-`Projects.NotifyOwner` returns no value, so there is nothing for `ForEach` to collect and the operation returns `IStep<Unit>`. The query can also end with `select Projects.NotifyOwner(project)` to run that step without naming its result.
+`Projects.NotifyOwner` returns no value, so there is nothing for `ForEach` to collect and the operation returns `IStep<Unit>`. The query ends with `select Projects.NotifyOwner(project)` to run that step without naming its result.
 
 If a step in the loop requires a condition, [check each item inside the loop](../conditions/branches-and-loops.md#check-each-item-in-a-loop).
 
@@ -96,10 +81,9 @@ public sealed record Folder(
 public sealed partial record NotifyFolder(Folder Folder)
 {
     private IStep<Unit> Execute()
-        => from own in new NotifyOwners(Folder.ProjectIds)
-           from nested in ForEach(
-               Folder.Folders, child => new NotifyFolder(child))
-           select nested;
+        => from _ in new NotifyOwners(Folder.ProjectIds)
+           select ForEach(
+               Folder.Folders, child => new NotifyFolder(child));
 }
 ```
 

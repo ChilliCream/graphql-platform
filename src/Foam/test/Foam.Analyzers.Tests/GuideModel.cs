@@ -245,7 +245,7 @@ internal static class GuideModel
         public static partial class Projects
         {
             [Step]
-            public readonly partial record struct CanUseName(string Name)
+            public readonly partial record struct CheckName(string Name)
             {
                 private Result<Unit> Execute() => Name.Length >= 3 ? Ok() : Error(new NameTooShort(3));
             }
@@ -254,7 +254,7 @@ internal static class GuideModel
         public static partial class Projects
         {
             [Step]
-            public readonly partial record struct CanUseEmail(string Email)
+            public readonly partial record struct CheckEmail(string Email)
             {
                 private Result<Unit> Execute() => Email.Contains('@') ? Ok() : Error(new InvalidEmail(Email));
             }
@@ -280,7 +280,7 @@ internal static class GuideModel
         [Step] public sealed partial record NewProject(string Name, string Owner)
         {
             private IStep<Project> Execute()
-                => Validate(Projects.CanUseName(Name), Projects.CanUseEmail(Owner)).Then((_, _) => Projects.Write.Add(Name, Owner));
+                => Validate(Projects.CheckName(Name), Projects.CheckEmail(Owner)).Then((_, _) => Projects.Write.Add(Name, Owner));
         }
 
         public sealed record RateLimited(bool IsTransient, TimeSpan? RetryAfter);

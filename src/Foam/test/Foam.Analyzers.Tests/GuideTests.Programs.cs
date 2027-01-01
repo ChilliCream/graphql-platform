@@ -12,17 +12,16 @@ public partial class GuideTests
 {
     public static TheoryData<string> Syntaxes => ["Linq", "Fluent"];
 
-    [Theory]
-    [MemberData(nameof(Syntaxes))]
-    public async Task ForEach_Should_StopAtTheFirstError_When_RunningTheExample(string syntax)
+    [Fact]
+    public async Task ForEach_Should_StopAtTheFirstError_When_RunningTheExample()
     {
         // arrange
         const string page = "composition/for-each";
-        var project = CreateGuideProject(page, syntax)
+        var project = CreateGuideProject(page, "Fluent")
             .AddComposition(
                 "ReserveOrder(ImmutableArray<Line> Lines)",
                 "ImmutableArray<string>",
-                Example(page, syntax, "Orders.Write.Reserve(line)"));
+                Example(page, "", "Orders.Write.Reserve(line)"));
 
         // act
         var output = await RunAsync(
@@ -185,7 +184,7 @@ public partial class GuideTests
             .AddComposition(
                 "Flat(string Name, string Contact, string Owner)",
                 "int",
-                "Validate(Projects.CanUseName(Name), Validate(Projects.CanUseName(Contact), Projects.CanUseEmail(Owner))).Map((_, _) => 1)")
+                "Validate(Projects.CheckName(Name), Validate(Projects.CheckName(Contact), Projects.CheckEmail(Owner))).Map((_, _) => 1)")
             .AddComposition(
                 "CheckContact(string Contact, string Owner)",
                 "(Unit, Unit)",
@@ -193,7 +192,7 @@ public partial class GuideTests
             .AddComposition(
                 "Grouped(string Name, string Contact, string Owner)",
                 "int",
-                "Validate(Projects.CanUseName(Name), new CheckContact(Contact, Owner)).Map((_, _) => 1)");
+                "Validate(Projects.CheckName(Name), new CheckContact(Contact, Owner)).Map((_, _) => 1)");
 
         // act
         var output = await RunAsync(
@@ -210,17 +209,16 @@ public partial class GuideTests
         Assert.Equal("NameTooShort, NameTooShort, InvalidEmail\nNameTooShort, ContactRejected\n", output);
     }
 
-    [Theory]
-    [MemberData(nameof(Syntaxes))]
-    public async Task OrElse_Should_CreateTheProject_When_OnlyTheLookupFindsNothing(string syntax)
+    [Fact]
+    public async Task OrElse_Should_CreateTheProject_When_OnlyTheLookupFindsNothing()
     {
         // arrange
         const string page = "errors/handling-errors";
-        var project = CreateGuideProject(page, syntax)
+        var project = CreateGuideProject(page, "Fluent")
             .AddComposition(
                 "EnsureProject(int Id)",
                 "Project",
-                Example(page, syntax, "Projects.Write.Create(missing.Id)"));
+                Example(page, "", "Projects.Write.Create(missing.Id)"));
 
         // act
         var output = await RunAsync(
@@ -437,14 +435,13 @@ public partial class GuideTests
         Assert.Equal("CallLimitReached: calls=3, checks=4\nStoreBusy: calls=5, checks=1\n", output);
     }
 
-    [Theory]
-    [MemberData(nameof(Syntaxes))]
-    public async Task CountMiss_Should_KeepTheError_When_TheProjectIsMissing(string syntax)
+    [Fact]
+    public async Task CountMiss_Should_KeepTheError_When_TheProjectIsMissing()
     {
         // arrange
         const string page = "wrapping-steps";
-        var project = CreateGuideProject(page, syntax)
-            .AddComposition("Find(int Id)", "Project", Example(page, syntax, "Projects.CountMiss(missing.Id)"));
+        var project = CreateGuideProject(page, "Fluent")
+            .AddComposition("Find(int Id)", "Project", Example(page, "", "Projects.CountMiss(missing.Id)"));
 
         // act
         var output = await RunAsync(

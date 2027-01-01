@@ -82,6 +82,7 @@ Use `Error` for a failure that a caller can act on, and write `Error(new X(...))
 | Change                                         | The verb of the model method, under the entity’s `Write` group                                                                                                            | `Projects.Write.Rename`                | `RenameLoadedProject`                         |
 | Lookup                                         | `<Group>.GetBy<Key>`, with no condition in the name, so that readers and writers share it                                                                                 | `Projects.GetById`                     | `GetWritableProject`                          |
 | Check: a composition that ensures a condition  | `Can<Verb>`, returns `IStep<Unit>`, marks its input `[Ensures<...>]`                                                                                                      | `Projects.CanWrite`                    | `WritePermissionCheck`                        |
+| Input check                                    | `Check<Condition>`, returns an error without proving a condition                                                                                                          | `Projects.CheckName`                   | `ValidateName`                                |
 | Fact: the empty class that names the condition | An adjective                                                                                                                                                              | `Writable`, `Tracked`                  | `CanWriteMarker`                              |
 | Error                                          | One plain record per reason, at least as visible as the steps that return it ([FOAM222](../diagnostics/foam222.md))                                                       | `ProjectNotFound`, `AccessDenied`      | `ProjectNotFoundError`, `Rejected("missing")` |
 | Wrapper: a step that runs a step it receives   | What it adds, with the child first as `IStep<T> Next`                                                                                                                     | `Transaction<T>`, `CountCalls<T>`      | `StepRunner<T>`                               |
@@ -121,8 +122,7 @@ public sealed partial record RenameProject(int Id, string Name)
     private IStep<Project> Execute()
         => from project in Projects.GetById(Id)
            where Projects.CanWrite(project)
-           from renamed in Projects.Write.Rename(project, Name)
-           select renamed;
+           select Projects.Write.Rename(project, Name);
 }
 ```
 

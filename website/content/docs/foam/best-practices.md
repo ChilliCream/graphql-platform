@@ -61,8 +61,7 @@ public static partial class Projects
 ```csharp
 from project in Projects.GetById(Id)
 where Projects.CanWrite(project)
-from renamed in Projects.Write.Rename(project, Name)
-select renamed
+select Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
@@ -95,8 +94,7 @@ Both examples archive a project found by its slug, the readable name in a URL, s
 
 ```csharp
 from project in Projects.GetWritableBySlug(Slug)
-from archived in Projects.Write.Archive(project)
-select archived
+select Projects.Write.Archive(project)
 ```
 
 </Linq>
@@ -119,8 +117,7 @@ Projects.GetWritableBySlug(Slug)
 ```csharp
 from project in Projects.GetBySlug(Slug)
 where Projects.CanWrite(project)
-from archived in Projects.Write.Archive(project)
-select archived
+select Projects.Write.Archive(project)
 ```
 
 </Linq>
@@ -259,8 +256,7 @@ from allowed in Projects.HasWriteAccess(project)
 where allowed
     ? Ok()
     : Error(new AccessDenied(project.Id))
-from renamed in Projects.Write.Rename(project, Name)
-select renamed
+select Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
@@ -287,8 +283,7 @@ Projects.GetById(Id)
 ```csharp
 from project in Projects.GetById(Id)
 where Projects.CanWrite(project)
-from renamed in Projects.Write.Rename(project, Name)
-select renamed
+select Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
@@ -416,10 +411,13 @@ Good names let someone understand an operation without opening each of its steps
 | An operation: what the user wants                                          | `RenameProject`         | `ProjectRenamer`       |
 | A lookup: the group, `Get`, `By`, the key                                  | `Projects.GetById`      | `GetWritableProject`   |
 | A call to another service: `Fetch`                                         | `Projects.Fetch`        | `CallProjectApi`       |
-| A check: `Can` and a verb                                                  | `Projects.CanWrite`     | `CheckPermission`      |
+| A check that proves a condition: `Can` and a verb                          | `Projects.CanWrite`     | `CheckPermission`      |
+| An input check: `Check` and the condition                                  | `Projects.CheckName`    | `CanUseName`           |
 | A condition: an adjective                                                  | `Writable`              | `CanWriteMarker`       |
 | An error: what happened                                                    | `ProjectNotFound`       | `ProjectNotFoundError` |
 | A [wrapper](./wrapping-steps.md), a step around another step: what it adds | `Operators.Transaction` | `StepRunner`           |
+
+Put a type such as the class that names a condition next to the steps that use it, not in the file of one operation.
 
 Put changes in a nested `Write` group. If every write needs a transaction, put `[Requires<TransactionScope>]` on that group. Put permissions on the inputs of the steps that need them. Keep the condition type private when only this group should decide what proves it.
 
@@ -488,6 +486,316 @@ new RenameProject(Id, Name)
 
 If `RenameProject` returns `AccessDenied`, the outer operation ends with that error and `Projects.NotifyOwner` does not run. If `Projects.NotifyOwner` fails, the caller gets that failure, but the rename is already saved and is not undone.
 
+## Answer one question per line
+
+Each line of an operation should answer one question. Combine checks that answer the same question so callers cannot forget part of the rule.
+
+Here a user may rename a project only if the project is writable and the user is internal (`IsExternal` is `false`).
+
+`Projects.CanRename` runs both checks. It guarantees `Writable` because `Projects.CanWrite` must succeed first:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+public static partial class Projects
+{
+    [Step]
+    public sealed partial record CanRename(
+        [Ensures<Writable>] Project Project, bool IsExternal)
+    {
+        private IStep<Unit> Execute()
+            => from _ in Projects.CanWrite(Project)
+               select IsExternal ? Error(new AccessDenied(Project.Id)) : Ok();
+    }
+}
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+public static partial class Projects
+{
+    [Step]
+    public sealed partial record CanRename(
+        [Ensures<Writable>] Project Project, bool IsExternal)
+    {
+        private IStep<Unit> Execute()
+            => Projects.CanWrite(Project)
+                .Then(_ => IsExternal ? Error(new AccessDenied(Project.Id)) : Ok());
+    }
+}
+```
+
+</Fluent>
+</SyntaxTabs>
+
+<DoDont>
+<Dont title="Makes each caller remember both checks">
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in Projects.GetById(Id)
+where Projects.CanWrite(project)
+where IsExternal ? Error(new AccessDenied(project.Id)) : Ok()
+select Projects.Write.Rename(project, Name)
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+Projects.GetById(Id)
+    .Do(project => Projects.CanWrite(project))
+    .Do(project => IsExternal ? Error(new AccessDenied(project.Id)) : Ok())
+    .Then(project => Projects.Write.Rename(project, Name))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+</Dont>
+<Do title="Asks once whether the user may rename the project">
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in Projects.GetById(Id)
+where Projects.CanRename(project, IsExternal)
+select Projects.Write.Rename(project, Name)
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+Projects.GetById(Id)
+    .Do(project => Projects.CanRename(project, IsExternal))
+    .Then(project => Projects.Write.Rename(project, Name))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+</Do>
+</DoDont>
+
+## Move values to the step that needs them
+
+If only one later line uses a value, load it in the step on that line. The caller then needs to know what the step returns, not which data it loads.
+
+Here only the project summary needs the member count. The operation adds the project URL after the summary.
+
+`Projects.GetSummary` loads the count and formats it with the project name:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+public static partial class Projects
+{
+    [Step]
+    public sealed partial record GetSummary(Project Project)
+    {
+        private IStep<string> Execute()
+            => from count in Projects.CountMembers(Project.Id)
+               select $"{Project.Name}: {count}";
+    }
+}
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+public static partial class Projects
+{
+    [Step]
+    public sealed partial record GetSummary(Project Project)
+    {
+        private IStep<string> Execute()
+            => Projects.CountMembers(Project.Id)
+                .Map(count => $"{Project.Name}: {count}");
+    }
+}
+```
+
+</Fluent>
+</SyntaxTabs>
+
+<DoDont>
+<Dont title="Loads the count in the caller">
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in Projects.GetById(Id)
+from count in Projects.CountMembers(project.Id)
+let summary = $"{project.Name}: {count}"
+select $"{summary} (/projects/{project.Id})"
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+Projects.GetById(Id)
+    .Then(project => Projects.CountMembers(project.Id)
+        .Map(count => $"{project.Name}: {count}")
+        .Map(summary => $"{summary} (/projects/{project.Id})"))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+</Dont>
+<Do title="Lets the summary load the count">
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in Projects.GetById(Id)
+from summary in Projects.GetSummary(project)
+select $"{summary} (/projects/{project.Id})"
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+Projects.GetById(Id)
+    .Then(project => Projects.GetSummary(project)
+        .Map(summary => $"{summary} (/projects/{project.Id})"))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+</Do>
+</DoDont>
+
+## Give a long branch its own step
+
+If one arm of a branch takes several steps, give that work its own step. With one step per arm, you can read the alternatives side by side. If a branch needs a cast to `IStep<T>`, it is usually too big. Split it before adding the cast.
+
+Here external users see only the name. Internal users see the full summary.
+
+<DoDont>
+<Dont title="Builds the summary inside the branch">
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in Projects.GetById(Id)
+select IsExternal
+    ? Ok(project.Name)
+    : (from count in Projects.CountMembers(project.Id)
+       select $"{project.Name}: {count}")
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+Projects.GetById(Id)
+    .Then(project => IsExternal
+        ? Ok(project.Name)
+        : Projects.CountMembers(project.Id)
+            .Map(count => $"{project.Name}: {count}"))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+</Dont>
+<Do title="Keeps one step in each arm">
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in Projects.GetById(Id)
+select IsExternal ? Ok(project.Name) : Projects.GetSummary(project)
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+Projects.GetById(Id)
+    .Then(project => IsExternal ? Ok(project.Name) : Projects.GetSummary(project))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+</Do>
+</DoDont>
+
+## End with the step
+
+Return the last step directly. Name its value only if another line reads it. Here `select` runs the rename and returns the renamed project, just as `Then` does in the fluent version.
+
+<DoDont>
+<Dont title="Names a value just to return it">
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in Projects.GetById(Id)
+where Projects.CanWrite(project)
+from renamed in Projects.Write.Rename(project, Name)
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+Projects.GetById(Id)
+    .Do(project => Projects.CanWrite(project))
+    .Then(project => Projects.Write.Rename(project, Name))
+    .Map(renamed => renamed)
+```
+
+</Fluent>
+</SyntaxTabs>
+
+</Dont>
+<Do title="Returns the result of the rename">
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in Projects.GetById(Id)
+where Projects.CanWrite(project)
+select Projects.Write.Rename(project, Name)
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+Projects.GetById(Id)
+    .Do(project => Projects.CanWrite(project))
+    .Then(project => Projects.Write.Rename(project, Name))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+</Do>
+</DoDont>
+
 ## Write separate operations instead of a flag
 
 Write separate operations when a flag changes what an operation is allowed to do.
@@ -551,6 +859,8 @@ In the fluent expression, `project` is only in scope inside the `Then` lambda, s
 # Handle errors
 
 An [expected error](./errors/index.md#expected-errors-and-exceptions) is an outcome that the caller knows how to handle, such as a missing project. A step returns it with `Error(...)`, and the caller handles it in a [`switch` on the result](./running-steps.md#run-a-step). An exception is different. It goes to the code that called the executor, and Foam does not include it in the result.
+
+Throw in a leaf, not in an operation: a `throw` in a branch of an operation causes [FOAM201](./diagnostics/foam201.md).
 
 ## Do not call the executor inside a step
 
@@ -656,51 +966,19 @@ public static partial class Projects
 
 [`OrElse`](./errors/handling-errors.md#orelse) lets you run another step after an expected error. Name the error you want to recover from. `OrElse` never reacts to exceptions.
 
-Both versions create a project when the lookup returns `ProjectNotFound`. The red version passes the step directly to `OrElse`, so it runs after every expected error. If you later add a `ProjectDeleted` error to the lookup, projects that were deleted on purpose would be created again.
+Create a project only when the lookup returns `ProjectNotFound`. Passing the step directly to `OrElse` runs it after every expected error. If you later add a `ProjectDeleted` error to the lookup, projects that were deleted on purpose would be created again.
 
 <DoDont>
 <Dont title="Creates a project after every expected error (FOAM304)">
 
-<SyntaxTabs>
-<Linq>
-
-```csharp
-from project in Projects.GetById(Id)
-    .OrElse(Projects.Write.Create(Id))
-select project
-```
-
-</Linq>
-<Fluent>
-
 ```csharp
 Projects.GetById(Id)
     .OrElse(Projects.Write.Create(Id))
 ```
-
-</Fluent>
-</SyntaxTabs>
 
 </Dont>
 <Do title="Passes other errors to the caller">
 
-<SyntaxTabs>
-<Linq>
-
-```csharp
-from project in Projects.GetById(Id)
-    .OrElse(error => error switch
-    {
-        ProjectNotFound missing
-            => Projects.Write.Create(missing.Id),
-        _ => error
-    })
-select project
-```
-
-</Linq>
-<Fluent>
-
 ```csharp
 Projects.GetById(Id)
     .OrElse(error => error switch
@@ -710,9 +988,6 @@ Projects.GetById(Id)
         _ => error
     })
 ```
-
-</Fluent>
-</SyntaxTabs>
 
 </Do>
 </DoDont>
@@ -734,8 +1009,7 @@ This example renames a project and creates it if it does not exist yet. `Project
 ```csharp
 (from project in Projects.GetById(Id)
  where Projects.CanWrite(project)
- from renamed in Projects.Write.Rename(project, Name)
- select renamed)
+ select Projects.Write.Rename(project, Name))
     .OrElse(error => error switch
     {
         ProjectNotFound missing
@@ -777,8 +1051,7 @@ from project in Projects.GetById(Id)
         _ => error
     })
 where Projects.CanWrite(project)
-from renamed in Projects.Write.Rename(project, Name)
-select renamed
+select Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
@@ -917,8 +1190,7 @@ This listener logs the start of both `RenameProject` and `Projects.Write.ImportN
 
 ```csharp
 from _ in Calls.LogStart("RenameProject")
-from project in new RenameProject(Id, Name)
-select project
+select new RenameProject(Id, Name)
 ```
 
 </Linq>
@@ -1032,53 +1304,23 @@ If either lookup in the example fails, Foam asks the other to cancel. Cancellati
 
 Do not overlap queries on an Entity Framework Core `DbContext`, because it cannot run two queries at once. All steps in a run get their [scoped services](./running-steps.md#services-and-scopes) from the same scope, so they normally share one `DbContext`. This also applies to `WhenAll`.
 
-Both versions below load projects through that context by running `Projects.GetStoredById` for each ID in `Ids`. `ParallelForEach` can start the next item while earlier ones are still waiting, up to a limit:
+Use `ForEach` to run `Projects.GetStoredById` for one ID at a time. `ParallelForEach` can start the next item while earlier ones are still waiting, up to a limit:
 
 <DoDont>
 <Dont title="Can run two queries at once on one context">
-
-<SyntaxTabs>
-<Linq>
-
-```csharp
-from projects in ParallelForEach(
-    Ids, id => Projects.GetStoredById(id))
-select projects
-```
-
-</Linq>
-<Fluent>
 
 ```csharp
 ParallelForEach(
     Ids, id => Projects.GetStoredById(id))
 ```
 
-</Fluent>
-</SyntaxTabs>
-
 </Dont>
 <Do title="Runs one query at a time">
-
-<SyntaxTabs>
-<Linq>
-
-```csharp
-from projects in ForEach(
-    Ids, id => Projects.GetStoredById(id))
-select projects
-```
-
-</Linq>
-<Fluent>
 
 ```csharp
 ForEach(
     Ids, id => Projects.GetStoredById(id))
 ```
-
-</Fluent>
-</SyntaxTabs>
 
 </Do>
 </DoDont>

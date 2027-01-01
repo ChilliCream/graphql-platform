@@ -2,6 +2,14 @@
 
 A [composition](../composition/index.md) returns one expression from `Execute`. Keep calls to other steps there, not in a helper that builds part of the plan ([FOAM212](../diagnostics/foam212.md)). The examples use the `ProjectTracker` model from [SKILL.md](SKILL.md).
 
+1. Answer one question per line. Combine checks that decide whether a user may rename a project into one `CanRename` check. Use `Check<Condition>` for input validation alone.
+2. If only one later line uses a value, load it in the step on that line.
+3. Give a branch with several steps in one arm its own step. One step per arm can stay inline.
+4. If a branch needs a cast to `IStep<T>`, it is usually too big. Split it before adding the cast.
+5. Throw in a leaf, not in an operation. A `throw` in a branch of an operation causes [FOAM201](../diagnostics/foam201.md).
+6. End with `select Projects.Write.Rename(project, Name)`. Name the result only if another line reads it.
+7. Put a type such as the class that names a condition next to the steps that use it, not in one operation's file.
+
 ## Pick the shape
 
 | The use case                                                              | Shape                                                            | Steps run                                                | Errors of the result                         |
@@ -34,25 +42,28 @@ public static partial class Projects
         private void Execute(Outbox outbox) => outbox.Messages.Add($"{Project.Name} was renamed");
     }
 }
+
+[Step]
+public sealed partial record RenameAndNotify(Project Project, string Name, bool Notify)
+{
+    private IStep<Project> Execute() => Projects.CanWrite(Project)
+        .Then(_ => Projects.Write.Rename(Project, Name))
+        .Do(renamed => When(Notify, Projects.NotifyOwner(renamed)));
+}
+
 [Step]
 public sealed partial record RenameIfNeeded(int Id, string Name, bool Notify)
 {
-    private IStep<Project> Execute()
-        => Projects.GetById(Id)
-            .Then(project => project.Name == Name
-                ? Ok(project)
-                : Projects.CanWrite(project)
-                    .Then(_ => Projects.Write.Rename(project, Name))
-                    .Do(renamed => When(Notify, Projects.NotifyOwner(renamed))));
+    private IStep<Project> Execute() => Projects.GetById(Id)
+        .Then(project => project.Name == Name ? Ok(project) : new RenameAndNotify(project, Name, Notify));
 }
+
 [Step]
-public sealed partial record RenameIfNeededQuery(int Id, string Name)
+public sealed partial record RenameIfNeededQuery(int Id, string Name, bool Notify)
 {
     private IStep<Project> Execute()
         => from project in Projects.GetById(Id)
-           select project.Name == Name
-               ? Ok(project)
-               : Projects.CanWrite(project).Then(_ => Projects.Write.Rename(project, Name));
+           select project.Name == Name ? Ok(project) : new RenameAndNotify(project, Name, Notify);
 }
 ```
 

@@ -28,8 +28,7 @@ If your operation passes the project straight from `Projects.GetById` to `Projec
 ```csharp
 from project in Projects.GetById(Id)
 where Projects.CanWrite(project)
-from renamed in Projects.Write.Rename(project, Name)
-select renamed
+select Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
@@ -60,8 +59,7 @@ Usually, the check can run before the wrapper, as `Projects.CanWrite` only reads
 ```csharp
 from project in Projects.GetById(Id)
 where Projects.CanWrite(project)
-from renamed in Transaction(Projects.Write.Rename(project, Name))
-select renamed
+select Transaction(Projects.Write.Rename(project, Name))
 ```
 
 </Linq>
@@ -127,8 +125,7 @@ A check establishes a condition only for the exact value it receives. In this ex
 from project in Projects.GetById(Id)
 where Projects.CanWrite(project)
 let copy = project with { Id = 7 }
-from renamed in Projects.Write.Rename(copy, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(copy, Name) // FOAM401
 ```
 
 </Linq>
@@ -157,8 +154,7 @@ Make the copy first, then check it under its own name. This operation builds:
 from project in Projects.GetById(Id)
 let copy = project with { Id = 7 }
 where Projects.CanWrite(copy)
-from renamed in Projects.Write.Rename(copy, Name)
-select renamed
+select Projects.Write.Rename(copy, Name)
 ```
 
 </Linq>
@@ -201,8 +197,7 @@ public sealed record ProjectDraft(int Id, string Name)
 from project in Projects.GetById(Id)
 let draft = new ProjectDraft(project.Id, "Draft")
 where Projects.CanWrite(draft)
-from renamed in Projects.Write.Rename(draft, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(draft, Name) // FOAM401
 ```
 
 </Linq>
@@ -227,8 +222,7 @@ Convert the value once, before the check. Both steps then receive the same proje
 from project in Projects.GetById(Id)
 let draft = (Project)new ProjectDraft(project.Id, "Draft")
 where Projects.CanWrite(draft)
-from renamed in Projects.Write.Rename(draft, Name)
-select renamed
+select Projects.Write.Rename(draft, Name)
 ```
 
 </Linq>
@@ -263,8 +257,7 @@ In a call to a generic wrapper such as `Guarded<T>([Requires<Writable>] T Value,
 from project in Projects.GetById(Id)
 where Projects.CanWrite(project)
     .OrElse(error => error switch { AccessDenied => Ok(), _ => error })
-from renamed in Projects.Write.Rename(project, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(project, Name) // FOAM401
 ```
 
 </Linq>
@@ -292,8 +285,7 @@ The function `When` runs a step only if its condition is true. In this example, 
 ```csharp
 from project in Projects.GetById(Id)
 where When(IsExternal, Projects.CanWrite(project))
-from renamed in Projects.Write.Rename(project, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(project, Name) // FOAM401
 ```
 
 </Linq>
@@ -333,8 +325,7 @@ This operation runs the check but ignores its answer:
 ```csharp
 from project in Projects.GetById(Id)
 from allowed in Projects.HasWriteAccess(project)
-from renamed in Projects.Write.Rename(project, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(project, Name) // FOAM401
 ```
 
 </Linq>
@@ -360,8 +351,7 @@ Test the answer and return an error when it is `false`:
 from project in Projects.GetById(Id)
 from allowed in Projects.HasWriteAccess(project)
 where allowed ? Ok() : Error(new AccessDenied(project.Id))
-from renamed in Projects.Write.Rename(project, Name)
-select renamed
+select Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
@@ -453,8 +443,7 @@ Write both types at the call: `ProjectKey` for the input and `Deletable` for the
 ```csharp
 from key in Ok(new ProjectKey(Id))
 where Projects.RequirePermission<ProjectKey, Deletable>(key)
-from removed in Projects.Write.Remove(key)
-select removed
+select Projects.Write.Remove(key)
 ```
 
 </Linq>

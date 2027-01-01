@@ -251,8 +251,7 @@ public static partial class Operators
 ```csharp
 from project in Projects.GetById(Id)
 where OrDefault(Projects.CanWrite(project))
-from renamed in Projects.Write.Rename(project, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(project, Name) // FOAM401
 ```
 
 Put the step that needs the check inside the wrapper too, or leave the check outside it.
@@ -282,22 +281,6 @@ public static partial class Projects
 
 In the `Execute` method of the operation, use `OrElse` to run `Projects.CountMiss` when `Projects.GetById` returns `ProjectNotFound`:
 
-<SyntaxTabs>
-<Linq>
-
-```csharp
-from project in Projects.GetById(Id)
-    .OrElse(error => error switch
-    {
-        ProjectNotFound missing => Projects.CountMiss(missing.Id),
-        _ => error
-    })
-select project
-```
-
-</Linq>
-<Fluent>
-
 ```csharp
 Projects.GetById(Id)
     .OrElse(error => error switch
@@ -306,9 +289,6 @@ Projects.GetById(Id)
         _ => error
     })
 ```
-
-</Fluent>
-</SyntaxTabs>
 
 Using `CountCalls` on the same lookup as well would count a missing project twice.
 

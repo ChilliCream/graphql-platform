@@ -40,8 +40,7 @@ where Projects.CanWrite(project)
         AccessDenied denied => new ProjectNotFound(denied.Id),
         _ => error
     })
-from renamed in Projects.Write.Rename(project, Name)
-select renamed
+select Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
@@ -76,8 +75,7 @@ If the operation can reach `Projects.Write.Rename` even though the check has fai
 from project in Projects.GetById(Id)
 where Projects.CanWrite(project)
     .OrElse(error => error switch { AccessDenied => Ok(), _ => error })
-from renamed in Projects.Write.Rename(project, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(project, Name) // FOAM401
 ```
 
 </Linq>
@@ -101,8 +99,7 @@ Projects.GetById(Id)
 ```csharp
 from project in Projects.GetById(Id)
 where When(IsExternal, Projects.CanWrite(project))
-from renamed in Projects.Write.Rename(project, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(project, Name) // FOAM401
 ```
 
 </Linq>
@@ -131,8 +128,7 @@ Remove `When` so that `Projects.CanWrite` always runs, and let any error reach t
 ```csharp
 from project in Projects.GetById(Id)
 from allowed in Projects.HasWriteAccess(project)
-from renamed in Projects.Write.Rename(project, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(project, Name) // FOAM401
 ```
 
 </Linq>
@@ -163,8 +159,7 @@ from project in Projects.GetById(Id)
 from allowed in Projects.HasWriteAccess(project)
     .Map(answer => answer || IsExternal)
 where allowed ? Ok() : Error(new AccessDenied(project.Id))
-from renamed in Projects.Write.Rename(project, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(project, Name) // FOAM401
 ```
 
 </Linq>
@@ -225,8 +220,7 @@ from allowed in Projects.AskForAccess(project)
         _ => error
     })
 where allowed ? Ok() : Error(new AccessDenied(project.Id))
-from renamed in Projects.Write.Rename(project, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(project, Name) // FOAM401
 ```
 
 </Linq>
@@ -260,8 +254,7 @@ Remove `OrElse` to let `AccessServiceBusy` reach the caller. Now the conditional
 from project in Projects.GetById(Id)
 from allowed in Projects.AskForAccess(project)
 where allowed ? Ok() : Error(new AccessDenied(project.Id))
-from renamed in Projects.Write.Rename(project, Name)
-select renamed
+select Projects.Write.Rename(project, Name)
 ```
 
 </Linq>
@@ -293,8 +286,7 @@ from project in Projects.GetById(Id)
 where Projects.CanWrite(project)
 from renamed in Projects.Write.Rename(project, "Draft")
 where Projects.CanWrite(renamed)
-from final in Projects.Write.Rename(renamed, Name)
-select final
+select Projects.Write.Rename(renamed, Name)
 ```
 
 </Linq>
@@ -324,8 +316,7 @@ If `Projects.Write.Rename` itself proved `Writable` on its return value with `[r
 from project in Projects.GetById(Id)
 where Projects.CanWrite(project)
 let copy = project with { Name = "Draft" }
-from renamed in Projects.Write.Rename(copy, Name) // FOAM401
-select renamed
+select Projects.Write.Rename(copy, Name) // FOAM401
 ```
 
 </Linq>
@@ -352,8 +343,7 @@ Make the copy first, then check it under its new name:
 from project in Projects.GetById(Id)
 let copy = project with { Name = "Draft" }
 where Projects.CanWrite(copy)
-from renamed in Projects.Write.Rename(copy, Name)
-select renamed
+select Projects.Write.Rename(copy, Name)
 ```
 
 </Linq>
