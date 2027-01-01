@@ -368,6 +368,10 @@ public sealed class MessageBusTestHarness
     /// </summary>
     /// <typeparam name="TState">A type that the saga states are assignable to.</typeparam>
     /// <returns>A new list, in the order things happened.</returns>
+    /// <remarks>
+    /// A step stays listed when a middleware swallows the failure of its attempt, even if a
+    /// transaction outside the saga store then rolled the step back.
+    /// </remarks>
     /// <exception cref="MessageBusTestHarnessException">
     /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
     /// report its queue deliveries.
