@@ -365,7 +365,8 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
     }
 
     // Called after the release, so that no read takes the message while it is being settled. A read
-    // or a query for the next wake-up may have left it out since then, so the endpoint reads again.
+    // or a query for the next wake-up may have left it out since then, and a failed release sends no
+    // notification, so the endpoint reads again.
     private void ForgetReleasedMessage(Guid transportMessageId, CancellationToken cancellationToken)
     {
         _inPipeline.TryRemove(transportMessageId, out _);

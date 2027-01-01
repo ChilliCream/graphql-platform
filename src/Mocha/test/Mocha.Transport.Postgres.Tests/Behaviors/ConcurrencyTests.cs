@@ -357,6 +357,97 @@ public sealed class ConcurrencyTests
     }
 
     [Fact]
+    public async Task Receive_Should_NotReadTheMessage_When_ItsDeleteRunsAfterALostLease()
+    {
+        // arrange
+        var probe = new HoldProbe();
+        await using var db = await _fixture.CreateDatabaseAsync();
+        await using var bus = await CreateHeldBusAsync(db, probe, maxConcurrency: 4);
+        await PublishAsync(bus, "hold-first");
+        await probe.NextAsync();
+        // A delete waits for the lock of the test before it locks its row.
+        await ExecuteAsync(
+            db,
+            """
+            CREATE FUNCTION block_delete() RETURNS trigger AS $$
+            BEGIN
+                PERFORM pg_advisory_xact_lock_shared(1);
+                RETURN NULL;
+            END;
+            $$ LANGUAGE plpgsql;
+            CREATE TRIGGER block_delete BEFORE DELETE ON mocha_message
+            FOR EACH STATEMENT EXECUTE FUNCTION block_delete();
+            """);
+        await using var blocker = new NpgsqlConnection(db.ConnectionString);
+        await blocker.OpenAsync(TestToken);
+        await using var take = new NpgsqlCommand("SELECT pg_advisory_lock(1)", blocker);
+        await take.ExecuteNonQueryAsync(TestToken);
+        await LoseLeaseAsync(db, "hold-first");
+        probe.Release("hold-first");
+        await WaitForBlockedLockAsync(blocker);
+
+        // act
+        await PublishAsync(bus, "next");
+        await probe.NextAsync();
+        await PublishAsync(bus, "last");
+        await probe.NextAsync();
+        await using var free = new NpgsqlCommand("SELECT pg_advisory_unlock(1)", blocker);
+        await free.ExecuteNonQueryAsync(TestToken);
+
+        // assert
+        Assert.Equal(["hold-first", "next", "last"], probe.Entered);
+    }
+
+    [Fact]
+    public async Task Receive_Should_ReadTheMessageAgain_When_DeleteAndReleaseFailAfterALostLease()
+    {
+        // arrange
+        var probe = new HoldProbe();
+        var deliveries = new DeliveryRecorder();
+        await using var db = await _fixture.CreateDatabaseAsync();
+        await using var bus = await CreateHeldBusAsync(
+            db,
+            probe,
+            maxConcurrency: 2,
+            builder => builder.Services
+                .AddSingleton<IMessagingDiagnosticEventListener>(deliveries));
+        await PublishAsync(bus, "hold-first");
+        await probe.NextAsync();
+        // The first delete and the first release fail. The move of exhausted messages does not.
+        await ExecuteAsync(
+            db,
+            """
+            CREATE SEQUENCE deletes;
+            CREATE SEQUENCE releases;
+            CREATE FUNCTION fail_first() RETURNS trigger AS $$
+            BEGIN
+                IF current_query() NOT LIKE '%exhausted%' THEN
+                    IF nextval(TG_ARGV[0]::regclass) = 1 THEN
+                        RAISE EXCEPTION 'settlement failed';
+                    END IF;
+                END IF;
+                RETURN NULL;
+            END;
+            $$ LANGUAGE plpgsql;
+            CREATE TRIGGER fail_delete BEFORE DELETE ON mocha_message
+            FOR EACH STATEMENT EXECUTE FUNCTION fail_first('deletes');
+            CREATE TRIGGER fail_release BEFORE UPDATE OF error_reason ON mocha_message
+            FOR EACH STATEMENT EXECUTE FUNCTION fail_first('releases');
+            """);
+        await LoseLeaseAsync(db, "hold-first");
+
+        // act
+        probe.Release("hold-first");
+        var again = await probe.NextAsync();
+        await deliveries.WaitAsync(MessageDeliveryKind.Acknowledged, 1, TestToken);
+
+        // assert
+        Assert.Equal("hold-first", again);
+        Assert.Equal(2, deliveries.Of(MessageDeliveryKind.SettlementFailed).Count);
+        Assert.Empty(await ReadRowsAsync(db));
+    }
+
+    [Fact]
     public async Task Receive_Should_ReadAgain_When_AReadFailedAndNoNotificationFollows()
     {
         // arrange
@@ -519,6 +610,25 @@ public sealed class ConcurrencyTests
             facts => facts.Any(
                 f => f.Kind == MessageDeliveryKind.Acknowledged && f.DeliveryId == deliveryId),
             TestToken);
+
+    // The database reports a blocked statement to nobody, so the test looks until it sees one.
+    private static async Task WaitForBlockedLockAsync(NpgsqlConnection connection)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        timeout.CancelAfter(s_timeout);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT count(*) FROM pg_locks l
+            JOIN pg_database d ON d.oid = l.database
+            WHERE l.locktype = 'advisory' AND NOT l.granted AND d.datname = current_database()
+            """,
+            connection);
+
+        while ((long)(await command.ExecuteScalarAsync(timeout.Token))! == 0)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+        }
+    }
 
     private static async Task<List<(string OrderId, bool Leased, int DeliveryCount)>> ReadRowsAsync(
         DatabaseContext db)
