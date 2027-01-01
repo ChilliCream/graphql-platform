@@ -54,6 +54,81 @@ public sealed class SecondaryHandwrittenRequirementTests
         Assert.Equal("FOAM201", Assert.Single(issues).Id);
     }
 
+    [Theory]
+    [InlineData(false, "nameof(TCondition)", "FOAM401", "Lib.May")]
+    [InlineData(true, "nameof(TCondition)", "FOAM401", "Lib.May")]
+    [InlineData(false, "\"Unknown\"", "FOAM205", "Unknown")]
+    [InlineData(true, "\"Unknown\"", "FOAM205", "Unknown")]
+    public async Task Link_Should_RejectStoredStep_When_AConstructorRequiresANamedCondition(
+        bool compilationReference,
+        string condition,
+        string planDiagnostic,
+        string fact)
+    {
+        // arrange
+        var library = NestedLibrary(condition);
+        const string composed = """
+            using Foam;
+
+            [Step] public sealed partial record Run(Lib.Outer<Lib.May>.Hand Stored)
+            {
+                private IStep<int> Execute() => Stored;
+            }
+            """;
+        const string executed = """
+            using Foam;
+
+            public static class Probe
+            {
+                public static System.Threading.Tasks.ValueTask<Result<int>> Run(Lib.Outer<Lib.May>.Hand step)
+                    => new StepExecutor().ExecuteAsync(step);
+            }
+            """;
+
+        // act
+        var plan = Compile(library, composed, compilationReference);
+        var run = Compile(library, executed, compilationReference);
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        Assert.Equal(planDiagnostic, Assert.Single(plan.GeneratorDiagnostics).Id);
+        var issue = Assert.Single(issues);
+        Assert.Equal(("FOAM410", fact), (issue.Id, issue.Properties["foam.fact"]));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_Should_RunTheStep_When_TheContainingTypeConditionIsAssumed(bool compilationReference)
+    {
+        // arrange
+        var library = NestedLibrary("nameof(TCondition)");
+        const string source = """
+            using Foam;
+            using Foam.Testing;
+            namespace App;
+
+            public static class Probe
+            {
+                public static async System.Threading.Tasks.Task<int> ExecuteAsync()
+                {
+                    var step = new Lib.Outer<Lib.May>.Hand(7);
+                    return (await new StepExecutor().ExecuteAsync(step.Assume<Lib.May>())).Value;
+                }
+            }
+            """;
+
+        // act
+        var run = Compile(library, source, compilationReference, withTesting: true);
+        var issues = await run.AnalyzeAsync();
+        var value = await ExecuteAsync(library, run);
+
+        // assert
+        run.AssertValid();
+        Assert.Empty(issues);
+        Assert.Equal(7, value);
+    }
+
     private static string App(string mode)
     {
         var step = mode switch
@@ -99,12 +174,13 @@ public sealed class SecondaryHandwrittenRequirementTests
             """;
     }
 
-    private static RunResult Compile(RunResult library, string source, bool sourceReference)
+    private static RunResult Compile(RunResult library, string source, bool sourceReference, bool withTesting = false)
         => new CompilationTest(
             source,
             reference: sourceReference
                 ? library.Output.ToMetadataReference()
                 : library.EmitReference(metadataOnly: true),
+            withTesting: withTesting,
             withImplementationOutput: true).Run();
 
     private static async Task<int> ExecuteAsync(RunResult library, RunResult app)
@@ -130,6 +206,30 @@ public sealed class SecondaryHandwrittenRequirementTests
             return context.LoadFromStream(image);
         }
     }
+
+    private static RunResult NestedLibrary(string condition)
+        => new CompilationTest(
+            $$"""
+            using Foam;
+            namespace Lib;
+
+            public sealed class May;
+
+            public static class Outer<TCondition>
+            {
+                [StepContract]
+                public sealed record Hand([Requires({{condition}})] int Value) : IStep<int>
+                {
+                    private static readonly Plan<Hand, int> s_plan = new(
+                        PlanNode.LeafAsync<Hand, int>(
+                            static (ref step, _) => new(Flow.Ok(step.Value)), CallContract.Empty, []));
+
+                    IPlan<int> IStep<int>.Plan => s_plan;
+                }
+            }
+            """,
+            "Library",
+            withImplementationOutput: true).Run();
 
     private static RunResult Library(string inputAttribute)
         => new CompilationTest(

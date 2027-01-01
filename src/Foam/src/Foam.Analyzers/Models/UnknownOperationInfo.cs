@@ -9,6 +9,8 @@ internal sealed record UnknownOperationInfo(
 {
     public string? ConditionNameCollision { get; init; }
 
+    public (string Reason, string? Factory)? HandwrittenConstructorRejection { get; init; }
+
     public bool MissingMapErrorSwitchType { get; init; }
 
     public bool HasFailingPattern { get; init; }

@@ -58,7 +58,7 @@ internal sealed class GuardedValueCheck(
         }
         if (!_requirements.TryGetValue(named, out var requirements))
         {
-            requirements = StepRequirement.Read(named, symbols, context.CancellationToken);
+            requirements = StepRequirement.Read(named, context.Compilation, symbols, context.CancellationToken);
             _requirements.Add(named, requirements);
         }
         if (requirements is null || IsPlanPosition(expression))

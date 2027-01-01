@@ -783,6 +783,51 @@ When an argument has no input on your step, Foam reports [FOAM204](./foam204.md#
 
 If the message points to `new` on a step from another assembly, call it through its group. If the step is visible only through an assembly alias, make sure Foam can also resolve the types in its contract, such as its declared errors.
 
+For a hand-written step, Foam also rejects `new` when a factory requires a condition that the constructor does not declare. In this library, the `Label` factory requires `May` for `value`:
+
+```csharp
+using Foam;
+
+namespace Library;
+
+public sealed class May;
+
+[StepContract]
+public sealed record Label(IStep<int> Next, int Value) : IStep<int>
+{
+    private static readonly Plan<Label, int> s_plan = new(
+        PlanNode.LeafAsync<Label, int>(static (ref step, _) => new(Flow.Ok(step.Value)), CallContract.Empty, []));
+
+    IPlan<int> IStep<int>.Plan => s_plan;
+}
+
+public static class LabelStepExtensions
+{
+    [StepFactory]
+    public static Label Label(this IStep<int> next, [Requires<May>] int value) => new(next, value);
+}
+```
+
+A composition in a different project calls the constructor directly:
+
+```csharp
+using Foam;
+
+namespace App;
+
+[Step]
+public sealed partial record Report(int Value)
+{
+    private IStep<int> Execute() => new Library.Label(Flow.Ok(0), Value);
+}
+```
+
+```text wrap
+'App.Report' cannot compose 'new Library.Label(Flow.Ok(0), Value)'. The constructor does not match factory 'Library.LabelStepExtensions.Label', which declares requirements. Use the 'Library.LabelStepExtensions.Label' factory and prove the conditions it requires. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+```
+
+Import `Library` and use `Flow.Ok(0).Label(Value)` after proving `May` for `Value`.
+
 ## A hand-written step hides another step
 
 A hand-written step can be read from a field, input, property, or collection element. A constructor or index expression that creates a step inside another expression can hide a condition or an error from the plan. For example, Foam cannot verify the nested call in `new Forwarded(Projects.Write.Rename(project, name))` when `Forwarded` is hand-written. Compose `Projects.Write.Rename` directly or pass it as the `IStep<T>` child of a Foam wrapper.

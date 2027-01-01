@@ -243,17 +243,49 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         IMethodSymbol constructor,
         INamedTypeSymbol owner,
         ObjectCreationExpressionSyntax? creation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        out (string Reason, string? Factory)? rejection)
     {
         var type = constructor.ContainingType;
-        if (constructor.IsVararg
-            || constructor.Parameters.Any(static parameter => parameter.RefKind != RefKind.None || parameter.IsParams)
-            || constructor.Parameters.Count(parameter => parameter.Type.IsDefinition(_symbols.Step)) > 1
-            || constructor
+        if (constructor.IsVararg)
+        {
+            rejection = (AnalyzerResources.ImportedStepContracts_ReadHandwrittenConstructor_VariableArguments, null);
+            return null;
+        }
+        if (constructor.Parameters.FirstOrDefault(static parameter => parameter.RefKind != RefKind.None) is
+            { } reference)
+        {
+            rejection = (
+                string.Format(
+                    AnalyzerResources.ImportedStepContracts_ReadHandwrittenConstructor_ReferenceParameter,
+                    reference.Name),
+                null);
+            return null;
+        }
+        if (constructor.Parameters.FirstOrDefault(static parameter => parameter.IsParams) is { } variadic)
+        {
+            rejection = (
+                string.Format(
+                    AnalyzerResources.ImportedStepContracts_ReadHandwrittenConstructor_ParamsParameter,
+                    variadic.Name),
+                null);
+            return null;
+        }
+        if (constructor.Parameters.Count(parameter => parameter.Type.IsDefinition(_symbols.Step)) > 1)
+        {
+            rejection = (
+                AnalyzerResources.ImportedStepContracts_ReadHandwrittenConstructor_MultipleStepParameters,
+                null);
+            return null;
+        }
+        if (constructor
                 .Parameters.Select(parameter => CSharpIdentifier.GetParameterName(parameter.Name))
                 .Distinct(StringComparer.Ordinal)
                 .Count() != constructor.Parameters.Length)
         {
+            rejection = (
+                AnalyzerResources.ImportedStepContracts_ReadHandwrittenConstructor_ParameterNameCollision,
+                null);
             return null;
         }
 
@@ -266,6 +298,9 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 && other.Parameters[0].RefKind == RefKind.None
                 && SymbolEqualityComparer.Default.Equals(other.Parameters[0].Type, type))))
         {
+            rejection = (
+                AnalyzerResources.ImportedStepContracts_ReadHandwrittenConstructor_OtherAccessibleConstructor,
+                null);
             return null;
         }
 
@@ -273,15 +308,32 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         if ((primary is null || !StepConstructorInspector.IsSameConstructor(primary, constructor))
             && type.InstanceConstructors.Any(other =>
                 (primary is not null || !StepConstructorInspector.IsSameConstructor(other, constructor))
-                && HasInputRequirements(other, type.TypeParameters)))
+                && HasInputRequirements(other, type.TypeParameters)
+            ))
         {
+            rejection = (
+                AnalyzerResources.ImportedStepContracts_ReadHandwrittenConstructor_OtherConstructorRequirements,
+                null);
             return null;
         }
 
-        return FindGuardedFactories(type, cancellationToken)
-            .Any(factory => !CarriesFactoryRequirements(constructor, factory))
-            ? null
-            : ReadContract(type, constructor, owner, out _, creation);
+        if (FindGuardedFactories(type, cancellationToken)
+                .FirstOrDefault(factory => !CarriesFactoryRequirements(constructor, factory)) is
+            { } guarded)
+        {
+            var declaring = guarded.ContainingType;
+            var container = declaring.IsExtension ? declaring.ContainingType : declaring;
+            var name = $"{container}.{guarded.Name}";
+            rejection = (
+                string.Format(
+                    AnalyzerResources.ImportedStepContracts_ReadHandwrittenConstructor_FactoryRequirements,
+                    name),
+                name);
+            return null;
+        }
+
+        rejection = null;
+        return ReadContract(type, constructor, owner, out _, creation);
     }
 
     public IEnumerable<IMethodSymbol> FindGuardedFactories(INamedTypeSymbol step, CancellationToken cancellationToken)
@@ -1215,7 +1267,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
     {
         if (SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, compilation.Assembly)
             || !step.HasAttribute(_symbols.StepContractAttribute)
-            || StepRequirement.Read(step, _symbols, cancellationToken) is not { } requirements)
+            || StepRequirement.Read(step, compilation, _symbols, cancellationToken) is not { } requirements)
         {
             return default;
         }

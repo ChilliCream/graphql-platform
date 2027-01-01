@@ -182,7 +182,15 @@ public sealed class HandwrittenConstructorBindingTests
         Assert.Equal("Foam.IStep<int>", BoundParameter(app.Output));
         if (friend)
         {
-            Assert.Equal("FOAM201", Assert.Single(issues).Id);
+            var issue = Assert.Single(issues);
+            Assert.Equal("FOAM201", issue.Id);
+            Assert.Equal(
+                "'App.Run' cannot compose 'new Lib.Wrap(Ok(Id))'. The step has another accessible constructor. "
+                    + "The library must expose one accessible constructor with inputs Foam can verify. "
+                    + "Do not cast the expression to 'IStep<T>' to hide its shape. "
+                    + "See https://chillicream.com/docs/foam/diagnostics/foam201 or "
+                    + "docs/diagnostics/foam201.md in the Foam package.",
+                issue.GetMessage());
         }
         else
         {
@@ -289,6 +297,68 @@ public sealed class HandwrittenConstructorBindingTests
         {
             Assert.Contains(issues, d => d.Id == "FOAM104");
         }
+    }
+
+    [Theory]
+    [InlineData("int value, __arglist", "Id, __arglist()", "The constructor takes a variable argument list.")]
+    [InlineData("in int value", "Id", "The constructor takes 'value' by reference.")]
+    [InlineData("ref int value", "ref s_value", "The constructor takes 'value' by reference.")]
+    [InlineData("params int[] values", "Id", "The constructor declares 'values' as a 'params' parameter.")]
+    [InlineData(
+        "IStep<int> left, IStep<int> right",
+        "Ok(1), Ok(2)",
+        "The constructor takes more than one 'IStep<T>' parameter.")]
+    [InlineData(
+        "int value, int Value",
+        "Id, Id",
+        "Two constructor parameter names differ only in the case of their first letter.")]
+    public void Link_Should_ExplainTheRejection_When_TheConstructorHasAnUnsupportedSignature(
+        string parameters,
+        string arguments,
+        string reason)
+    {
+        // arrange
+        var library = new CompilationTest(
+            $$"""
+            using Foam;
+            namespace Lib;
+
+            [StepContract]
+            public sealed class Hand : IStep<int>
+            {
+                public Hand({{parameters}}) { }
+
+                IPlan<int> IStep<int>.Plan => throw new System.NotSupportedException();
+            }
+            """,
+            "Library").Run();
+        var call = $"new Lib.Hand({arguments})";
+        var source = $$"""
+            using Foam;
+            using static Foam.Flow;
+            namespace App;
+
+            [Step] public sealed partial record Run(int Id)
+            {
+                private static int s_value = 7;
+                private IStep<int> Execute() => {{call}};
+            }
+            """;
+        var test = new CompilationTest(source, reference: library.EmitReference());
+
+        // act
+        var run = test.Run();
+
+        // assert
+        var issue = Assert.Single(run.GeneratorDiagnostics);
+        Assert.Equal("FOAM201", issue.Id);
+        Assert.Equal(
+            $"'App.Run' cannot compose '{call}'. {reason} "
+                + "The library must expose one accessible constructor with inputs Foam can verify. "
+                + "Do not cast the expression to 'IStep<T>' to hide its shape. See "
+                + "https://chillicream.com/docs/foam/diagnostics/foam201 or "
+                + "docs/diagnostics/foam201.md in the Foam package.",
+            issue.GetMessage());
     }
 
     private static string? BoundExtensionParameter(Compilation compilation)

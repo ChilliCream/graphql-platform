@@ -774,6 +774,30 @@
   <data name="ImportedStepContracts_ConditionNamespaceCollision" xml:space="preserve">
     <value>Type '{0}' in '{1}' has the same name as a namespace in '{2}'. Rename the type or the namespace.</value>
   </data>
+  <data name="ImportedStepContracts_ReadHandwrittenConstructor_FactoryRequirements" xml:space="preserve">
+    <value>The constructor does not match factory '{0}', which declares requirements.</value>
+  </data>
+  <data name="ImportedStepContracts_ReadHandwrittenConstructor_MultipleStepParameters" xml:space="preserve">
+    <value>The constructor takes more than one 'IStep&lt;T&gt;' parameter.</value>
+  </data>
+  <data name="ImportedStepContracts_ReadHandwrittenConstructor_OtherAccessibleConstructor" xml:space="preserve">
+    <value>The step has another accessible constructor.</value>
+  </data>
+  <data name="ImportedStepContracts_ReadHandwrittenConstructor_OtherConstructorRequirements" xml:space="preserve">
+    <value>Another constructor declares input requirements that Foam cannot verify at this call.</value>
+  </data>
+  <data name="ImportedStepContracts_ReadHandwrittenConstructor_ParameterNameCollision" xml:space="preserve">
+    <value>Two constructor parameter names differ only in the case of their first letter.</value>
+  </data>
+  <data name="ImportedStepContracts_ReadHandwrittenConstructor_ParamsParameter" xml:space="preserve">
+    <value>The constructor declares '{0}' as a 'params' parameter.</value>
+  </data>
+  <data name="ImportedStepContracts_ReadHandwrittenConstructor_ReferenceParameter" xml:space="preserve">
+    <value>The constructor takes '{0}' by reference.</value>
+  </data>
+  <data name="ImportedStepContracts_ReadHandwrittenConstructor_VariableArguments" xml:space="preserve">
+    <value>The constructor takes a variable argument list.</value>
+  </data>
   <data name="ImportedStepContracts_UnresolvedCondition" xml:space="preserve">
     <value>Cannot resolve type '{0}'. Add a reference to assembly '{1}'.</value>
   </data>
@@ -899,6 +923,12 @@
   </data>
   <data name="PlanAnalysisState_UnsupportedExpression_Guide" xml:space="preserve">
     <value>Move the work into a leaf returning a value or a 'Result&lt;T&gt;'. Compose that leaf at this site.</value>
+  </data>
+  <data name="PlanAnalysisState_UnsupportedExpression_GuideHandwrittenConstructor" xml:space="preserve">
+    <value>The library must expose one accessible constructor with inputs Foam can verify.</value>
+  </data>
+  <data name="PlanAnalysisState_UnsupportedExpression_GuideHandwrittenFactory" xml:space="preserve">
+    <value>Use the '{0}' factory and prove the conditions it requires.</value>
   </data>
   <data name="PlanAnalysisState_UnsupportedExpression_What" xml:space="preserve">
     <value>'{0}' cannot compose '{1}'.</value>

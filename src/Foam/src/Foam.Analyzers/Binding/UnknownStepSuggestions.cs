@@ -328,7 +328,7 @@ internal sealed class UnknownStepSuggestions
                 || !_compilation.IsSymbolAccessibleWithin(step.Factory, owner)
                 || ImportedStepContracts
                     .For(_compilation)
-                    .ReadHandwrittenConstructor(step.Factory, owner, creation: null, cancellationToken)
+                    .ReadHandwrittenConstructor(step.Factory, owner, creation: null, cancellationToken, out _)
                     is not { IsInvalid: false }))
         {
             return builder.Build();

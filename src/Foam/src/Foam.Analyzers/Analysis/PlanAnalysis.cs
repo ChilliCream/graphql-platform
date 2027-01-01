@@ -970,7 +970,11 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                         .What(string.Format(PlanAnalysis_AnalyzeUnsupported_What, step, operation.Arguments[0]))
                         .Found(PlanAnalysis_AnalyzeUnsupported_Found)
                         .Guide(PlanAnalysis_AnalyzeUnsupported_Guide))
-                : _state.UnsupportedExpression(operation, operation.Arguments[0], operation.Arguments[1]);
+                : _state.UnsupportedExpression(
+                    operation,
+                    operation.Arguments[0],
+                    operation.Arguments[1],
+                    operation.HandwrittenConstructorRejection);
         }
         if (operation.DescriptorId == Errors.ErrorFromOrElse.Id)
         {

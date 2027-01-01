@@ -28,7 +28,7 @@ internal static partial class GuardedStepUse
         TypeSyntax returned,
         KnownTypeSymbols symbols)
     {
-        if (StepRequirement.Read(step, symbols, context.CancellationToken) is not { } missing)
+        if (StepRequirement.Read(step, context.Compilation, symbols, context.CancellationToken) is not { } missing)
         {
             return false;
         }
@@ -189,7 +189,7 @@ internal static partial class GuardedStepUse
             return;
         }
 
-        if (StepRequirement.Read(step, symbols, context.CancellationToken) is not { } missing)
+        if (StepRequirement.Read(step, context.Compilation, symbols, context.CancellationToken) is not { } missing)
         {
             return;
         }
@@ -513,6 +513,9 @@ internal static partial class GuardedStepUse
             var assumptions = string.Join(
                 ", ",
                 missing
+                    .Where(static item =>
+                        item.Condition.FindPart(static part => part.TypeKind == TypeKind.Error) is null
+                    )
                     .Select(static item =>
                         $"'.Assume<{item.Condition.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}>()'"
                     )
@@ -528,9 +531,11 @@ internal static partial class GuardedStepUse
                 _ => GuardedStepUse_Report_WhatInputsAndScopeAssumption
             };
             var input = inputs.Length == 1 ? inputs[0] : string.Join(", ", inputs.Select(static name => $"'{name}'"));
-            diagnostic
-                .What(string.Format(template, call, conditions, name, input))
-                .Guide(string.Format(GuardedStepUse_Report_Guide, name, assumptions));
+            diagnostic.What(string.Format(template, call, conditions, name, input));
+            if (assumptions.Length > 0)
+            {
+                diagnostic.Guide(string.Format(GuardedStepUse_Report_Guide, name, assumptions));
+            }
         }
         else
         {

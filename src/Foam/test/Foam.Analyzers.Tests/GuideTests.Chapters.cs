@@ -87,6 +87,27 @@ public partial class GuideTests
         Assert.Equal(["FoamApplicationExtensions", "FoamApplicationExtensions"], calls);
     }
 
+    [Fact]
+    public void DiagnosticPage_Should_QuoteTheFactory_When_TheConstructorOmitsItsRequirements()
+    {
+        // arrange
+        var page = ReadDiagnosticPage("FOAM201");
+        var section = page.Split("## A referenced step's constructor cannot be verified\n", StringSplitOptions.None)[1]
+            .Split("\n## ", StringSplitOptions.None)[0];
+        var examples = ChapterBlock().Matches(section);
+        var quote = Assert.Single(OutputBlock().Matches(section)).Groups["text"].Value.TrimEnd();
+        var library = new CompilationTest(examples[0].Groups["code"].Value, "Library").Run();
+        var consumer = new CompilationTest(examples[1].Groups["code"].Value, reference: library.EmitReference());
+
+        // act
+        var run = consumer.Run();
+
+        // assert
+        var issue = Assert.Single(run.GeneratorDiagnostics);
+        Assert.Equal("FOAM201", issue.Id);
+        Assert.Equal(quote, issue.GetMessage());
+    }
+
     [Theory]
     [InlineData("FOAM226")]
     [InlineData("FOAM227")]

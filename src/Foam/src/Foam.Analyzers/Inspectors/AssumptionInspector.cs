@@ -1,3 +1,4 @@
+using Foam.Analyzers.Analyzers;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
@@ -47,7 +48,9 @@ internal static class AssumptionInspector
         {
             type = nullable.TypeArguments[0];
         }
-        return type is INamedTypeSymbol step && IsGuarded(step, symbols) && !HasMember(step, symbols, compilation)
+        return type is INamedTypeSymbol step
+            && !HasMember(step, symbols, compilation)
+            && IsGuarded(step, compilation, symbols, cancellationToken)
             ? Name(step, compilation)
             : null;
     }
@@ -88,16 +91,22 @@ internal static class AssumptionInspector
         }
     }
 
-    private static bool IsGuarded(INamedTypeSymbol step, KnownTypeSymbols symbols)
-        => (step.HasAttribute(symbols.StepAttribute) || step.HasAttribute(symbols.StepContractAttribute))
-        && (
-            StepScopeRequirements.Read(step, symbols).Any()
-            || step.InstanceConstructors.Any(constructor =>
-                constructor.Parameters.Any(parameter =>
-                    parameter.HasAttribute(symbols.RequiresAttribute)
-                    || parameter.HasAttribute(symbols.RequiresNameAttribute)
-                )
-            ));
+    private static bool IsGuarded(
+        INamedTypeSymbol step,
+        Compilation compilation,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
+        => !step.HasAttribute(symbols.StepAttribute) && StepRequirement.HasContract(step, compilation, symbols)
+            ? StepRequirement.Read(step, compilation, symbols, cancellationToken) is not null
+            : (step.HasAttribute(symbols.StepAttribute) || step.HasAttribute(symbols.StepContractAttribute))
+                && (
+                    StepScopeRequirements.Read(step, symbols).Any()
+                    || step.InstanceConstructors.Any(constructor =>
+                        constructor.Parameters.Any(parameter =>
+                            parameter.HasAttribute(symbols.RequiresAttribute)
+                            || parameter.HasAttribute(symbols.RequiresNameAttribute)
+                        )
+                    ));
 
     // The declaration of a step in this project gives it a method.
     private static bool HasMember(INamedTypeSymbol step, KnownTypeSymbols symbols, Compilation compilation)

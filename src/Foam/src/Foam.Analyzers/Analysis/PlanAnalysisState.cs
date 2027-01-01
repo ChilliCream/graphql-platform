@@ -60,7 +60,11 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
         }
     }
 
-    public FlowResult UnsupportedExpression(PlanOperationInfo operation, string expression, string syntaxKind)
+    public FlowResult UnsupportedExpression(
+        PlanOperationInfo operation,
+        string expression,
+        string syntaxKind,
+        (string Reason, string? Factory)? handwrittenConstructorRejection = null)
         => Reject(
             FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, operation.Location)
@@ -70,8 +74,18 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
                         PlanAnalysisState_UnsupportedExpression_What,
                         Plan.Owner.Contract.DisplayName,
                         expression))
-                .Found(string.Format(PlanAnalysisState_UnsupportedExpression_Found, syntaxKind))
-                .Guide(PlanAnalysisState_UnsupportedExpression_Guide)
+                .Found(
+                    handwrittenConstructorRejection?.Reason
+                        ?? string.Format(PlanAnalysisState_UnsupportedExpression_Found, syntaxKind))
+                .Guide(
+                    handwrittenConstructorRejection switch
+                    {
+                        { Factory: { } factory } => string.Format(
+                            PlanAnalysisState_UnsupportedExpression_GuideHandwrittenFactory,
+                            factory),
+                        { } => PlanAnalysisState_UnsupportedExpression_GuideHandwrittenConstructor,
+                        null => PlanAnalysisState_UnsupportedExpression_Guide
+                    })
                 .Avoid(PlanAnalysisState_UnsupportedExpression_Avoid));
 
     public FlowResult Reject(FoamDiagnosticBuilder diagnostic)

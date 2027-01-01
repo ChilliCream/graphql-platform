@@ -534,13 +534,19 @@ internal sealed partial class PlanInspector(
             if (hasContract
                 && !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, Model.Compilation.Assembly))
             {
+                (string Reason, string? Factory)? rejection = null;
                 if (creation.Initializer is null
                     && overloads.BindOther(creation, CancellationToken) is IMethodSymbol selected
                     && type.InstanceConstructors.FirstOrDefault(candidate =>
                         StepConstructorInspector.IsSameConstructor(candidate, selected)
                     )
                         is { } constructor
-                    && _imports.ReadHandwrittenConstructor(constructor, Owner, creation, CancellationToken)
+                    && _imports.ReadHandwrittenConstructor(
+                        constructor,
+                        Owner,
+                        creation,
+                        CancellationToken,
+                        out rejection)
                         is { } imported)
                 {
                     overloads.MarkRecoveredCall(creation);
@@ -557,7 +563,7 @@ internal sealed partial class PlanInspector(
                         Errors.TypeCannotBeNamed.Id,
                         TypeNameDiagnostic.Inaccessible,
                         GeneratedTypeNames.For(Model.Compilation).Format(error))
-                    : Unsupported(creation);
+                    : Unsupported(creation) with { HandwrittenConstructorRejection = rejection };
             }
 
             if (ContainsStepCreation(creation))

@@ -108,6 +108,7 @@ public sealed class PlanBuilderTests
         "UnknownOperationInfo.ConditionNameCollision",
         "UnknownOperationInfo.DescriptorId",
         "UnknownOperationInfo.FailingFrom",
+        "UnknownOperationInfo.HandwrittenConstructorRejection",
         "UnknownOperationInfo.HasFailingPattern",
         "UnknownOperationInfo.MissingMapErrorSwitchType",
         "UsingOperationInfo.Binding",
