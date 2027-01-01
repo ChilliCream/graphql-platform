@@ -1,6 +1,9 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Mocha.Middlewares;
 using Mocha.Sagas;
+using Mocha.Scheduling;
 using Mocha.Testing;
 using Mocha.Transport.InMemory;
 
@@ -395,6 +398,117 @@ public sealed class InMemorySagaConcurrencyTests
         harness.Verify();
     }
 
+    [Fact]
+    public async Task Saga_Should_KeepItsTimeout_When_TheRepeatOfAnEndingStepDoesNotEndIt()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var probe = new Probe();
+        var secondReply = new SecondReplyEnd();
+        await using var provider = await CreateHarnessAsync(
+            bus => bus
+                .AddDiagnosticEventListener(secondReply)
+                .AddSaga(() => new DeadlineSaga(probe, secondReply)));
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(new StartParallel(), ct);
+        await harness.WaitUntilIdleAsync(ct);
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), ct);
+
+        // assert
+        Assert.Equal(
+            (1, 0, 0),
+            (
+                harness.Published<Expired>().Count,
+                harness.Failed().Count,
+                provider.GetRequiredService<InMemorySagaStateStorage>().Count
+            ));
+        harness.Verify();
+    }
+
+    [Fact]
+    public async Task Saga_Should_CancelItsTimeout_When_TheCreatingStepFails()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var provider = await CreateHarnessAsync(
+            bus => bus.AddSaga(() => new RefusingSaga()));
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(new StartParallel(), ct);
+        await harness.WaitUntilIdleAsync(ct);
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), ct);
+
+        // assert
+        Assert.Single(harness.Failed<StartParallel>());
+        Assert.Single(harness.Scheduled<SagaTimedOutEvent>());
+        Assert.Empty(harness.Consumed<SagaTimedOutEvent>());
+    }
+
+    [Fact]
+    public async Task Saga_Should_Complete_When_TheCancelOfItsTimeoutFails()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var store = new UncancellableStore();
+        await using var provider = await CreateHarnessAsync(
+            bus =>
+            {
+                // Registered before the transport, so that it is asked to cancel first.
+                bus.Services.AddSingleton(
+                    new ScheduledMessageStoreRegistration(
+                        transportType: null,
+                        "in-memory-transport:",
+                        typeof(UncancellableStore),
+                        isFallback: true));
+                bus.Services.AddSingleton(store);
+                bus.AddSaga(() => new WaitingSaga());
+            });
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        await bus.PublishAsync(new StartParallel(), ct);
+        await harness.WaitUntilIdleAsync(ct);
+        var sagaId = harness.Published<Started>()[0].Message.SagaId;
+
+        // act
+        await bus.PublishAsync(new Stop(sagaId), ct);
+        await harness.WaitUntilIdleAsync(ct);
+
+        // assert
+        Assert.Equal(1, store.Cancels);
+        Assert.Single(harness.Published<ParallelDone>());
+        Assert.Empty(harness.Failed());
+        Assert.Equal(0, provider.GetRequiredService<InMemorySagaStateStorage>().Count);
+    }
+
+    private static async Task<ServiceProvider> CreateHarnessAsync(
+        Action<IMessageBusHostBuilder> configure)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+        services.AddInMemorySagas();
+        var builder = services
+            .AddMessageBusTestHarness()
+            .AddMessageBus()
+            .AddRequestHandler<FirstHandler>()
+            .AddRequestHandler<SecondHandler>();
+        configure(builder);
+        builder.AddInMemory();
+
+        var provider = services.BuildServiceProvider();
+        await provider
+            .GetRequiredService<MessageBusTestHarness>()
+            .StartAsync(TestContext.Current.CancellationToken);
+        return provider;
+    }
+
     private static Guid Seed(InMemorySagaStateStorage storage, CounterSaga saga)
     {
         var state = new CounterState();
@@ -575,6 +689,153 @@ public sealed class InMemorySagaConcurrencyTests
                 .TransitionTo("Done");
 
             descriptor.Finally("Done");
+        }
+    }
+
+    public sealed record Expired;
+
+    public sealed record Approve;
+
+    public sealed record Started(Guid SagaId);
+
+    public sealed record Stop(Guid SagaId) : ICorrelatable
+    {
+        public Guid? CorrelationId => SagaId;
+    }
+
+    // A saga with a timeout. The second reply changes the state while the step of the first one,
+    // which would end the saga, is between load and delete.
+    private sealed class DeadlineSaga(Probe probe, SecondReplyEnd secondReply)
+        : Saga<CounterState>
+    {
+        protected override void Configure(ISagaDescriptor<CounterState> descriptor)
+        {
+            descriptor.Timeout(TimeSpan.FromHours(1));
+            descriptor
+                .DuringAny()
+                .OnTimeout()
+                .Publish((_, _) => new Expired())
+                .TransitionTo(StateNames.TimedOut);
+
+            descriptor
+                .Initially()
+                .OnEvent<StartParallel>()
+                .StateFactory(_ => new CounterState())
+                .Send((_, _) => new First())
+                .Send((_, _) => new Second())
+                .TransitionTo("AwaitingBoth");
+
+            descriptor
+                .During("AwaitingBoth")
+                .OnReply<FirstDone>()
+                .Then(
+                    (_, _) =>
+                    {
+                        probe.OverlapOnce();
+                        secondReply.Wait();
+                    })
+                .TransitionTo("Done");
+
+            descriptor
+                .During("AwaitingBoth")
+                .OnReply<SecondDone>()
+                .Then((_, _) => probe.OverlapOnce())
+                .TransitionTo("AwaitingFirst");
+
+            descriptor
+                .During("AwaitingFirst")
+                .OnReply<FirstDone>()
+                .TransitionTo("AwaitingApproval");
+
+            descriptor.During("AwaitingApproval").OnEvent<Approve>().TransitionTo("Done");
+
+            descriptor.Finally("Done");
+        }
+    }
+
+    // A saga with a timeout that waits from its start on until it is stopped.
+    private sealed class WaitingSaga : Saga<CounterState>
+    {
+        protected override void Configure(ISagaDescriptor<CounterState> descriptor)
+        {
+            descriptor.Timeout(TimeSpan.FromHours(1));
+            descriptor.DuringAny().OnTimeout().TransitionTo(StateNames.TimedOut);
+
+            descriptor
+                .Initially()
+                .OnEvent<StartParallel>()
+                .StateFactory(_ => new CounterState())
+                .Publish((_, state) => new Started(state.Id))
+                .TransitionTo("Waiting");
+
+            descriptor
+                .During("Waiting")
+                .OnEvent<Stop>()
+                .Publish((_, _) => new ParallelDone())
+                .TransitionTo("Done");
+
+            descriptor.Finally("Done");
+        }
+    }
+
+    // A saga with a timeout whose creating step fails after the timeout was scheduled.
+    private sealed class RefusingSaga : Saga<CounterState>
+    {
+        protected override void Configure(ISagaDescriptor<CounterState> descriptor)
+        {
+            descriptor.Timeout(TimeSpan.FromHours(1));
+            descriptor.DuringAny().OnTimeout().TransitionTo(StateNames.TimedOut);
+
+            descriptor
+                .Initially()
+                .OnEvent<StartParallel>()
+                .StateFactory(_ => new CounterState())
+                .Then((_, _) => throw new InvalidOperationException("The start is refused."))
+                .TransitionTo("Waiting");
+
+            descriptor.During("Waiting").OnEvent<Approve>().TransitionTo("Done");
+
+            descriptor.Finally("Done");
+        }
+    }
+
+    // Opens when an attempt of the second reply has committed, and also when it has failed, so
+    // that the test fails instead of waiting for it.
+    private sealed class SecondReplyEnd
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        private readonly ManualResetEventSlim _ended = new();
+
+        public void Wait() => _ended.Wait(TestContext.Current.CancellationToken);
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind
+                    is MessageDeliveryKind.AttemptSucceeded
+                        or MessageDeliveryKind.AttemptFailed
+                && delivery.Context is IConsumeContext context
+                && context.MessageType?.RuntimeType == typeof(SecondDone))
+            {
+                _ended.Set();
+            }
+        }
+    }
+
+    private sealed class UncancellableStore : IScheduledMessageStore
+    {
+        private int _cancels;
+
+        public int Cancels => Volatile.Read(ref _cancels);
+
+        public ValueTask<string> PersistAsync(
+            IDispatchContext context,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public ValueTask<bool> CancelAsync(string token, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _cancels);
+            throw new TimeoutException();
         }
     }
 

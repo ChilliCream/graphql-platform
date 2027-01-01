@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Inbox;
 using Mocha.Middlewares;
@@ -127,6 +128,135 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
                 states
             ));
         harness.Verify();
+    }
+
+    [Theory]
+    [InlineData(StoreKind.Postgres, false)]
+    [InlineData(StoreKind.Postgres, true)]
+    [InlineData(StoreKind.DbContext, false)]
+    [InlineData(StoreKind.DbContext, true)]
+    public async Task Saga_Should_KeepItsTimeout_When_TheRepeatOfAnEndingStepDoesNotEndIt(
+        StoreKind store,
+        bool useTransaction)
+    {
+        // arrange
+        var replies = new Overlap();
+        var secondReply = new AttemptEnd(typeof(SecondDone));
+        await using var provider = await StartAsync(
+            store,
+            useTransaction,
+            configure: bus =>
+            {
+                bus.Services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+                bus
+                    .AddDiagnosticEventListener(secondReply)
+                    .AddSaga(() => new DeadlineSaga(replies, secondReply));
+            });
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new StartDeadline(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), TestToken);
+
+        // assert
+        var states = await CountSagaStatesAsync(provider);
+        Assert.Equal(
+            (1, 0, 0),
+            (harness.Published<Expired>().Count, harness.Failed().Count, states));
+        harness.Verify();
+    }
+
+    [Theory]
+    [InlineData(StoreKind.Postgres, false)]
+    [InlineData(StoreKind.Postgres, true)]
+    [InlineData(StoreKind.DbContext, false)]
+    [InlineData(StoreKind.DbContext, true)]
+    public async Task Saga_Should_CancelItsTimeout_When_TheCreatingStepFails(
+        StoreKind store,
+        bool useTransaction)
+    {
+        // arrange
+        await using var provider = await StartAsync(
+            store,
+            useTransaction,
+            configure: bus =>
+            {
+                bus.Services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+                bus.AddSaga(() => new RefusingSaga());
+            });
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new StartRefusing(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), TestToken);
+
+        // assert
+        Assert.Single(harness.DeadLettered<StartRefusing>());
+        Assert.Single(harness.Scheduled<SagaTimedOutEvent>());
+        Assert.Empty(harness.Consumed<SagaTimedOutEvent>());
+    }
+
+    [Theory]
+    [InlineData(StoreKind.Postgres)]
+    [InlineData(StoreKind.DbContext)]
+    public async Task Saga_Should_CancelItsTimeout_When_ALaterFailureRollsTheCreationBack(
+        StoreKind store)
+    {
+        // arrange
+        await using var provider = await StartAsync(
+            store,
+            useTransaction: true,
+            configure: bus =>
+            {
+                bus.Services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+                bus.AddSaga(() => new WaitingSaga());
+                // Runs in the transaction of the attempt, around the saga step.
+                bus.ConfigureMessageBus(h => h.UseConsume(FailAfter<StartWaiting>()));
+            });
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new StartWaiting(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), TestToken);
+
+        // assert
+        Assert.Single(harness.DeadLettered<StartWaiting>());
+        Assert.Empty(harness.Consumed<SagaTimedOutEvent>());
+        Assert.Equal(0, await CountSagaStatesAsync(provider));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Saga_Should_KeepItsTimeout_When_TheAttemptFailsAfterTheCreationIsCommitted(
+        bool useTransaction)
+    {
+        // arrange
+        await using var provider = await StartAsync(
+            StoreKind.Postgres,
+            useTransaction,
+            configure: bus =>
+            {
+                bus.Services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+                bus.AddSaga(() => new WaitingSaga());
+                // Runs around the transaction of the attempt.
+                bus.ConfigureMessageBus(
+                    h => h.UseConsume(FailAfter<StartWaiting>(), after: "Retry"));
+            });
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new StartWaiting(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), TestToken);
+
+        // assert
+        Assert.Single(harness.DeadLettered<StartWaiting>());
+        Assert.Single(harness.Published<Expired>());
+        Assert.Equal(0, await CountSagaStatesAsync(provider));
     }
 
     [Theory]
@@ -660,6 +790,19 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         return provider;
     }
 
+    private static ConsumerMiddlewareConfiguration FailAfter<TMessage>()
+        => new(
+            (_, next) => async context =>
+            {
+                await next(context);
+
+                if (context.MessageType?.RuntimeType == typeof(TMessage))
+                {
+                    throw new InvalidOperationException("The attempt failed.");
+                }
+            },
+            "FailAfterTheStep");
+
     private static async Task PublishAsync<TMessage>(ServiceProvider provider, TMessage message)
         where TMessage : notnull
     {
@@ -726,6 +869,16 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
     public sealed record EndedAlone;
 
     public sealed record EndedAfterBoth;
+
+    public sealed record StartDeadline(Guid SagaId);
+
+    public sealed record StartRefusing(Guid SagaId);
+
+    public sealed record Expired;
+
+    public sealed record Approve;
+
+    public sealed record StartWaiting(Guid SagaId);
 
     public sealed class FirstHandler : IEventRequestHandler<First, FirstDone>
     {
@@ -914,6 +1067,101 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
                 .OnReply<FirstDone>()
                 .Publish((_, _) => new EndedAfterBoth())
                 .TransitionTo("Done");
+
+            descriptor.Finally("Done");
+        }
+    }
+
+    // A saga with a timeout. The second reply changes the state while the step of the first one,
+    // which would end the saga, is between load and delete.
+    private sealed class DeadlineSaga(Overlap replies, AttemptEnd secondReply)
+        : Saga<ParallelState>
+    {
+        protected override void Configure(ISagaDescriptor<ParallelState> descriptor)
+        {
+            descriptor.Timeout(TimeSpan.FromHours(1));
+            descriptor
+                .DuringAny()
+                .OnTimeout()
+                .Publish((_, _) => new Expired())
+                .TransitionTo(StateNames.TimedOut);
+
+            descriptor
+                .Initially()
+                .OnEvent<StartDeadline>()
+                .StateFactory(e => new ParallelState { Id = e.SagaId })
+                .Send((_, _) => new First())
+                .Send((_, _) => new Second())
+                .TransitionTo("AwaitingBoth");
+
+            descriptor
+                .During("AwaitingBoth")
+                .OnReply<FirstDone>()
+                .Then(
+                    (_, _) =>
+                    {
+                        replies.Wait();
+                        secondReply.Wait();
+                    })
+                .TransitionTo("Done");
+
+            descriptor
+                .During("AwaitingBoth")
+                .OnReply<SecondDone>()
+                .Then((_, _) => replies.Wait())
+                .TransitionTo("AwaitingFirst");
+
+            descriptor
+                .During("AwaitingFirst")
+                .OnReply<FirstDone>()
+                .TransitionTo("AwaitingApproval");
+
+            descriptor.During("AwaitingApproval").OnEvent<Approve>().TransitionTo("Done");
+
+            descriptor.Finally("Done");
+        }
+    }
+
+    // A saga with a timeout that waits from its start on and sends nothing.
+    private sealed class WaitingSaga : Saga<ParallelState>
+    {
+        protected override void Configure(ISagaDescriptor<ParallelState> descriptor)
+        {
+            descriptor.Timeout(TimeSpan.FromHours(1));
+            descriptor
+                .DuringAny()
+                .OnTimeout()
+                .Publish((_, _) => new Expired())
+                .TransitionTo(StateNames.TimedOut);
+
+            descriptor
+                .Initially()
+                .OnEvent<StartWaiting>()
+                .StateFactory(e => new ParallelState { Id = e.SagaId })
+                .TransitionTo("Waiting");
+
+            descriptor.During("Waiting").OnEvent<Approve>().TransitionTo("Done");
+
+            descriptor.Finally("Done");
+        }
+    }
+
+    // A saga with a timeout whose creating step fails after the timeout was scheduled.
+    private sealed class RefusingSaga : Saga<ParallelState>
+    {
+        protected override void Configure(ISagaDescriptor<ParallelState> descriptor)
+        {
+            descriptor.Timeout(TimeSpan.FromHours(1));
+            descriptor.DuringAny().OnTimeout().TransitionTo(StateNames.TimedOut);
+
+            descriptor
+                .Initially()
+                .OnEvent<StartRefusing>()
+                .StateFactory(e => new ParallelState { Id = e.SagaId })
+                .Then((_, _) => throw new InvalidOperationException("The start is refused."))
+                .TransitionTo("Waiting");
+
+            descriptor.During("Waiting").OnEvent<Approve>().TransitionTo("Done");
 
             descriptor.Finally("Done");
         }

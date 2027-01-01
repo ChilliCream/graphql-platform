@@ -25,6 +25,11 @@ public class SagaFeature : IPooledFeature
     internal SagaOutcome Outcome { get; set; }
 
     /// <summary>
+    /// The token of the timeout that this attempt scheduled for a new instance, or null.
+    /// </summary>
+    internal string? NewTimeoutToken { get; set; }
+
+    /// <summary>
     /// The exception of the running saga step that the store calls a conflict, or null.
     /// </summary>
     internal Exception? Conflict { get; set; }
@@ -47,6 +52,7 @@ public class SagaFeature : IPooledFeature
         PreviousState = null;
         Outcome = SagaOutcome.Ignored;
         Conflict = null;
+        NewTimeoutToken = null;
     }
 
     internal void Complete(Saga saga, SagaOutcome outcome)
@@ -79,6 +85,7 @@ public class SagaFeature : IPooledFeature
         PreviousState = null;
         Outcome = SagaOutcome.Ignored;
         Conflict = null;
+        NewTimeoutToken = null;
         Store = null!;
         PendingDispatches.Clear();
     }

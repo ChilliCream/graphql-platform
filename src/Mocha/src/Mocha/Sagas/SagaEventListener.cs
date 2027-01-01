@@ -19,6 +19,10 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
     {
         descriptor.Name(saga.Name);
 
+        // Right after the retry, so that it sees every failure of an attempt, also one of the
+        // commit of an outer transaction.
+        descriptor.UseConsumer(CreateTimeoutCleanup(), after: ConsumerMiddlewares.Retry.Key);
+
         var hasReplyTransition = false;
         var hasAcknowledgementTransition = false;
 
@@ -73,6 +77,25 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
                     .Condition(CreateReplyCondition(typeof(AcknowledgedEvent))));
         }
     }
+
+    private ConsumerMiddlewareConfiguration CreateTimeoutCleanup()
+        => new(
+            (_, next) => async context =>
+            {
+                try
+                {
+                    await next(context).ConfigureAwait(false);
+                }
+                catch when (context.Features.Get<SagaFeature>()
+                    is { NewTimeoutToken: { } token, SagaId: { } sagaId })
+                {
+                    await saga
+                        .CancelUncommittedTimeoutAsync(context.Services, token, sagaId)
+                        .ConfigureAwait(false);
+                    throw;
+                }
+            },
+            "SagaTimeout");
 
     private static RouteCondition CreateReplyCondition(Type eventType)
     {

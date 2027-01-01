@@ -57,6 +57,12 @@ public abstract partial class Saga : IFeatureProvider
     // Reads the copy back as the state type of the saga, which is how a store reads a state.
     internal virtual SagaStateBase CopyStateAsStored(SagaStateBase state) => CopyState(state);
 
+    // Cancels the timeout of a new instance, unless the stored instance holds its token.
+    internal virtual ValueTask CancelUncommittedTimeoutAsync(
+        IServiceProvider services,
+        string token,
+        Guid sagaId) => default;
+
     /// <summary>
     /// Gets the logical name of this saga, used for logging, diagnostics, and state store identification.
     /// </summary>
@@ -327,6 +333,7 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
                 if (result.Token is not null)
                 {
                     state.TimeoutToken = result.Token;
+                    feature.NewTimeoutToken = result.Token;
                 }
             }
         }
@@ -479,7 +486,8 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
     /// </summary>
     /// <remarks>
     /// When entering a final state, this method sends the configured response back to the originator
-    /// (if a reply address was captured) and deletes the persisted saga state from the store.
+    /// (if a reply address was captured) and deletes the persisted saga state from the store. The
+    /// timeout of the saga is cancelled after the saga transaction is committed.
     /// </remarks>
     /// <param name="state">The current saga state instance.</param>
     /// <param name="nextState">The state definition being entered.</param>
@@ -502,17 +510,11 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
         {
             if (state.TimeoutToken is { } timeoutToken)
             {
-                try
-                {
-                    await context
-                        .GetBus()
-                        .CancelScheduledMessageAsync(timeoutToken, ct)
-                        .ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    _logger?.FailedToCancelScheduledMessage(ex, timeoutToken, Name!, state.Id);
-                }
+                // The first dispatch, so that a later one that fails does not keep the timeout.
+                context
+                    .GetSagaFeature()
+                    .PendingDispatches
+                    .Insert(0, (bus, ct) => CancelTimeoutAsync(bus, timeoutToken, state.Id, ct));
             }
 
             if (nextState.Response is not null
@@ -623,6 +625,50 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
         _logger!.SagaInstanceNotFound(Name, correlationId, eventType.Name);
         throw ThrowHelper.SagaInstanceNotFound(this, eventType, correlationId);
+    }
+
+    internal override async ValueTask CancelUncommittedTimeoutAsync(
+        IServiceProvider services,
+        string token,
+        Guid sagaId)
+    {
+        try
+        {
+            var scope = services.CreateAsyncScope();
+            await using var scopeDisposal = scope.ConfigureAwait(false);
+            var store = scope.ServiceProvider.GetRequiredService<ISagaStore>();
+            var stored = await store
+                .LoadAsync<TState>(this, sagaId, CancellationToken.None)
+                .ConfigureAwait(false);
+
+            // An attempt can also fail after its creating step is committed.
+            if (stored?.TimeoutToken != token)
+            {
+                var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+                await CancelTimeoutAsync(bus, token, sagaId, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.FailedToCancelScheduledMessage(ex, token, Name, sagaId);
+        }
+    }
+
+    private async ValueTask CancelTimeoutAsync(
+        IMessageBus bus,
+        string token,
+        Guid sagaId,
+        CancellationToken ct)
+    {
+        try
+        {
+            await bus.CancelScheduledMessageAsync(token, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger?.FailedToCancelScheduledMessage(ex, token, Name, sagaId);
+        }
     }
 
     private void PublishEvents(IConsumeContext context, ImmutableArray<SagaEventPublish> publish, TState state)
