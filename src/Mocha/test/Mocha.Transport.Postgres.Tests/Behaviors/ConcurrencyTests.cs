@@ -287,10 +287,11 @@ public sealed class ConcurrencyTests
         var probe = new HoldProbe();
         var deliveries = new DeliveryRecorder();
         await using var db = await _fixture.CreateDatabaseAsync();
+        // More places than the messages can fill, so a read of one message always ends its pass.
         await using var bus = await CreateHeldBusAsync(
             db,
             probe,
-            maxConcurrency: 3,
+            maxConcurrency: 20,
             builder => builder.Services
                 .AddSingleton<IMessagingDiagnosticEventListener>(deliveries));
         await PublishAsync(bus, "hold-first");
