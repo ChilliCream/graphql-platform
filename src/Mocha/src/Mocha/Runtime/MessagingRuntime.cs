@@ -250,9 +250,11 @@ public sealed partial class MessagingRuntime(
     /// <summary>
     /// Stops the started transports so their receive endpoints stop consuming messages. A stopped
     /// runtime cannot be started again, and a transport that fails to stop does not prevent the
-    /// others from stopping; the first failure is rethrown. Calls that overlap share one stop and
-    /// its result.
+    /// others from stopping; the first failure is rethrown.
     /// </summary>
+    /// <remarks>
+    /// Calls that overlap share one stop and its result.
+    /// </remarks>
     /// <param name="cancellationToken">
     /// A token to cancel the shutdown operations. Canceling it cancels the stop for all callers that
     /// share it.
