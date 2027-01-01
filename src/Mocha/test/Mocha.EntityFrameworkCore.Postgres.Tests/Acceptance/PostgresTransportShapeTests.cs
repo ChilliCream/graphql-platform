@@ -237,6 +237,76 @@ public sealed class PostgresTransportShapeTests(PostgresFixture fixture) : IClas
         host.Harness.Verify();
     }
 
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_CoverTheQueuedMessage_When_TheSecondQueueIsBlocked()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var plug = new Plug();
+        var firstStep = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var host = await AcceptanceHost.StartAsync((services, bus) =>
+        {
+            services.AddSingleton(plug).AddSingleton(firstStep);
+            bus.AddEventHandler<StepAHandler>()
+                .AddEventHandler<StepBHandler>()
+                .AddEventHandler<StepCHandler>()
+                .AddPostgres(t =>
+                {
+                    t.ConnectionString(connectionString);
+                    // One delivery at a time, so that the held one blocks the queue.
+                    t.Endpoint("step-b").Handler<StepBHandler>().MaxConcurrency(1);
+                });
+        });
+        await using var scope = host.Services.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        await bus.PublishAsync(new StepB(0, Plug: true), ct);
+        await plug.Entered.WaitAsync(ct);
+
+        // act
+        await bus.PublishAsync(new StepA(1), ct);
+        var wait = host.Harness.WaitUntilIdleAsync(ct);
+        await firstStep.Task.WaitAsync(ct);
+        var completedWhileBlocked = wait.IsCompleted;
+        plug.Release();
+        await wait;
+
+        // assert
+        Assert.False(completedWhileBlocked);
+        Assert.Equal(
+            [
+                (typeof(StepAHandler), new StepA(1)),
+                (typeof(StepBHandler), new StepB(0, Plug: true)),
+                (typeof(StepBHandler), new StepB(1)),
+                (typeof(StepCHandler), new StepC(1))
+            ],
+            host.Harness.Consumed()
+                .Select(c => (c.Handler, c.Message))
+                .OrderBy(c => c.Message.ToString(), StringComparer.Ordinal));
+        host.Harness.Verify();
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_ListTheMessageAsScheduledOnly_When_ItIsDueInThePast()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await StartAsync(bus => bus.AddEventHandler<ReminderHandler>());
+        await using var scope = host.Services.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var due = new PublishOptions { ScheduledTime = DateTimeOffset.UtcNow.AddMinutes(-1) };
+
+        // act
+        await bus.PublishAsync(new Reminder(1), due, ct);
+        await host.Harness.WaitUntilIdleAsync(ct);
+
+        // assert
+        Assert.Equal(new Reminder(1), Assert.Single(host.Harness.Scheduled()).Message);
+        Assert.Equal(new Reminder(1), Assert.Single(host.Harness.Consumed()).Message);
+        Assert.Empty(host.Harness.Published());
+        host.Harness.Verify();
+    }
+
     private async Task<AcceptanceHost> StartAsync(
         Action<IMessageBusHostBuilder> configure,
         string? connectionString = null)
@@ -277,6 +347,33 @@ public sealed class PostgresTransportShapeTests(PostgresFixture fixture) : IClas
     public sealed record Shelved(int[] Loans);
 
     public sealed record Charge(int Id);
+
+    public sealed record StepA(int Id);
+
+    public sealed record StepB(int Id, bool Plug = false);
+
+    public sealed record StepC(int Id);
+
+    public sealed record Reminder(int Id);
+
+    public sealed class Plug
+    {
+        private readonly TaskCompletionSource _entered =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private readonly TaskCompletionSource _released =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Entered => _entered.Task;
+
+        public void Release() => _released.TrySetResult();
+
+        public Task HoldAsync(CancellationToken cancellationToken)
+        {
+            _entered.TrySetResult();
+            return _released.Task.WaitAsync(cancellationToken);
+        }
+    }
 
     public sealed class LedgerHandler : IEventHandler<Paid>
     {
@@ -345,6 +442,40 @@ public sealed class PostgresTransportShapeTests(PostgresFixture fixture) : IClas
     {
         public ValueTask HandleAsync(Charge message, CancellationToken cancellationToken)
             => throw new InvalidOperationException("declined");
+    }
+
+    public sealed class StepAHandler(IMessageBus bus, TaskCompletionSource handled)
+        : IEventHandler<StepA>
+    {
+        public async ValueTask HandleAsync(StepA message, CancellationToken cancellationToken)
+        {
+            await bus.PublishAsync(new StepB(message.Id), cancellationToken);
+            handled.TrySetResult();
+        }
+    }
+
+    public sealed class StepBHandler(IMessageBus bus, Plug plug) : IEventHandler<StepB>
+    {
+        public async ValueTask HandleAsync(StepB message, CancellationToken cancellationToken)
+        {
+            if (message.Plug)
+            {
+                await plug.HoldAsync(cancellationToken);
+                return;
+            }
+
+            await bus.PublishAsync(new StepC(message.Id), cancellationToken);
+        }
+    }
+
+    public sealed class StepCHandler : IEventHandler<StepC>
+    {
+        public ValueTask HandleAsync(StepC message, CancellationToken cancellationToken) => default;
+    }
+
+    public sealed class ReminderHandler : IEventHandler<Reminder>
+    {
+        public ValueTask HandleAsync(Reminder message, CancellationToken cancellationToken) => default;
     }
 
     public sealed class LoanState : SagaStateBase
