@@ -600,9 +600,15 @@ This produces the same state machine as the class-based approach. The fluent API
 
 # Concurrency
 
-If two messages for the same saga instance arrive simultaneously - for example, two parallel replies landing within milliseconds of each other - one succeeds and the other retries. The Postgres saga store uses optimistic concurrency with a version column. The second writer detects the version mismatch, reloads the latest state, and retries the transition.
+If two messages for the same saga instance arrive simultaneously - for example, two parallel replies landing within milliseconds of each other - one succeeds and the other retries. Saga stores use optimistic concurrency. The second writer detects that the state changed since it was loaded, and the saga step runs again on the latest state. This holds for every store: the Postgres store, the Entity Framework Core store, and the in-memory store. A custom `ISagaStore` reports its conflicts through `IsConflict`.
 
-This retry is automatic and transparent. You do not need to handle it in your saga code. However, if a saga endpoint processes a very high volume of concurrent messages for the same instance, retry contention can add latency. In that case, consider hosting high-concurrency sagas on dedicated endpoints with constrained parallelism.
+This retry is automatic and transparent. It needs no exception policy and no code in your saga. The step runs again at once, at most 10 times. A repeat is not a new attempt, so `ImmediateRetryCount` does not change. When the step still conflicts after 10 repeats, the exception goes to your [exception policies](./exception-policies.md), and without one the message is handled like any other failed message, see [Handle faults](./reliability.md#handle-faults).
+
+Your saga code can run more than once for one message, so it must not have side effects outside the saga state and the messages that the saga publishes, sends, or replies with. A run that conflicts sends none of these messages. With `UseTransaction()`, its transaction is rolled back and the repeat gets a new one.
+
+The step that creates a saga instance is not repeated. When two messages create the same instance at once, the second one fails and goes to your exception policies.
+
+However, if a saga endpoint processes a very high volume of concurrent messages for the same instance, retry contention can add latency. In that case, consider hosting high-concurrency sagas on dedicated endpoints with constrained parallelism.
 
 # How saga correlation works
 
@@ -802,7 +808,7 @@ Check that the downstream service is running and sending replies. If the saga is
 The saga received an `ICorrelatable` event, but no instance exists for its correlation ID. Retry the event when it can overtake the saga start, or ignore late events after completion. If the event starts the saga, leave its `CorrelationId` `null`. See [Events for a missing saga instance](#events-for-a-missing-saga-instance).
 
 **Two messages arrive for the same saga instance simultaneously.**
-The Postgres saga store uses optimistic concurrency. The second writer detects the version mismatch, reloads state, and retries automatically. See [Concurrency](#concurrency).
+Saga stores use optimistic concurrency. The second writer detects that the state changed, and its saga step runs again automatically on the latest state. See [Concurrency](#concurrency).
 
 # Next steps
 
