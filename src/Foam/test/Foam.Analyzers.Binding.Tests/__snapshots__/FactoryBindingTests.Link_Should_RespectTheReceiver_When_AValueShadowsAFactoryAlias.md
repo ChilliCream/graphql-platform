@@ -46,59 +46,13 @@ public static partial class S
 ```json
 [
   {
-    "Id": "FOAM201",
-    "Title": "Unrecognized plan construct",
-    "Severity": "Error",
-    "WarningLevel": 0,
-    "Location": "Read.cs: (8,36)-(8,49)",
-    "MessageFormat": "{0}",
-    "Message": "'App.Read' cannot compose 'Pick.Load(Id)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
-    "Category": "Foam",
-    "CustomTags": [
-      "NotConfigurable",
-      "Compiler"
-    ],
-    "AdditionalLocations": [],
-    "Properties": {
-      "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/foam201.md",
-      "foam.fact": "",
-      "foam.fix": "",
-      "foam.input": "",
-      "foam.step": "App.Read"
-    }
-  },
-  {
-    "Id": "FOAM201",
-    "Title": "Unrecognized plan construct",
-    "Severity": "Error",
-    "WarningLevel": 0,
-    "Location": "Read.cs: (12,71)-(12,84)",
-    "MessageFormat": "{0}",
-    "Message": "'App.ReadInLambda' cannot compose 'Pick.Load(Id)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
-    "Category": "Foam",
-    "CustomTags": [
-      "NotConfigurable",
-      "Compiler"
-    ],
-    "AdditionalLocations": [],
-    "Properties": {
-      "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/foam201.md",
-      "foam.fact": "",
-      "foam.fix": "",
-      "foam.input": "",
-      "foam.step": "App.ReadInLambda"
-    }
-  },
-  {
     "Id": "FOAM212",
     "Title": "Helper returning a step",
     "Severity": "Error",
     "WarningLevel": 0,
     "Location": "Read.cs: (8,36)-(8,49)",
     "MessageFormat": "{0}",
-    "Message": "'App.Read' composes the result of helper 'Pick.Load'. Compose the helper's steps directly at this call site. Do not replace the helper with another method that returns a step. See https://chillicream.com/docs/foam/diagnostics/foam212 or docs/diagnostics/foam212.md in the Foam package.",
+    "Message": "'App.Read' composes the result of helper 'Load'. 'Pick.Load(Id)' returns 'Foam.IStep<int>', not a declared plan call. Make it a private method of this record, or a '[Step]' record. See https://chillicream.com/docs/foam/diagnostics/foam212 or docs/diagnostics/foam212.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -123,7 +77,7 @@ public static partial class S
     "WarningLevel": 0,
     "Location": "Read.cs: (12,71)-(12,84)",
     "MessageFormat": "{0}",
-    "Message": "'App.ReadInLambda' composes the result of helper 'Pick.Load'. Compose the helper's steps directly at this call site. Do not replace the helper with another method that returns a step. See https://chillicream.com/docs/foam/diagnostics/foam212 or docs/diagnostics/foam212.md in the Foam package.",
+    "Message": "'App.ReadInLambda' composes the result of helper 'Load'. 'Pick.Load(Id)' returns 'Foam.IStep<int>', not a declared plan call. Make it a private method of this record, or a '[Step]' record. See https://chillicream.com/docs/foam/diagnostics/foam212 or docs/diagnostics/foam212.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -339,6 +293,7 @@ namespace Alpha
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
+// Rejected call 195 UmVhZC5jcw==
 namespace App;
 partial record Read
 {
@@ -362,6 +317,7 @@ partial record Read
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
+// Rejected call 335 UmVhZC5jcw==
 namespace App;
 partial record ReadInLambda
 {

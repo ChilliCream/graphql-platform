@@ -63,7 +63,11 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         var hasUnnameableErrors =
             contract.PrivateOwnerArity is null && ReportUnnameableErrors(contract, result, body.Location)
             || _hasErrorNameConflict;
-        var hasRejectedPlan = _recovery.HasNonExhaustiveErrorSwitch || _hasInvalidRecovery || hasUnnameableErrors;
+        var hasRejectedPlan =
+            _recovery.HasNonExhaustiveErrorSwitch
+            || _hasInvalidRecovery
+            || hasUnnameableErrors
+            || _state.Diagnostics.Any(PrivateMethodDiagnostics.RejectsPlan);
         var tree =
             hasRejectedPlan || hasReservedError ? null : PlanBuilder.Build(PlanNormalizer.Normalize(result.Node));
         var linked = CompleteContract(contract, body, result, conditions) with { HasRejectedPlan = hasRejectedPlan };
@@ -456,6 +460,10 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         var target = operation is CallOperationInfo call
             ? OpenConditions.Close(call, _state.Plan.GetBinding(call), state, out _)
             : null;
+        if (target?.PrivateOwnerArity is not null && _privateBodies is not null)
+        {
+            target = target with { Errors = new(result.Errors.OrderBy(static error => error, StringComparer.Ordinal)) };
+        }
         return RecordSite(operation, result, target);
     }
 
@@ -892,7 +900,21 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
 
     private List<AnswerProof>? ReadAnswer(TextSpan call, FlowState state)
     {
-        var proofs = _linkedTypes?.ReadAnswer(call, state);
+        List<AnswerProof>? proofs = null;
+        foreach (var closed in _state.Plan.Owner.Body!.ClosedAnswers)
+        {
+            if (closed.Authored.Call == call && state.Lookup(closed.Subject) is { } subject)
+            {
+                var authored = _state.Plan.Owner.Body.Authored!.Method.Substring(call.Start, call.Length);
+                (proofs ??= []).Add(
+                    new(subject, closed.Fact, When: true, authored)
+                    {
+                        MethodCall = closed.Authored,
+                        PrivateScopes = closed.PrivateScopes
+                    });
+            }
+        }
+        proofs ??= _linkedTypes?.ReadAnswer(call, state);
         if (proofs is not null)
         {
             if (_privateBodies is not null)
@@ -1022,6 +1044,12 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             return _state.Reject(TypeNameDiagnostic.Build(operation.Location.ToLocation(), step, args[0], args[1]));
         }
         var rule = Errors.GetDescriptor(operation.DescriptorId);
+        if (rule == Errors.NestingLimit
+            && _state.Plan.Owner.Contract.Identity is { PrivateOwnerArity: not null } identity
+            && !(_privateNestingLimits ??= []).Add(identity))
+        {
+            return FlowResult.Leaf(Unknown);
+        }
         var diagnostic = FoamDiagnosticBuilder.Create(rule, operation.Location).Step(step);
         return _state.Reject(
             rule.Id switch

@@ -101,11 +101,13 @@ public sealed class FailingPatternTests
         Assert.Contains(message, diagnostic.GetMessage(), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Generate_Should_ReportTheExpression_When_OnlyThePlanKnowsTheTypeOfTheValue()
+    [Theory]
+    [InlineData($"S.Give(new Named()).Map(D => D is {Pattern} ? D : D).Map(D => 1)")]
+    [InlineData($"S.Give(new Holder()).Then(D => S.Both(D.Total(), D.Value is {Pattern})).Map(b => 1)")]
+    public void Generate_Should_ReportTheExpression_When_OnlyThePlanKnowsTheTypeOfTheValue(string body)
     {
         // arrange
-        var test = new CompilationTest(Compose($"S.Give(new Named()).Map(D => D is {Pattern} ? D : D).Map(D => 1)"));
+        var test = new CompilationTest(Compose(body));
 
         // act
         var run = test.Run();

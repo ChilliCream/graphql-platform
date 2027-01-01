@@ -68,7 +68,7 @@ internal static class LocalExtensionInference
         return ConstructedCallTypeInspector.Read(
             context.SemanticModel.Compilation,
             context.Symbols,
-            constructed,
+            context.Substitute(constructed),
             context.CancellationToken,
             context.Type,
             type => (GetTypeParameterMask(type, record) & missing) == 0,
@@ -164,7 +164,9 @@ internal static class LocalExtensionInference
                 {
                     continue;
                 }
-                var actual = context.ReadType(argument.Expression);
+                var actual = context.IsGuess(argument.Expression)
+                    ? null
+                    : model.GetTypeInfo(argument.Expression, cancellationToken).Type;
                 if (isStableInferenceSource is not null
                     && (
                         actual is { TypeKind: TypeKind.Dynamic }

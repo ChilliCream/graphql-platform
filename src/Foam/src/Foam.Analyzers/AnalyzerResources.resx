@@ -21,9 +21,6 @@
   <data name="CallAnalysis_AnalyzeUnboundCall_Avoid" xml:space="preserve">
     <value>Do not rely on import order.</value>
   </data>
-  <data name="CallAnalysis_AnalyzeUnboundCall_AvoidStepReturningHelper" xml:space="preserve">
-    <value>Do not replace the helper with another method that returns a step.</value>
-  </data>
   <data name="CallAnalysis_AnalyzeUnboundCall_AvoidUnknownStep" xml:space="preserve">
     <value>Do not substitute an arbitrary helper that returns 'IStep&lt;T&gt;'.</value>
   </data>
@@ -35,9 +32,6 @@
   </data>
   <data name="CallAnalysis_AnalyzeUnboundCall_FoundUnknownStep" xml:space="preserve">
     <value>No visible Foam factory matches '{0}'.</value>
-  </data>
-  <data name="CallAnalysis_AnalyzeUnboundCall_Guide" xml:space="preserve">
-    <value>Compose the helper's steps directly at this call site.</value>
   </data>
   <data name="CallAnalysis_AnalyzeUnboundCall_GuideUnknownStep" xml:space="preserve">
     <value>Call the intended '[Step]' record as '&lt;Group&gt;.&lt;Step&gt;(...)' or create it with 'new'.</value>
@@ -107,6 +101,9 @@
   </data>
   <data name="CompositionErrorCheck_Check_Guide" xml:space="preserve">
     <value>Name the concrete error type explicitly as '{0}'.</value>
+  </data>
+  <data name="CompositionErrorCheck_MissingResultBody_What" xml:space="preserve">
+    <value>The private result method '{0}' has no body for Foam to read.</value>
   </data>
   <data name="CompositionErrorCheck_UnclearOutcome_Guide" xml:space="preserve">
     <value>Return 'Ok(value)' for success or 'Error(error)' with the concrete error for failure.</value>
@@ -493,7 +490,7 @@
     <value>'{0}.Execute' is not private.</value>
   </data>
   <data name="Errors_PrivateMethodOutsidePlan_Description" xml:space="preserve">
-    <value>A private method that returns an IStep&lt;T&gt; can run only as part of its operation's plan.</value>
+    <value>A private method that returns an IStep&lt;T&gt; has an unsupported form or is used outside its plan.</value>
   </data>
   <data name="Errors_PrivateMethodOutsidePlan_Title" xml:space="preserve">
     <value>Private method that cannot be part of a plan</value>
@@ -957,6 +954,12 @@
   <data name="MochaMessageInspector_TryHandle_What" xml:space="preserve">
     <value>'{0}' declares multiple Mocha message interfaces.</value>
   </data>
+  <data name="PlanAnalysisState_DescribePath_FileLine" xml:space="preserve">
+    <value>{0}, line {1}</value>
+  </data>
+  <data name="PlanAnalysisState_DescribePath_PathAtFileLine" xml:space="preserve">
+    <value>{0} at {1}, line {2}</value>
+  </data>
   <data name="PlanAnalysisState_DescribePath_PathAtLine" xml:space="preserve">
     <value>{0} at line {1}</value>
   </data>
@@ -985,7 +988,7 @@
     <value>error expression</value>
   </data>
   <data name="PlanAnalysis_AnalyzePrivateCall_Limit" xml:space="preserve">
-    <value>The plan is too large to check the call to '{0}'. Move repeated private work into a separate step.</value>
+    <value>'{0}' exceeds the private method limit: {1} nested calls, {2} calls in the whole plan, or {3} distinct method constructions. Reduce the number of calls or move part of the plan to a '[Step]' record.</value>
   </data>
   <data name="PlanAnalysis_AnalyzePrivateCall_Unavailable" xml:space="preserve">
     <value>Foam cannot check the call to '{0}' because its private body is unavailable.</value>
@@ -1143,9 +1146,6 @@
   <data name="PlanDiagnosticBuilder_Build_AvoidDynamicSteps" xml:space="preserve">
     <value>Do not move dynamic plan construction into an 'IStep&lt;T&gt;' helper.</value>
   </data>
-  <data name="PlanDiagnosticBuilder_Build_AvoidStepHelper" xml:space="preserve">
-    <value>Do not replace the helper with another method that returns a step.</value>
-  </data>
   <data name="PlanDiagnosticBuilder_Build_AvoidUnsupportedSyntax" xml:space="preserve">
     <value>Do not cast the expression to 'IStep&lt;T&gt;' to hide its shape.</value>
   </data>
@@ -1258,7 +1258,7 @@
     <value>Rename the local variable '{0}'.</value>
   </data>
   <data name="PlanDiagnosticBuilder_Build_GuideStepHelper" xml:space="preserve">
-    <value>Compose the helper's steps directly at this call site.</value>
+    <value>Make it a private method of this record, or a '[Step]' record.</value>
   </data>
   <data name="PlanDiagnosticBuilder_Build_GuideTypeArgument" xml:space="preserve">
     <value>Pass a value whose type can be a type argument, for example an array instead of a span.</value>
@@ -1347,6 +1347,24 @@
   <data name="PlanDiagnosticBuilder_Statements_What" xml:space="preserve">
     <value>'{0}.Execute' contains statements before its composition return.</value>
   </data>
+  <data name="PlanInspector_PrivateNullOperator_Coalesce" xml:space="preserve">
+    <value>Do not use '??' after '{0}'. A plan call never returns null. Test the returned value after the step runs.</value>
+  </data>
+  <data name="PlanInspector_PrivateNullOperator_Conditional" xml:space="preserve">
+    <value>Call '{0}' without '?.'. To choose whether the step runs, use a conditional expression.</value>
+  </data>
+  <data name="PlanInspector_PrivateProjectionGroup_Guide" xml:space="preserve">
+    <value>Run it with 'Then' or 'from' and pass on its returned value.</value>
+  </data>
+  <data name="PlanInspector_PrivateProjectionGroup_What" xml:space="preserve">
+    <value>'{1}' uses '{0}' as a value selector, but it returns a step.</value>
+  </data>
+  <data name="PlanInspector_PrivateResultMethodGroup_Guide" xml:space="preserve">
+    <value>Pass a lambda that calls the method.</value>
+  </data>
+  <data name="PlanInspector_PrivateResultMethodGroup_What" xml:space="preserve">
+    <value>'{1}' passes the private result method '{0}' as a method group.</value>
+  </data>
   <data name="PlanInspector_ReadOtherTarget_Found" xml:space="preserve">
     <value>C# finds '{0}' before the step '{1}'.</value>
   </data>
@@ -1358,6 +1376,51 @@
   </data>
   <data name="PlanInspector_ReadOtherTarget_What" xml:space="preserve">
     <value>'{0}' cannot compose '{1}'.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_ByReference" xml:space="preserve">
+    <value>'{0}.{1}' takes '{2}' by reference. Take it by value.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_Cycle" xml:space="preserve">
+    <value>'{0}.{1}' calls itself. Foam puts the body of a private method at its call. Make it a '[Step]' record.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_MissingTypeArguments" xml:space="preserve">
+    <value>Foam cannot determine the type arguments for '{0}.{1}'. Write the type arguments at the call.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_OperationCycle" xml:space="preserve">
+    <value>'{0}.{1}' calls its own operation. To recurse, call '{0}' in 'Execute'.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_OtherReceiver" xml:space="preserve">
+    <value>'{0}.{1}' can run only on the current instance. Call it on 'this' or declare a '[Step]' record.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_Overload" xml:space="preserve">
+    <value>'{0}' has another member named '{1}'. Give the method its own name.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_Params" xml:space="preserve">
+    <value>'{0}.{1}' declares '{2}' with 'params'. Take an array or a list and pass it as one argument.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_Partial" xml:space="preserve">
+    <value>'{0}.{1}' is a partial method. Remove 'partial' and put the body in the method declaration.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_RefReturn" xml:space="preserve">
+    <value>'{0}.{1}' returns a step by reference. Return the step by value.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_ReservedName" xml:space="preserve">
+    <value>'{0}.{1}' uses a name reserved by Foam. Give the method its own name.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_ResultCycle" xml:space="preserve">
+    <value>'{0}.{1}' recurses with different type arguments. Use the same type arguments at each recursive call or move the work to a '[Step]' record.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_ResultLimit" xml:space="preserve">
+    <value>The private result method calls exceed the limit that Foam can check. Move part of the work to a '[Step]' record.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_StepInput" xml:space="preserve">
+    <value>'{0}.{1}' takes the step '{2}'. A private method takes only values. Declare a wrapper as a '[Step]' record.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_TypeParameterName" xml:space="preserve">
+    <value>'{0}.{1}' has a type parameter named '{2}', which the operation already uses. Give it another name.</value>
+  </data>
+  <data name="PrivateMethodDiagnostics_UsesChild" xml:space="preserve">
+    <value>'{0}.{1}' uses the child step '{2}'. Only 'Execute' of a wrapper can use its child. Move that part into 'Execute'.</value>
   </data>
   <data name="RecoveryAnalysis_CollectedChildErrors_Guide" xml:space="preserve">
     <value>Handle the error after calling '{0}', where the child's errors are known.</value>
@@ -1716,17 +1779,11 @@
   <data name="StepDependencyGraph_ReportCycle_GuideExitPath" xml:space="preserve">
     <value>Add a path that returns without the recursive call.</value>
   </data>
-  <data name="StepDependencyGraph_ReportCycle_GuidePrivateComposition" xml:space="preserve">
-    <value>Break the cycle, or move the recursion into a separate declared step.</value>
-  </data>
   <data name="StepDependencyGraph_ReportCycle_What" xml:space="preserve">
     <value>Wrapper '{0}' calls itself.</value>
   </data>
   <data name="StepDependencyGraph_ReportCycle_WhatNoExitPath" xml:space="preserve">
     <value>'{0}' never returns.</value>
-  </data>
-  <data name="StepDependencyGraph_ReportCycle_WhatPrivateComposition" xml:space="preserve">
-    <value>'{0}' is part of a cycle that calls a private composition method.</value>
   </data>
   <data name="StepDependencyGraph_ReportRoundLimit_Found" xml:space="preserve">
     <value>This is a limit of Foam, not an error in this code.</value>
@@ -1841,6 +1898,9 @@
   </data>
   <data name="StepUsageAnalyzer_CheckSelect_What" xml:space="preserve">
     <value>'{0}' in '{1}' creates steps that never run.</value>
+  </data>
+  <data name="StepUsageAnalyzer_PrivateResultUsedAsData" xml:space="preserve">
+    <value>'{0}' returns a result that '{1}' treats as data.</value>
   </data>
   <data name="ThrowHelper_MissingDiagnosticWhat" xml:space="preserve">
     <value>A Foam diagnostic requires a What message part.</value>

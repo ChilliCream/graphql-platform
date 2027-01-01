@@ -6,6 +6,7 @@ using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 using Microsoft.CodeAnalysis.Text;
 using static Foam.Analyzers.Analysis.ValueExpressionInspector;
 using static Foam.Analyzers.AnalyzerResources;
@@ -41,6 +42,7 @@ internal sealed partial class PlanInspector(
     private bool _hasUnresolvedValues;
     private bool _hasAnswerCalls;
     private bool _testsAnswers;
+    private List<ClosedAnswerInfo>? _closedAnswers;
     private int _methodStart;
 
     public bool TryHandle(
@@ -57,7 +59,7 @@ internal sealed partial class PlanInspector(
         }
 
         _methodStart = method.SpanStart;
-        _values = new(model, symbols, _methodStart, IsUncertain, cancellationToken, Owner);
+        _values = new(model, symbols, _methodStart, IsUncertain, cancellationToken, Owner, context.TypeArguments);
         _factories.ReadDirectives(method);
         var expression =
             method.ExpressionBody?.Expression
@@ -71,6 +73,7 @@ internal sealed partial class PlanInspector(
         info = new PlanBodyInfo(context.Site, _factories.BuildImports(), root, _calls)
         {
             Writes = writes,
+            ClosedAnswers = _closedAnswers is null ? default : new(_closedAnswers),
             HasUnresolvedForEach = _hasUnresolvedForEach,
             HasUnresolvedValues = _hasUnresolvedValues,
             HasAnswerCalls = _hasAnswerCalls && (_testsAnswers || privateCompositions?.Count > 0)
@@ -115,6 +118,10 @@ internal sealed partial class PlanInspector(
                 : operation;
         }
 
+        if (RejectPrivateNullOperator(expression) is { } rejectedCall)
+        {
+            return rejectedCall;
+        }
         if (Model.GetTypeInfo(expression, CancellationToken).Type is { } type)
         {
             if (type.TypeKind == TypeKind.Dynamic)
@@ -351,9 +358,26 @@ internal sealed partial class PlanInspector(
             return null;
         }
 
+        var span = new TextSpan(call.SpanStart - _methodStart, call.Span.Length);
+        var uncertain = AnswerProofInspector.IsUncertainCall(Model, call, CancellationToken, context.TypeArguments);
+        if (context.TypeArguments is { } arguments)
+        {
+            var answerModel = uncertain ? overloads.GetModel(call) : Model;
+            var substitution = answerModel is null
+                ? null
+                : arguments.Rebind(answerModel, call.SpanStart, CancellationToken);
+            if (answerModel is not null
+                && substitution is not null
+                && OperationBinding.Read(answerModel, call, CancellationToken) is IInvocationOperation bound
+                && ReadClosedAnswer(bound, answerModel, substitution))
+            {
+                _hasAnswerCalls = true;
+                return span;
+            }
+        }
+
         var canProve =
-            Model.GetSymbolInfo(call, CancellationToken).Symbol is IMethodSymbol method
-            && !AnswerProofInspector.IsUncertainCall(Model, call, CancellationToken)
+            Model.GetSymbolInfo(call, CancellationToken).Symbol is IMethodSymbol method && !uncertain
                 ? AnswerProofInspector.HasProof(method, Symbols, Model.Compilation, Owner)
                 : ForEachSourceBinding.ReadsSlot(Model, call, CancellationToken);
         if (!canProve)
@@ -363,7 +387,36 @@ internal sealed partial class PlanInspector(
 
         _hasUnresolvedValues = true;
         _hasAnswerCalls = true;
-        return new(call.SpanStart - _methodStart, call.Span.Length);
+        return span;
+
+        bool ReadClosedAnswer(IInvocationOperation bound, SemanticModel answerModel, MethodTypeArguments substitution)
+        {
+            var owner = answerModel.GetEnclosingSymbol(call.SpanStart, CancellationToken)!.ContainingType!;
+            var symbols = KnownTypeSymbols.GetOrCreate(answerModel.Compilation);
+            var closed = _closedAnswers ??= [];
+            var first = closed.Count;
+            foreach (
+                var (syntax, fact, scopes, authored) in AnswerProofInspector.ReadCall(
+                    bound,
+                    symbols,
+                    answerModel.Compilation,
+                    owner,
+                    substitution))
+            {
+                var value = syntax is ArgumentSyntax argument ? argument.Expression : syntax as ExpressionSyntax;
+                while (value is not null && UnwrapRead(value) is CastExpressionSyntax cast)
+                {
+                    value = cast.Expression;
+                }
+                if (value is not null && _values.FindReference(value) is { } subject)
+                {
+                    var read = UnwrapRead(value).Span;
+                    closed.Add(
+                        new(new(span, new(read.Start - _methodStart, read.Length), authored), subject, fact, scopes));
+                }
+            }
+            return closed.Count != first;
+        }
     }
 
     // A type that declares '&' or '|', 'true' and a conversion from bool can take over '&&' and '||', and its 'true'
@@ -633,9 +686,20 @@ internal sealed partial class PlanInspector(
             return Unsupported(creation);
         }
 
-        var target = binding.Type.GetStepIdentity();
-        var types = binding.Imported is null
-            ? ConstructedCallTypeInspector.Read(Model.Compilation, Symbols, binding.Type, CancellationToken, Owner)
+        var constructed = context.Substitute(binding.Type);
+        var target = constructed.GetStepIdentity();
+        var importedConstructor = binding.Imported;
+        if (importedConstructor is not null
+            && !SymbolEqualityComparer.IncludeNullability.Equals(constructed, binding.Type))
+        {
+            if (_imports.ReadPositionalConstructor(constructed, Owner) is not { } match)
+            {
+                return Unsupported(creation);
+            }
+            importedConstructor = match.Contract;
+        }
+        var types = importedConstructor is null
+            ? ConstructedCallTypeInspector.Read(Model.Compilation, Symbols, constructed, CancellationToken, Owner)
             : null;
         return ReadCall(
             creation,
@@ -643,7 +707,7 @@ internal sealed partial class PlanInspector(
             creation.ArgumentList?.Arguments ?? default,
             new()
             {
-                ImportedConstructor = binding.Imported,
+                ImportedConstructor = importedConstructor,
                 Constructor = target,
                 ConstructorTypes = types
             });
@@ -995,7 +1059,7 @@ internal sealed partial class PlanInspector(
                 var type =
                     explicitError is null && payload is not null && context.IsGuess(payload)
                         ? null
-                        : SymbolExtensions.FindFailureType(Model, call, CancellationToken);
+                        : context.Substitute(SymbolExtensions.FindFailureType(Model, call, CancellationToken));
                 var error = FindContractErrorName(type);
                 return new FailOperationInfo(site, error)
                 {
@@ -1153,6 +1217,10 @@ internal sealed partial class PlanInspector(
     {
         var source = member.Expression;
         var arg = call.ArgumentList.Arguments[0].Expression;
+        if (RejectPrivateProjectionGroup(call, source, arg, name) is { } rejectedGroup)
+        {
+            return rejectedGroup;
+        }
         switch (name)
         {
             case "Then":
@@ -1349,6 +1417,7 @@ internal sealed partial class PlanInspector(
                 ? ReadFactory(expression, receiver, name, arity, readChildValue: null)
                 : default;
             var otherTarget = overload is null && ambiguous.Count == 0 ? ReadOtherTarget(expression, imported) : null;
+            var helper = ReadBoundStepHelper(expression);
             // A method group of a wrapper is rewritten around its child like a call.
             var factoryOperands = OperandInspector.ReadCall(expression, _methodStart);
             var input = Declare(expression.GetFirstToken(), "$input", PlanRole.Source, 1);
@@ -1367,6 +1436,8 @@ internal sealed partial class PlanInspector(
                     ? ReadConstructedFactoryTypes(expression, receiver, name, arity, readChildValue: null)
                     : default,
                 IsFactoryMethodGroup = true,
+                BoundStepHelper = helper?.Name,
+                HelperResultType = helper?.ReturnType.ToDisplayString(),
                 HasAuthoredBindingError =
                     expression is MemberAccessExpressionSyntax access
                     && FactoryNameResolver.CanBindToGroupedType(Model, access, Symbols, CancellationToken)
@@ -1433,18 +1504,28 @@ internal sealed partial class PlanInspector(
         return name;
     }
 
-    private string? FindContractErrorName(ITypeSymbol? type)
+    private string? FindContractErrorName(ITypeSymbol? type) => FindContractErrorName(type, Model.Compilation, Owner);
+
+    private string? FindContractErrorName(ITypeSymbol? type, Compilation compilation, INamedTypeSymbol owner)
     {
-        if (type is null || !SymbolExtensions.IsConcreteErrorType(type))
+        if (type is null
+            || !SymbolExtensions.IsConcreteErrorType(type) && !IsTemplateError(type))
         {
             return null;
         }
 
-        var names = GeneratedTypeNames.For(Model.Compilation);
-        return _imports.CanNameErrorType(type, Owner) || names.WriteAlias(type, out _) is not null
+        var names = GeneratedTypeNames.For(compilation);
+        return
+            ImportedStepContracts.For(compilation).CanNameErrorType(type, owner)
+            || names.WriteAlias(type, out _) is not null
             ? names.Format(type, runtime: true)
             : null;
     }
+
+    private bool IsTemplateError(ITypeSymbol type)
+        => context.IsPrivateTemplate
+        && SymbolExtensions.HasOpenType(type, TypeParameterKind.Method)
+        && !SymbolExtensions.HasTypePart(type, static part => part.TypeKind == TypeKind.Error);
 
     private PlanOperationInfo ReadCall(
         ExpressionSyntax call,
@@ -1544,11 +1625,7 @@ internal sealed partial class PlanInspector(
             : receiver is null && factoryName is not null && call is InvocationExpressionSyntax factoryCall
                 ? ReadConstructedFactoryTypes(factoryCall, factory, factoryName, arity, ReadChildValue) : default;
         var method = Model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol;
-        var isStepHelper =
-            method?.HasAttribute(Symbols.StepFactoryAttribute) == false
-            && (
-                method.ReturnType.IsDefinition(Symbols.Step)
-                || method.ReturnType.AllInterfaces.Any(item => item.IsDefinition(Symbols.Step)));
+        var helper = ReadBoundStepHelper(call, method);
         return new CallOperationInfo(At(call), name, new(arguments), _calls++)
         {
             Imported = imported,
@@ -1575,11 +1652,11 @@ internal sealed partial class PlanInspector(
                 unknownWrapper
                 ?? otherTarget
                 ?? (
-                    imported is null && ambiguous.Count == 0
+                    imported is null && ambiguous.Count == 0 && helper is null
                         ? ReadUnboundCallDiagnostic(call, method, extensionBinding, factory, inaccessibleError)
                         : null),
-            BoundStepHelper = isStepHelper ? method!.Name : null,
-            HelperResultType = isStepHelper ? method!.ReturnType.ToDisplayString() : null,
+            BoundStepHelper = helper?.Name,
+            HelperResultType = helper?.ReturnType.ToDisplayString(),
             Source = Source(call),
             ExpressionOperands = operands
         };
@@ -1623,6 +1700,46 @@ internal sealed partial class PlanInspector(
             }
             return true;
         }
+    }
+
+    private IMethodSymbol? ReadBoundStepHelper(ExpressionSyntax expression, IMethodSymbol? method = null)
+    {
+        if (expression is BaseObjectCreationExpressionSyntax)
+        {
+            return null;
+        }
+        var binding = Model.GetSymbolInfo(expression, CancellationToken);
+        if ((method ?? binding.Symbol as IMethodSymbol) is { } authored)
+        {
+            return IsStepHelper(authored, Symbols) ? authored : null;
+        }
+        var target = expression is InvocationExpressionSyntax call ? call.Expression : expression;
+        var inferredReceiver =
+            target is MemberAccessExpressionSyntax member
+            && _values.FindReference(member.Expression) is not null
+            && Model.GetTypeInfo(member.Expression, CancellationToken).Type is null or { TypeKind: TypeKind.Error };
+        if (!inferredReceiver
+            && !binding
+                .CandidateSymbols.Concat(Model.GetMemberGroup(target, CancellationToken))
+                .OfType<IMethodSymbol>()
+                .Any(candidate => IsStepHelper(candidate, Symbols))
+            && (Model.GetTypeInfo(target, CancellationToken).Type as INamedTypeSymbol)?.DelegateInvokeMethod is null)
+        {
+            return null;
+        }
+        return
+            overloads.BindMethod(expression, CancellationToken) is { } recovered
+            && IsStepHelper(recovered, KnownTypeSymbols.GetOrCreate(overloads.CompilationWithFactories))
+            ? recovered
+            : null;
+
+        static bool IsStepHelper(IMethodSymbol candidate, KnownTypeSymbols symbols)
+            => !candidate.HasAttribute(symbols.StepFactoryAttribute)
+            && !PlanPositionCheck.IsFrameworkOperation(candidate, symbols)
+            && (
+                candidate.ReturnType.IsDefinition(symbols.Step)
+                || candidate.ReturnType.AllInterfaces.Any(item => item.IsDefinition(symbols.Step))
+                || candidate.ReturnType.HasAttribute(symbols.StepAttribute));
     }
 
     private DiagnosticInfo? ReadUnboundCallDiagnostic(
@@ -2013,6 +2130,25 @@ internal sealed partial class PlanInspector(
                 IsStableInferenceSource,
                 expression => _extensions!.HasCertainValue(expression)),
             selected: null);
+        if (hasCondition
+            && context.TypeArguments is not null
+            && input.Call is InvocationExpressionSyntax invocation
+            && overloads.Bind(invocation, CancellationToken).Selected is { } bound
+            && overloads.IsLocal(bound)
+            && bound.Arity == input.Record.Arity
+            && bound.ReturnType is INamedTypeSymbol selected
+            && selected.GetStepIdentity() == input.Record.GetStepIdentity()
+            && MethodTypeArguments.RebindTypes(bound, overloads.CompilationWithFactories, Model, input.Call.SpanStart)
+                is { IsDefault: false } types)
+        {
+            proven =
+                ConstructedCallTypeInspector.Read(
+                    Model.Compilation,
+                    Symbols,
+                    context.Substitute(input.Record.Construct(types, bound.TypeArgumentNullableAnnotations)),
+                    CancellationToken,
+                    Owner) ?? proven;
+        }
         // The emitted step type trusts every argument type the input compilation has, so the result
         // type must too. Otherwise the plan names the step's own type parameter. A fluent call such
         // as Retry on a step that is not generated yet has an open type argument, which the plan
@@ -2023,7 +2159,12 @@ internal sealed partial class PlanInspector(
                 PlanNodeSemanticInspector.CanNameHere(Model, argument, input.Call.SpanStart)
                 && !GuessedLoopTypes.Contains(Model, Symbols, input.Call, argument, CancellationToken)
             )
-            && ConstructedCallTypeInspector.Read(Model.Compilation, Symbols, constructed, CancellationToken, Owner)
+            && ConstructedCallTypeInspector.Read(
+                Model.Compilation,
+                Symbols,
+                context.Substitute(constructed),
+                CancellationToken,
+                Owner)
                 is { Result: { } result })
         {
             return (proven ?? new(constructed.GetStepIdentity(), default)) with { Result = result };
@@ -2211,7 +2352,7 @@ internal sealed partial class PlanInspector(
         return
             type is null or { TypeKind: TypeKind.Error or TypeKind.Dynamic }
             || type.IsAnonymousType
-            || SymbolExtensions.HasOpenType(type)
+            || SymbolExtensions.HasOpenType(type) && !context.IsPrivateTemplate
             ? null
             : type;
     }
@@ -2345,6 +2486,7 @@ internal sealed partial class PlanInspector(
             return null;
         }
 
+        type = context.Substitute(type)!;
         var flow = FlowTypeInspector.Read(Model.Compilation, type);
         var containsDynamic = SymbolExtensions.ContainsDynamic(type);
         return containsDynamic || flow is { ContainsObject: true }

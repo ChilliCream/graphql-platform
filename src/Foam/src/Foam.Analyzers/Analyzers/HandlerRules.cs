@@ -560,7 +560,9 @@ internal static class HandlerRules
     public static ErrorPatternInfo ReadPattern(
         SwitchExpressionArmSyntax arm,
         SemanticModel model,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        MethodTypeArguments? typeArguments = null,
+        bool allowOpen = false)
     {
         var types = new List<ErrorTypeInfo>();
         var partialTypes = new List<ErrorTypeInfo>();
@@ -611,6 +613,10 @@ internal static class HandlerRules
                 },
                 _ => null
             };
+            if (type is not null && typeArguments is not null)
+            {
+                type = typeArguments.Apply(type);
+            }
             var partial =
                 pattern
                 is RecursivePatternSyntax { PositionalPatternClause: not null }
@@ -621,7 +627,7 @@ internal static class HandlerRules
             }
             else if (type is not null
                 && type.TypeKind != TypeKind.Error
-                && !SymbolExtensions.HasOpenType(type))
+                && (allowOpen || !SymbolExtensions.HasOpenType(type)))
             {
                 (partial ? partialTypes : types).Add(ErrorTypeInfo.From(type, model.Compilation));
             }

@@ -113,6 +113,7 @@ internal sealed class RecordGenerator(
                                         // It can be a FOAM204, which otherwise leaves the plan to be generated.
                                         || issue.Properties.Rejects(ConditionAnalysis.HiddenOperationRejection)
                                         || issue.Properties.Rejects(PlanAnalysis.GuardedStepValueRejection)
+                                        || issue.Properties.Rejects(PrivateResultMethods.MethodGroupRejection)
                                     ))
                         })
                 .WithTrackingName(stage),
@@ -192,7 +193,8 @@ internal sealed class RecordGenerator(
                     static (record, _) =>
                         new PlanNodeEmissionInfo(record.Contract.Identity, null)
                         {
-                            RejectedText = PlanLowering.Reject(record)
+                            RejectedText = PlanLowering.Reject(record),
+                            IsBlockedByReportedError = record.BindingErrors.Any(PrivateMethodDiagnostics.RejectsPlan)
                         }),
                 suffixes);
         }
@@ -437,6 +439,7 @@ internal sealed class RecordGenerator(
     // diagnostic adds work to unrelated edits.
     private static bool NeedsAuthoredLocation(DiagnosticInfo issue)
         => issue.DescriptorId == Errors.CollectionForEach.Id
+        || issue.DescriptorId == Errors.PrivateMethodUsage.Id
         || issue.DescriptorId == Errors.ProofIgnoresAnswer.Id
         || issue.DescriptorId == Errors.HandwrittenContractNotUsed.Id
         || issue.Properties.Rejects(PlanAnalysis.GuardedStepValueRejection)

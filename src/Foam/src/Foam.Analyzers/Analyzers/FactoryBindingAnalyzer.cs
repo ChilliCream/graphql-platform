@@ -21,7 +21,13 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-    [Errors.UnexpectedOperation, Errors.UnknownErrorType, Errors.UnknownStep, Errors.IndirectStepValue];
+    [
+        Errors.UnexpectedOperation,
+        Errors.UnknownErrorType,
+        Errors.UnknownStep,
+        Errors.IndirectStepValue,
+        Errors.PrivateMethodUsage
+    ];
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -428,7 +434,14 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 OperationBinding.Read(context.SemanticModel, call, context.CancellationToken) as IInvocationOperation;
             var proofs = bound is null
                 ? []
-                : AnswerProofInspector.ReadCall(bound, symbols, context.Compilation, owner).ToArray();
+                : AnswerProofInspector
+                    .ReadCall(
+                        bound,
+                        symbols,
+                        context.Compilation,
+                        owner,
+                        readOpenWitnesses: syntax.TypeParameterList is not null)
+                    .ToArray();
             var lost = answers.FirstOrDefault(answer =>
                 !proofs.Any(proof => proof.Fact == answer.Fact && IsSameValue(proof.Value, Find(answer.Value)))
             );
@@ -844,17 +857,8 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         errors.CheckInvocation(call, method, marker.ContainingAssembly, diagnostics);
         ReportErrorBindings(context, diagnostics);
         if (method is null
+            || factories.HasReportedBindingError(call)
             || factories.BindsPrivateComposition(call, method)
-            || StepExecution.IsPrivateComposition(
-                method.OriginalDefinition,
-                symbols,
-                context.CancellationToken,
-                includeRejected: true)
-                && !new PlanPositionCheck(
-                    context.SemanticModel,
-                    context.Node,
-                    symbols,
-                    context.CancellationToken).Contains(call)
             || CompositionOperations.IsHiddenExecution(context, call, method, marker, symbols))
         {
             return;
@@ -885,6 +889,21 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
 
         var name = method.Name;
         var isPrivateResult = PrivateResultMethods.IsCandidate(method, owner, symbols);
+        var isPrivatePlan = PrivateMethodDiagnostics.IsPrivateStepMethod(method, owner, symbols);
+        if ((
+                isPrivateResult
+                || isPrivatePlan
+                || StepExecution.IsPrivateComposition(
+                    method,
+                    symbols,
+                    context.CancellationToken,
+                    includeRejected: true))
+            && !new PlanPositionCheck(context.SemanticModel, context.Node, symbols, context.CancellationToken).Contains(
+                call))
+        {
+            // Step usage checks private calls in data positions, even when lowering rejects the plan.
+            return;
+        }
         if (isPrivateResult
                 ? factories.PlanTree is not null
                 : CompositionOperations.IsUnexpectedInvocation(context, call, method, marker, symbols))
@@ -959,6 +978,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
     {
         expression = SymbolExtensions.Unwrap(expression);
         if (expression is not (SimpleNameSyntax or MemberAccessExpressionSyntax)
+            || factories.HasReportedBindingError(expression)
             || CheckFactory(context, expression, factories))
         {
             return;

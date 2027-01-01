@@ -32,6 +32,16 @@ internal sealed class InspectionContext(
 
     public EquatableArray<DeclarationInfo> PrivateCompositions { get; set; }
 
+    public MethodTypeArguments? TypeArguments { get; init; }
+
+    public bool IsPrivateTemplate { get; init; }
+
+    public ITypeSymbol? Substitute(ITypeSymbol? type) => type is null ? null : TypeArguments?.Apply(type) ?? type;
+
+    public INamedTypeSymbol Substitute(INamedTypeSymbol type) => (INamedTypeSymbol)(TypeArguments?.Apply(type) ?? type);
+
+    public IMethodSymbol Substitute(IMethodSymbol method) => TypeArguments?.Apply(method) ?? method;
+
     public List<DiagnosticInfo> Diagnostics { get; } = [];
 
     private SortedSet<string>? _aliases;
@@ -234,7 +244,7 @@ internal sealed class InspectionContext(
     /// Gets the type of the expression, or <c>null</c> when it is a guess.
     /// </summary>
     public ITypeSymbol? ReadType(ExpressionSyntax expression)
-        => IsGuess(expression) ? null : SemanticModel.GetTypeInfo(expression, CancellationToken).Type;
+        => IsGuess(expression) ? null : Substitute(SemanticModel.GetTypeInfo(expression, CancellationToken).Type);
 
     public void UseModelFor(SyntaxNode node)
     {

@@ -219,7 +219,7 @@ public sealed class PrivateCompositionTests
         var diagnostics = await test.Run().AnalyzeAsync();
 
         // assert
-        Assert.Contains(diagnostics, static issue => issue.Id == "FOAM203");
+        Assert.Equal("FOAM231", Assert.Single(diagnostics).Id);
     }
 
     [Fact]
@@ -513,7 +513,7 @@ public sealed class PrivateCompositionTests
     [Theory]
     [InlineData("private IStep<int> Load(int id) => Reads.Read(--id);", "FOAM201")]
     [InlineData("private IStep<int> Load(int id) { var value = id; return Ok(value); }", "FOAM211")]
-    [InlineData("private IStep<int> Load(params int[] ids) => Reads.Read(ids[0]);", "FOAM105")]
+    [InlineData("private IStep<int> Load(params int[] ids) => Reads.Read(ids[0]);", "FOAM231")]
     public async Task Generate_Should_RejectTheMethod_When_ItsBodyOrParametersCannotBeLowered(
         string method,
         string expected)
@@ -626,6 +626,44 @@ public sealed class PrivateCompositionTests
             "Load(1).Then(_ => Load(2)).Then(_ => Reads.Read(3))",
             "private IStep<int> Load(int id) => Reads.Read(id);",
             scope);
+
+        // act
+        var expected = await Invoke(inline.Run(), "Shop.ProbeRunner");
+        var actual = await Invoke(local.Run(), "Shop.ProbeRunner");
+
+        // assert
+        Assert.Equal([trace, trace], expected);
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData(1, "replaced 1, replaced 2, real 3, real 1, real 2, real 3")]
+    [InlineData(2, "real 1, real 2, replaced 3, real 1, real 2, real 3")]
+    public async Task Replace_Should_MatchTheClosedOperationAndWrittenCall_When_AHelperHasTwoConstructions(
+        int call,
+        string trace)
+    {
+        // arrange
+        var scope = $".In<Operation<int>>(call: {call})";
+        var inline = CreateReplacementProbe(
+            "ForEach(new[] { 1, 2 }, id => Reads.Read(id)).Then(_ => Reads.Read(3)).Then(_ => Child)",
+            "",
+            scope,
+            generic: true);
+        var local = CreateReplacementProbe(
+            "Load<T>(1).Then(_ => Load<long>(2)).Then(_ => Reads.Read(3)).Then(_ => Child)",
+            """
+            private IStep<int> Load<TValue>(int id) => Read<TValue>(id);
+            private IStep<int> Read<TValue>(int id) => Reads.Read(id);
+            internal static void BuildInnerFirst()
+            {
+                _ = __FoamStep_Read<long>.__FoamSharedPlan;
+                _ = __FoamStep_Read<T>.__FoamSharedPlan;
+            }
+            """,
+            scope,
+            generic: true,
+            buildInnerFirst: true);
 
         // act
         var expected = await Invoke(inline.Run(), "Shop.ProbeRunner");

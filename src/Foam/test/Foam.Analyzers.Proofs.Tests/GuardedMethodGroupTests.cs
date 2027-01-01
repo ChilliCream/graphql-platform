@@ -154,8 +154,8 @@ public sealed class GuardedMethodGroupTests
         var lambdaDiagnostics = await lambda.Run().AnalyzeAsync();
 
         // assert
-        Assert.Equal(["FOAM206", "FOAM210"], groupDiagnostics.Select(issue => issue.Id));
-        Assert.Equal(["FOAM206", "FOAM212"], lambdaDiagnostics.Select(issue => issue.Id));
+        Assert.Equal("FOAM212", Assert.Single(groupDiagnostics).Id);
+        Assert.Equal("FOAM212", Assert.Single(lambdaDiagnostics).Id);
     }
 
     private static async Task<Diagnostic[][]> AnalyzeDelegatesAsync(

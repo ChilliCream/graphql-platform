@@ -141,6 +141,12 @@ public sealed partial record PrepareProject([Ensures<Writable>] Project Project)
 
 `[Proves(nameof(T))]`, which names a type parameter, has no counterpart for a composition. Remove it there.
 
+## A private method declares a condition
+
+Remove `Requires`, `Ensures` or `Proves` from a private `IStep<T>` method. Foam tracks conditions through its body as part of the operation's plan. Declare conditions on the operation or on the `[Step]` records it calls.
+
+A private `Result<T>` method called from a plan does not prove conditions on its inputs. To prove a condition with a private method, return `bool` and use its answer in the plan.
+
 # What not to do
 
 Use `Proves` only where the code checks the condition. A method that always returns `true` would let callers rely on a check that never happened.

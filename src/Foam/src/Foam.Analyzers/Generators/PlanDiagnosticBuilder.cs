@@ -64,8 +64,7 @@ internal static class PlanDiagnosticBuilder
                         PlanDiagnosticBuilder_Build_WhatStepHelper,
                         owner,
                         node is InvocationExpressionSyntax call ? DiagnosticSource.Quote(call.Expression) : expression))
-                .Guide(PlanDiagnosticBuilder_Build_GuideStepHelper)
-                .Avoid(PlanDiagnosticBuilder_Build_AvoidStepHelper),
+                .Guide(PlanDiagnosticBuilder_Build_GuideStepHelper),
             ComputedPlanTypes.DynamicStepRejection => FoamDiagnosticBuilder
                 .Create(Errors.DynamicallyBuiltStep, location)
                 .What(string.Format(PlanDiagnosticBuilder_Build_WhatDynamicSteps, owner, expression))

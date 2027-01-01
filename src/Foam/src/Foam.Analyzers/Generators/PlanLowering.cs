@@ -40,7 +40,13 @@ internal sealed partial class PlanLowering(
     private string Owner
         => record.Shape.PrivateCompositionOwner is null
             ? CSharpIdentifier.Escape(record.Contract.Name) + record.Shape.TypeParameters
-            : PrivateCompositionNames.Type(record.Contract.Name);
+            : PrivateCompositionNames.Type(record.Contract.Name) + record.Shape.TypeParameters;
+
+    private string? HelperTypeParameters
+        => record.Shape.PrivateCompositionOwner is null ? null : record.Shape.TypeParameters;
+
+    private string HelperConstraints
+        => record.Shape.PrivateCompositionOwner is null ? "" : record.Shape.TypeParameterConstraints;
 
     private string HelperPrefix
         => PrivateCompositionNames.HelperPrefix(
@@ -64,7 +70,7 @@ internal sealed partial class PlanLowering(
             };
         }
         var model = writer._rejection is null ? writer.Lower(semantics.Plan, numbering?.Calls) : null;
-        var text = model is null ? null : BuildSource(model, numbering?.PrivateCaller);
+        var text = model is null ? null : BuildSource(model);
         if (text is not null)
         {
             var aliases = semantics.ExternAliases;
@@ -88,9 +94,9 @@ internal sealed partial class PlanLowering(
             new(writer._links.Select(link => new PlanNodeLinkInfo(link.Key, writer.ReadLocation(link.Value)))));
     }
 
-    private static string BuildSource(PlanFileInfo model, string? privateCaller)
+    private static string BuildSource(PlanFileInfo model)
     {
-        using var builder = new PlanFileBuilder(model, privateCaller);
+        using var builder = new PlanFileBuilder(model);
         return builder.Build(CancellationToken.None);
     }
 
@@ -254,7 +260,11 @@ internal sealed partial class PlanLowering(
         var helper = UniquePlanMemberName(
             $"__FoamErrorType_{kind}_{_helpers.Count.ToString(CultureInfo.InvariantCulture)}");
         var span = _text.Lines.GetLinePositionSpan(site);
-        _helpers.Add(new($"private static {type} {helper}()", DirectiveSpan(span, inclusiveEnd: true), "default!"));
+        _helpers.Add(
+            new(
+                $"private static {type} {helper}{HelperTypeParameters}(){HelperConstraints}",
+                DirectiveSpan(span, inclusiveEnd: true),
+                "default!"));
     }
 
     private LoweredNode Scalar(
@@ -437,7 +447,7 @@ internal sealed partial class PlanLowering(
             arguments = arguments.Concat(
                 inputs.Select(static index => ScopedCompute.Receiver + PrivateCompositionNames.InputField(index)));
         }
-        return Compute($"{receiver}{helper}({string.Join(", ", arguments)}){suffix}", reads) with
+        return Compute($"{receiver}{helper}{HelperTypeParameters}({string.Join(", ", arguments)}){suffix}", reads) with
         {
             UsesReceiver = true,
             ReadsPrivateInputs = inputs.Length != 0
@@ -521,7 +531,7 @@ internal sealed partial class PlanLowering(
         var inputs = PrivateInputs(operand, reads, out var nullFacts);
         var parameters = HelperParameters(reads.Select(DeclareCopy), inputs);
         var span = _text.Lines.GetLinePositionSpan(operand.Span);
-        var declaration = $"private {name.Type} {helper}({parameters})";
+        var declaration = $"private {name.Type} {helper}{HelperTypeParameters}({parameters}){HelperConstraints}";
         var directive = DirectiveSpan(span, inclusiveEnd: true);
         var body = affixes.Prefix + (rewritten ?? _text.ToString(operand.Span)) + affixes.Suffix;
         _helpers.Add(

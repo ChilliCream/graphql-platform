@@ -34,6 +34,12 @@ public sealed class Plan<TRoot, TResult> : IPlan<TResult>, IExecutablePlan<TResu
     public PlanNode<TRoot, TResult> Root { get; }
 
     /// <summary>
+    /// Sets the operation that owns the plan of a generated private method.
+    /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static void SetPrivateCaller<TOperation>() => PlanCaller<TRoot>.Type = typeof(TOperation);
+
+    /// <summary>
     /// Whether the hidden <c>RunAsync</c> of the step runs this plan. The runtime then calls it
     /// instead of walking the nodes, so a compiled method runs. Generated steps and the composed steps of the Foam
     /// package set it, except the plans of <c>Using</c> and of a generated leaf with an <c>async</c>

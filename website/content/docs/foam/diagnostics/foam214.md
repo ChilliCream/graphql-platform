@@ -148,6 +148,10 @@ public sealed partial record PreviewTitle(string DefaultTitle)
 }
 ```
 
+## A query stores a private result in `let`
+
+`let result = Find(id)` stores the whole `Result<T>`. Use `from value in Find(id)` to continue with the successful value or pass the error back to the caller.
+
 # Related
 
 - [FOAM201: Unrecognized plan construct](./foam201.md): Foam cannot lift the expression into a plan.

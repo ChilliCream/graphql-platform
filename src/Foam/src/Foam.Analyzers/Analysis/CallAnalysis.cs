@@ -56,6 +56,10 @@ internal sealed class CallAnalysis(
         }
         if (contract.IsPlanUnavailable)
         {
+            if (contract.PrivateOwnerArity is not null && analysis.Plan.Owner.Contract.HasChild)
+            {
+                state.VisitUnknownChild();
+            }
             return AnalyzeInvalidCall(operation, contract, state);
         }
 
@@ -249,15 +253,6 @@ internal sealed class CallAnalysis(
         {
             return RejectHiddenByMember(operation, call, hidden, hiddenStep: null);
         }
-        if (operation.FactoryReceiver is not null
-            || operation.Extension is not null
-            || operation.FactoryName is not null && analysis.Plan.Owner.Body!.Imports.Count != 0)
-        {
-            return analysis.UnsupportedExpression(
-                operation,
-                call,
-                operation.IsFactoryMethodGroup ? CallAnalysis_AnalyzeUnboundCall_MethodGroup : "InvocationExpression");
-        }
         if (operation.BoundStepHelper is { } helper)
         {
             analysis.Diagnostics.Add(
@@ -270,11 +265,19 @@ internal sealed class CallAnalysis(
                             CallAnalysis_AnalyzeUnboundCall_FoundStepReturningHelper,
                             call,
                             operation.HelperResultType))
-                    .Guide(CallAnalysis_AnalyzeUnboundCall_Guide)
-                    .Avoid(CallAnalysis_AnalyzeUnboundCall_AvoidStepReturningHelper)
+                    .Guide(PlanDiagnosticBuilder_Build_GuideStepHelper)
                     .PlanRejection("step-returning helper", step)
                     .Build());
             return FlowResult.Leaf(PlanOperationKind.Unknown);
+        }
+        if (operation.FactoryReceiver is not null
+            || operation.Extension is not null
+            || operation.FactoryName is not null && analysis.Plan.Owner.Body!.Imports.Count != 0)
+        {
+            return analysis.UnsupportedExpression(
+                operation,
+                call,
+                operation.IsFactoryMethodGroup ? CallAnalysis_AnalyzeUnboundCall_MethodGroup : "InvocationExpression");
         }
         var result = analysis.Reject(
             FoamDiagnosticBuilder

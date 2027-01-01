@@ -5,7 +5,7 @@ namespace Foam.Analyzers.Tests;
 public sealed class AnalyzerOwnershipTests
 {
     [Fact]
-    public void SupportedDiagnostics_Should_HaveOneAnalyzerPerId_When_FoamAnalyzersAreDiscovered()
+    public void SupportedDiagnostics_Should_HaveOnlyExpectedOwners_When_FoamAnalyzersAreDiscovered()
     {
         // arrange
         var analyzerTypes = typeof(FoamGenerator).Assembly.GetTypes()
@@ -19,7 +19,10 @@ public sealed class AnalyzerOwnershipTests
         // assert
         Assert.Equal(analyzerTypes.OrderBy(static type => type.Name),
             FoamAnalyzerSet.All.Select(static analyzer => analyzer.GetType()).OrderBy(static type => type.Name));
-        Assert.All(owners, owner => Assert.Single(owner));
+        Assert.All(owners.Where(static owner => owner.Key != "FOAM231"), owner => Assert.Single(owner));
+        Assert.Equal(
+            [typeof(Analyzers.FactoryBindingAnalyzer), typeof(Analyzers.StepUsageAnalyzer)],
+            owners["FOAM231"].Select(static owner => owner.Owner).OrderBy(static owner => owner.Name));
         Assert.DoesNotContain("FOAM101", owners.Select(static group => group.Key));
         Assert.DoesNotContain("FOAM201", owners.Select(static group => group.Key));
     }

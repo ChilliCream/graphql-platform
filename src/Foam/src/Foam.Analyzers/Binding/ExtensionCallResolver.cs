@@ -191,6 +191,7 @@ internal sealed class ExtensionCallResolver(
         {
             factory = factory.ConstructedFrom.Construct(constructedFactory.TypeArguments.ToArray());
         }
+        factory = context.Substitute(factory);
         var contract = _imports.ReadFactoryContract(factory, Owner);
         if (GetValueType(factory.ReturnType, Symbols) is { } importedValue)
         {

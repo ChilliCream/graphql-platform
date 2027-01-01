@@ -11,7 +11,8 @@ internal sealed class PlanPositionCheck(
     SyntaxNode execute,
     KnownTypeSymbols symbols,
     CancellationToken cancellationToken,
-    Func<ExpressionSyntax, IMethodSymbol?>? readMethod = null)
+    Func<ExpressionSyntax, IMethodSymbol?>? readMethod = null,
+    Func<SyntaxNode, bool>? hasCompilerError = null)
 {
     private readonly Dictionary<SyntaxNode, bool> _positions = [];
 
@@ -79,16 +80,22 @@ internal sealed class PlanPositionCheck(
             : readMethod(expression);
 
     private bool IsPlanReceiver(InvocationExpressionSyntax call)
-        => GetMethod(call) is { ReducedFrom: { Parameters.Length: > 0 } definition } method
-        && (
-            IsFrameworkOperation(method, symbols)
-            || definition.OriginalDefinition.Parameters[0].Type.IsDefinition(symbols.Step)
-                && CompositionFactoryCheck.IsFactory(method, model.Compilation, symbols));
+        => GetMethod(call) switch
+        {
+            { ReducedFrom: { Parameters.Length: > 0 } definition } method => IsFrameworkOperation(method, symbols)
+                || definition.OriginalDefinition.Parameters[0].Type.IsDefinition(symbols.Step)
+                    && CompositionFactoryCheck.IsFactory(method, model.Compilation, symbols),
+            null => hasCompilerError?.Invoke(call) == true,
+            _ => false
+        };
 
     private bool IsPlanArgument(ExpressionSyntax call, ArgumentSyntax argument)
     {
-        if (GetMethod(call) is not { } method
-            || FindParameter(method, argument) is not { } parameter)
+        if (GetMethod(call) is not { } method)
+        {
+            return hasCompilerError?.Invoke(call) == true;
+        }
+        if (FindParameter(method, argument) is not { } parameter)
         {
             return false;
         }

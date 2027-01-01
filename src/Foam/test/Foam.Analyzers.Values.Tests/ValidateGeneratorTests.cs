@@ -524,7 +524,7 @@ public sealed class ValidateGeneratorTests
     // Every row declares Endless, whose own FOAM203 comes first.
     [InlineData("Validate(new Endless(1), Ok(1))", new[] { "FOAM203" })]
     [InlineData("Validate(Ok(1), S.Typo())", new[] { "FOAM203", "FOAM210" })]
-    [InlineData("Validate(Ok(1), Unsupported())", new[] { "FOAM203", "FOAM201", "FOAM206", "FOAM212" })]
+    [InlineData("Validate(Ok(1), Unsupported())", new[] { "FOAM203", "FOAM212" })]
     public async Task Generate_Should_ReportOnlyTheError_When_ABranchHasOne(string group, string[] ids)
     {
         // arrange

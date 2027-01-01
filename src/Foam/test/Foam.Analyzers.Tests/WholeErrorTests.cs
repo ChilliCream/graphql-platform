@@ -962,7 +962,7 @@ public sealed class WholeErrorTests
     [Theory]
     [InlineData("S.AlwaysTypo()", new[] { "FOAM210" })]
     [InlineData("Always()", new[] { "FOAM202" })]
-    [InlineData("Unsupported()", new[] { "FOAM201", "FOAM206", "FOAM212" })]
+    [InlineData("Unsupported()", new[] { "FOAM212" })]
     public async Task Analyze_Should_NotWarnFOAM309_When_TheSourceHasAnErrorDiagnostic(string source, string[] ids)
     {
         // arrange

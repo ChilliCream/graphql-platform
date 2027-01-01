@@ -9,51 +9,20 @@ description: "Helper returning a step: what this Foam build error means and how 
 # What you saw
 
 ```text wrap
-'ProjectTracker.ReadProject' composes the result of helper 'BuildLookup'. 'ProjectQueries.BuildLookup(Id)' returns 'Foam.IStep<ProjectTracker.Project>', not a declared plan call. Compose the helper's steps directly at this call site. Do not replace the helper with another method that returns a step. See https://chillicream.com/docs/foam/diagnostics/foam212 or docs/diagnostics/foam212.md in the Foam package.
+'ProjectTracker.ReadProject' composes the result of helper 'BuildLookup'. 'ProjectQueries.BuildLookup(Id)' returns 'Foam.IStep<ProjectTracker.Project>', not a declared plan call. Make it a private method of this record, or a '[Step]' record. See https://chillicream.com/docs/foam/diagnostics/foam212 or docs/diagnostics/foam212.md in the Foam package.
 ```
 
-The message can omit the sentence about the return type. An analyzer also reports `FOAM206` at the same call, because C# binds it to a helper rather than a Foam operation. A build does not print it while the generator reports an error.
+The message can omit the sentence about the return type.
 
 # Why it fires
 
-The generator reads the composition's `Execute()` expression to build the plan. An ordinary helper that returns a step hides the calls inside it, so Foam cannot tell which work the plan will run or check that work's conditions and declared errors.
+Foam reads the composition to build its plan. A method on another type or a non-private method on the operation cannot be part of that plan.
 
 # How to fix it
 
-## A helper on the composition record
+For work that belongs to this operation alone, declare a private `IStep<T>` or `Result<T>` method on the operation, as shown in [Write steps](../writing-steps.md). If two operations need the same work, declare a `[Step]` record and call it from both.
 
-Suppose `ReadProject` defines `internal IStep<Project> Own() => Projects.GetById(Id);`. Foam reports FOAM212 whether `Execute()` returns `Own()` or uses its result in `Own().Map(project => project.Id)`. The same applies to a helper imported with `using static`.
-
-Call `Projects.GetById(Id)` directly and keep the `Map` in place. If the helper call is inside a conditional branch, replace it inside that branch.
-
-```csharp
-using Foam;
-
-namespace ProjectTracker;
-
-public sealed record Project(int Id);
-
-public static partial class Projects
-{
-    [Step]
-    public sealed partial record GetById(int Id)
-    {
-        private Result<Project> Execute() => Flow.Ok(new Project(Id));
-    }
-}
-
-[Step]
-public sealed partial record ReadProject(int Id)
-{
-    private IStep<int> Execute() => Projects.GetById(Id).Map(project => project.Id);
-}
-```
-
-## A qualified helper on another type
-
-Suppose `ProjectQueries` defines `public static IStep<Project> BuildLookup(int id) => Projects.GetById(id);` and `Execute()` returns `ProjectQueries.BuildLookup(Id)`. The build reports `FOAM212` for that call.
-
-Compose the factory call itself, passing it the same input.
+You can also compose the steps directly. For example, if `ProjectQueries.BuildLookup(Id)` just returns `Projects.GetById(Id)`, use the factory call itself:
 
 ```csharp
 using Foam;
@@ -78,16 +47,8 @@ public sealed partial record ReadProject(int Id)
 }
 ```
 
-# What not to do
-
-Do not replace the helper with another ordinary helper that returns a step. The calls are still hidden from the generator.
-
 # Related
 
 - [FOAM201: Unrecognized plan construct](./foam201.md): the expression has no supported plan form.
-- [FOAM206: Unexpected operation binding](./foam206.md): the analyzer can report this alongside `FOAM212` at the same call.
-- [FOAM210: Unknown step](./foam210.md): no visible Foam factory matches the call.
 - [FOAM211: Statements before composition return](./foam211.md): the composition needs one return expression.
-- [FOAM213: Dynamically built step](./foam213.md): if runtime data determines the shape of the work, move it into a leaf, not a step-returning helper.
-- [FOAM214: Indirect step value](./foam214.md): the step comes from storage rather than a visible plan expression.
-- [Composition](../composition/index.md): write the plan as a single expression.
+- [FOAM231: Private method that cannot be part of a plan](./foam231.md): the method has an unsupported form or is used outside its plan.

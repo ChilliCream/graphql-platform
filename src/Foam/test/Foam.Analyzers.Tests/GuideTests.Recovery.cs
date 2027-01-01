@@ -150,7 +150,6 @@ public partial class GuideTests
     [InlineData("FOAM204", 5)]
     [InlineData("FOAM204", 7)]
     [InlineData("FOAM212", 0)]
-    [InlineData("FOAM212", 1)]
     [InlineData("FOAM508", 1)]
     [InlineData("FOAM508", 3)]
     public async Task DiagnosticPage_Should_CompileTheCorrectedExample_When_UsingTheFactories(string page, int index)
@@ -235,7 +234,7 @@ public partial class GuideTests
 
         // assert
         Assert.Equal("FOAM212", Assert.Single(run.GeneratorDiagnostics).Id);
-        Assert.Single(await run.AnalyzeAsync(), d => d.Id == "FOAM206");
+        Assert.Equal("FOAM212", Assert.Single(await run.AnalyzeAsync()).Id);
     }
 
     [Theory]

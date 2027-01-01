@@ -125,7 +125,9 @@ public sealed partial record PreviewProject(int Id)
 }
 ```
 
-A query's `select` can run a step, `Ok(step)`, or a branch that returns a step or an inline result. A bare `select Ok(id)` has no step to run. Write `select id`.
+A query's `select` can run a step, `Ok(step)`, a private `Result<T>` method, or a branch that returns a step or an inline result. A bare `select Ok(id)` has no step to run. Write `select id`.
+
+To use the value from a private `Result<T>` method, compose the call first with `from` or `Then`. For example, replace `Map(id => Find(id).IsOk)` with `Then(id => Find(id)).Map(_ => true)`. The plan passes on a failure rather than treating it as a successful `false`.
 
 ## A projection hides a step behind another type
 

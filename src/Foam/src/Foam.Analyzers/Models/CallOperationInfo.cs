@@ -14,6 +14,10 @@ internal sealed record CallOperationInfo(
 
     public StepIdentityInfo? PrivateComposition { get; init; }
 
+    public int PrivateConstruction { get; init; }
+
+    public string? PrivateTypeArguments { get; init; }
+
     public StepIdentityInfo? Constructor { get; init; }
 
     public string? FactoryName { get; init; }

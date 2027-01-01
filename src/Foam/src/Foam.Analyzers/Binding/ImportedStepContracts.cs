@@ -519,7 +519,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                     out hasUnnameableChild,
                     out hasUntypedValue)
                 : null;
-        factory = inferred ?? factory;
+        factory = context.Substitute(inferred ?? factory);
         var returned = (INamedTypeSymbol)factory.ReturnType;
         var contract = ReadContract(returned, factory, context.Type, out var hasUnrepresentableTypes, expression);
         if (contract is { HasChild: true } or { OmitTypeArgumentsExample: true }

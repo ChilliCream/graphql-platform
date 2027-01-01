@@ -4,18 +4,17 @@ using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Text;
 
 namespace Foam.Analyzers.Inspectors;
 
 internal sealed partial class PlanInspector
 {
     private Dictionary<
-        (SyntaxTree Tree, TextSpan Span),
-        (EquatableArray<ErrorTypeInfo> Errors, bool HasRejectedOutcome, bool HasOpenErrors)
+        IMethodSymbol,
+        (EquatableArray<ErrorTypeInfo> Errors, bool HasRejectedOutcome, bool HasOpenErrors, DiagnosticInfo? Rejection)
     >? _resultContracts;
 
-    private ResultCallOperationInfo? ReadResultCall(InvocationExpressionSyntax call)
+    private PlanOperationInfo? ReadResultCall(InvocationExpressionSyntax call)
     {
         if (SymbolExtensions.NameOf(call.Expression) is not { } name
             || !Owner
@@ -31,20 +30,25 @@ internal sealed partial class PlanInspector
         var owner = Owner;
         var binding = Model.GetSymbolInfo(call, CancellationToken);
         var method = binding.Symbol as IMethodSymbol;
-        if (binding.Symbol is null)
+        var candidate = PrivateResultMethods.FindCall(Model, binding, call, Owner, Symbols, CancellationToken);
+        if (candidate is null)
+        {
+            return null;
+        }
+        if (PrivateResultMethods.NeedsFactoryBinding(Model, binding, call, CancellationToken))
         {
             method = overloads.BindInvocation(call, CancellationToken);
-            if (method is not null)
+            if (method is null || PrivateResultMethods.HasUnknownArguments(method))
             {
-                var compilation = overloads.CompilationWithFactories;
-                model = compilation.GetSemanticModel(call.SyntaxTree);
-                symbols = KnownTypeSymbols.GetOrCreate(compilation);
-                owner = model.GetEnclosingSymbol(call.SpanStart, CancellationToken)?.ContainingType;
+                return RejectHelper(call, PrivateMethodDiagnostics.MissingTypeArguments(call, candidate));
             }
+            var compilation = overloads.CompilationWithFactories;
+            model = compilation.GetSemanticModel(call.SyntaxTree);
+            symbols = KnownTypeSymbols.GetOrCreate(compilation);
+            owner = model.GetEnclosingSymbol(call.SpanStart, CancellationToken)?.ContainingType;
         }
 
-        if (method is not { ReturnType: INamedTypeSymbol { Arity: 1 } result }
-            || !PrivateResultMethods.IsCandidate(method, owner, symbols))
+        if (method is null || !PrivateResultMethods.IsCandidate(method, owner, symbols))
         {
             return null;
         }
@@ -54,10 +58,36 @@ internal sealed partial class PlanInspector
             overloads.MarkRecoveredCall(call);
         }
 
-        var (errors, hasRejectedOutcome, hasOpenErrors) = ReadResultContract(method);
+        if (context.TypeArguments is { } arguments)
+        {
+            if (arguments.Rebind(model, call.SpanStart, CancellationToken) is { } substitution)
+            {
+                method = substitution.Apply(method);
+            }
+            else if (PrivateResultMethods.Rebind(method, model.Compilation, Model, call.SpanStart, CancellationToken)
+                is { } original)
+            {
+                // A closed argument may need an alias declared only at the original private step call.
+                // Keep that symbol in the original compilation rather than trying to name it in this file.
+                method = arguments.Apply(original);
+                model = Model;
+                symbols = Symbols;
+                owner = Owner;
+            }
+            else
+            {
+                return RejectHelper(call, PrivateMethodDiagnostics.MissingTypeArguments(call, method));
+            }
+        }
+        var (errors, hasRejectedOutcome, hasOpenErrors, rejection) = ReadResultContract(method, model, symbols);
+        if (rejection is { } issue)
+        {
+            return RejectHelper(call, issue);
+        }
+        var result = (INamedTypeSymbol)method.ReturnType;
         var value = result.TypeArguments[0];
         var names = GeneratedTypeNames.For(model.Compilation);
-        return new(
+        return new ResultCallOperationInfo(
             At(call),
             names.Format(result),
             names.Format(value),
@@ -70,18 +100,23 @@ internal sealed partial class PlanInspector
         };
     }
 
-    private (EquatableArray<ErrorTypeInfo> Errors, bool HasRejectedOutcome, bool HasOpenErrors) ReadResultContract(
-        IMethodSymbol method)
+    private (
+        EquatableArray<ErrorTypeInfo> Errors,
+        bool HasRejectedOutcome,
+        bool HasOpenErrors,
+        DiagnosticInfo? Rejection) ReadResultContract(
+        IMethodSymbol method,
+        SemanticModel callModel,
+        KnownTypeSymbols symbols)
     {
         if (PrivateResultMethods.FindBody(method, CancellationToken) is not { } declaration)
         {
-            return (default, true, false);
+            return (default, true, false, null);
         }
 
         var tree = declaration.SyntaxTree;
-        var key = (tree, declaration.Span);
-        var contracts = _resultContracts ??= [];
-        if (contracts.TryGetValue(key, out var contract))
+        var contracts = _resultContracts ??= [with(SymbolEqualityComparer.IncludeNullability)];
+        if (contracts.TryGetValue(method, out var contract))
         {
             return contract;
         }
@@ -91,20 +126,32 @@ internal sealed partial class PlanInspector
             context.AddDependency(tree);
         }
 
-        var readerModel = tree == Model.SyntaxTree ? Model : Model.Compilation.GetSemanticModel(tree);
+        var compilation = callModel.Compilation;
+        var readerModel = tree == callModel.SyntaxTree ? callModel : compilation.GetSemanticModel(tree);
         if (FailingPattern.Find(readerModel, declaration, CancellationToken) is not null)
         {
-            contracts.Add(key, contract = (default, true, false));
+            contracts.Add(method, contract = (default, true, false, null));
             return contract;
         }
 
         var errors = new HashSet<ErrorTypeInfo>();
         var hasRejectedOutcome = false;
         var hasOpenErrors = false;
-        var flow = Symbols.FindFlowIn(Symbols.StepMarker!.ContainingAssembly);
-        var reader = new LeafOutcomes(readerModel, Symbols, CancellationToken);
-        foreach (var site in reader.ReadResultProvisional(declaration, context.AddDependency))
+        var flow = symbols.FindFlowIn(symbols.StepMarker!.ContainingAssembly);
+        var reader = new LeafOutcomes(readerModel, symbols, CancellationToken);
+        foreach (
+            var site in reader.ReadResultProvisional(
+                declaration,
+                context.AddDependency,
+                method,
+                deferOpenRecursion: context.IsPrivateTemplate,
+                overloads))
         {
+            if (PrivateMethodDiagnostics.ResultTraversal(site) is { } issue)
+            {
+                contracts.Add(method, contract = (default, true, false, issue.Build() with { PrivateBodySite = true }));
+                return contract;
+            }
             var outcome = BoundLeafOutcomes.Classify(site, flow);
             if (outcome is { Kind: BoundLeafOutcomes.OutcomeKind.Valid, Method: { Name: "Ok", Arity: < 2 } })
             {
@@ -112,13 +159,19 @@ internal sealed partial class PlanInspector
             }
 
             ITypeSymbol? error = null;
-            if (outcome is { Kind: BoundLeafOutcomes.OutcomeKind.Valid, Method.Name: "Error" })
+            ITypeSymbol? authoredError = null;
+            if (outcome is
+                {
+                    Kind: BoundLeafOutcomes.OutcomeKind.Valid or BoundLeafOutcomes.OutcomeKind.NonConcreteError,
+                    Method.Name: "Error"
+                })
             {
                 error = outcome.Method.TypeArguments[0];
+                authoredError = ((IMethodSymbol)site.Binding.Symbol!).TypeArguments[0];
             }
             else if (site.Binding.Symbol is null
                 && site.Expression is InvocationExpressionSyntax call
-                && LeafOutcomes.IsFlowCall(site.Binding, Symbols))
+                && LeafOutcomes.IsFlowCall(site.Binding, symbols))
             {
                 var name = SymbolExtensions.NameOf(call.Expression);
                 if (name == "Ok")
@@ -128,7 +181,8 @@ internal sealed partial class PlanInspector
 
                 if (name == "Error")
                 {
-                    error = SymbolExtensions.FindFailureType(site.Model, call, CancellationToken);
+                    authoredError = SymbolExtensions.FindFailureType(site.Model, call, CancellationToken);
+                    error = authoredError is null ? null : site.Substitute(authoredError);
                     if (error is null or { TypeKind: TypeKind.Error })
                     {
                         hasOpenErrors = true;
@@ -137,12 +191,29 @@ internal sealed partial class PlanInspector
                 }
             }
 
-            if (error is not null && FindContractErrorName(error) is not null)
+            if (error is not null
+                && FindContractErrorName(error, compilation, method.ContainingType) is not null)
             {
-                errors.Add(ErrorTypeInfo.From(error, Model.Compilation));
+                errors.Add(ErrorTypeInfo.From(error, compilation));
             }
             else
             {
+                if (authoredError is not null
+                    && SymbolExtensions.HasOpenType(authoredError, TypeParameterKind.Method)
+                    && (
+                        context.TypeArguments is not null
+                        || !context.IsPrivateTemplate && site.TypeArguments is not null))
+                {
+                    context.Diagnostics.Add(
+                        ErrorTypeDiagnostic
+                            .At(
+                                site.Expression.GetLocation(),
+                                Owner.TypeName(),
+                                site.Expression.ToString(),
+                                error?.ToDisplayString(),
+                                null)
+                            .Build());
+                }
                 hasRejectedOutcome = true;
             }
         }
@@ -150,8 +221,9 @@ internal sealed partial class PlanInspector
         contract = (
             new(errors.OrderBy(static error => error.Name, StringComparer.Ordinal)),
             hasRejectedOutcome,
-            hasOpenErrors);
-        contracts.Add(key, contract);
+            hasOpenErrors,
+            null);
+        contracts.Add(method, contract);
         return contract;
     }
 }

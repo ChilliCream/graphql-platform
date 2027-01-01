@@ -1,11 +1,28 @@
 ---
 title: "FOAM231"
 metaTitle: "FOAM231: Private method that cannot be part of a plan - Foam"
-description: "Why a private Foam composition method can run only as part of its operation's plan."
+description: "How to fix the declaration or use of a private Foam composition method."
 ---
 
-**Private method that cannot be part of a plan.** FOAM231 reports a call or method reference that uses a private composition method outside its plan.
+**Private method that cannot be part of a plan.** FOAM231 reports a private method that the operation cannot use as part of its plan.
 
-Foam checks the method's requirements and scopes at each call in the plan. A call from a property, an ordinary method, or a stored delegate does not go through those checks.
+# How to fix it
 
-Call the method in `Execute` or in another private `IStep<T>` method that the plan runs. If another operation needs the same work, declare it as a `[Step]` record and compose that step in both plans.
+- **Called outside the plan or on another instance.** Call the method on the current instance in `Execute` or in another private `IStep<T>` method that the plan runs. Do not store it as a delegate or call it from `Map` to compute a value.
+- **Recursive `IStep<T>` method.** Move the recursive work to a `[Step]` record. If the method calls its own operation, move that call to `Execute` instead.
+- **Step parameter.** Pass only values to the method. To take a step as an input, declare a `[Step]` wrapper.
+- **Wrapper child.** Move any use of the child into the wrapper's `Execute`. A private method can name the child in `nameof`, but cannot read or run it.
+- **Reference parameter or return.** Pass inputs by value without `ref`, `in` or `out`, and return the step by value.
+- **Partial method.** Write one declaration with a body and remove `partial`.
+- **`params` parameter.** Take an array or a list and pass it as one argument.
+- **Missing type arguments.** Write the type arguments at the call if C# cannot infer them.
+- **Overloaded or reserved name.** Give the method a name that no other member or generated member uses.
+- **Type parameter name.** Use a name distinct from the operation name, its type parameters and Foam's reserved names, such as `Plan` or names that start with `__Foam`.
+
+A private `Result<T>` method can recurse. Each time a recursive call chain reaches that method, it must use the same type arguments. Foam cannot check a call that C# binds through `dynamic`.
+
+# Related
+
+- [Write steps](../writing-steps.md): choose between a private method and a `[Step]` record.
+- [FOAM212: Helper returning a step](./foam212.md): a method used as a plan call must be private to the operation or a `[Step]` record.
+- [FOAM405: Attribute for the other kind of step](./foam405.md): private composition methods do not declare conditions.

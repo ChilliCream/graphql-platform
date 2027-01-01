@@ -518,6 +518,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         {
             var type = PrivateCompositionNames.Type(identity.Name);
             var callee = expression is InvocationExpressionSyntax invocation ? invocation.Expression : expression;
+            var arguments = (node as CallOperationInfo)?.PrivateTypeArguments;
+            type += arguments;
             return new(node.Address, type)
             {
                 ContractStepType = type,

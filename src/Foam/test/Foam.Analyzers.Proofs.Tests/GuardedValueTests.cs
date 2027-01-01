@@ -461,7 +461,7 @@ public sealed class GuardedValueTests
     [InlineData("Accept(nameof(Make), P)")]
     [InlineData("Accept(nameof(Helpers.Make), P)")]
     [InlineData("Check(P).Then(_ => Touch(P))")]
-    [InlineData("Accept(OpenFor, P)")]
+    [InlineData("Accept(OpenFor, P)", "FOAM231")]
     [InlineData("Accept(MakeObject(P), P)")]
     [InlineData("Accept(Helpers.MakeStep, P)")]
     [InlineData("Accept(Helpers.MakeStep(P), P)", "FOAM206")]

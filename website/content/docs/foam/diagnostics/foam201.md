@@ -14,7 +14,7 @@ description: "Unrecognized plan construct: what this Foam build error means and 
 
 # Why it fires
 
-Foam must turn the single expression in a composition's `Execute` into a static plan. Valid C# can still use an expression that Foam cannot represent as a plan node. Without that node or a plan for the called composition, Foam cannot verify the calls and their contracts.
+Foam must turn the expression in a composition's `Execute` or a private `IStep<T>` method into a static plan. Valid C# can still use an expression that Foam cannot represent as a plan node. Without that node or a plan for the called composition, Foam cannot verify the calls and their contracts.
 
 # How to fix it
 

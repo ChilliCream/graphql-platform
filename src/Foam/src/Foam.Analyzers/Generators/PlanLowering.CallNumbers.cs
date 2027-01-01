@@ -56,12 +56,12 @@ internal sealed partial class PlanLowering
         {
             if (step.PrivateOwnerArity is null)
             {
-                NumberBody(step, [], caller: null);
+                NumberBody(step, []);
             }
         }
         return numbers;
 
-        void NumberBody(StepIdentityInfo step, Dictionary<(string?, StepIdentityInfo), int> counts, string? caller)
+        void NumberBody(StepIdentityInfo step, Dictionary<(string?, StepIdentityInfo), int> counts)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!bodies.TryGetValue(step, out var sites) || numbers.ContainsKey(step))
@@ -76,14 +76,14 @@ internal sealed partial class PlanLowering
                 if (site.Step.PrivateOwnerArity is not null)
                 {
                     // A private method has one authored body, expanded at its first call.
-                    NumberBody(site.Step, counts, step.PrivateOwnerArity is null ? null : step.Name);
+                    NumberBody(site.Step, counts);
                 }
                 else
                 {
                     body.Add(new(site, NextNumber(site, counts)));
                 }
             }
-            numbers[step] = new(new(body.DrainToImmutable()), caller);
+            numbers[step] = new(new(body.DrainToImmutable()));
         }
     }
 
@@ -122,5 +122,5 @@ internal sealed partial class PlanLowering
 
     internal readonly record struct NumberedCall(CallSite Site, int Number);
 
-    internal readonly record struct CallNumbering(EquatableArray<NumberedCall> Calls, string? PrivateCaller);
+    internal readonly record struct CallNumbering(EquatableArray<NumberedCall> Calls);
 }

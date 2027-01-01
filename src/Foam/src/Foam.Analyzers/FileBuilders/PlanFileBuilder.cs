@@ -1,6 +1,5 @@
 using System.Globalization;
 using Foam.Analyzers.Generators;
-using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Inspectors;
 using Foam.Analyzers.Models;
 
@@ -9,7 +8,7 @@ namespace Foam.Analyzers.FileBuilders;
 /// <summary>
 /// Prints the lowered tree and its already-mapped expression helpers.
 /// </summary>
-internal sealed partial class PlanFileBuilder(PlanFileInfo model, string? privateCaller) : FileBuilderBase
+internal sealed partial class PlanFileBuilder(PlanFileInfo model) : FileBuilderBase
 {
     private const string ReturnPrefix = "return ";
     private const string RestoreObsolete = PragmaWarningScope.Restore + " " + ObsoleteWarnings + "\n";
@@ -181,11 +180,8 @@ internal sealed partial class PlanFileBuilder(PlanFileInfo model, string? privat
     {
         if (model.Record.Shape.PrivateCompositionOwner is { } outer)
         {
-            // The first caller builds the link to this method, without reading this method's plan.
-            var plan = privateCaller is null
-                ? $"{outer}.Plan"
-                : $"{PrivateCompositionNames.Type(privateCaller)}.__FoamSharedPlan";
-            Writer.Line($"var _ = {plan};");
+            Writer.Line(
+                $"global::Foam.Plan<{model.Owner}, {model.Record.Contract.Value}>.SetPrivateCaller<{outer}>();");
         }
         foreach (var statement in model.Statements)
         {

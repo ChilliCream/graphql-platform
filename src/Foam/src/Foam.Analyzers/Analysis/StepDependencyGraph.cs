@@ -171,7 +171,7 @@ internal sealed partial class StepDependencyGraph
             {
                 if (isPrivateBody)
                 {
-                    privateBodies!.Add(cached.Linked);
+                    privateBodies!.Add(cached.Linked, completed);
                 }
                 return cached.Result;
             }
@@ -179,7 +179,7 @@ internal sealed partial class StepDependencyGraph
         var current = plan.WithCompletedContracts(completed);
         if (isPrivateBody)
         {
-            privateBodies!.Add(current);
+            privateBodies!.Add(current, completed);
         }
         // Finish the loop body before the ready queue makes its contract visible to callers.
         var result = current.Analyze(cancellationToken, itemSurface is null ? null : compilation);

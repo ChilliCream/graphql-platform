@@ -79,7 +79,8 @@ internal static class AnswerProofInspector
         IMethodSymbol method,
         KnownTypeSymbols symbols,
         Compilation compilation,
-        INamedTypeSymbol owner)
+        INamedTypeSymbol owner,
+        MethodTypeArguments? typeArguments = null)
     {
         return IsAnswer(method)
             && (
@@ -89,18 +90,25 @@ internal static class AnswerProofInspector
         bool HasProof(IParameterSymbol input)
             => ReadProofs(input, symbols)
                 .Any(attribute =>
-                    ReadFact(attribute, ProofOwner(input, method), symbols, compilation, owner) is not null
+                    ReadFact(attribute, ProofOwner(input, method), symbols, compilation, owner, typeArguments)
+                        is not null
                 );
     }
 
     /// <summary>
     /// Reads what the answer <c>true</c> of a bound call proves, and the authored value that each fact is about.
     /// </summary>
-    public static IEnumerable<(SyntaxNode Value, string Fact, EquatableArray<string> PrivateScopes)> ReadCall(
+    public static IEnumerable<(
+        SyntaxNode Value,
+        string Fact,
+        EquatableArray<string> PrivateScopes,
+        string AuthoredFact)> ReadCall(
         IInvocationOperation call,
         KnownTypeSymbols symbols,
         Compilation compilation,
-        INamedTypeSymbol owner)
+        INamedTypeSymbol owner,
+        MethodTypeArguments? typeArguments = null,
+        bool readOpenWitnesses = false)
     {
         if (!IsAnswer(call.TargetMethod))
         {
@@ -120,13 +128,18 @@ internal static class AnswerProofInspector
             from item in inputs
             where item.Input is not null && KeepsIdentity(item.Value)
             from attribute in ReadProofs(item.Input, symbols)
-            let fact = ReadFact(attribute, ProofOwner(item.Input, call.TargetMethod), symbols, compilation, owner)
+            let proofOwner = ProofOwner(item.Input, call.TargetMethod)
+            let fact = ReadFact(attribute, proofOwner, symbols, compilation, owner, typeArguments, readOpenWitnesses)
             where fact.HasValue
             let condition = fact.GetValueOrDefault()
             select (
                 item.Syntax,
                 condition.Name,
-                new EquatableArray<string>(PrivateConditionScopes.Read(condition.Type)));
+                new EquatableArray<string>(PrivateConditionScopes.Read(condition.Type)),
+                typeArguments is null
+                    ? condition.Name
+                    : ReadFact(attribute, proofOwner, symbols, compilation, owner, null, readOpenWitnesses: true)?.Name
+                        ?? condition.Name);
 
         // A conversion that creates another object, such as boxing or a declared one, loses the value.
         static bool KeepsIdentity(IOperation value)
@@ -149,7 +162,8 @@ internal static class AnswerProofInspector
     public static bool IsUncertainCall(
         SemanticModel model,
         InvocationExpressionSyntax call,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        MethodTypeArguments? typeArguments = null)
     {
         // C# can also select an overload that takes a step, once an argument has its interface, or one that takes a
         // type of another generator.
@@ -170,7 +184,8 @@ internal static class AnswerProofInspector
         bool IsOpen(ExpressionSyntax value)
         {
             var info = model.GetTypeInfo(value, cancellationToken);
-            return ValueExpressionInspector.IsUnbound(info.Type ?? info.ConvertedType)
+            var type = info.Type ?? info.ConvertedType;
+            return ValueExpressionInspector.IsUnbound(type is null ? null : typeArguments?.Apply(type) ?? type)
                 || UnboundValues.IsUncertain(model, value, cancellationToken);
         }
     }
@@ -197,7 +212,9 @@ internal static class AnswerProofInspector
         ISymbol proofOwner,
         KnownTypeSymbols symbols,
         Compilation compilation,
-        INamedTypeSymbol owner)
+        INamedTypeSymbol owner,
+        MethodTypeArguments? typeArguments,
+        bool readOpenWitnesses = false)
     {
         if (attribute.AttributeClass.IsDefinition(symbols.ProvesAttribute))
         {
@@ -206,11 +223,21 @@ internal static class AnswerProofInspector
                 ? (GeneratedTypeNames.For(compilation).Format(type), type)
                 : null;
         }
-        return
-            OpenConditions.ReadName(attribute) is { } name
-            && OpenConditions.FindArgument(proofOwner, name) is { } argument
-            && OpenConditions.FindFact(argument, compilation, owner) is { } fact
-            ? (fact, argument)
+        if (OpenConditions.ReadName(attribute) is not { } name
+            || OpenConditions.FindArgument(proofOwner, name) is not { } authored)
+        {
+            return null;
+        }
+
+        var argument = typeArguments?.Apply(authored) ?? authored;
+        if (OpenConditions.FindFact(argument, compilation, owner) is { } fact)
+        {
+            return (fact, argument);
+        }
+
+        // A witness names the authored parameter, not the concrete fact of one call site.
+        return readOpenWitnesses && SymbolExtensions.HasOpenType(argument, TypeParameterKind.Method)
+            ? (GeneratedTypeNames.For(compilation).Format(argument, runtime: true), argument)
             : null;
     }
 

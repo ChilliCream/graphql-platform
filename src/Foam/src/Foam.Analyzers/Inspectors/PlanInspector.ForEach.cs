@@ -25,7 +25,7 @@ internal sealed partial class PlanInspector
         var source = SymbolExtensions.ArgumentFor(args, 0, "source");
         var explicitItem = FindTypeArgument(call.Expression, 0) ?? body.Input.Type;
         var item = explicitItem is not null
-            ? Model.GetTypeInfo(explicitItem, CancellationToken).Type
+            ? context.ReadType(explicitItem)
             : ForEachTypes.ElementType(Model.Compilation, context.ReadType(source));
         // Without a type, the linked plan reads the item again or reports the source.
         if (explicitItem is null
@@ -56,7 +56,7 @@ internal sealed partial class PlanInspector
             binding,
             itemType,
             isUncertain ? null : FlowTypeInspector.Read(Model.Compilation, item, Owner),
-            output is null ? null : FormatType(Model.GetTypeInfo(output, CancellationToken).Type),
+            output is null ? null : FormatType(context.ReadType(output)),
             Source(source),
             OperandInspector.ReadExpression(source, _methodStart))
         {

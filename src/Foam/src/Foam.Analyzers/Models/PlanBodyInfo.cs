@@ -22,6 +22,8 @@ internal sealed record PlanBodyInfo(
     /// </summary>
     public bool HasAnswerCalls { get; init; }
 
+    public EquatableArray<ClosedAnswerInfo> ClosedAnswers { get; init; }
+
     public bool HasUnresolvedTypes => HasUnresolvedForEach || HasUnresolvedValues;
 
     public EquatableArray<StepInputInfo> CapturedInputs { get; init; }

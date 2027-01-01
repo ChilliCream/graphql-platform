@@ -40,24 +40,47 @@ public sealed class HiddenFactoryTests
     [Theory]
     [InlineData(
         "private static IStep<string> Lead(string value, Result<string> next) => GetName(9);",
-        "{0}",
         "Lead(\"a\", Ok(\"x\"))",
-        "Lead(string, Foam.Result<string>)")]
+        "Lead")]
     [InlineData(
         "private static IStep<string?> Lead(string? value, Result<string> next) => FindName(9);",
-        "FindName(Id).Then(s => {0})",
-        "Lead(s, Ok(\"x\"))",
-        "Lead(string?, Foam.Result<string>)")]
+        "FindName(Id).Then(s => Lead(s, Ok(\"x\")))",
+        "Lead")]
     [InlineData(
         "private static IStep<long> Lead(int value, IStep<long> next) => GetLong(9);",
-        "{0}",
         "Lead(1, GetLong(Id))",
-        "Lead(int, Foam.IStep<long>)")]
+        "Lead")]
+    [InlineData("private static IStep<T> Lead<T>(T value, IStep<T> next) => next;", "Lead(\"a\", GetName(Id))", "Lead")]
+    [InlineData("private IStep<string> Within(IStep<string> next) => GetName(9);", "Within(GetName(Id))", "Within")]
     [InlineData(
-        "private static IStep<T> Lead<T>(T value, IStep<T> next) => next;",
-        "{0}",
-        "Lead(\"a\", GetName(Id))",
-        "Lead<string>(string, Foam.IStep<string>)")]
+        "private static IStep<int> Titled(string value, Result<int> next) => Count(9);",
+        "Titled(\"ab\", Ok(Id))",
+        "Titled")]
+    public void Generate_Should_RejectTheDeclaration_When_APrivateMethodTakesAStepAndHidesTheFactory(
+        string member,
+        string body,
+        string name)
+    {
+        foreach (var isReferenced in new[] { false, true })
+        {
+            // arrange
+            var test = Create(body, isReferenced, member);
+
+            // act
+            var run = test.Run();
+
+            // assert
+            var token = TestContext.Current.CancellationToken;
+            var issue = Assert.Single(run.GeneratorDiagnostics);
+            var text = run.Input.SyntaxTrees.First().GetText(token);
+            Assert.Equal(("FOAM231", name), (issue.Id, text.ToString(issue.Location.SourceSpan)));
+            Assert.Contains("takes the step 'next'", issue.GetMessage(), StringComparison.Ordinal);
+            Assert.Empty(
+                run.Output.GetDiagnostics(token).Where(static item => item.Severity == DiagnosticSeverity.Error));
+        }
+    }
+
+    [Theory]
     // A method can return a generic step with the type argument of the plan or with another one.
     [InlineData(
         "private static Lib.S.Lead<string> Lead(string value, IStep<string> next) => new(value, next);",
@@ -74,16 +97,6 @@ public sealed class HiddenFactoryTests
         "{0}",
         "Lead(\"a\", GetName(Id))",
         "Lead")]
-    [InlineData(
-        "private IStep<string> Within(IStep<string> next) => GetName(9);",
-        "{0}",
-        "Within(GetName(Id))",
-        "Within(Foam.IStep<string>)")]
-    [InlineData(
-        "private static IStep<int> Titled(string value, Result<int> next) => Count(9);",
-        "{0}",
-        "Titled(\"ab\", Ok(Id))",
-        "Titled(string, Foam.Result<int>)")]
     [InlineData(
         "internal static IStep<string> GetName(int id) => Show(\"m\" + id);",
         "{0}",

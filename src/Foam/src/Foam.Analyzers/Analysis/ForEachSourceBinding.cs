@@ -79,7 +79,7 @@ internal sealed class ForEachSourceBinding(
             cancellationToken);
         List<AnswerProof>? proofs = null;
         foreach (
-            var (argument, fact, scopes) in AnswerProofInspector.ReadCall(bound, symbols, model.Compilation, _owner))
+            var (argument, fact, scopes, _) in AnswerProofInspector.ReadCall(bound, symbols, model.Compilation, _owner))
         {
             if (FindAuthored(argument) is { } variable
                 && state.Lookup(values.FindReference(variable)) is { } subject)

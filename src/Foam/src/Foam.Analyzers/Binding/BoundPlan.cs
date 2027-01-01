@@ -11,6 +11,8 @@ namespace Foam.Analyzers.Binding;
 /// </summary>
 internal record BoundPlan(DeclarationInfo Owner, EquatableArray<StepBinding> Calls)
 {
+    public EquatableArray<(int Index, BoundPlan Plan)> PrivateConstructions { get; init; }
+
     private static void BindCalls(
         PlanOperationInfo node,
         DeclarationInfo owner,
@@ -133,7 +135,16 @@ internal record BoundPlan(DeclarationInfo Owner, EquatableArray<StepBinding> Cal
             BindCalls(body.Root, owner, index, calls, cancellationToken);
             bindings = new(calls);
         }
-        var plan = new BoundPlan(owner, bindings);
+        var plan = new BoundPlan(owner, bindings)
+        {
+            PrivateConstructions =
+                owner.PrivateConstructions.Count == 0
+                    ? default
+                    : new(
+                        owner.PrivateConstructions.Select(instance =>
+                            (instance.Index, Bind(instance.Declaration, index, cancellationToken))
+                        ))
+        };
         return pendingLoop is not null && NeedLinkedTypes([plan])
             ? new RootWithPendingLoop(owner, bindings, pendingLoop)
             : plan;

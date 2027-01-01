@@ -399,22 +399,10 @@ public partial class RecoveryTests
                 ("FOAM309", UnreachableFallback("Always(1)"), "Always(1).OrElse(Next)"),
                 ("FOAM309", UnreachableFallback("Always(1)"), "Always(1).OrElse(Hidden())"),
                 (
-                    "FOAM201",
-                    "'App.OpaqueFallback' cannot compose 'Hidden()'. 'InvocationExpression' has no plan node for this use. "
-                        + "Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. "
-                        + DiagnosticTail("FOAM201"),
-                    "Hidden()"),
-                (
-                    "FOAM206",
-                    "'Hidden()' in 'global::App.OpaqueFallback' binds to the wrong operation. "
-                        + "C# selects 'App.OpaqueFallback.Hidden()', not 'Foam operation Hidden'. Qualify the intended target. "
-                        + DiagnosticTail("FOAM206"),
-                    "Hidden"),
-                (
                     "FOAM212",
                     "'App.OpaqueFallback' composes the result of helper 'Hidden'. "
-                        + "Compose the helper's steps directly at this call site. "
-                        + "Do not replace the helper with another method that returns a step. "
+                        + "'Hidden()' returns 'Foam.IStep<int>', not a declared plan call. "
+                        + "Make it a private method of this record, or a '[Step]' record. "
                         + DiagnosticTail("FOAM212"),
                     "Hidden()")
             ],

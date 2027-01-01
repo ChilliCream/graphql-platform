@@ -177,6 +177,13 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         return types is null ? default : new(types);
     }
 
+    internal static bool HasSupportedRecordShape(INamedTypeSymbol type, RecordDeclarationSyntax declaration)
+        => !type.IsAbstract
+        && !type.IsFileLocal
+        && !type.IsRefLikeType
+        && (!type.IsValueType || type.IsReadOnly)
+        && declaration.Modifiers.Any(SyntaxKind.PartialKeyword);
+
     private static RecordDeclarationSyntax? ValidateDeclaration(InspectionContext context)
     {
         var type = context.Type;
@@ -185,16 +192,7 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         var diagnostics = context.Diagnostics;
         var cancellationToken = context.CancellationToken;
         if (syntax is not RecordDeclarationSyntax declaration
-            || type.IsAbstract
-            || type.IsFileLocal
-            || type.IsRefLikeType
-            || !syntax.Modifiers.Any(SyntaxKind.PartialKeyword))
-        {
-            diagnostics.Add(InvalidRecord());
-            return null;
-        }
-
-        if (type is { IsValueType: true, IsReadOnly: false })
+            || !HasSupportedRecordShape(type, declaration))
         {
             diagnostics.Add(InvalidRecord());
             return null;
@@ -492,7 +490,7 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         var methods =
             kind == ExecutionMethodKind.Composition && failing is null ? new PrivateCompositions(context) : null;
         var plan = kind == ExecutionMethodKind.Composition ? ReadPlan(context, body, failing, methods) : null;
-        if (methods is { Count: > 0 })
+        if (methods is { HasCalls: true })
         {
             context.PrivateCompositions = ReadPrivateCompositions(context, methods, contract.Inputs);
         }
@@ -661,7 +659,10 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             }
 
             var site = parameter.DeclaringSyntaxReferences.First().GetSyntax(context.CancellationToken);
-            constraints.Add(context.WriteType(type.WithNullableAnnotation(annotation), site) ?? "");
+            constraints.Add(context.WriteType(
+                type.WithNullableAnnotation(annotation),
+                site,
+                insideDeclaringType: parameter.TypeParameterKind == TypeParameterKind.Method) ?? "");
         }
         if (parameter.HasConstructorConstraint && !parameter.HasValueTypeConstraint)
         {

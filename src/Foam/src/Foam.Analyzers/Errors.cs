@@ -667,7 +667,7 @@ internal static class Errors
         "{0}",
         AnalyzerResources.Errors_MissingOk_Description);
 
-    public static readonly DiagnosticDescriptor PrivateMethodOutsidePlan = Error(
+    public static readonly DiagnosticDescriptor PrivateMethodUsage = Error(
         "FOAM231",
         AnalyzerResources.Errors_PrivateMethodOutsidePlan_Title,
         "{0}",
@@ -697,6 +697,7 @@ internal static class Errors
                 or "FOAM221"
                 or "FOAM222"
                 or "FOAM229"
+                or "FOAM231"
                 or "FOAM306"
                 or "FOAM308"
                 or "FOAM310"

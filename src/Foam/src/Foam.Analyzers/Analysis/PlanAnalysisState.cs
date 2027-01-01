@@ -118,6 +118,15 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
     public string DescribePath(LocationInfo location)
     {
         var line = (location.Lines.Start.Line + 1).ToString(CultureInfo.InvariantCulture);
+        if (Plan.Owner.Body?.Location.Path is { } body
+            && location.Path is { } source
+            && source != body)
+        {
+            var file = Path.GetFileName(source);
+            return AuthoredText(location) is { } call
+                ? string.Format(PlanAnalysisState_DescribePath_PathAtFileLine, call, file, line)
+                : string.Format(PlanAnalysisState_DescribePath_FileLine, file, line);
+        }
         return AuthoredText(location) is { } text
             ? string.Format(PlanAnalysisState_DescribePath_PathAtLine, text, line)
             : $"line {line}";

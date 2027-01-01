@@ -69,7 +69,9 @@ public sealed class HandwrittenWrapperFactoryTests
         var diagnostics = await result.AnalyzeAsync();
 
         // assert
-        Assert.Equal(["FOAM206", expected], diagnostics.Select(static issue => issue.Id).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            import ? [expected] : ["FOAM206", expected],
+            diagnostics.Select(static issue => issue.Id).Order(StringComparer.Ordinal));
         var diagnostic = Assert.Single(diagnostics, issue => issue.Id == expected);
         var location = diagnostic.Location.GetMappedLineSpan();
         Assert.Equal("Steps.cs", location.Path);

@@ -1,3 +1,4 @@
+using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
@@ -48,11 +49,25 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
             => symbol is IMethodSymbol method && method.ContainingType.IsDefinition(symbols.Flow);
     }
 
-    public List<OutcomeSite> ReadResultProvisional(MethodDeclarationSyntax syntax, Action<SyntaxTree>? addDependency)
-        => ReadResult(syntax, BindingPhase.Provisional, addDependency);
+    public List<OutcomeSite> ReadResultProvisional(
+        MethodDeclarationSyntax syntax,
+        Action<SyntaxTree>? addDependency,
+        IMethodSymbol? construction = null,
+        bool deferOpenRecursion = false,
+        OverloadBinder? overloads = null)
+        => ReadResult(syntax, BindingPhase.Provisional, addDependency, construction, deferOpenRecursion, overloads);
 
-    public List<OutcomeSite> ReadResultBound(MethodDeclarationSyntax syntax)
-        => ReadResult(syntax, BindingPhase.Final, addDependency: null);
+    public List<OutcomeSite> ReadResultBound(
+        MethodDeclarationSyntax syntax,
+        IMethodSymbol? construction = null,
+        bool deferOpenRecursion = false)
+        => ReadResult(
+            syntax,
+            BindingPhase.Final,
+            addDependency: null,
+            construction,
+            deferOpenRecursion,
+            overloads: null);
 
     public List<ExpressionSyntax> ReadBound(
         MethodDeclarationSyntax syntax,
@@ -101,26 +116,86 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
     private List<OutcomeSite> ReadResult(
         MethodDeclarationSyntax syntax,
         BindingPhase phase,
-        Action<SyntaxTree>? addDependency)
+        Action<SyntaxTree>? addDependency,
+        IMethodSymbol? construction,
+        bool deferOpenRecursion,
+        OverloadBinder? overloads)
     {
         var outcomes = new List<OutcomeSite>();
-        INamedTypeSymbol? owner = null;
-        HashSet<IMethodSymbol>? visited = null;
-        Stack<(MethodDeclarationSyntax, SemanticModel, InvocationExpressionSyntax)>? pending = null;
-        Dictionary<SyntaxTree, SemanticModel>? models = null;
-        ReadMethod(syntax, model, forwardingCall: null);
-        while (pending is { Count: > 0 })
+        // A leaf still requires the error type to be concrete in its helper declaration.
+        var readConstructions = construction is not null;
+        var root = construction ?? model.GetDeclaredSymbol(syntax, cancellationToken);
+        var owner = root?.ContainingType;
+        var models = new Dictionary<SyntaxTree, SemanticModel> { [model.SyntaxTree] = model };
+        if (construction is not { Arity: > 0 } && ReadDefinitions())
         {
-            var (declaration, currentModel, call) = pending.Pop();
-            ReadMethod(declaration, currentModel, call);
+            return outcomes;
         }
+
+        outcomes.Clear();
+        var active = new Dictionary<IMethodSymbol, IMethodSymbol>(SymbolEqualityComparer.Default);
+        var completed = new Dictionary<IMethodSymbol, HashSet<IMethodSymbol>>(SymbolEqualityComparer.Default);
+        var changes = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
+        var visits = 0;
+        var reentries = 0;
+        var reportedLimit = false;
+        ReadMethod(syntax, model, root, forwardingCall: null);
         return outcomes;
 
-        void ReadMethod(
+        bool ReadDefinitions()
+        {
+            var pending =
+                new Stack<(
+                    MethodDeclarationSyntax Declaration,
+                    SemanticModel Model,
+                    InvocationExpressionSyntax? Call)>();
+            var visited = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
+            if (root is not null)
+            {
+                visited.Add(root.OriginalDefinition);
+            }
+
+            pending.Push((syntax, model, null));
+            while (pending.Count != 0)
+            {
+                var item = pending.Pop();
+                foreach (var site in ReadSites(item.Declaration, item.Model, item.Call))
+                {
+                    if (ReadTarget(site, out var unresolved) is not { } selected)
+                    {
+                        outcomes.Add(site with { UnboundResultCall = unresolved });
+                        continue;
+                    }
+                    if (readConstructions && selected.Arity != 0)
+                    {
+                        return false;
+                    }
+
+                    var definition = selected.OriginalDefinition;
+                    if (visited.Contains(definition))
+                    {
+                        continue;
+                    }
+                    if (FindBody(definition) is { } body)
+                    {
+                        visited.Add(definition);
+                        pending.Push((body.Declaration, body.Model, (InvocationExpressionSyntax)site.Expression));
+                    }
+                    else
+                    {
+                        outcomes.Add(site);
+                    }
+                }
+            }
+            return true;
+        }
+
+        IEnumerable<OutcomeSite> ReadSites(
             MethodDeclarationSyntax declaration,
             SemanticModel currentModel,
             InvocationExpressionSyntax? forwardingCall)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             foreach (
                 var expression in Read(
                     declaration,
@@ -130,72 +205,194 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
                     noValue: false,
                     unwrapCastsAndSuppressions: true))
             {
-                var call = expression as InvocationExpressionSyntax;
-                var binding = call is null ? default : currentModel.GetSymbolInfo(call, cancellationToken);
-                var target = binding.Symbol;
-                if (call is not null
-                    && phase == BindingPhase.Provisional
-                    && target is null
-                    && binding.CandidateSymbols.Length == 1)
+                var binding = expression is InvocationExpressionSyntax call
+                    ? currentModel.GetSymbolInfo(call, cancellationToken)
+                    : default;
+                yield return new(expression, declaration, currentModel, binding, forwardingCall);
+            }
+        }
+
+        IMethodSymbol? ReadTarget(OutcomeSite site, out IMethodSymbol? unresolved)
+        {
+            unresolved = null;
+            if (site.Expression is not InvocationExpressionSyntax call)
+            {
+                return null;
+            }
+            if (!readConstructions)
+            {
+                var binding = site.Binding;
+                var candidate =
+                    binding.Symbol
+                    ?? (
+                        phase == BindingPhase.Provisional && binding.CandidateSymbols.Length == 1
+                            ? binding.CandidateSymbols[0]
+                            : null);
+                return candidate is IMethodSymbol selected && IsPrivateResultMethod(selected, owner, symbols)
+                    ? selected
+                    : null;
+            }
+
+            var candidateMethod = PrivateResultMethods.FindCall(
+                site.Model,
+                site.Binding,
+                call,
+                owner,
+                symbols,
+                cancellationToken);
+            if (candidateMethod is null)
+            {
+                return null;
+            }
+            if (overloads is not null
+                && PrivateResultMethods.NeedsFactoryBinding(site.Model, site.Binding, call, cancellationToken))
+            {
+                if (overloads.GetModel(call) is { } augmented
+                    && augmented.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol bound
+                    && !PrivateResultMethods.HasUnknownArguments(bound))
                 {
-                    target = binding.CandidateSymbols[0];
+                    var augmentedOwner = augmented
+                        .GetEnclosingSymbol(call.SpanStart, cancellationToken)
+                        ?.ContainingType;
+                    if (!PrivateResultMethods.IsCandidate(
+                            bound,
+                            augmentedOwner,
+                            KnownTypeSymbols.GetOrCreate(augmented.Compilation)))
+                    {
+                        return null;
+                    }
+
+                    var rebound = PrivateResultMethods.Rebind(
+                        bound,
+                        augmented.Compilation,
+                        site.Model,
+                        call.SpanStart,
+                        cancellationToken);
+                    if (rebound is not null)
+                    {
+                        return rebound;
+                    }
                 }
-                if (call is not null
-                    && target is IMethodSymbol selected
-                    && IsPrivateResultMethod(
-                        selected,
-                        owner ??= model.GetDeclaredSymbol(syntax, cancellationToken)?.ContainingType,
-                        symbols)
-                    && Schedule(selected.OriginalDefinition, call))
+            }
+            else if (site.Binding.Symbol is IMethodSymbol bound
+                && !PrivateResultMethods.HasUnknownArguments(bound))
+            {
+                return PrivateResultMethods.IsCandidate(bound, owner, symbols) ? bound : null;
+            }
+
+            unresolved = candidateMethod;
+            return null;
+        }
+
+        (MethodDeclarationSyntax Declaration, SemanticModel Model)? FindBody(IMethodSymbol method)
+        {
+            if (PrivateResultMethods.FindBody(method, cancellationToken) is not { } helper)
+            {
+                return null;
+            }
+            var tree = helper.SyntaxTree;
+            if (!models.TryGetValue(tree, out var helperModel))
+            {
+                helperModel = model.Compilation.GetSemanticModel(tree);
+                models.Add(tree, helperModel);
+                addDependency?.Invoke(tree);
+            }
+            return FailingPattern.Find(helperModel, helper, cancellationToken) is null ? (helper, helperModel) : null;
+        }
+
+        HashSet<IMethodSymbol> ReadMethod(
+            MethodDeclarationSyntax declaration,
+            SemanticModel currentModel,
+            IMethodSymbol? method,
+            InvocationExpressionSyntax? forwardingCall)
+        {
+            var targets = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
+            var started = reentries;
+            if (method is not null)
+            {
+                active.Add(method.OriginalDefinition, method);
+                targets.Add(method);
+            }
+            var typeArguments = method is { Arity: > 0 } ? new MethodTypeArguments(model.Compilation, method) : null;
+            foreach (var site in ReadSites(declaration, currentModel, forwardingCall))
+            {
+                if (ReadTarget(site, out var unresolved) is { } selected
+                    && Follow(typeArguments?.Apply(selected) ?? selected, (InvocationExpressionSyntax)site.Expression))
                 {
                     continue;
                 }
-                outcomes.Add(new(expression, declaration, currentModel, binding, forwardingCall));
+                outcomes.Add(site with { TypeArguments = typeArguments, UnboundResultCall = unresolved });
             }
-        }
-
-        bool Schedule(IMethodSymbol method, InvocationExpressionSyntax call)
-        {
-            method = method.PartialImplementationPart ?? method;
-            if (visited?.Contains(method) == true)
+            if (method is not null)
             {
-                return true;
-            }
-            if (method.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken)
-                    is not MethodDeclarationSyntax declaration
-                || declaration is not ({ Body: not null } or { ExpressionBody: not null }))
-            {
-                return false;
-            }
-
-            var tree = declaration.SyntaxTree;
-            if (tree == syntax.SyntaxTree && declaration.Span == syntax.Span)
-            {
-                return true;
-            }
-
-            var currentModel = model;
-            if (tree != model.SyntaxTree)
-            {
-                models ??= [];
-                if (!models.TryGetValue(tree, out var helperModel))
+                active.Remove(method.OriginalDefinition);
+                // A recursion cut depends on which callers are already on the path.
+                if (reentries == started)
                 {
-                    helperModel = model.Compilation.GetSemanticModel(tree);
-                    models.Add(tree, helperModel);
-                    addDependency?.Invoke(tree);
+                    completed.Add(method, targets);
                 }
-                currentModel = helperModel;
             }
-            if (FailingPattern.Find(currentModel, declaration, cancellationToken) is not null)
+            return targets;
+
+            bool Follow(IMethodSymbol target, InvocationExpressionSyntax call)
             {
-                return false;
+                if (active.TryGetValue(target.OriginalDefinition, out var previous))
+                {
+                    reentries++;
+                    RejectChangedArguments(target, previous, call);
+                    return true;
+                }
+                if (completed.TryGetValue(target, out var reached))
+                {
+                    // A shared branch can encounter a different construction on this path.
+                    foreach (var item in reached)
+                    {
+                        if (active.TryGetValue(item.OriginalDefinition, out previous))
+                        {
+                            RejectChangedArguments(item, previous, call);
+                        }
+                    }
+                    targets.UnionWith(reached);
+                    return true;
+                }
+                if (active.Count >= 128 || ++visits > 8192)
+                {
+                    if (!reportedLimit)
+                    {
+                        outcomes.Add(
+                            new(call, declaration, currentModel, default, forwardingCall) { TraversalLimit = true });
+                        reportedLimit = true;
+                    }
+                    return true;
+                }
+                if (FindBody(target.OriginalDefinition) is not { } body)
+                {
+                    return false;
+                }
+                targets.UnionWith(ReadMethod(body.Declaration, body.Model, target, call));
+                return true;
             }
 
-            (visited ??= [with(SymbolEqualityComparer.Default)]).Add(method);
-            (pending ??= new()).Push((declaration, currentModel, call));
-            return true;
+            void RejectChangedArguments(IMethodSymbol target, IMethodSymbol previous, InvocationExpressionSyntax call)
+            {
+                // The emitted private step template cannot tell whether T equals a fixed argument. Each use
+                // checks its constructed body before the enclosing operation can get a plan.
+                if (!SymbolEqualityComparer.Default.Equals(target, previous)
+                    && !(deferOpenRecursion && (HasMethodTypeArgument(target) || HasMethodTypeArgument(previous)))
+                    && changes.Add(target.OriginalDefinition))
+                {
+                    outcomes.Add(
+                        new(call, declaration, currentModel, default, forwardingCall)
+                        {
+                            RecursiveConstruction = target
+                        });
+                }
+            }
         }
     }
+
+    private static bool HasMethodTypeArgument(IMethodSymbol method)
+        => method.TypeArguments.Any(static type => SymbolExtensions.HasOpenType(type, TypeParameterKind.Method));
 
     private List<ExpressionSyntax> Read(
         MethodDeclarationSyntax syntax,
@@ -298,7 +495,18 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
         MethodDeclarationSyntax Declaration,
         SemanticModel Model,
         SymbolInfo Binding,
-        InvocationExpressionSyntax? ForwardingCall);
+        InvocationExpressionSyntax? ForwardingCall)
+    {
+        public MethodTypeArguments? TypeArguments { get; init; }
+
+        public IMethodSymbol? RecursiveConstruction { get; init; }
+
+        public IMethodSymbol? UnboundResultCall { get; init; }
+
+        public bool TraversalLimit { get; init; }
+
+        public ITypeSymbol Substitute(ITypeSymbol type) => TypeArguments?.Apply(type) ?? type;
+    }
 
     private bool IsTaskResultFactory(SemanticModel currentModel, InvocationExpressionSyntax call, BindingPhase phase)
     {

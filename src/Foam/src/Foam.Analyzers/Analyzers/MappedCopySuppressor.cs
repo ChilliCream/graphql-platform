@@ -50,7 +50,7 @@ public sealed class MappedCopySuppressor : DiagnosticSuppressor
     {
         var cancellationToken = context.CancellationToken;
         var authored = new Dictionary<SwitchSite, (List<Diagnostic> Diagnostics, bool BelowWarning)>();
-        var generated = new List<(SwitchSite Site, Diagnostic Diagnostic)>();
+        var generated = new List<(SwitchSite Site, Diagnostic Diagnostic, bool KeepCoverage)>();
         HashSet<(string Id, string Path, LinePositionSpan Span)>? authoredPatterns = null;
         List<Diagnostic>? copiedPatterns = null;
         var options = context.Compilation.Options.SyntaxTreeOptionsProvider;
@@ -100,7 +100,15 @@ public sealed class MappedCopySuppressor : DiagnosticSuppressor
             {
                 if (ReadCopy(expression) is { } copy)
                 {
-                    generated.Add((copy, diagnostic));
+                    var coverage = ReadPrivateUnionCoverage(context, expression);
+                    if (diagnostic.Id == "CS8509" && coverage == true)
+                    {
+                        Suppress(context, diagnostic);
+                    }
+                    else
+                    {
+                        generated.Add((copy, diagnostic, KeepCoverage: coverage == false));
+                    }
                 }
             }
             else if (HandlerRules.OwnsExhaustiveness(
@@ -197,12 +205,11 @@ public sealed class MappedCopySuppressor : DiagnosticSuppressor
             }
         }
 
-        foreach (var (site, diagnostic) in generated)
+        foreach (var (site, diagnostic, keepCoverage) in generated)
         {
             if (FindAuthoredTree(context, site) is { } tree
                     && (
-                        !authored.TryGetValue(site, out var entry)
-                        || entry.BelowWarning
+                        (authored.TryGetValue(site, out var entry) ? entry.BelowWarning : !keepCoverage)
                         || context.Compilation.Options.SyntaxTreeOptionsProvider?.TryGetDiagnosticValue(
                             tree,
                             diagnostic.Id,
@@ -378,6 +385,35 @@ public sealed class MappedCopySuppressor : DiagnosticSuppressor
         return keyword.HasMappedPath && first.Path == keyword.Path && end.Path == keyword.Path
             ? new(keyword.Path, first.StartLinePosition, keyword.StartLinePosition, end.EndLinePosition)
             : null;
+    }
+
+    private static bool? ReadPrivateUnionCoverage(SuppressionAnalysisContext context, SwitchExpressionSyntax expression)
+    {
+        // The plan checks the switch against the errors at each closed call. The C# copy uses the
+        // open union, which cannot tell that a closed arm covers its case, or the reverse.
+#pragma warning disable RS1030 // Suppressors have no syntax-node context supplying the semantic model.
+        var model = context.Compilation.GetSemanticModel(expression.SyntaxTree);
+#pragma warning restore RS1030
+        if (model.GetTypeInfo(expression.GoverningExpression, context.CancellationToken).Type
+                is not INamedTypeSymbol { Arity: > 0 } union
+            || !union.Name.StartsWith("SourceErrors", StringComparison.Ordinal)
+            || !union.DeclaringSyntaxReferences.Any(reference => reference.SyntaxTree == expression.SyntaxTree))
+        {
+            return null;
+        }
+
+        var patterns = expression
+            .Arms.Select(arm => HandlerRules.ReadPattern(arm, model, context.CancellationToken, allowOpen: true))
+            .ToArray();
+        if (patterns.Any(static pattern => pattern is { CoversAll: true, HasGuard: false }))
+        {
+            return true;
+        }
+
+        return patterns.All(static pattern => !pattern.HasUnclassifiedAlternative && !pattern.CoversAll)
+            && patterns
+                .SelectMany(static pattern => pattern.Types.Concat(pattern.PartialTypes))
+                .All(error => patterns.Any(pattern => pattern.Covers(error)));
     }
 
     private static bool IsPlanTree(SyntaxTree tree, CancellationToken cancellationToken)

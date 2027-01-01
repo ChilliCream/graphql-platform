@@ -47,7 +47,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         Errors.SelfCallingMethod,
         Errors.WrongConditionAttribute,
         Errors.ProofWithoutAnswer,
-        Errors.PrivateMethodOutsidePlan
+        Errors.PrivateMethodUsage
     ];
 
     /// <inheritdoc />
@@ -247,11 +247,42 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         {
             foreach (var operation in body.Descendants())
             {
-                if (ReadPrivatePlanMethod(operation, symbols, context.CancellationToken) is { } target
+                if (operation is IInvocationOperation or IMethodReferenceOperation
                     && operation.Syntax is ExpressionSyntax use
-                    && (!IsPlanReceiver(operation, owner, target) || !guardedValues.IsPlanPosition(use)))
+                    && !guardedValues.IsPlanPosition(use)
+                    && !factories.HasReportedBindingError(use))
                 {
-                    guardedValues.RecordPrivateUse(use, PrivateUseDiagnostic(use, target));
+                    if (ReadPrivatePlanMethod(operation, symbols, context.CancellationToken, owner) is { } target)
+                    {
+                        if (!guardedValues.IsPlanPositionWithCompilerErrors(use))
+                        {
+                            guardedValues.RecordPrivateUse(use, PrivateUseDiagnostic(use, target));
+                        }
+                    }
+                    else if (operation is IInvocationOperation invocation
+                        && use is InvocationExpressionSyntax call
+                        && PrivateResultMethods.IsCandidate(invocation.TargetMethod, owner, symbols)
+                        && !guardedValues.IsPlanPositionWithCompilerErrors(use)
+                        && CompositionOperations.ReadResultProjection(
+                            context.SemanticModel,
+                            call,
+                            invocation.TargetMethod,
+                            owner,
+                            symbols,
+                            context.CancellationToken) != "let")
+                    {
+                        guardedValues.RecordResultUse(
+                            FoamDiagnosticBuilder
+                                .Create(Errors.UnexecutedStep, use.GetLocation())
+                                .Step(owner.TypeName())
+                                .What(
+                                    string.Format(
+                                        StepUsageAnalyzer_PrivateResultUsedAsData,
+                                        DiagnosticSource.Quote(use),
+                                        owner))
+                                .Guide(StepUsageAnalyzer_CheckProjection_ResultGuide)
+                                .BuildDiagnostic());
+                    }
                 }
                 if (ResultUse(operation, symbols) is not { } resultSite
                     || BranchTypeCheck.Covers(hints, resultSite.Span))
@@ -370,7 +401,8 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
     private static IMethodSymbol? ReadPrivatePlanMethod(
         IOperation operation,
         KnownTypeSymbols symbols,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        INamedTypeSymbol? owner = null)
     {
         var method = operation switch
         {
@@ -379,11 +411,13 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             _ => null
         };
         if (method is null
-            || !StepExecution.IsPrivateComposition(
-                method.OriginalDefinition,
-                symbols,
-                cancellationToken,
-                includeRejected: true))
+            || !(
+                owner is not null && PrivateMethodDiagnostics.IsPrivateStepMethod(method, owner, symbols)
+                || StepExecution.IsPrivateComposition(
+                    method.OriginalDefinition,
+                    symbols,
+                    cancellationToken,
+                    includeRejected: true)))
         {
             return null;
         }
@@ -397,17 +431,9 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         return method;
     }
 
-    private static bool IsPlanReceiver(IOperation operation, INamedTypeSymbol owner, IMethodSymbol target)
-        => SymbolEqualityComparer.Default.Equals(owner, target.ContainingType)
-        && (
-            target.IsStatic
-            || operation
-                is IInvocationOperation { Instance: IInstanceReferenceOperation }
-                    or IMethodReferenceOperation { Instance: IInstanceReferenceOperation });
-
     private static Diagnostic PrivateUseDiagnostic(SyntaxNode site, IMethodSymbol method)
         => FoamDiagnosticBuilder
-            .Create(Errors.PrivateMethodOutsidePlan, site.GetLocation())
+            .Create(Errors.PrivateMethodUsage, site.GetLocation())
             .Step(method.ContainingType.TypeName())
             .What(string.Format(Errors_PrivateMethodOutsidePlan_What, method.ContainingType, method.Name))
             .BuildDiagnostic();
@@ -1112,11 +1138,17 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         allowResultAdvice &= !suppressed;
 
         var owner = ((IMethodSymbol)context.ContainingSymbol!).ContainingType;
-        var resultProjection = kind is "let" or "Map"
+        var resultProjection =
+            kind is "let" or "Map"
             && expression is InvocationExpressionSyntax call
             && projectionModel.GetSymbolInfo(call, context.CancellationToken).Symbol is IMethodSymbol method
                 ? CompositionOperations.ReadResultProjection(
-                    projectionModel, call, method, owner, symbols, context.CancellationToken)
+                    projectionModel,
+                    call,
+                    method,
+                    owner,
+                    symbols,
+                    context.CancellationToken)
                 : null;
         if (resultProjection == "let")
         {
@@ -1130,12 +1162,24 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             ?? runnableType;
         if (stepType is not null)
         {
+            if (model is not null
+                && inspectStoredValues
+                && typeInfo.Type is INamedTypeSymbol concrete
+                && StepRequirement.HasContract(concrete, context.Compilation, symbols)
+                && StepRequirement.Read(concrete, context.Compilation, symbols, context.CancellationToken)
+                    is { } requirements)
+            {
+                (reportProjection ?? context.ReportDiagnostic)(
+                    GuardedValueCheck.CreateDiagnostic(expression, owner, requirements, stored: false));
+                return;
+            }
             var diagnostic = FoamDiagnosticBuilder
                 .Create(Errors.UnexecutedStep, expression.GetLocation())
                 .Step(owner.TypeName())
                 .What(string.Format(StepUsageAnalyzer_CheckProjection_What, DiagnosticSource.Quote(expression), owner))
                 .Found(string.Format(StepUsageAnalyzer_CheckProjection_Found, kind, stepType));
-            if (resultProjection == "Map")
+            if (resultProjection == "Map"
+                || (kind is "Map" or "let" && HasPrivateResultArm(expression)))
             {
                 diagnostic.Guide(StepUsageAnalyzer_CheckProjection_ResultGuide);
             }
@@ -1174,6 +1218,12 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                 CheckStoredValue(part);
             }
         }
+
+        bool HasPrivateResultArm(ExpressionSyntax arm)
+            => arm is InvocationExpressionSyntax call
+                && projectionModel.GetSymbolInfo(call, context.CancellationToken).Symbol is IMethodSymbol helper
+                && PrivateResultMethods.IsCandidate(helper, owner, symbols)
+            || ProjectionParts(arm).Any(HasPrivateResultArm);
 
         void CheckStoredValue(ExpressionSyntax part)
         {

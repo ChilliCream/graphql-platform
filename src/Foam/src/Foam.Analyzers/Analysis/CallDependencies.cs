@@ -13,7 +13,8 @@ internal readonly record struct CallDependencies(
 {
     public static CallDependencies Collect(DeclarationInfo declaration, CancellationToken cancellationToken)
     {
-        if (declaration.Body is not { CallCount: > 0 } body)
+        if (declaration.Body is not { } authored
+            || authored.CallCount == 0 && declaration.PrivateConstructions.Count == 0)
         {
             return default;
         }
@@ -21,10 +22,14 @@ internal readonly record struct CallDependencies(
         var names = new HashSet<string>(StringComparer.Ordinal);
         var targets = new HashSet<StepIdentityInfo>();
         var namespaces = new HashSet<string>(StringComparer.Ordinal);
-        Visit(body.Root);
+        Visit(authored.Root, authored);
+        foreach (var (_, construction) in declaration.PrivateConstructions)
+        {
+            Visit(construction.Body!.Root, construction.Body);
+        }
         return new(new(names), new(targets), new(namespaces));
 
-        void Visit(PlanOperationInfo node)
+        void Visit(PlanOperationInfo node, PlanBodyInfo body)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (node is CallOperationInfo call)
@@ -73,13 +78,13 @@ internal readonly record struct CallDependencies(
                 {
                     if (argument.Computation is { } nested)
                     {
-                        Visit(nested);
+                        Visit(nested, body);
                     }
                 }
             }
             foreach (var child in node.Children)
             {
-                Visit(child);
+                Visit(child, body);
             }
         }
 

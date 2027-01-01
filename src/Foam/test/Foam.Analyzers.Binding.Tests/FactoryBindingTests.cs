@@ -165,8 +165,7 @@ public partial class FactoryBindingTests
         var run = test.Run();
 
         // assert
-        Assert.Equal(["FOAM201", "FOAM201", "FOAM212", "FOAM212"],
-            run.GeneratorDiagnostics.Select(static issue => issue.Id));
+        Assert.Equal(["FOAM212", "FOAM212"], run.GeneratorDiagnostics.Select(static issue => issue.Id));
         Assert.Null(run.Output.GetTypeByMetadataName("App.Read+Error"));
         Assert.Null(run.Output.GetTypeByMetadataName("App.ReadInLambda+Error"));
         await run.GetSnapshot().MatchMarkdownAsync(TestContext.Current.CancellationToken);

@@ -24,6 +24,7 @@ internal sealed class GuardedValueCheck(
         with(SymbolEqualityComparer.Default)
     ];
     private PlanPositionCheck? _planPositions;
+    private PlanPositionCheck? _planPositionsWithCompilerErrors;
     private List<Diagnostic>? _projections;
     private List<Diagnostic>? _resultUses;
     private List<Diagnostic>? _privateUses;
@@ -360,6 +361,16 @@ internal sealed class GuardedValueCheck(
                 symbols,
                 context.CancellationToken,
                 GetMethod)).Contains(node);
+
+    public bool IsPlanPositionWithCompilerErrors(SyntaxNode node)
+        => (
+            _planPositionsWithCompilerErrors ??= new(
+                context.SemanticModel,
+                context.Node,
+                symbols,
+                context.CancellationToken,
+                GetMethod,
+                factories.HasCompilerErrorIn)).Contains(node);
 
     private bool HasDedicatedError(
         ExpressionSyntax creation,

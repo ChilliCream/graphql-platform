@@ -160,7 +160,7 @@ internal sealed partial class PlanInspector
         }
         if (ReadErrorWrapper(expression) is { } wrapper)
         {
-            var tag = SymbolExtensions.FindFailureType(Model, wrapper, CancellationToken);
+            var tag = context.Substitute(SymbolExtensions.FindFailureType(Model, wrapper, CancellationToken));
             var tagName = FindContractErrorName(tag);
             return new FailOperationInfo(At(wrapper), tagName)
             {
@@ -201,7 +201,7 @@ internal sealed partial class PlanInspector
         {
             var exact =
                 error.IsValueType || error is not IArrayTypeSymbol && error.IsSealed ? error
-                : conversion is null ? ReadMappedAllocation(expression) : null;
+                : conversion is null ? context.Substitute(ReadMappedAllocation(expression)) : null;
             if (exact is not null && FindContractErrorName(exact) is { } exactName)
             {
                 conversion ??= name != exactName ? name : null;
@@ -441,5 +441,5 @@ internal sealed partial class PlanInspector
         || OperationBinding.Read(Model, match, CancellationToken) is ISwitchExpressionOperation { IsExhaustive: true };
 
     private ErrorPatternInfo ReadErrorPattern(SwitchExpressionArmSyntax arm)
-        => HandlerRules.ReadPattern(arm, Model, CancellationToken);
+        => HandlerRules.ReadPattern(arm, Model, CancellationToken, context.TypeArguments, context.IsPrivateTemplate);
 }

@@ -46,11 +46,15 @@ internal sealed class LeafInspector : ISyntaxInspector
         var hasRejectedOutcome = false;
         (string Type, string? Helper, LocationInfo Location)? openError = null;
         var reader = new LeafOutcomes(model, symbols, cancellationToken);
-        foreach (
-            var (outcome, declaration, outcomeModel, binding, _) in reader.ReadResultProvisional(
-                method,
-                context is null ? null : context.AddDependency))
+        foreach (var site in reader.ReadResultProvisional(method, context is null ? null : context.AddDependency))
         {
+            if (PrivateMethodDiagnostics.ResultTraversal(site) is { } rejection)
+            {
+                context?.Diagnostics.Add(rejection.Build());
+                hasRejectedOutcome = true;
+                continue;
+            }
+            var (outcome, declaration, outcomeModel, binding, _) = site;
             // A parameter named Error hides Flow.Error, so a call named Error counts even when it does not bind to it.
             var nameOfCall = outcome is InvocationExpressionSyntax call
                 ? SymbolExtensions.NameOf(call.Expression)

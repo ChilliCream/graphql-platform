@@ -241,7 +241,10 @@ internal sealed partial class PlanLowering
             inputs);
         var span = _text.Lines.GetLinePositionSpan(expression.Span);
         _helpers.Add(
-            new($"private {type} {helper}({parameters})", DirectiveSpan(span, inclusiveEnd: true), rewritten)
+            new(
+                $"private {type} {helper}{HelperTypeParameters}({parameters}){HelperConstraints}",
+                DirectiveSpan(span, inclusiveEnd: true),
+                rewritten)
             {
                 NullFacts = nullFacts,
                 SourceUnion = sourceUnion,
@@ -283,7 +286,10 @@ internal sealed partial class PlanLowering
         var name = UniquePlanMemberName("SourceErrors" + (++_sourceUnionCount).ToString(CultureInfo.InvariantCulture));
         var text = new StringBuilder();
         text.AppendLine("[global::System.Runtime.CompilerServices.Union]");
-        text.AppendLine($"private readonly struct {name} : global::System.Runtime.CompilerServices.IUnion");
+        text.AppendLine(
+            $"private readonly struct {name}{HelperTypeParameters}"
+                + " : global::System.Runtime.CompilerServices.IUnion"
+                + HelperConstraints);
         text.AppendLine("{");
         foreach (var type in failure.SourceErrors)
         {
@@ -291,9 +297,9 @@ internal sealed partial class PlanLowering
         }
         text.AppendLine("    public object Value { get; }");
         text.AppendLine($"    private {name}(object value, bool _) => Value = value;");
-        text.AppendLine($"    internal static {name} From(object value) => new(value, true);");
+        text.AppendLine($"    internal static {name}{HelperTypeParameters} From(object value) => new(value, true);");
         text.Append('}');
-        return (name, text.ToString());
+        return (name + HelperTypeParameters, text.ToString());
     }
 
     private static string PatternType(PatternSlot[][] patterns)

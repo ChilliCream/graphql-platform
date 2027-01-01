@@ -17,9 +17,13 @@ internal sealed partial class PlanFileBuilder
             ));
         var arguments = string.Concat(
             contract.Inputs.Select(static input => ", " + CSharpIdentifier.Escape(input.Name)));
-        Writer.Line($"private {model.Owner} {PrivateCompositionNames.Factory(contract.Name)}({parameters})");
+        var shape = model.Record.Shape;
+        var factory = PrivateCompositionNames.Factory(contract.Name) + shape.TypeParameters;
+        Writer.Line($"private {model.Owner} {factory}({parameters}){shape.TypeParameterConstraints}");
         Writer.Line($"    => new(this{arguments});");
-        BeginType($"private readonly struct {model.Owner} : {step}, global::Foam.IUnobservedStep");
+        BeginType(
+            $"private readonly struct {model.Owner} : {step}, global::Foam.IUnobservedStep"
+                + shape.TypeParameterConstraints);
         Writer.Line($"internal readonly {outer} __FoamOwner;");
         var inputs = string.Concat(
             contract.Inputs.Select(
@@ -28,7 +32,7 @@ internal sealed partial class PlanFileBuilder
         {
             Writer.Line($"internal readonly {contract.Inputs[i].Type} {PrivateCompositionNames.InputField(i)};");
         }
-        Writer.Open($"internal {model.Owner}({outer} owner{inputs})");
+        Writer.Open($"internal {PrivateCompositionNames.Type(contract.Name)}({outer} owner{inputs})");
         Writer.Line("__FoamOwner = owner;");
         for (var i = 0; i < contract.Inputs.Count; i++)
         {

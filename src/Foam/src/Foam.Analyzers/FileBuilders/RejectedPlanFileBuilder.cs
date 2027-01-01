@@ -20,6 +20,21 @@ internal sealed class RejectedPlanFileBuilder(RecordGenerationInfo record, strin
             {
                 Writer.Line(ErrorSwitchMarker(issue.Location.Path, issue.Location.Span.Start));
             }
+            else if (issue.DescriptorId == Errors.StepReturningHelper.Id)
+            {
+                Writer.Line(BindingErrorMarker(issue.Location.Path, issue.Location.Span.Start));
+            }
+            else if (PrivateMethodDiagnostics.RejectsPlan(issue))
+            {
+                if (issue.Properties.Rejects(PrivateMethodDiagnostics.DeclarationRejection))
+                {
+                    Writer.Line(PrivateDeclarationMarker(issue.Location.Path, issue.Location.Span.Start));
+                }
+                foreach (var call in issue.AdditionalLocations)
+                {
+                    Writer.Line(BindingErrorMarker(call.Path, call.Span.Start));
+                }
+            }
         }
         foreach (var alias in record.Shape.ExternAliases)
         {
@@ -36,7 +51,8 @@ internal sealed class RejectedPlanFileBuilder(RecordGenerationInfo record, strin
         BeginType($"partial {record.Shape.Declaration} {owner}");
         if (isPrivate)
         {
-            BeginType($"private readonly struct {PrivateCompositionNames.Type(identity.Name)}");
+            BeginType(
+                $"private readonly struct {PrivateCompositionNames.Type(identity.Name)}{record.Shape.TypeParameters}");
             EndType();
         }
         else
@@ -54,8 +70,17 @@ internal sealed class RejectedPlanFileBuilder(RecordGenerationInfo record, strin
         EndContainingTypes(record.Shape.Group);
     }
 
-    internal static string ErrorSwitchMarker(string path, int position)
-        => "// FOAM310 "
+    internal const string BindingErrorPrefix = "// Rejected call ";
+
+    internal static string BindingErrorMarker(string path, int position) => Marker(BindingErrorPrefix, path, position);
+
+    internal static string PrivateDeclarationMarker(string path, int position)
+        => Marker("// Rejected private declaration ", path, position);
+
+    internal static string ErrorSwitchMarker(string path, int position) => Marker("// FOAM310 ", path, position);
+
+    private static string Marker(string prefix, string path, int position)
+        => prefix
         + position.ToString(CultureInfo.InvariantCulture)
         + " "
         + Convert.ToBase64String(Encoding.UTF8.GetBytes(path));

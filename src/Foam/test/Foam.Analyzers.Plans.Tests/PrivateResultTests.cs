@@ -291,7 +291,20 @@ public sealed class PrivateResultTests
         run.AssertValid();
         var diagnostic = Assert.Single(diagnostics);
         Assert.Equal(("FOAM205", site), ReadDiagnostic(diagnostic));
-        Assert.Contains(" as data.", diagnostic.GetMessage(), StringComparison.Ordinal);
+        if (valueType == "Write")
+        {
+            Assert.Equal(
+                "'new Write(new Item(id))' creates an unexecuted step in 'Operation'. The step requires 'Checked'. "
+                    + "Foam cannot check a step's conditions inside a value. "
+                    + "Run the step with 'from' or 'Then' and pass on its returned value instead. "
+                    + "See https://chillicream.com/docs/foam/diagnostics/foam205 or "
+                    + "docs/diagnostics/foam205.md in the Foam package.",
+                diagnostic.GetMessage());
+        }
+        else
+        {
+            Assert.Contains(" as data.", diagnostic.GetMessage(), StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -333,7 +346,7 @@ public sealed class PrivateResultTests
     }
 
     [Fact]
-    public async Task Analyze_Should_ReportAnUncopiedCall_When_APlanExists()
+    public async Task Analyze_Should_ReportAResultUsedAsData_When_ItIsNotAPlanCall()
     {
         // arrange
         var test = CreateResultTest(
@@ -347,7 +360,7 @@ public sealed class PrivateResultTests
         // assert
         run.AssertValid();
         Assert.Single(run.Output.GetTypeByMetadataName("Operation")!.GetMembers("__FoamSharedPlan"));
-        Assert.Equal(("FOAM206", "Find"), ReadDiagnostic(Assert.Single(diagnostics)));
+        Assert.Equal(("FOAM205", "Find(x)"), ReadDiagnostic(Assert.Single(diagnostics)));
     }
 
     [Theory]

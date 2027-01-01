@@ -1,5 +1,6 @@
 using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Inspectors;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis.Text;
 using static Foam.Analyzers.AnalyzerResources;
@@ -10,11 +11,13 @@ namespace Foam.Analyzers.Analysis;
 internal sealed partial class PlanAnalysis
 {
     private HashSet<StepIdentityInfo>? _checkedPrivateBodies;
-    private HashSet<StepIdentityInfo>? _visitedPrivateBodies;
+    private HashSet<(StepIdentityInfo, int)>? _visitedPrivateBodies;
     private List<StepBinding>? _privateCalls;
     private HashSet<(StepIdentityInfo Owner, CountedAnswerInfo Answer)>? _privateAnswers;
     private int _privateDepth;
     private int _privateVisits;
+    private bool _reportedPrivateWalkLimit;
+    private HashSet<StepIdentityInfo>? _privateNestingLimits;
 
     internal FlowResult? AnalyzePrivateCall(
         CallOperationInfo call,
@@ -26,16 +29,37 @@ internal sealed partial class PlanAnalysis
         {
             return null;
         }
-        if (_privateDepth >= 128 || ++_privateVisits > 8192)
+        const int maxDepth = 128;
+        const int maxVisits = 8192;
+        if (call.PrivateConstruction == PrivateCompositions.ConstructionLimitExceeded
+            || _privateDepth >= maxDepth
+            || ++_privateVisits > maxVisits)
         {
-            return Reject(Errors.NestingLimit, PlanAnalysis_AnalyzePrivateCall_Limit);
+            if (_reportedPrivateWalkLimit)
+            {
+                return FlowResult.Leaf(Unknown);
+            }
+            _reportedPrivateWalkLimit = true;
+            var operation = _state.ContainingStep.Contract.DisplayName;
+            return _state.Reject(
+                FoamDiagnosticBuilder
+                    .Create(Errors.NestingLimit, call.Location)
+                    .Step(operation)
+                    .What(
+                        string.Format(
+                            PlanAnalysis_AnalyzePrivateCall_Limit,
+                            operation,
+                            maxDepth,
+                            maxVisits,
+                            PrivateCompositions.ConstructionLimit)));
         }
-        var (callee, types) = _privateBodies.Find(identity);
+        var (callee, types) = _privateBodies.Find(identity, call.PrivateConstruction);
         if (callee?.Owner.Body is not { } body)
         {
             return Reject(Errors.UnrecognizedPlanConstruct, PlanAnalysis_AnalyzePrivateCall_Unavailable);
         }
 
+        contract = callee.Owner.Contract;
         var previous = _state.Plan;
         var previousTypes = _linkedTypes;
         var previousCall = _state.PrivateCall;
@@ -68,7 +92,7 @@ internal sealed partial class PlanAnalysis
         {
             (_checkedPrivateBodies ??= []).Add(identity);
         }
-        if ((_visitedPrivateBodies ??= []).Add(identity))
+        if ((_visitedPrivateBodies ??= []).Add((identity, call.PrivateConstruction)))
         {
             (_privateCalls ??= []).AddRange(callee.Calls);
         }

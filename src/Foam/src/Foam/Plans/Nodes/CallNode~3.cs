@@ -7,16 +7,7 @@ namespace Foam;
 /// </summary>
 public abstract class CallNode<TRoot, TStep, TResult> : PlanNode<TRoot, TResult> where TStep : IStep<TResult>
 {
-    private static readonly bool s_isPrivateComposition;
-
-    static CallNode()
-    {
-        s_isPrivateComposition = DiagnosticTypeName.IsPrivateComposition(typeof(TStep));
-        if (s_isPrivateComposition)
-        {
-            PlanCaller<TStep>.Type = PlanCaller<TRoot>.Type;
-        }
-    }
+    private static readonly bool s_isPrivateComposition = DiagnosticTypeName.IsPrivateComposition(typeof(TStep));
 
     private protected CallNode(
         StepFactory<TRoot, TStep> create,

@@ -16,7 +16,8 @@ internal readonly struct ValueExpressionInspector(
     int methodStart,
     Func<SyntaxNode, bool> isGuess,
     CancellationToken cancellationToken,
-    INamedTypeSymbol? owner = null)
+    INamedTypeSymbol? owner = null,
+    MethodTypeArguments? typeArguments = null)
 {
     public ValueExpressionInfo? ReadPattern(
         SingleVariableDesignationSyntax pattern,
@@ -139,7 +140,7 @@ internal readonly struct ValueExpressionInspector(
     {
         var operand = UnwrapRead(expression);
         var symbol = target is null ? null : model.GetTypeInfo(target, cancellationToken).Type;
-        var targetType = FlowTypeInspector.Read(model.Compilation, symbol, owner);
+        var targetType = FlowTypeInspector.Read(model.Compilation, Substitute(symbol), owner);
         var preservesIdentity = symbol is null ? null : ReadContextualConversion(expression, symbol);
         if (FindReference(operand) is { } binding)
         {
@@ -157,7 +158,7 @@ internal readonly struct ValueExpressionInspector(
         if (operand is CastExpressionSyntax
             && OperationBinding.Read(model, operand, cancellationToken) is IConversionOperation cast)
         {
-            var type = FlowTypeInspector.Read(model.Compilation, cast.Type, owner);
+            var type = FlowTypeInspector.Read(model.Compilation, Substitute(cast.Type), owner);
             var preservesCast = true;
             IOperation operation = cast;
             while (operation is IConversionOperation conversion)
@@ -211,11 +212,17 @@ internal readonly struct ValueExpressionInspector(
 
     // A type with an unbound part, such as a tuple that takes in a lambda parameter, is computed after linking.
     private FlowTypeInfo? ReadInferredType(ExpressionSyntax? source, ITypeSymbol? type, bool keepsOpenShape = false)
-        => IsUnbound(type)
-        || !keepsOpenShape && HasUnboundPart(type!)
-        || source is not null && GuessedLoopTypes.Contains(model, symbols, source, type!, cancellationToken)
+    {
+        type = Substitute(type);
+        return
+            IsUnbound(type)
+            || !keepsOpenShape && HasUnboundPart(type!)
+            || source is not null && GuessedLoopTypes.Contains(model, symbols, source, type!, cancellationToken)
             ? null
             : FlowTypeInspector.Read(model.Compilation, type, owner);
+    }
+
+    private ITypeSymbol? Substitute(ITypeSymbol? type) => type is null ? null : typeArguments?.Apply(type) ?? type;
 
     private ITypeSymbol? ReadType(ExpressionSyntax expression)
         => isGuess(expression) ? null : model.GetTypeInfo(expression, cancellationToken).Type;

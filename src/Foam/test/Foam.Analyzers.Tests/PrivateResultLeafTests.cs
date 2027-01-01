@@ -538,6 +538,62 @@ public sealed class PrivateResultLeafTests
         Assert.Equal(("FOAM205", helper.Length == 0 ? "step" : "input"), (diagnostic.Id, ReadSite(diagnostic)));
     }
 
+    [Theory]
+    [InlineData(9, true, false)]
+    [InlineData(140, false, false)]
+    [InlineData(9, true, true)]
+    public async Task Analyze_Should_MatchInlineErrors_When_ResultHelpersShareTheirCalls(
+        int count,
+        bool recursive,
+        bool composition)
+    {
+        // arrange
+        var helpers = new System.Text.StringBuilder();
+        for (var i = 0; i < count; i++)
+        {
+            var outcome = "Error(new Missing())";
+            if (recursive)
+            {
+                foreach (var next in Enumerable.Range(0, count).Where(next => next != i))
+                {
+                    outcome = $"n == {next} ? Find{next}(n - 1) : {outcome}";
+                }
+            }
+            else if (i + 1 < count)
+            {
+                outcome = $"Find{i + 1}(n - 1)";
+            }
+            helpers.AppendLine($"private Result<int> Find{i}(int n) => {outcome};");
+        }
+        var twin = Create(composition ? "Id == 0 ? Ok(0) : Error(new Missing())" : "Error(new Missing())", "");
+        var local = Create("Find0(Id)", helpers.ToString());
+
+        // act
+        var expected = twin.Run();
+        var actual = local.Run();
+
+        // assert
+        expected.AssertValid();
+        Assert.Empty(await expected.AnalyzeAsync());
+        Assert.Empty(await actual.AnalyzeAsync());
+        actual.AssertValid();
+        Assert.Equal(["Missing"], ReadErrors(expected));
+        Assert.Equal(ReadErrors(expected), ReadErrors(actual));
+
+        CompilationTest Create(string body, string methods)
+            => new(
+                $$"""
+                using Foam;
+                using static Foam.Flow;
+                public sealed record Missing;
+                [Step] public sealed partial record Read(int Id)
+                {
+                    private {{(composition ? "IStep<int>" : "Result<int>")}} Execute() => {{body}};
+                    {{methods}}
+                }
+                """);
+    }
+
     private static string ReadSite(Diagnostic diagnostic)
         => diagnostic
             .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)

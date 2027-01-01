@@ -1542,7 +1542,7 @@ public sealed class HiddenOperationNameTests
 
         // assert
         var diagnostics = await run.AnalyzeAsync();
-        string[] expected = boundBeforeGeneration ? ["FOAM201", "FOAM206", "FOAM212"] : ["FOAM201", "FOAM206"];
+        string[] expected = boundBeforeGeneration ? ["FOAM212"] : ["FOAM201", "FOAM206"];
         Assert.Equal(expected, diagnostics.Select(static diagnostic => diagnostic.Id).Order());
         Assert.Empty(Errors(run));
     }

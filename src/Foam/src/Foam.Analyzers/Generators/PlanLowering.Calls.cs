@@ -111,6 +111,7 @@ internal sealed partial class PlanLowering
         OperandInfo expression)
     {
         var target = GetTarget(node, expression.Span, type);
+        var typeArguments = (node as CallOperationInfo)?.PrivateTypeArguments;
         if (node.IsMethodGroup)
         {
             var argument = scope[scope.Count - 1];
@@ -123,7 +124,9 @@ internal sealed partial class PlanLowering
                 privateCall
                     ? default
                     : new($"((global::System.Func<{argument.Type}, {target.ReturnType}>)", $")({argument.Name})"),
-                privateCall ? $"{PrivateCompositionNames.Factory(node.Call!.Step.Name)}({argument.Name})" : null);
+                privateCall
+                    ? $"{PrivateCompositionNames.Factory(node.Call!.Step.Name)}{typeArguments}({argument.Name})"
+                    : null);
             return EmitCall(node, type, target, factory);
         }
         return EmitCall(node, type, target, CallFactory(node, type, scope, expression, target));
@@ -143,7 +146,12 @@ internal sealed partial class PlanLowering
             node.Call is { Step.PrivateOwnerArity: not null } call && node.CallTarget?.PrivateCallName is { } name
                 ? RewriteMappedCall(
                     expression.Span,
-                    [new(name, PrivateCompositionNames.Factory(call.Step.Name))],
+                    [
+                        new(
+                            name,
+                            PrivateCompositionNames.Factory(call.Step.Name)
+                                + (node as CallOperationInfo)?.PrivateTypeArguments)
+                    ],
                     name.End)
                 : null);
 
@@ -350,7 +358,7 @@ internal sealed partial class PlanLowering
             arguments[arguments.Length - 1] = parameter;
             _helpers.Add(
                 new(
-                    $"private {target.ReturnType} {helper}({parameters})",
+                    $"private {target.ReturnType} {helper}{HelperTypeParameters}({parameters}){HelperConstraints}",
                     DirectiveSpan(span, inclusiveEnd: true),
                     resultBoundary ? $"(({construction}))!" : construction)
                 {

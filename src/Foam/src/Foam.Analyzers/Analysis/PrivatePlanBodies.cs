@@ -10,13 +10,21 @@ namespace Foam.Analyzers.Analysis;
 /// </summary>
 internal sealed class PrivatePlanBodies(Compilation? compilation, CancellationToken cancellationToken)
 {
-    private readonly Dictionary<StepIdentityInfo, (BoundPlan Plan, ForEachSourceBinding? Types)> _bodies = [];
+    private readonly Dictionary<(StepIdentityInfo, int), (BoundPlan Plan, ForEachSourceBinding? Types)> _bodies = [];
 
-    public void Add(BoundPlan plan)
-        => _bodies.Add(plan.Owner.Contract.Identity, (plan, plan.BindLinkedTypes(compilation, cancellationToken)));
+    public void Add(BoundPlan plan, IReadOnlyDictionary<StepIdentityInfo, StepContract> completed)
+    {
+        var identity = plan.Owner.Contract.Identity;
+        _bodies.Add((identity, 0), (plan, plan.BindLinkedTypes(compilation, cancellationToken)));
+        foreach (var (index, construction) in plan.PrivateConstructions)
+        {
+            var body = construction.WithCompletedContracts(completed);
+            _bodies.Add((identity, index), (body, body.BindLinkedTypes(compilation, cancellationToken)));
+        }
+    }
 
-    public (BoundPlan? Plan, ForEachSourceBinding? Types) Find(StepIdentityInfo identity)
-        => _bodies.TryGetValue(identity, out var body) ? body : default;
+    public (BoundPlan? Plan, ForEachSourceBinding? Types) Find(StepIdentityInfo identity, int construction)
+        => _bodies.TryGetValue((identity, construction), out var body) ? body : default;
 
     public static bool IsContextDiagnostic(DiagnosticInfo diagnostic)
         => diagnostic.DescriptorId == Errors.MissingInputCondition.Id
@@ -67,6 +75,12 @@ internal sealed class PrivatePlanBodies(Compilation? compilation, CancellationTo
                 var rejectedOwner = new List<DiagnosticInfo>();
                 foreach (var diagnostic in result.Diagnostics)
                 {
+                    if (checkedAtCall
+                        && owner.Arity != 0
+                        && diagnostic.DescriptorId == Errors.OpenConditionType.Id)
+                    {
+                        continue;
+                    }
                     if (!IsContextDiagnostic(diagnostic))
                     {
                         diagnostics.Add(diagnostic with { PrivateBodySite = true });

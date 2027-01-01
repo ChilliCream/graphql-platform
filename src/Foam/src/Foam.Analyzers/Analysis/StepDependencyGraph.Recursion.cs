@@ -100,20 +100,40 @@ internal sealed partial class StepDependencyGraph
         ImmutableArray<PlanAnalysisInfo>.Builder results,
         CancellationToken cancellationToken)
     {
-        var group = new HashSet<int>(component);
+        var first = component.First(index => plans[index].Owner.Contract.PrivateOwnerArity is not null);
+        var source = plans[first].Owner;
+        var identity = source.Contract.Identity;
+        var site = source.Body!.Location;
+        var message = string.Format(PrivateMethodDiagnostics_Cycle, identity.PrivateOwner.DisplayName, identity.Name);
         foreach (var index in component)
         {
+            var member = plans[index].Owner.Contract.Identity;
+            if (member.PrivateOwnerArity is not null
+                && edges[index]?.Find(edge => plans[edge.Target].Owner.Contract.Identity == member.PrivateOwner)
+                    is { Site.Path: not null } call)
+            {
+                site = call.Site;
+                message = string.Format(
+                    PrivateMethodDiagnostics_OperationCycle,
+                    member.PrivateOwner.DisplayName,
+                    member.Name);
+                break;
+            }
+        }
+        var diagnostic = FoamDiagnosticBuilder
+            .Create(Errors.PrivateMethodUsage, site)
+            .Step(identity.PrivateOwner.DisplayName)
+            .What(message)
+            .Build() with
+        {
+            PrivateBodySite = true
+        };
+        foreach (var index in component)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             var owner = plans[index].Owner;
             var contract = owner.Contract with { HasRejectedPlan = true, HasUnreliableErrors = true };
             completed[contract.Identity] = contract;
-            var diagnostic = ReportCycle(
-                index,
-                plans,
-                edges,
-                group,
-                wrapper: false,
-                cancellationToken,
-                privateComposition: true);
             results.Add(new(new RecordGenerationInfo(owner.Shape, contract), new([diagnostic])));
         }
     }
@@ -699,8 +719,7 @@ internal sealed partial class StepDependencyGraph
         List<RecursiveEdge>?[] edges,
         HashSet<int> group,
         bool wrapper,
-        CancellationToken cancellationToken,
-        bool privateComposition = false)
+        CancellationToken cancellationToken)
     {
         var seen = new HashSet<int> { start };
         var path = new List<RecursiveEdge>();
@@ -732,14 +751,7 @@ internal sealed partial class StepDependencyGraph
         var owner = plans[start].Owner;
         var step = DiagnosticChoices.Identity(owner.Contract.Identity);
         var builder = FoamDiagnosticBuilder.Create(Errors.CyclicDependency, owner.Body!.Location).Step(step);
-        if (privateComposition)
-        {
-            builder
-                .What(string.Format(StepDependencyGraph_ReportCycle_WhatPrivateComposition, step))
-                .Guide(StepDependencyGraph_ReportCycle_GuidePrivateComposition)
-                .PlanRejection("recursive private composition", owner.Contract.DisplayName);
-        }
-        else if (wrapper)
+        if (wrapper)
         {
             builder
                 .What(string.Format(StepDependencyGraph_ReportCycle_What, step))

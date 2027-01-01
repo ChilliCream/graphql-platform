@@ -53,8 +53,11 @@ internal static class BoundLeafOutcomes
                 CompositionOperationFlags.LeafOutcome)
                 ? site.Binding.Symbol as IMethodSymbol
                 : null;
+        method = method is null ? null : site.TypeArguments?.Apply(method) ?? method;
         var kind =
-            method is null ? OutcomeKind.Unclear
+            site.UnboundResultCall is not null || site.RecursiveConstruction is not null || site.TraversalLimit
+                ? OutcomeKind.RejectedTraversal
+            : method is null ? OutcomeKind.Unclear
             : !SymbolEqualityComparer.Default.Equals(method.ContainingType, flow) ? OutcomeKind.Foreign
             : method.Name == "Error" && !SymbolExtensions.IsConcreteErrorType(method.TypeArguments[0])
                 ? OutcomeKind.NonConcreteError : OutcomeKind.Valid;
@@ -67,6 +70,7 @@ internal static class BoundLeafOutcomes
         Foreign,
         NonConcreteError,
         UnverifiedHelperError,
+        RejectedTraversal,
         Valid
     }
 

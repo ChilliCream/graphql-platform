@@ -13,6 +13,7 @@ namespace Foam.Analyzers.Binding;
 /// </summary>
 internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDeclarations? declarations)
 {
+    private readonly Dictionary<(SyntaxTree Tree, int Start), bool> _canBindMethods = [];
     private CSharpCompilation? _compilation;
     private SemanticModel? _model;
 
@@ -34,6 +35,9 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
             NeedsDeclarations |= declarations is null;
         }
     }
+
+    public PatternSyntax? FindFailingPattern(MethodDeclarationSyntax method, CancellationToken cancellationToken)
+        => declarations is null ? null : FailingPattern.Find(GetModel(method)!, method, cancellationToken);
 
     /// <summary>
     /// Reads the factory that C# picks, or the tied ones. Both are empty when C# binds the call to something else.
@@ -88,7 +92,30 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
     }
 
     public IMethodSymbol? BindInvocation(InvocationExpressionSyntax call, CancellationToken cancellationToken)
-        => GetModel(call)?.GetSymbolInfo(call, cancellationToken).Symbol as IMethodSymbol;
+        => BindMethod(call, cancellationToken);
+
+    public IMethodSymbol? BindMethod(ExpressionSyntax expression, CancellationToken cancellationToken)
+    {
+        if (GetModel(expression) is not { } model)
+        {
+            return null;
+        }
+        if (expression.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { } method)
+        {
+            var key = (model.SyntaxTree, method.SpanStart);
+            if (!_canBindMethods.TryGetValue(key, out var canBind))
+            {
+                // Adding factories can give a pattern the input type that makes nullable analysis fail.
+                canBind = FailingPattern.Find(model, method, cancellationToken) is null;
+                _canBindMethods.Add(key, canBind);
+            }
+            if (!canBind)
+            {
+                return null;
+            }
+        }
+        return model.GetSymbolInfo(expression, cancellationToken).Symbol as IMethodSymbol;
+    }
 
     public bool BindsFactory(ExpressionSyntax call, CancellationToken cancellationToken)
         => GetModel(call)?.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol selected
@@ -137,7 +164,7 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
     public bool IsLocal(IMethodSymbol factory)
         => SymbolEqualityComparer.Default.Equals(factory.ContainingAssembly, _compilation!.Assembly);
 
-    private SemanticModel? GetModel(ExpressionSyntax expression)
+    public SemanticModel? GetModel(SyntaxNode node)
     {
         if (declarations is null)
         {
@@ -145,9 +172,9 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
             return null;
         }
 
-        if (_model?.SyntaxTree != expression.SyntaxTree)
+        if (_model?.SyntaxTree != node.SyntaxTree)
         {
-            _model = CompilationWithFactories.GetSemanticModel(expression.SyntaxTree);
+            _model = CompilationWithFactories.GetSemanticModel(node.SyntaxTree);
         }
         return _model;
     }

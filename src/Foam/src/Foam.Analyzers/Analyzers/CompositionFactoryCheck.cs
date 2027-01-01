@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using Foam.Analyzers.Binding;
+using Foam.Analyzers.FileBuilders;
 using Foam.Analyzers.Generators;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Inspectors;
@@ -28,10 +29,11 @@ internal sealed class CompositionFactoryCheck
     private readonly MethodDeclarationSyntax _syntax;
     private readonly INamedTypeSymbol _owner;
     private readonly string _helperPrefix;
+    private readonly HashSet<string>? _reportedBindingErrors;
     private ILookup<(string Path, LinePositionSpan Span), QueryExpressionSyntax>? _copiedQueries;
     private HashSet<(string Path, LinePosition Start)>? _copiedResultUses;
     private bool _hasUnmappedResultUse;
-    private int? _firstCompilerError;
+    private TextSpan[]? _compilerErrors;
     private int _firstChangedValue = int.MaxValue;
     private ImmutableArray<BranchTypeCheck.Hint> _branchHints;
 
@@ -60,6 +62,29 @@ internal sealed class CompositionFactoryCheck
         PlanOwner = planOwner ?? owner;
         _helperPrefix = PrivateCompositionNames.HelperPrefix(syntax.Identifier.ValueText);
         PlanTree = planOwner is null ? null : FindPlanTree(planOwner);
+        if (PlanTree is null && planOwner is not null)
+        {
+            var declarations = SymbolEqualityComparer.Default.Equals(planOwner, owner)
+                ? owner.GetTypeMembers("__FoamPlanHolder").SelectMany(static type => type.DeclaringSyntaxReferences)
+                : planOwner.DeclaringSyntaxReferences.AsEnumerable();
+            foreach (var reference in declarations)
+            {
+                if (GeneratedTree.IsFromFoam(reference.SyntaxTree, "Foam.RejectedPlan.", cancellationToken))
+                {
+                    foreach (var line in reference.SyntaxTree.GetText(cancellationToken).Lines)
+                    {
+                        var text = line.ToString();
+                        if (text.StartsWith(RejectedPlanFileBuilder.BindingErrorPrefix, StringComparison.Ordinal))
+                        {
+                            (_reportedBindingErrors ??= [with(StringComparer.Ordinal)]).Add(text);
+                        }
+                    }
+                }
+            }
+        }
+        var authored = syntax.TypeParameterList is null
+            ? null
+            : model.GetDeclaredSymbol(syntax, cancellationToken) as IMethodSymbol;
         foreach (var member in owner.GetMembers())
         {
             if (member is not IMethodSymbol method
@@ -88,7 +113,13 @@ internal sealed class CompositionFactoryCheck
                 var span = new LinePositionSpan(Position(directive.Start), Position(directive.End, inclusiveEnd: true));
                 if (directive.File.ValueText == path)
                 {
-                    _targets[span] = method.ReturnType;
+                    var type = method.ReturnType;
+                    if (authored is not null && authored.Arity == method.Arity)
+                    {
+                        var constructed = method.Construct(authored.TypeParameters.Cast<ITypeSymbol>().ToArray());
+                        type = new MethodTypeArguments(model.Compilation, constructed).Apply(type);
+                    }
+                    _targets[span] = type;
                 }
                 else if (reference.SyntaxTree == PlanTree && !_targets.ContainsKey(span))
                 {
@@ -130,14 +161,17 @@ internal sealed class CompositionFactoryCheck
         }
         if (ExpectedTarget(expression) is { } expected)
         {
-            return IsPrivateTarget(expected) && expected.Name == PrivateCompositionNames.Type(method.Name);
+            return expected is INamedTypeSymbol nested
+                && IsPrivateTarget(nested)
+                && nested.Name == PrivateCompositionNames.Type(method.Name)
+                && Enumerable.SequenceEqual(nested.TypeArguments, method.TypeArguments, SymbolEqualityComparer.Default);
         }
 
         // A rejected plan has no call copies. Do not add a mismatch to its existing error.
         return PlanTree is null
             && (
                 SymbolEqualityComparer.Default.Equals(PlanOwner, _owner)
-                    ? _owner.GetTypeMembers("__FoamPlanHolder").Any(IsRejected)
+                    ? _owner.GetTypeMembers("__FoamPlanHolder").Any(IsRejected) || HasInvalidRecordShape()
                     : IsRejected(PlanOwner))
             && new PlanPositionCheck(_model, _syntax, _symbols, _cancellationToken).Contains(expression);
 
@@ -146,6 +180,16 @@ internal sealed class CompositionFactoryCheck
                 GeneratedTree.IsFromFoam(reference.SyntaxTree, "Foam.RejectedPlan.", _cancellationToken)
             );
     }
+
+    private bool HasInvalidRecordShape()
+        => _owner
+            .GetAttributes()
+            .Any(attribute =>
+                attribute.AttributeClass.IsDefinition(_symbols.StepAttribute)
+                && attribute.ApplicationSyntaxReference?.GetSyntax(_cancellationToken).Parent?.Parent
+                    is RecordDeclarationSyntax declaration
+                && !DeclarationInspector.HasSupportedRecordShape(_owner, declaration)
+            );
 
     public static SyntaxTree? FindPlanTree(INamedTypeSymbol owner)
         => owner
@@ -164,6 +208,10 @@ internal sealed class CompositionFactoryCheck
         => PlanTree is null ? []
         : _branchHints.IsDefault ? _branchHints = BranchTypeCheck.Find(_model, _syntax, _symbols, _cancellationToken)
         : _branchHints;
+
+    public bool HasReportedBindingError(ExpressionSyntax site)
+        => _reportedBindingErrors?.Contains(
+            RejectedPlanFileBuilder.BindingErrorMarker(site.SyntaxTree.FilePath, site.SpanStart)) == true;
 
     public bool HasBranchHint(SyntaxNode site) => BranchTypeCheck.Covers(BranchHints, site.Span);
 
@@ -194,16 +242,16 @@ internal sealed class CompositionFactoryCheck
     /// Reads whether C# reports an error for the node or before it in the composition. An earlier error, such as one in
     /// an earlier clause of a query, can leave the node without a symbol and without an error of its own.
     /// </summary>
-    public bool HasCompilerErrorBefore(SyntaxNode node)
-    {
-        _firstCompilerError ??= _model
+    public bool HasCompilerErrorBefore(SyntaxNode node) => CompilerErrors.Any(error => error.Start < node.Span.End);
+
+    public bool HasCompilerErrorIn(SyntaxNode node) => CompilerErrors.Any(node.Span.Contains);
+
+    private TextSpan[] CompilerErrors
+        => _compilerErrors ??= _model
             .GetDiagnostics(_syntax.Span, _cancellationToken)
             .Where(static diagnostic => diagnostic.DefaultSeverity == DiagnosticSeverity.Error)
-            .Select(static diagnostic => diagnostic.Location.SourceSpan.Start)
-            .DefaultIfEmpty(int.MaxValue)
-            .Min();
-        return _firstCompilerError < node.Span.End;
-    }
+            .Select(static diagnostic => diagnostic.Location.SourceSpan)
+            .ToArray();
 
     /// <summary>
     /// Records a value that is reported because generated code changed its type.

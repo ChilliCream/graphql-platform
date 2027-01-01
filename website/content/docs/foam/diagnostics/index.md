@@ -46,36 +46,36 @@ Something is wrong with how a `[Step]` record is written.
 
 Foam cannot read or run the way you put steps together in `Execute`.
 
-| Code                    | Meaning                                   | Severity |
-| ----------------------- | ----------------------------------------- | -------- |
-| [FOAM201](./foam201.md) | Unrecognized plan construct               | Error    |
-| [FOAM202](./foam202.md) | Ambiguous step call                       | Error    |
-| [FOAM203](./foam203.md) | Endless recursion                         | Error    |
-| [FOAM204](./foam204.md) | Unmatched step argument                   | Error    |
-| [FOAM205](./foam205.md) | Step used as data                         | Error    |
-| [FOAM206](./foam206.md) | Unexpected operation binding              | Error    |
-| [FOAM207](./foam207.md) | Direct execution inside composition       | Error    |
-| [FOAM208](./foam208.md) | Discarded success value                   | Warning  |
-| [FOAM209](./foam209.md) | Execute is not private                    | Error    |
-| [FOAM210](./foam210.md) | Unknown step                              | Error    |
-| [FOAM211](./foam211.md) | Statements before composition return      | Error    |
-| [FOAM212](./foam212.md) | Helper returning a step                   | Error    |
-| [FOAM213](./foam213.md) | Dynamically built step                    | Error    |
-| [FOAM214](./foam214.md) | Indirect step value                       | Error    |
-| [FOAM215](./foam215.md) | Step object initializer                   | Error    |
-| [FOAM216](./foam216.md) | Non-positional step constructor call      | Error    |
-| [FOAM217](./foam217.md) | Directive inside composition              | Error    |
-| [FOAM218](./foam218.md) | Composition nesting limit                 | Error    |
-| [FOAM219](./foam219.md) | Unsupported query clause                  | Error    |
-| [FOAM220](./foam220.md) | Steps that never run                      | Warning  |
-| [FOAM221](./foam221.md) | ForEach of the collection                 | Error    |
-| [FOAM222](./foam222.md) | Type cannot be named in generated code    | Error    |
-| [FOAM224](./foam224.md) | Step contract not used                    | Warning  |
-| [FOAM226](./foam226.md) | ParallelForEach without asynchronous work | Warning  |
-| [FOAM227](./foam227.md) | Invalid maxDegreeOfParallelism            | Error    |
-| [FOAM229](./foam229.md) | Unsupported IfNull error                  | Error    |
-| [FOAM230](./foam230.md) | Branches without a common type            | Error    |
-| [FOAM231](./foam231.md) | Private method used outside its plan      | Error    |
+| Code                    | Meaning                                      | Severity |
+| ----------------------- | -------------------------------------------- | -------- |
+| [FOAM201](./foam201.md) | Unrecognized plan construct                  | Error    |
+| [FOAM202](./foam202.md) | Ambiguous step call                          | Error    |
+| [FOAM203](./foam203.md) | Endless recursion                            | Error    |
+| [FOAM204](./foam204.md) | Unmatched step argument                      | Error    |
+| [FOAM205](./foam205.md) | Step used as data                            | Error    |
+| [FOAM206](./foam206.md) | Unexpected operation binding                 | Error    |
+| [FOAM207](./foam207.md) | Direct execution inside composition          | Error    |
+| [FOAM208](./foam208.md) | Discarded success value                      | Warning  |
+| [FOAM209](./foam209.md) | Execute is not private                       | Error    |
+| [FOAM210](./foam210.md) | Unknown step                                 | Error    |
+| [FOAM211](./foam211.md) | Statements before composition return         | Error    |
+| [FOAM212](./foam212.md) | Helper returning a step                      | Error    |
+| [FOAM213](./foam213.md) | Dynamically built step                       | Error    |
+| [FOAM214](./foam214.md) | Indirect step value                          | Error    |
+| [FOAM215](./foam215.md) | Step object initializer                      | Error    |
+| [FOAM216](./foam216.md) | Non-positional step constructor call         | Error    |
+| [FOAM217](./foam217.md) | Directive inside composition                 | Error    |
+| [FOAM218](./foam218.md) | Composition nesting limit                    | Error    |
+| [FOAM219](./foam219.md) | Unsupported query clause                     | Error    |
+| [FOAM220](./foam220.md) | Steps that never run                         | Warning  |
+| [FOAM221](./foam221.md) | ForEach of the collection                    | Error    |
+| [FOAM222](./foam222.md) | Type cannot be named in generated code       | Error    |
+| [FOAM224](./foam224.md) | Step contract not used                       | Warning  |
+| [FOAM226](./foam226.md) | ParallelForEach without asynchronous work    | Warning  |
+| [FOAM227](./foam227.md) | Invalid maxDegreeOfParallelism               | Error    |
+| [FOAM229](./foam229.md) | Unsupported IfNull error                     | Error    |
+| [FOAM230](./foam230.md) | Branches without a common type               | Error    |
+| [FOAM231](./foam231.md) | Private method that cannot be part of a plan | Error    |
 
 # Outcomes and errors
 

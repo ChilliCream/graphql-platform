@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Foam.Analyzers.Analysis;
+using Foam.Analyzers.FileBuilders;
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -198,7 +199,8 @@ internal static partial class GuardedStepUse
             return;
         }
 
-        if (StepRequirement.Read(step, context.Compilation, symbols, context.CancellationToken) is not { } missing)
+        if (StepRequirement.Read(step, context.Compilation, symbols, context.CancellationToken) is not { } missing
+            || !direct && IsOperandOfRejectedPrivateMethod(context, site, symbols))
         {
             return;
         }
@@ -236,6 +238,94 @@ internal static partial class GuardedStepUse
         && (
             method.Name == "Execute" && method.ReturnType.IsDefinition(symbols.Step)
             || StepExecution.IsPrivateComposition(method, symbols, context.CancellationToken, includeRejected: true));
+
+    private static bool IsOperandOfRejectedPrivateMethod(
+        OperationAnalysisContext context,
+        SyntaxNode site,
+        KnownTypeSymbols symbols)
+    {
+        var token = context.CancellationToken;
+        var model = context.Operation.SemanticModel ?? context.Compilation.GetSemanticModel(site.SyntaxTree);
+        if (site.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not { Parent: RecordDeclarationSyntax } declaration
+            || model.GetDeclaredSymbol(declaration, token) is not IMethodSymbol method
+            || !PrivateMethodDiagnostics.IsPrivateStepMethod(method, method.ContainingType, symbols)
+            || !method.ContainingType.HasAttribute(symbols.StepAttribute)
+            || (method.PartialDefinitionPart ?? method).Locations.FirstOrDefault(static item => item.IsInSource)
+                is not { } location)
+        {
+            return false;
+        }
+        var marker = RejectedPlanFileBuilder.PrivateDeclarationMarker(
+            location.GetLineSpan().Path,
+            location.SourceSpan.Start);
+        return method
+                .ContainingType.GetTypeMembers("__FoamPlanHolder")
+                .SelectMany(static type => type.DeclaringSyntaxReferences)
+                .Any(reference =>
+                    GeneratedTree.IsFromFoam(reference.SyntaxTree, "Foam.RejectedPlan.", token)
+                    && reference.SyntaxTree.GetText(token).Lines.Any(line => line.ToString() == marker)
+                )
+            && new PlanPositionCheck(model, declaration, symbols, token).Contains(site)
+            && HasOnlyPlanCalls(context.Compilation, method, symbols, token);
+    }
+
+    private static bool HasOnlyPlanCalls(
+        Compilation compilation,
+        IMethodSymbol method,
+        KnownTypeSymbols symbols,
+        CancellationToken token)
+    {
+        var owner = method.ContainingType;
+        var definition = method.PartialDefinitionPart ?? method.OriginalDefinition;
+        var found = false;
+        foreach (var part in owner.DeclaringSyntaxReferences)
+        {
+            if (GeneratedTree.IsFromFoam(part.SyntaxTree, "Foam.", token))
+            {
+                continue;
+            }
+            var model = compilation.GetSemanticModel(part.SyntaxTree);
+            foreach (var name in part.GetSyntax(token).DescendantNodes().OfType<SimpleNameSyntax>())
+            {
+                if (name.Identifier.ValueText != method.Name)
+                {
+                    continue;
+                }
+                var target = name.Parent switch
+                {
+                    MemberAccessExpressionSyntax member when member.Name == name => (ExpressionSyntax)member,
+                    MemberBindingExpressionSyntax member when member.Name == name => member,
+                    _ => name
+                };
+                var use = target.Parent is InvocationExpressionSyntax call && call.Expression == target
+                    ? call
+                    : target;
+                var selected = model.GetSymbolInfo(use, token).Symbol;
+                if (selected is null)
+                {
+                    return false;
+                }
+                if (selected is not IMethodSymbol picked
+                    || !SymbolEqualityComparer.Default.Equals(
+                        picked.PartialDefinitionPart ?? picked.OriginalDefinition,
+                        definition))
+                {
+                    continue;
+                }
+                // A separate ordinary call or an unrecognised use could still run the step without a plan.
+                if (use.FirstAncestorOrSelf<MethodDeclarationSyntax>() is not { } caller
+                    || model.GetDeclaredSymbol(caller, token) is not IMethodSymbol { Name: "Execute" } execute
+                    || !SymbolEqualityComparer.Default.Equals(execute.ContainingType, owner)
+                    || PrivateMethodDiagnostics.HasOtherReceiver(use, picked)
+                    || !new PlanPositionCheck(model, caller, symbols, token).Contains(use))
+                {
+                    return false;
+                }
+                found = true;
+            }
+        }
+        return found;
+    }
 
     private static bool IsInStepType(ISymbol symbol, INamedTypeSymbol step)
     {

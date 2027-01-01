@@ -41,11 +41,11 @@ internal sealed partial class CompositionErrorCheck
             return true;
         }
 
-        var definition = method.OriginalDefinition;
         var contracts = _resultContracts ??= [with(SymbolEqualityComparer.Default)];
-        if (!contracts.TryGetValue(definition, out var contract))
+        if (!contracts.TryGetValue(method, out var contract))
         {
-            contracts.Add(definition, contract = ReadResultContract(definition));
+            var isPrivateTemplate = call.FirstAncestorOrSelf<MethodDeclarationSyntax>()?.TypeParameterList is not null;
+            contracts.Add(method, contract = ReadResultContract(method, isPrivateTemplate));
         }
 
         // Compare the errors before recovery; the operation's error union may have mapped or handled them.
@@ -79,7 +79,9 @@ internal sealed partial class CompositionErrorCheck
         return true;
     }
 
-    private (HashSet<ITypeSymbol> Errors, bool CanCompare) ReadResultContract(IMethodSymbol method)
+    private (HashSet<ITypeSymbol> Errors, bool CanCompare) ReadResultContract(
+        IMethodSymbol method,
+        bool isPrivateTemplate)
     {
         if (PrivateResultMethods.FindBody(method, _cancellationToken) is not { } declaration)
         {
@@ -89,21 +91,51 @@ internal sealed partial class CompositionErrorCheck
         var actual = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
         var canCompare = true;
         foreach (
-            var outcome in BoundLeafOutcomes.Read(_model, declaration, contract: null, _symbols, _cancellationToken))
+            var outcome in ReadConstructedOutcomes(
+                _model,
+                declaration,
+                method,
+                _symbols,
+                _cancellationToken,
+                isPrivateTemplate))
         {
-            if (outcome.Kind == BoundLeafOutcomes.OutcomeKind.Valid)
+            if (outcome.Method is { Name: "Error" } failure
+                && (
+                    outcome.Kind == BoundLeafOutcomes.OutcomeKind.Valid
+                    || outcome.Kind == BoundLeafOutcomes.OutcomeKind.NonConcreteError
+                        && SymbolExtensions.HasOpenType(failure.TypeArguments[0], TypeParameterKind.Method)))
             {
-                if (outcome.Method is { Name: "Error" } fail)
-                {
-                    actual.Add(fail.TypeArguments[0]);
-                }
+                actual.Add(failure.TypeArguments[0]);
             }
-            else
+            else if (outcome.Kind != BoundLeafOutcomes.OutcomeKind.Valid)
             {
                 canCompare = false;
             }
         }
         return (actual, canCompare);
+    }
+
+    private static IEnumerable<BoundLeafOutcomes.Outcome> ReadConstructedOutcomes(
+        SemanticModel model,
+        MethodDeclarationSyntax declaration,
+        IMethodSymbol method,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken,
+        bool isPrivateTemplate)
+    {
+        if (model.SyntaxTree != declaration.SyntaxTree)
+        {
+            model = model.Compilation.GetSemanticModel(declaration.SyntaxTree);
+        }
+        if (FailingPattern.Find(model, declaration, cancellationToken) is not null)
+        {
+            return BoundLeafOutcomes.Read(model, declaration, contract: null, symbols, cancellationToken);
+        }
+
+        var flow = symbols.FindFlowIn(symbols.StepMarker!.ContainingAssembly);
+        return new LeafOutcomes(model, symbols, cancellationToken)
+            .ReadResultBound(declaration, method, deferOpenRecursion: isPrivateTemplate)
+            .Select(site => BoundLeafOutcomes.Classify(site, flow));
     }
 
     public IEnumerable<Diagnostic> CheckResultOutcomes(MethodDeclarationSyntax execute)
@@ -112,7 +144,16 @@ internal sealed partial class CompositionErrorCheck
         {
             if (site is not { } outcome)
             {
-                yield return UnclearOutcome(declaration, declaration.Identifier.ValueText);
+                yield return FoamDiagnosticBuilder
+                    .Create(Errors.UnexpectedOperation, declaration.Identifier.GetLocation())
+                    .Step(_owner.TypeName())
+                    .What(string.Format(CompositionErrorCheck_MissingResultBody_What, declaration.Identifier.ValueText))
+                    .Guide(CompositionErrorCheck_UnclearOutcome_Guide)
+                    .BuildDiagnostic();
+            }
+            else if (PrivateMethodDiagnostics.ResultTraversal(outcome.Site) is { } rejection)
+            {
+                yield return rejection.BuildDiagnostic();
             }
             else if (outcome.Kind == BoundLeafOutcomes.OutcomeKind.NonConcreteError
                 && outcome.Expression is InvocationExpressionSyntax failure)
@@ -163,7 +204,7 @@ internal sealed partial class CompositionErrorCheck
             {
                 if (copy is null
                     || !PrivateResultMethods.IsCandidate(copy, owner, symbols)
-                    || !methods.Add(copy.OriginalDefinition))
+                    || !methods.Add(copy))
                 {
                     continue;
                 }
@@ -176,14 +217,24 @@ internal sealed partial class CompositionErrorCheck
                     }
                     continue;
                 }
+                var isPrivateTemplate = syntax.TypeParameterList is not null;
                 foreach (
-                    var outcome in BoundLeafOutcomes.Read(
+                    var outcome in ReadConstructedOutcomes(
                         model,
                         declaration,
-                        contract: null,
+                        copy,
                         symbols,
-                        cancellationToken))
+                        cancellationToken,
+                        isPrivateTemplate))
                 {
+                    if (outcome.Kind == BoundLeafOutcomes.OutcomeKind.NonConcreteError
+                        && outcome.Method is { Name: "Error" } failure
+                        && isPrivateTemplate
+                        && SymbolExtensions.HasOpenType(failure.TypeArguments[0], TypeParameterKind.Method))
+                    {
+                        // The private plan template carries the open error. The generator checks each construction.
+                        continue;
+                    }
                     if (returned.Add((outcome.Expression.SyntaxTree, outcome.Expression.Span)))
                     {
                         yield return (declaration, outcome);
@@ -246,6 +297,15 @@ internal sealed partial class CompositionErrorCheck
             + "_";
         var sites = new PlanSites();
         SemanticModel? planModel = null;
+        var authored = syntax.TypeParameterList is null
+            ? null
+            : compilation.GetSemanticModel(syntax.SyntaxTree).GetDeclaredSymbol(syntax, cancellationToken)
+                as IMethodSymbol;
+
+        MethodTypeArguments? ReadTypeArguments(IMethodSymbol helper)
+            => authored is not null && authored.Arity == helper.Arity
+                ? new(compilation, helper.Construct(authored.TypeParameters.Cast<ITypeSymbol>().ToArray()))
+                : null;
         foreach (var member in owner.GetMembers())
         {
             if (member is not IMethodSymbol method)
@@ -276,13 +336,14 @@ internal sealed partial class CompositionErrorCheck
             if (isCopy)
             {
                 planModel ??= CompositionFactoryCheck.GetPlanModel(compilation, plan!);
-                Add(
-                    sites.ResultCalls ??= [],
-                    span,
-                    planModel.GetSymbolInfo(expression, cancellationToken).Symbol as IMethodSymbol);
+                var bound = planModel.GetSymbolInfo(expression, cancellationToken).Symbol is IMethodSymbol selected
+                    ? ReadTypeArguments(method)?.Apply(selected) ?? selected
+                    : null;
+                Add(sites.ResultCalls ??= [], span, bound);
                 continue;
             }
 
+            var tag = ReadTypeArguments(method)?.Apply(method.ReturnType) ?? method.ReturnType;
             var separator = method.Name.IndexOf('_', WitnessPrefix.Length);
             if (separator >= 0)
             {
@@ -291,12 +352,12 @@ internal sealed partial class CompositionErrorCheck
                 {
                     if (reference.SyntaxTree == plan)
                     {
-                        Add(sites.ResultErrors ??= [], span, method.ReturnType);
+                        Add(sites.ResultErrors ??= [], span, tag);
                     }
                 }
                 else
                 {
-                    sites.ErrorTypes[(kind, span)] = method.ReturnType;
+                    sites.ErrorTypes[(kind, span)] = tag;
                 }
             }
         }

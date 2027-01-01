@@ -769,7 +769,7 @@ public sealed class PlanNodeEmissionTests
         // assert
         var issue = Assert.Single(run.Result.Diagnostics);
         Assert.Equal("FOAM212", issue.Id);
-        Assert.Contains("Compose the helper's steps directly", issue.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("Make it a private method of this record", issue.GetMessage(), StringComparison.Ordinal);
     }
 
     private static CompilationTest CreateShadowedFactory(string body, string helperParameter = "int")
