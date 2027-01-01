@@ -69,11 +69,12 @@ internal sealed class HarnessTree
                 IsRequest: false);
 
     /// <summary>
-    /// Renders the pending work, and the parked messages that hold a place of an endpoint.
+    /// Renders the pending work, and the parked messages that hold it back.
     /// </summary>
     public string Render(
         IReadOnlyList<PendingWork> pending,
-        IReadOnlyList<ParkedWork> holding)
+        IReadOnlyList<ParkedWork> holding,
+        DateTimeOffset now)
     {
         var received = pending
             .Where(p => p.Kind == PendingWorkKind.Receive)
@@ -85,7 +86,7 @@ internal sealed class HarnessTree
             .Where(p => p.Kind != PendingWorkKind.QueuedCopy
                 || !received.Contains((p.Event.Address, p.Event.DeliveryId)))
             .Select(p => (p.Event, Line: LineOf(p)))
-            .Concat(holding.Select(p => (p.Event, Line: LineOf(p))))
+            .Concat(holding.Select(p => (p.Event, Line: LineOf(p, now))))
             .GroupBy(p => KeyOf(p.Event))
             .OrderBy(g => MessageOf(g.First().Event).Order);
 
@@ -262,8 +263,14 @@ internal sealed class HarnessTree
         return $"{attempt.Handler}  running for {seconds} s, attempt {attempt.Number}";
     }
 
-    private static string LineOf(ParkedWork parked)
+    private static string LineOf(ParkedWork parked, DateTimeOffset now)
     {
+        // A relay holds no place of an endpoint, but rows wait for it.
+        if (parked.Kind == ParkedDeliveryKind.OutboxRelay)
+        {
+            return $"outbox relay waiting, due in {Format(parked.Due - now)}";
+        }
+
         var waits = parked.Kind switch
         {
             ParkedDeliveryKind.Retry => "retry waiting",

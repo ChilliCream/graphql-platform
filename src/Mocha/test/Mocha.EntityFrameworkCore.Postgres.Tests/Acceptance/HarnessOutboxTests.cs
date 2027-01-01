@@ -336,6 +336,49 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
     }
 
     [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task AdvanceAsync_Should_NameTheParkedRelay_When_ARowWaitsForItsOrderingKey(
+        Transport transport)
+    {
+        // arrange
+        var clock = new FakeTimeProvider();
+        await using var host = await StartAsync(
+            transport,
+            bus =>
+            {
+                HandleOrdersOn(clock)(bus);
+                bus.AddMessage<OrderPlaced>(
+                    m => m.UseOutboxOrderingKey<OrderPlaced>(_ => "orders"));
+            });
+        FailFirstDispatch(host);
+        await PublishInTransactionAsync(host, new OrderPlaced(1));
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+        await PublishInTransactionAsync(host, new OrderPlaced(2));
+
+        // act
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => host.Harness.AdvanceAsync(
+                TimeSpan.FromSeconds(10),
+                new CancellationToken(true)));
+        // The test moves the clock itself, which sends both rows.
+        clock.Advance(TimeSpan.FromSeconds(10));
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Equal(
+            "The wait was cancelled while the host was still busy.\n\n"
+            + "  HarnessOutboxTests.OrderPlaced  published outside a handler\n"
+            + "  └─ outbox relay waiting, due in 10 s\n"
+            + "  HarnessOutboxTests.OrderPlaced  published outside a handler\n"
+            + "  └─ committed to the outbox, not sent",
+            error.Message);
+        Assert.Equal(
+            [1, 2],
+            host.Harness.Consumed<OrderPlaced>().Select(c => c.Message.Id).Order());
+    }
+
+    [Theory]
     [InlineData(Transport.InMemory, 4)]
     [InlineData(Transport.InMemory, 10)]
     [InlineData(Transport.Postgres, 4)]

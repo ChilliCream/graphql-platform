@@ -89,7 +89,8 @@ public sealed class MessageBusTestHarness
     /// Work that a handler starts outside messaging and does not await is not seen. Only the token
     /// ends the wait for a host that stays busy, such as one whose queued message cannot be read
     /// because waiting messages fill every place of its endpoint. A test of that case needs more
-    /// places or moves the clock itself.
+    /// places or moves the clock itself. An outbox row that waits for the ordering key of a row
+    /// whose relay waits keeps the host busy too, until the test moves the clock itself.
     /// </remarks>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <exception cref="MessageBusTestHarnessException">
