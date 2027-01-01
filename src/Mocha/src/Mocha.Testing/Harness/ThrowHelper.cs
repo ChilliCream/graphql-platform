@@ -1,6 +1,6 @@
 namespace Mocha.Testing;
 
-internal static partial class ThrowHelper
+internal static class ThrowHelper
 {
     public static ArgumentException NoHarnesses(string parameter)
         => new("harness.WaitUntilIdleAsync needs at least one harness.", parameter);
