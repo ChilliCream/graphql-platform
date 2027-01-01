@@ -86,7 +86,9 @@ public sealed class PostgresOutboxRelayReportTests(PostgresFixture fixture)
         Assert.Equal([(RelayFailed, id), (Relayed, id)], reports.OutcomeRows);
         Assert.Equal("A", failed.Envelope?.MessageId);
         Assert.Equal("The broker is unreachable.", failed.Exception?.Message);
-        Assert.Equal(s_retryDelay, failed.Delay);
+        Assert.Equal(
+            (s_retryDelay, ParkedDeliveryKind.OutboxRelay),
+            (failed.Delay, failed.Parked));
     }
 
     [Fact]

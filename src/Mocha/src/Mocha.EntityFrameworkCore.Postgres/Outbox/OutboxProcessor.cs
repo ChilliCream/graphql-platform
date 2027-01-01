@@ -500,7 +500,11 @@ public sealed class PostgresOutboxProcessor
             _logger.CouldNotDeserializeMessageBody(id);
             LogIfRepeatedlyFailed(id, null, attempt);
 
-            return ReportRelayFailed(id, null, ThrowHelper.OutboxEnvelopeUnreadable(id));
+            return ReportRelayFailed(
+                id,
+                null,
+                transactionId,
+                ThrowHelper.OutboxEnvelopeUnreadable(id));
         }
 
         if (envelope.DeliverBy is { } deadline && deadline <= _timeProvider.GetUtcNow())
@@ -523,6 +527,7 @@ public sealed class PostgresOutboxProcessor
             return ReportRelayFailed(
                 id,
                 envelope,
+                transactionId,
                 ThrowHelper.OutboxDestinationUnresolved(id, envelope.DestinationAddress));
         }
 
@@ -544,7 +549,7 @@ public sealed class PostgresOutboxProcessor
                 attempt);
             LogIfRepeatedlyFailed(id, envelope, attempt);
 
-            return ReportRelayFailed(id, envelope, ex);
+            return ReportRelayFailed(id, envelope, transactionId, ex);
         }
     }
 
@@ -559,6 +564,7 @@ public sealed class PostgresOutboxProcessor
     private DateTimeOffset ReportRelayFailed(
         Guid id,
         MessageEnvelope? envelope,
+        Guid? transactionId,
         Exception exception)
     {
         var delay = TimeSpan.FromSeconds(PostgresMessageOutboxQueries.RetryDelaySeconds);
@@ -569,9 +575,12 @@ public sealed class PostgresOutboxProcessor
                 MessageDeliveryKind.OutboxRelayFailed,
                 Envelope: envelope,
                 Exception: exception,
+                TransactionId: transactionId,
                 Delay: delay)
             {
-                OutboxRowId = id
+                OutboxRowId = id,
+                Parked = ParkedDeliveryKind.OutboxRelay,
+                DueTime = dueTime
             });
 
         return dueTime;

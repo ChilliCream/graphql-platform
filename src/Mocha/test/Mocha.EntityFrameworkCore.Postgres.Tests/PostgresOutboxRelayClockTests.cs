@@ -57,9 +57,10 @@ public sealed class PostgresOutboxRelayClockTests(PostgresFixture fixture)
         // arrange
         // The due time has a fraction of a microsecond, which the database cannot store.
         await using var relay = await CreateRelayAsync(StartOf(year), failFirstSend: true);
-        await relay.InsertAsync("A");
+        var transactionId = Guid.NewGuid();
+        await relay.InsertAsync("A", transactionId);
         await relay.StartAsync();
-        await relay.NextOutcomeAsync();
+        var failed = await relay.NextOutcomeAsync();
         await relay.PassesEndedAsync(2);
         relay.Clock.Advance(s_retryDelay - s_millisecond);
         relay.Signal.Set();
@@ -71,9 +72,12 @@ public sealed class PostgresOutboxRelayClockTests(PostgresFixture fixture)
         var outcome = await relay.NextOutcomeAsync();
 
         // assert
+        Assert.Equal(
+            (ParkedDeliveryKind.OutboxRelay, StartOf(year) + s_retryDelay, transactionId),
+            (failed.Parked, failed.DueTime, failed.TransactionId));
         Assert.Equal(1, attemptsBeforeDueTime);
         Assert.Equal(MessageDeliveryKind.OutboxRelayed, outcome.Kind);
-        Assert.Equal(StartOf(year) + s_retryDelay, relay.Clock.GetUtcNow());
+        Assert.Equal(failed.DueTime, relay.Clock.GetUtcNow());
     }
 
     [Fact]
@@ -331,7 +335,7 @@ public sealed class PostgresOutboxRelayClockTests(PostgresFixture fixture)
         /// <summary>
         /// Writes a row that was never sent, without a signal.
         /// </summary>
-        public Task<Guid> InsertAsync(string messageId)
+        public Task<Guid> InsertAsync(string messageId, Guid? transactionId = null)
         {
             var runtime = _provider.GetRequiredService<IMessagingRuntime>();
             var type = runtime.GetMessageType(typeof(ClockEvent));
@@ -344,7 +348,13 @@ public sealed class PostgresOutboxRelayClockTests(PostgresFixture fixture)
                 Body = JsonSerializer.SerializeToUtf8Bytes(new ClockEvent(messageId))
             };
 
-            return MessageRows.InsertOutboxAsync(_connectionString, envelope, TestToken);
+            return MessageRows.InsertOutboxAsync(
+                _connectionString,
+                envelope,
+                transactionId,
+                timesSent: 0,
+                dueIn: TimeSpan.Zero,
+                TestToken);
         }
 
         /// <summary>
