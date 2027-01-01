@@ -60,7 +60,13 @@ internal sealed class HarnessTree
 
     public Message MessageOf(HarnessEvent item)
         => _messages.GetValueOrDefault(KeyOf(item))
-            ?? new Message(int.MaxValue, "unknown message", "sent", Sender: null, IsReceived: true);
+            ?? new Message(
+                int.MaxValue,
+                "unknown message",
+                "sent",
+                Sender: null,
+                IsReceived: true,
+                IsRequest: false);
 
     public string Render(IReadOnlyList<PendingWork> pending)
     {
@@ -171,17 +177,21 @@ internal sealed class HarnessTree
                 MessageTypeName.Format(origin.Message.GetType()),
                 VerbOf(origin.Kind, origin.IsScheduled),
                 item.Sender?.Name,
-                IsReceived: false);
+                IsReceived: false,
+                IsRequest: origin.Kind == MessageKind.Request);
         }
         else if (known is null && item.Envelope is { MessageType: { } identity } envelope)
         {
             // No bus call of this host sent the message, so only the envelope describes it.
+            var kind = envelope.Headers?.GetMessageKind();
+
             _messages[key] = new Message(
                 order,
                 identity,
-                VerbOf(envelope.Headers?.GetMessageKind(), envelope.ScheduledTime is not null),
+                VerbOf(kind, envelope.ScheduledTime is not null),
                 Sender: null,
-                IsReceived: true);
+                IsReceived: true,
+                IsRequest: kind == MessageKind.Request);
         }
     }
 
@@ -250,15 +260,16 @@ internal sealed class HarnessTree
     }
 
     /// <summary>
-    /// What the text says about one message. A null sender means that no handler sent it, and a
-    /// received message is one that no bus call of the host sent.
+    /// What the harness knows about one message. A null sender means that no handler sent it, a
+    /// received message is one that no bus call of the host sent, and a request is answered.
     /// </summary>
     internal sealed record Message(
         int Order,
         string Type,
         string Verb,
         string? Sender,
-        bool IsReceived);
+        bool IsReceived,
+        bool IsRequest);
 
     private sealed record Attempt(string? Handler, int? Number, long StartedAt);
 

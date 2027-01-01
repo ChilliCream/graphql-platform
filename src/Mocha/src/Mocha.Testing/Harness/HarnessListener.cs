@@ -106,10 +106,22 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
         => context.Message is { } message
             ? new MessageOrigin(
                 message,
-                context.Headers.GetMessageKind(),
+                KindOf(message, context),
                 context.ScheduledTime is not null,
                 context.MessageType?.IsInternal is true)
             : null;
+
+    // A request that is sent with a reply address, as a saga sends one, is answered like any other.
+    private static string? KindOf(object message, IDispatchContext context)
+    {
+        var kind = context.Headers.GetMessageKind();
+
+        return kind == MessageKind.Send
+            && message is IEventRequest
+            && context.ResponseAddress is not null
+                ? MessageKind.Request
+                : kind;
+    }
 
     private static Consumer? SenderOf(IDispatchContext context)
         => context.Message is null

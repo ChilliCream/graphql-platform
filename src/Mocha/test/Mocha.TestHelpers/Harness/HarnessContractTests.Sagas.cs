@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Sagas;
+using Mocha.Testing;
 using Xunit;
 
 namespace Mocha.TestHelpers;
@@ -177,6 +178,153 @@ public abstract partial class HarnessContractTests
             host.Harness.ToString());
     }
 
+    [Fact]
+    public async Task Requested_Should_HoldTheRequestOfASaga_When_TheSagaSendsIt()
+    {
+        // arrange
+        var host = await StartCardHostAsync().ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        host.Harness.On<ChargeCardRequest>().Reply(new ChargeCardResponse("charged"));
+
+        // act
+        await PublishAndWaitAsync(host, new OrderPlaced("o1")).ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(
+            [new ChargeCardRequest("o1")],
+            host.Harness.Requested<ChargeCardRequest>().Select(r => r.Message));
+        Assert.Empty(host.Harness.Sent<ChargeCardRequest>());
+        Assert.Equal(
+            ["Charging", "Charged"],
+            host.Harness.Transitioned<CardState>().Select(t => t.To));
+        host.Harness.Verify();
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_Fail_When_NothingAnswersTheRequestOfASaga()
+    {
+        // arrange
+        var host = await StartCardHostAsync().ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        await PublishOrderAsync(host, "o1").ConfigureAwait(false);
+
+        // act
+        var error = await Assert
+            .ThrowsAsync<MessageBusTestHarnessException>(
+                () => host.Harness.WaitUntilIdleAsync(TestToken))
+            .ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(
+            "HarnessContractTests.ChargeCardRequest was sent by card-saga, but nothing answers "
+            + "it:\nno handler in 'orders', and no "
+            + "harness.On<HarnessContractTests.ChargeCardRequest>() in this test.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_Fail_When_ASentRequestWithAReplyAddressIsSkipped()
+    {
+        // arrange
+        var host = await StartHostAsync(
+                ContractTopology.UnconsumedErrorQueue,
+                builder =>
+                {
+                    builder.Host(info => info.ServiceName("orders"));
+                    builder.AddEventHandler<TransportContractTests.FailingOrderHandler>();
+                })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        var transport = host.Services.GetRequiredService<IMessagingRuntime>().Transports.Single();
+        // The queue has a handler, but not one for this request, and it has an error queue.
+        var options = new SendOptions
+        {
+            Endpoint = transport
+                .ReceiveEndpoints
+                .Single(e => e.Kind == ReceiveEndpointKind.Default)
+                .Source
+                .Address,
+            ReplyEndpoint = transport.ReplyReceiveEndpoint!.Source.Address
+        };
+
+        // act
+        await host
+            .RunAsync(bus => bus.SendAsync(new ChargeCardRequest("o1"), options, TestToken))
+            .ConfigureAwait(false);
+        var error = await Assert
+            .ThrowsAsync<MessageBusTestHarnessException>(
+                () => host.Harness.WaitUntilIdleAsync(TestToken))
+            .ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(
+            "HarnessContractTests.ChargeCardRequest was sent outside a handler, but nothing "
+            + "answers it:\nno handler in 'orders', and no "
+            + "harness.On<HarnessContractTests.ChargeCardRequest>() in this test.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task Sent_Should_HoldARequest_When_ItIsSentWithoutAReplyAddress()
+    {
+        // arrange
+        var host = await StartHostAsync(ContractTopology.Conventions, static _ => { })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        host.Harness.On<ChargeCardRequest>().NeverReply();
+
+        // act
+        await host
+            .RunAsync(bus => bus.SendAsync(new ChargeCardRequest("o1"), TestToken))
+            .ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // assert
+        Assert.Single(host.Harness.Sent<ChargeCardRequest>());
+        Assert.Empty(host.Harness.Requested<ChargeCardRequest>());
+        host.Harness.Verify();
+    }
+
+    [Fact]
+    public async Task Sent_Should_HoldAMessageThatIsNoRequest_When_ItIsSentWithAReplyAddress()
+    {
+        // arrange
+        var host = await StartHostAsync(ContractTopology.Conventions, static _ => { })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        var options = new SendOptions
+        {
+            ReplyEndpoint = host.Services
+                .GetRequiredService<IMessagingRuntime>()
+                .Transports
+                .Single()
+                .ReplyReceiveEndpoint!
+                .Source
+                .Address
+        };
+
+        // act
+        await host
+            .RunAsync(bus => bus.SendAsync(new OrderShipped("o1"), options, TestToken))
+            .ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // assert
+        Assert.Single(host.Harness.Sent<OrderShipped>());
+        Assert.Empty(host.Harness.Requested<OrderShipped>());
+        host.Harness.Verify();
+    }
+
+    private Task<HarnessHost> StartCardHostAsync()
+        => StartHostAsync(
+            ContractTopology.Conventions,
+            builder =>
+            {
+                builder.Host(info => info.ServiceName("orders"));
+                builder.Services.AddInMemorySagas();
+                builder.AddSaga<CardSaga>();
+            });
+
     private Task<HarnessHost> StartShipmentHostAsync(Action<IMessageBusHostBuilder> configure)
         => StartHostAsync(
             ContractTopology.Conventions,
@@ -230,6 +378,28 @@ public abstract partial class HarnessContractTests
             descriptor.During("Sealed").OnEvent<ShipmentLeft>().TransitionTo("Left");
 
             descriptor.Finally("Left");
+        }
+    }
+
+    public sealed class CardState : SagaStateBase
+    {
+        public string OrderId { get; set; } = "";
+    }
+
+    public sealed class CardSaga : Saga<CardState>
+    {
+        protected override void Configure(ISagaDescriptor<CardState> descriptor)
+        {
+            descriptor
+                .Initially()
+                .OnEvent<OrderPlaced>()
+                .StateFactory(e => new CardState { OrderId = e.OrderId })
+                .Send(state => new ChargeCardRequest(state.OrderId))
+                .TransitionTo("Charging");
+
+            descriptor.During("Charging").OnReply<ChargeCardResponse>().TransitionTo("Charged");
+
+            descriptor.Finally("Charged");
         }
     }
 

@@ -429,7 +429,9 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
 
     private void JudgeRequest(HarnessEvent item)
     {
-        if (item.Envelope?.Headers?.GetMessageKind() != MessageKind.Request)
+        // A sent request has the kind of a send in its envelope, which the tree knows better.
+        if (item.Envelope?.Headers?.GetMessageKind() != MessageKind.Request
+            && !_tree.MessageOf(item).IsRequest)
         {
             return;
         }
