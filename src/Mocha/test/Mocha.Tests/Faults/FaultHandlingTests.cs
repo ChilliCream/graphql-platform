@@ -32,7 +32,7 @@ public sealed class FaultHandlingTests
         // assert
         Assert.Equal(
             ["Handler failed for: will-fail"],
-            harness.Failed<TestEvent>().Select(f => f.Exception.Message).Distinct());
+            harness.Failed<TestEvent>().Select(f => f.Exception.Message));
         Assert.Single(recorder.Of(MessageDeliveryKind.Discarded));
         Assert.True(IsStarted(provider));
     }
@@ -111,7 +111,7 @@ public sealed class FaultHandlingTests
         // assert
         Assert.Equal(
             Enumerable.Range(0, 10).Select(i => $"Handler failed for: fail-{i}").Order(),
-            harness.Failed<TestEvent>().Select(f => f.Exception.Message).Distinct().Order());
+            harness.Failed<TestEvent>().Select(f => f.Exception.Message).Order());
         Assert.Equal(10, recorder.Of(MessageDeliveryKind.Discarded).Count);
         Assert.True(IsStarted(provider));
     }
@@ -164,7 +164,7 @@ public sealed class FaultHandlingTests
         // assert
         Assert.Equal(
             ["Send failed for: will-fail"],
-            harness.Failed<TestSendRequest>().Select(f => f.Exception.Message).Distinct());
+            harness.Failed<TestSendRequest>().Select(f => f.Exception.Message));
         Assert.Single(recorder.Of(MessageDeliveryKind.Discarded));
         Assert.True(IsStarted(provider));
     }
