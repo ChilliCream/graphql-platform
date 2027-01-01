@@ -8,51 +8,41 @@ internal sealed class AcceptanceHost : IAsyncDisposable
     public static readonly TimeSpan Deadline = TimeSpan.FromSeconds(30);
 
     private readonly ServiceProvider _provider;
-    private readonly IAsyncDisposable _running;
 
-    private AcceptanceHost(ServiceProvider provider, IAsyncDisposable running)
+    private AcceptanceHost(ServiceProvider provider)
     {
         _provider = provider;
-        _running = running;
     }
 
     public IServiceProvider Services => _provider;
 
+    public MessageBusTestHarness Harness => _provider.GetRequiredService<MessageBusTestHarness>();
+
     public static async Task<AcceptanceHost> StartAsync(
         Action<IServiceCollection, IMessageBusHostBuilder> configure,
-        MessagingWorkers workers = MessagingWorkers.All,
         Func<IServiceProvider, Task>? prepare = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddMessageBusTestHarness();
         configure(services, services.AddMessageBus());
-        var provider = services.BuildServiceProvider();
+        var host = new AcceptanceHost(services.BuildServiceProvider());
         try
         {
             if (prepare is not null)
             {
-                await prepare(provider);
+                await prepare(host.Services);
             }
 
-            var running = await provider.StartMessageBusAsync(workers, TestContext.Current.CancellationToken);
-            return new AcceptanceHost(provider, running);
+            await host.Harness.StartAsync(TestContext.Current.CancellationToken);
+            return host;
         }
         catch
         {
-            await provider.DisposeAsync();
+            await host.DisposeAsync();
             throw;
         }
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        try
-        {
-            await _running.DisposeAsync();
-        }
-        finally
-        {
-            await _provider.DisposeAsync();
-        }
-    }
+    public ValueTask DisposeAsync() => _provider.DisposeAsync();
 }

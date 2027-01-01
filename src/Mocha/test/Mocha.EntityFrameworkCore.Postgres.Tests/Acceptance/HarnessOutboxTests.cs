@@ -142,7 +142,6 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
         await using var host = await AcceptanceHost.StartAsync(
             (services, bus) =>
             {
-                services.AddMessageBusTestHarness();
                 services.AddSingleton(new Gate());
                 services.AddDbContext<RenamedOutboxDbContext>(
                     o => o.UseTestNpgsql(connectionString));
@@ -156,7 +155,6 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
                 var db = scope.ServiceProvider.GetRequiredService<RenamedOutboxDbContext>();
                 await db.Database.EnsureCreatedAsync(TestToken);
             });
-        var harness = host.Services.GetRequiredService<MessageBusTestHarness>();
         await using var scope = host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<RenamedOutboxDbContext>();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
@@ -165,11 +163,11 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
         // act
         await bus.PublishAsync(new OrderPlaced(1), TestToken);
         await transaction.CommitAsync(TestToken);
-        await harness.WaitUntilIdleAsync(TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
 
         // assert
-        Assert.True(Assert.Single(harness.Published<OrderPlaced>()).ViaOutbox);
-        Assert.Single(harness.Consumed<OrderPlaced>());
+        Assert.True(Assert.Single(host.Harness.Published<OrderPlaced>()).ViaOutbox);
+        Assert.Single(host.Harness.Consumed<OrderPlaced>());
     }
 
     [Theory]
