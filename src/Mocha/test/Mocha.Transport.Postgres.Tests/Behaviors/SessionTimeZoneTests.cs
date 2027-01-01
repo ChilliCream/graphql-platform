@@ -183,27 +183,29 @@ public sealed class SessionTimeZoneTests(PostgresFixture fixture)
     [Theory]
     [InlineData(EastOfUtc)]
     [InlineData(WestOfUtc)]
-    public async Task GetNextScheduledTimeAsync_Should_ReturnBackoffInstant_When_MessageWasReleased(string timeZone)
+    public async Task GetNextWakeUpAsync_Should_ReturnRemainingBackoff_When_MessageWasReleased(string timeZone)
     {
         // arrange
         await using var db = await CreateDatabaseAsync();
         await using var store = await ZonedStore.CreateAsync(db, timeZone);
         var before = await ReadClockAsync(db);
         await store.SendAndReleaseAsync();
-        var after = await ReadClockAsync(db);
 
         // act
-        var next = await store.Messages.GetNextScheduledTimeAsync(QueueName, TestToken);
+        var next = await store.Messages.GetNextWakeUpAsync(QueueName, TestToken);
 
         // assert
-        Assert.NotNull(next);
-        Assert.InRange(next.Value, before.AddSeconds(2), after.AddSeconds(2));
+        var elapsed = await ReadClockAsync(db) - before;
+        var backoff = TimeSpan.FromSeconds(2);
+        Assert.Null(next.ScheduledTime);
+        Assert.NotNull(next.Backoff);
+        Assert.InRange(next.Backoff.Value, backoff - elapsed, backoff);
     }
 
     [Theory]
     [InlineData(EastOfUtc)]
     [InlineData(WestOfUtc)]
-    public async Task GetNextScheduledTimeAsync_Should_ReturnNull_When_ScheduledMessageHasExpired(string timeZone)
+    public async Task GetNextWakeUpAsync_Should_ReturnNothing_When_ScheduledMessageHasExpired(string timeZone)
     {
         // arrange
         await using var db = await CreateDatabaseAsync();
@@ -217,16 +219,16 @@ public sealed class SessionTimeZoneTests(PostgresFixture fixture)
         await ExecuteAsync(db, "UPDATE mocha_message SET expiration_time = now() - INTERVAL '1 minute'");
 
         // act
-        var next = await store.Messages.GetNextScheduledTimeAsync(QueueName, TestToken);
+        var next = await store.Messages.GetNextWakeUpAsync(QueueName, TestToken);
 
         // assert
-        Assert.Null(next);
+        Assert.Equal(default, next);
     }
 
     [Theory]
     [InlineData(EastOfUtc)]
     [InlineData(WestOfUtc)]
-    public async Task GetNextScheduledTimeAsync_Should_ReturnScheduledTime_When_ExpirationIsAhead(string timeZone)
+    public async Task GetNextWakeUpAsync_Should_ReturnScheduledTime_When_ExpirationIsAhead(string timeZone)
     {
         // arrange
         await using var db = await CreateDatabaseAsync();
@@ -236,10 +238,10 @@ public sealed class SessionTimeZoneTests(PostgresFixture fixture)
         await ExecuteAsync(db, "UPDATE mocha_message SET expiration_time = now() + INTERVAL '1 hour'");
 
         // act
-        var next = await store.Messages.GetNextScheduledTimeAsync(QueueName, TestToken);
+        var next = await store.Messages.GetNextWakeUpAsync(QueueName, TestToken);
 
         // assert
-        Assert.Equal(scheduledTime, next);
+        Assert.Equal(new PostgresNextWakeUp(scheduledTime, null), next);
     }
 
     [Theory]
@@ -494,7 +496,8 @@ public sealed class SessionTimeZoneTests(PostgresFixture fixture)
     private sealed class ZonedStore(PostgresConnectionManager connectionManager, PostgresSchemaOptions schemaOptions)
         : IAsyncDisposable
     {
-        public PostgresMessageStore Messages { get; } = new(connectionManager, schemaOptions);
+        public PostgresMessageStore Messages { get; } =
+            new(connectionManager, schemaOptions, TimeProvider.System);
 
         public static async Task<ZonedStore> CreateAsync(DatabaseContext db, string timeZone)
         {

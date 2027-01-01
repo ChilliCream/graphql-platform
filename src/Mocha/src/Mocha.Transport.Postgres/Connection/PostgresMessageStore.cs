@@ -17,13 +17,20 @@ public sealed class PostgresMessageStore
 
     private readonly PostgresConnectionManager _connectionManager;
     private readonly IReadOnlyPostgresSchemaOptions _schemaOptions;
+    private readonly TimeProvider _timeProvider;
 
+    /// <summary>
+    /// Creates a message store. The clock of <paramref name="timeProvider"/> decides when a
+    /// scheduled message is due and when a message has expired.
+    /// </summary>
     public PostgresMessageStore(
         PostgresConnectionManager connectionManager,
-        IReadOnlyPostgresSchemaOptions schemaOptions)
+        IReadOnlyPostgresSchemaOptions schemaOptions,
+        TimeProvider timeProvider)
     {
         _connectionManager = connectionManager;
         _schemaOptions = schemaOptions;
+        _timeProvider = timeProvider;
     }
 
     /// <summary>
@@ -74,11 +81,7 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(
             new NpgsqlParameter("headers", NpgsqlDbType.Jsonb) { Value = !headers.IsEmpty ? headers : DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("topic_name", NpgsqlDbType.Text) { Value = topicName });
-        command.Parameters.Add(
-            new NpgsqlParameter("scheduled_time", NpgsqlDbType.TimestampTz)
-            {
-                Value = scheduledTime.HasValue ? scheduledTime.Value.UtcDateTime : DBNull.Value
-            });
+        AddTimestamp(command, "scheduled_time", scheduledTime);
 
         await ExecuteInsertAsync(command, copies, cancellationToken).ConfigureAwait(false);
     }
@@ -131,13 +134,23 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(
             new NpgsqlParameter("headers", NpgsqlDbType.Jsonb) { Value = !headers.IsEmpty ? headers : DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
-        command.Parameters.Add(
-            new NpgsqlParameter("scheduled_time", NpgsqlDbType.TimestampTz)
-            {
-                Value = scheduledTime.HasValue ? scheduledTime.Value.UtcDateTime : DBNull.Value
-            });
+        AddTimestamp(command, "scheduled_time", scheduledTime);
 
         await ExecuteInsertAsync(command, copies, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void AddTimestamp(NpgsqlCommand command, string name, DateTimeOffset? time)
+    {
+        object value = DBNull.Value;
+
+        if (time is { } instant)
+        {
+            // PostgreSQL stores whole microseconds. A due time rounded up is not due at that time.
+            var ticks = instant.UtcTicks - (instant.UtcTicks % TimeSpan.TicksPerMicrosecond);
+            value = new DateTimeOffset(ticks, TimeSpan.Zero);
+        }
+
+        command.Parameters.Add(new NpgsqlParameter(name, NpgsqlDbType.TimestampTz) { Value = value });
     }
 
     private static string QueueNameColumn(List<PostgresMessageCopy>? copies)
@@ -216,8 +229,7 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(
             new NpgsqlParameter("headers", NpgsqlDbType.Jsonb) { Value = !headers.IsEmpty ? headers : DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("topic_name", NpgsqlDbType.Text) { Value = topicName });
-        command.Parameters.Add(
-            new NpgsqlParameter("scheduled_time", NpgsqlDbType.TimestampTz) { Value = scheduledTime.UtcDateTime });
+        AddTimestamp(command, "scheduled_time", scheduledTime);
 
         var ids = new List<Guid>();
         var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -285,8 +297,7 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(
             new NpgsqlParameter("headers", NpgsqlDbType.Jsonb) { Value = !headers.IsEmpty ? headers : DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
-        command.Parameters.Add(
-            new NpgsqlParameter("scheduled_time", NpgsqlDbType.TimestampTz) { Value = scheduledTime.UtcDateTime });
+        AddTimestamp(command, "scheduled_time", scheduledTime);
 
         var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         if (result is Guid id)
@@ -374,8 +385,8 @@ public sealed class PostgresMessageStore
                 WHERE q.name = @queue_name
                   AND m.consumer_id IS NULL
                   AND m.delivery_count < m.max_delivery_count
-                  AND (m.expiration_time IS NULL OR m.expiration_time > now())
-                  AND (m.scheduled_time IS NULL OR m.scheduled_time <= now())
+                  AND (m.expiration_time IS NULL OR m.expiration_time > @now)
+                  AND (m.scheduled_time IS NULL OR m.scheduled_time <= @now)
                   AND (m.last_delivered IS NULL
                     OR m.last_delivered + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10))) <= now())
                 FOR UPDATE SKIP LOCKED
@@ -413,6 +424,7 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
         command.Parameters.Add(new NpgsqlParameter("consumer_id", NpgsqlDbType.Uuid) { Value = consumerId });
         command.Parameters.Add(new NpgsqlParameter("count", NpgsqlDbType.Integer) { Value = count });
+        AddTimestamp(command, "now", _timeProvider.GetUtcNow());
 
         var batch = new PostgresMessageBatch();
         var reader = await command
@@ -788,10 +800,12 @@ public sealed class PostgresMessageStore
     }
 
     /// <summary>
-    /// Queries for the next scheduled message time in a queue, considering both scheduled_time
-    /// and retry backoff delays. Used by the delayed trigger to avoid busy-waiting.
+    /// Queries when the queue has to be read again without a notification: for the next scheduled
+    /// message, and for the messages that are due and may wait for their backoff.
     /// </summary>
-    public async Task<DateTimeOffset?> GetNextScheduledTimeAsync(string queueName, CancellationToken cancellationToken)
+    internal async Task<PostgresNextWakeUp> GetNextWakeUpAsync(
+        string queueName,
+        CancellationToken cancellationToken)
     {
         var connection = await _connectionManager
             .OpenConnectionAsync(cancellationToken)
@@ -801,26 +815,33 @@ public sealed class PostgresMessageStore
         await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
-            SELECT min(
-                GREATEST(
-                    m.scheduled_time,
-                    m.last_delivered + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10)))
-                )
-            )
+            SELECT
+                min(m.scheduled_time) FILTER (WHERE m.scheduled_time > @now),
+                min(GREATEST(
+                        m.last_delivered
+                            + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10)))
+                            - now(),
+                        INTERVAL '0'))
+                    FILTER (WHERE m.scheduled_time IS NULL OR m.scheduled_time <= @now)
             FROM {_schemaOptions.MessageTable} m
             INNER JOIN {_schemaOptions.QueueTable} q ON m.queue_id = q.id
             WHERE q.name = @queue_name
               AND m.consumer_id IS NULL
               AND m.delivery_count < m.max_delivery_count
-              AND (m.expiration_time IS NULL OR m.expiration_time > now())
+              AND (m.expiration_time IS NULL OR m.expiration_time > @now)
               AND (m.scheduled_time IS NOT NULL OR m.last_delivered IS NOT NULL);
             """;
 
         command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
+        AddTimestamp(command, "now", _timeProvider.GetUtcNow());
 
-        var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
+        await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
 
-        return result is DateTime dt ? new DateTimeOffset(dt, TimeSpan.Zero) : null;
+        return new PostgresNextWakeUp(
+            reader.IsDBNull(0) ? null : new DateTimeOffset(reader.GetDateTime(0), TimeSpan.Zero),
+            reader.IsDBNull(1) ? null : reader.GetTimeSpan(1));
     }
 }
 
@@ -841,3 +862,10 @@ public sealed record PostgresMessageItem(
 internal readonly record struct PostgresMessageCopy(Guid TransportMessageId, string QueueName);
 
 internal readonly record struct PostgresMovedMessage(Guid TransportMessageId, string? MessageId);
+
+/// <summary>
+/// When a queue has to be read again. <paramref name="ScheduledTime"/> is a time on the clock of the
+/// host, <paramref name="Backoff"/> is a wait in real time where zero means at once, and each is
+/// null when no message waits for it.
+/// </summary>
+internal readonly record struct PostgresNextWakeUp(DateTimeOffset? ScheduledTime, TimeSpan? Backoff);

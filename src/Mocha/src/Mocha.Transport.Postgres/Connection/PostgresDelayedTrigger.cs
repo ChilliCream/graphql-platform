@@ -9,7 +9,8 @@ namespace Mocha.Transport.Postgres;
 /// </summary>
 internal sealed class PostgresDelayedTrigger : IAsyncDisposable
 {
-    // A timer cannot wait longer than about 49 days, so a trigger for a later time fires early.
+    // A timer cannot wait longer than about 49 days. A trigger for a later time fires after a day,
+    // and the endpoint arms it again.
     private static readonly TimeSpan s_maxDelay = TimeSpan.FromDays(1);
 
     private readonly CancellationTokenSource _cts;

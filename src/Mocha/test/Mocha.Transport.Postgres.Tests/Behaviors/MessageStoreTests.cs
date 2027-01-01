@@ -242,7 +242,7 @@ public sealed class MessageStoreTests
     }
 
     [Fact]
-    public async Task GetNextScheduledTimeAsync_Should_ReturnNull_When_NoScheduledMessages()
+    public async Task GetNextWakeUpAsync_Should_ReturnNothing_When_NoScheduledMessages()
     {
         // arrange
         await using var db = await _fixture.CreateDatabaseAsync();
@@ -250,10 +250,10 @@ public sealed class MessageStoreTests
         await CreateQueueAsync(db, "sched-queue");
 
         // act
-        var result = await messageStore.GetNextScheduledTimeAsync("sched-queue", CancellationToken.None);
+        var result = await messageStore.GetNextWakeUpAsync("sched-queue", CancellationToken.None);
 
         // assert
-        Assert.Null(result);
+        Assert.Equal(default, result);
 
         await connectionManager.DisposeAsync();
     }
@@ -410,7 +410,7 @@ public sealed class MessageStoreTests
     }
 
     [Fact]
-    public async Task GetNextScheduledTimeAsync_Should_ReturnTime_When_ScheduledMessageExists()
+    public async Task GetNextWakeUpAsync_Should_ReturnScheduledTime_When_ScheduledMessageExists()
     {
         // arrange
         await using var db = await _fixture.CreateDatabaseAsync();
@@ -431,17 +431,18 @@ public sealed class MessageStoreTests
         }
 
         // act
-        var result = await messageStore.GetNextScheduledTimeAsync("future-queue", CancellationToken.None);
+        var result = await messageStore.GetNextWakeUpAsync("future-queue", CancellationToken.None);
 
         // assert
-        Assert.NotNull(result);
-        Assert.True(result.Value > DateTimeOffset.UtcNow, "Scheduled time should be in the future");
+        Assert.NotNull(result.ScheduledTime);
+        Assert.True(result.ScheduledTime > DateTimeOffset.UtcNow, "Scheduled time should be in the future");
+        Assert.Null(result.Backoff);
 
         await connectionManager.DisposeAsync();
     }
 
     [Fact]
-    public async Task GetNextScheduledTimeAsync_Should_ReturnElapsedTime_When_ReleasedMessageBackoffElapsed()
+    public async Task GetNextWakeUpAsync_Should_ReturnZeroBackoff_When_ReleasedMessageBackoffElapsed()
     {
         // arrange
         await using var db = await _fixture.CreateDatabaseAsync();
@@ -461,17 +462,16 @@ public sealed class MessageStoreTests
         await ShiftLastDeliveredAsync(db, TimeSpan.FromHours(-1));
 
         // act
-        var result = await messageStore.GetNextScheduledTimeAsync("elapsed-queue", CancellationToken.None);
+        var result = await messageStore.GetNextWakeUpAsync("elapsed-queue", CancellationToken.None);
 
         // assert
-        Assert.NotNull(result);
-        Assert.True(result.Value <= DateTimeOffset.UtcNow, "Elapsed backoff should be reported as already due");
+        Assert.Equal(new PostgresNextWakeUp(null, TimeSpan.Zero), result);
 
         await connectionManager.DisposeAsync();
     }
 
     [Fact]
-    public async Task GetNextScheduledTimeAsync_Should_ReturnBackoffTime_When_ScheduledMessageIsReleased()
+    public async Task GetNextWakeUpAsync_Should_ReturnBackoff_When_ScheduledMessageIsReleased()
     {
         // arrange
         await using var db = await _fixture.CreateDatabaseAsync();
@@ -496,12 +496,12 @@ public sealed class MessageStoreTests
         await ShiftLastDeliveredAsync(db, TimeSpan.FromHours(1));
 
         // act
-        var result = await messageStore.GetNextScheduledTimeAsync("backoff-queue", CancellationToken.None);
+        var result = await messageStore.GetNextWakeUpAsync("backoff-queue", CancellationToken.None);
 
         // assert
-        Assert.NotNull(result);
+        Assert.Null(result.ScheduledTime);
         Assert.True(
-            result.Value > DateTimeOffset.UtcNow.AddMinutes(30),
+            result.Backoff > TimeSpan.FromMinutes(30),
             "Pending backoff should be reported instead of the elapsed scheduled time");
 
         await connectionManager.DisposeAsync();
@@ -513,7 +513,7 @@ public sealed class MessageStoreTests
         var schemaOptions = new PostgresSchemaOptions();
         var connectionManager = new PostgresConnectionManager(db.ConnectionString, schemaOptions, logger);
         await connectionManager.EnsureMigratedAsync(CancellationToken.None);
-        var messageStore = new PostgresMessageStore(connectionManager, schemaOptions);
+        var messageStore = new PostgresMessageStore(connectionManager, schemaOptions, TimeProvider.System);
         return (connectionManager, messageStore);
     }
 

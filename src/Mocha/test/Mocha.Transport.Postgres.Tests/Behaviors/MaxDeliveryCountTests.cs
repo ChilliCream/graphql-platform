@@ -73,7 +73,7 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         var store = bus.Transport.MessageStore;
         using var batch = await store.ReadMessagesAsync(10, QueueName, Guid.NewGuid(), TestToken);
         Assert.Empty(batch.Messages);
-        Assert.Null(await store.GetNextScheduledTimeAsync(QueueName, TestToken));
+        Assert.Equal(default, await store.GetNextWakeUpAsync(QueueName, TestToken));
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         var store = bus.Transport.MessageStore;
         using var batch = await store.ReadMessagesAsync(10, QueueName, Guid.NewGuid(), TestToken);
         Assert.Empty(batch.Messages);
-        Assert.Null(await store.GetNextScheduledTimeAsync(QueueName, TestToken));
+        Assert.Equal(default, await store.GetNextWakeUpAsync(QueueName, TestToken));
     }
 
     [Fact]
@@ -211,11 +211,11 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
 
         // act
         using var batch = await store.Messages.ReadMessagesAsync(10, QueueName, Guid.NewGuid(), TestToken);
-        var next = await store.Messages.GetNextScheduledTimeAsync(QueueName, TestToken);
+        var next = await store.Messages.GetNextWakeUpAsync(QueueName, TestToken);
 
         // assert
         Assert.Empty(batch.Messages);
-        Assert.Null(next);
+        Assert.Equal(default, next);
     }
 
     [Fact]
@@ -661,7 +661,8 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
     private sealed class Store(PostgresConnectionManager connectionManager, PostgresSchemaOptions schemaOptions)
         : IAsyncDisposable
     {
-        public PostgresMessageStore Messages { get; } = new(connectionManager, schemaOptions);
+        public PostgresMessageStore Messages { get; } =
+            new(connectionManager, schemaOptions, TimeProvider.System);
 
         public static async Task<Store> CreateAsync(DatabaseContext db, params string[] queues)
         {

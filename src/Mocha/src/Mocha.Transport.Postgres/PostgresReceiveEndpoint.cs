@@ -45,7 +45,8 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
     private Task? _pollingTask;
     private IDisposable? _notificationSubscription;
     private AsyncAutoResetEvent? _signal;
-    private PostgresDelayedTrigger? _delayedTrigger;
+    private PostgresDelayedTrigger? _scheduledTrigger;
+    private PostgresDelayedTrigger? _backoffTrigger;
     private PostgresQueue? _errorQueue;
 
     protected override void OnInitialize(
@@ -157,8 +158,8 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                     QueueGate.Release();
                 }
 
-                // After draining all messages, check for future scheduled messages
-                await UpdateScheduledTriggerAsync(cancellationToken).ConfigureAwait(false);
+                // After draining all messages, check for messages that become due later
+                await UpdateTriggersAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -466,34 +467,57 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         }
     }
 
-    private async Task UpdateScheduledTriggerAsync(CancellationToken cancellationToken)
+    private async Task UpdateTriggersAsync(CancellationToken cancellationToken)
     {
-        var scheduledAt = await transport.MessageStore
-            .GetNextScheduledTimeAsync(Queue.Name, cancellationToken)
+        var next = await transport.MessageStore
+            .GetNextWakeUpAsync(Queue.Name, cancellationToken)
             .ConfigureAwait(false);
 
-        if (scheduledAt is null)
+        if (next.ScheduledTime is { } scheduledTime)
+        {
+            _scheduledTrigger = await ArmTriggerAsync(
+                    _scheduledTrigger,
+                    scheduledTime,
+                    transport.TimeProvider)
+                .ConfigureAwait(false);
+        }
+
+        if (next.Backoff is not { } backoff)
         {
             return;
         }
 
-        if (scheduledAt <= DateTimeOffset.UtcNow)
+        if (backoff <= TimeSpan.Zero)
         {
             _signal!.Set();
             return;
         }
 
-        if (_delayedTrigger is not null)
+        // The database judges a backoff by its own clock, so the wait for it runs in real time.
+        _backoffTrigger = await ArmTriggerAsync(
+                _backoffTrigger,
+                TimeProvider.System.GetUtcNow() + backoff,
+                TimeProvider.System)
+            .ConfigureAwait(false);
+    }
+
+    // Keeps a pending trigger that fires no later than the time, and replaces any other.
+    private async ValueTask<PostgresDelayedTrigger> ArmTriggerAsync(
+        PostgresDelayedTrigger? trigger,
+        DateTimeOffset scheduledAt,
+        TimeProvider timeProvider)
+    {
+        if (trigger is not null)
         {
-            if (_delayedTrigger.ScheduledAt <= scheduledAt && !_delayedTrigger.IsSet)
+            if (trigger.ScheduledAt <= scheduledAt && !trigger.IsSet)
             {
-                return;
+                return trigger;
             }
 
-            await _delayedTrigger.DisposeAsync().ConfigureAwait(false);
+            await trigger.DisposeAsync().ConfigureAwait(false);
         }
 
-        _delayedTrigger = new PostgresDelayedTrigger(scheduledAt.Value, _signal!, TimeProvider.System);
+        return new PostgresDelayedTrigger(scheduledAt, _signal!, timeProvider);
     }
 
     protected override async ValueTask OnStopAsync(
@@ -535,10 +559,16 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 Broker = transport.Broker
             });
 
-        if (_delayedTrigger is not null)
+        if (_scheduledTrigger is not null)
         {
-            await _delayedTrigger.DisposeAsync().ConfigureAwait(false);
-            _delayedTrigger = null;
+            await _scheduledTrigger.DisposeAsync().ConfigureAwait(false);
+            _scheduledTrigger = null;
+        }
+
+        if (_backoffTrigger is not null)
+        {
+            await _backoffTrigger.DisposeAsync().ConfigureAwait(false);
+            _backoffTrigger = null;
         }
 
         _cts?.Dispose();

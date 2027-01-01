@@ -54,6 +54,8 @@ public sealed class PostgresMessagingTransport : MessagingTransport
 
     internal string Broker { get; private set; } = null!;
 
+    internal TimeProvider TimeProvider { get; private set; } = null!;
+
     /// <summary>
     /// Gets the connection manager responsible for providing PostgreSQL connections.
     /// </summary>
@@ -105,7 +107,8 @@ public sealed class PostgresMessagingTransport : MessagingTransport
             listenerLogger);
 
         Broker = CreateBroker(configuration.ConnectionString, configuration.SchemaOptions);
-        MessageStore = new PostgresMessageStore(ConnectionManager, configuration.SchemaOptions);
+        TimeProvider = context.Services.GetTimeProvider();
+        MessageStore = new PostgresMessageStore(ConnectionManager, configuration.SchemaOptions, TimeProvider);
         ConsumerManager = new PostgresConsumerManager(
             configuration.Name ?? PostgresTransportConfiguration.DefaultName,
             ConnectionManager,
