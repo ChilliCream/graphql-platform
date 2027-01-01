@@ -16,6 +16,7 @@ internal static partial class GuardedStepUse
         ImmutableArray<INamedTypeSymbol> runnable)
     {
         start.RegisterOperationAction(context => CheckConversion(context, symbols, runnable), OperationKind.Conversion);
+        start.RegisterOperationAction(context => CheckCoalesce(context, symbols, runnable), OperationKind.Coalesce);
         start.RegisterOperationAction(context => CheckSpread(context, symbols, runnable), OperationKind.Spread);
         start.RegisterOperationAction(context => CheckLoop(context, symbols, runnable), OperationKind.Loop);
         start.RegisterOperationAction(
@@ -39,11 +40,51 @@ internal static partial class GuardedStepUse
         var operand = conversion.Operand;
         if (IsRunnable(conversion.Type, runnable))
         {
-            Check(context, operand.Type, operand.Syntax, operand, symbols, direct: false);
+            CheckRunnableValue(context, operand, symbols, direct: false);
         }
         else if (UnwrapNullable(conversion.Type) is INamedTypeSymbol { IsTupleType: true } target)
         {
             CheckTupleBoundary(context, operand, target, symbols, runnable);
+        }
+    }
+
+    private static void CheckCoalesce(
+        OperationAnalysisContext context,
+        KnownTypeSymbols symbols,
+        ImmutableArray<INamedTypeSymbol> runnable)
+    {
+        // Roslyn stores the conversion of the left operand on the coalescing operation itself.
+        var coalesce = (ICoalesceOperation)context.Operation;
+        if (coalesce.ValueConversion is { Exists: true, IsIdentity: false, IsUserDefined: false }
+            && IsRunnable(coalesce.Type, runnable))
+        {
+            CheckRunnableValue(context, coalesce.Value, symbols, direct: false);
+        }
+    }
+
+    private static void CheckRunnableValue(
+        OperationAnalysisContext context,
+        IOperation value,
+        KnownTypeSymbols symbols,
+        bool direct)
+    {
+        // When the whole expression becomes runnable, neither concrete operand has its own runnable conversion.
+        switch (value)
+        {
+            case ICoalesceOperation { Type.TypeKind: TypeKind.Class or TypeKind.Struct } coalesce
+                when !coalesce.ValueConversion.IsUserDefined:
+                CheckRunnableValue(context, coalesce.Value, symbols, direct);
+                CheckRunnableValue(context, coalesce.WhenNull, symbols, direct);
+                break;
+            case ICoalesceAssignmentOperation { Type.TypeKind: TypeKind.Class or TypeKind.Struct } assignment:
+                CheckRunnableValue(context, assignment.Target, symbols, direct);
+                CheckRunnableValue(context, assignment.Value, symbols, direct);
+                break;
+            case IThrowOperation or IConversionOperation { Operand: IThrowOperation }:
+                break;
+            default:
+                Check(context, value.Type, value.Syntax, value, symbols, direct);
+                break;
         }
     }
 

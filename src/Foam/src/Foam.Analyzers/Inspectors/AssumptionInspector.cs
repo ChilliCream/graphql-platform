@@ -107,7 +107,8 @@ internal static class AssumptionInspector
                             parameter.HasAttribute(symbols.RequiresAttribute)
                             || parameter.HasAttribute(symbols.RequiresNameAttribute)
                         )
-                    ));
+                    )
+                    || StepRequirement.Read(step.BaseType, compilation, symbols, cancellationToken) is not null);
 
     // The declaration of a step in this project gives it a method.
     private static bool HasMember(INamedTypeSymbol step, KnownTypeSymbols symbols, Compilation compilation)

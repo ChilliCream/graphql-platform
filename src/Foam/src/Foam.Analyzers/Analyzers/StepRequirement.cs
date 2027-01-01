@@ -11,25 +11,62 @@ internal readonly record struct StepRequirement(ITypeSymbol Condition, string? I
     public bool IsScope => Input is null && !OnResult;
 
     public static bool HasContract(INamedTypeSymbol step, Compilation compilation, KnownTypeSymbols symbols)
-        => step.HasAttribute(symbols.StepAttribute)
-        || step.HasAttribute(symbols.StepContractAttribute)
-            && step.AllInterfaces.Any(item => item.IsDefinition(symbols.Step))
-            && (
-                !SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, compilation.Assembly)
-                || HasResultMetadata(step, symbols));
+        => FindContract(step, compilation, symbols) is not null;
+
+    private static INamedTypeSymbol? FindContract(
+        INamedTypeSymbol? step,
+        Compilation compilation,
+        KnownTypeSymbols symbols)
+    {
+        for (
+            var type = step;
+            type is { SpecialType: SpecialType.None, TypeKind: not TypeKind.Error };
+            type = type.BaseType)
+        {
+            if (type.HasAttribute(symbols.StepAttribute)
+                || type.HasAttribute(symbols.StepContractAttribute)
+                    && type.AllInterfaces.Any(item => item.IsDefinition(symbols.Step))
+                    && (
+                        !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly)
+                        || HasResultMetadata(type, symbols)))
+            {
+                return type;
+            }
+        }
+
+        return null;
+    }
 
     public static bool HasResultMetadata(INamedTypeSymbol step, KnownTypeSymbols symbols)
         => ReadResultMetadata(step, symbols).Any();
 
     public static List<StepRequirement>? Read(
-        INamedTypeSymbol step,
+        INamedTypeSymbol? step,
         Compilation compilation,
         KnownTypeSymbols symbols,
         CancellationToken cancellationToken)
     {
-        var imported = !SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, compilation.Assembly);
-        var handwritten = !step.HasAttribute(symbols.StepAttribute) && step.HasAttribute(symbols.StepContractAttribute);
         List<StepRequirement>? requirements = null;
+        for (
+            var type = FindContract(step, compilation, symbols);
+            type is not null;
+            type = FindContract(type.BaseType, compilation, symbols))
+        {
+            requirements = ReadDeclared(type, compilation, symbols, cancellationToken, requirements);
+        }
+
+        return requirements;
+    }
+
+    private static List<StepRequirement>? ReadDeclared(
+        INamedTypeSymbol step,
+        Compilation compilation,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken,
+        List<StepRequirement>? requirements)
+    {
+        var imported = !SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, compilation.Assembly);
+        var handwritten = !step.HasAttribute(symbols.StepAttribute);
         foreach (var (_, attribute) in StepScopeRequirements.Read(step, symbols))
         {
             Add(attribute.AttributeClass!.TypeArguments[0], input: null);
@@ -56,9 +93,7 @@ internal readonly record struct StepRequirement(ITypeSymbol Condition, string? I
         }
         else
         {
-            var canonical = step.HasAttribute(symbols.StepAttribute)
-                ? ImportedStepContracts.FindConstructorFactory(step, symbols)
-                : null;
+            var canonical = ImportedStepContracts.FindConstructorFactory(step, symbols);
             var positional =
                 canonical?.Constructor
                 ?? step.InstanceConstructors.FirstOrDefault(constructor =>

@@ -4,7 +4,7 @@ metaTitle: "FOAM410: Guarded step outside of a composition - Foam"
 description: "Run a step that declares Requires in a composition that establishes its conditions."
 ---
 
-FOAM410 reports a step with `Requires` used outside a composition's `Execute`. This includes requirements on inputs, enclosing scopes, and results. Foam checks direct runs, conversions to runnable interfaces, delegate bindings, route handlers, and Hot Chocolate resolvers when it can see the concrete step type. Run the step in a composition that establishes its conditions, or name the assumptions when testing the step on its own.
+FOAM410 reports a step with `Requires` used outside a composition's `Execute`. This includes requirements on inputs, enclosing scopes, and results, including ones declared by a base step. Foam checks direct runs, conversions to runnable interfaces (including operands of `??` and `??=`), delegate bindings, route handlers, and Hot Chocolate resolvers when it can see the concrete step type. Run the step in a composition that establishes its conditions, or name the assumptions when testing the step on its own.
 
 # What you saw
 
@@ -258,6 +258,6 @@ Only a lambda written directly in `Replace` can run the original step with its o
 
 # Limits
 
-FOAM410 does not follow a step through `object`, reflection, or code generic over the step type. It does not check variance conversions, such as converting a sequence of concrete class steps to `IEnumerable<IStep<Project>>`, or converting a delegate that returns a concrete step to one that returns `IStep<Project>`. A step from a member of another class is not checked again in the composition that uses it.
+FOAM410 does not follow a step through `object`, reflection, or code generic over the step type. It does not check variance conversions, such as converting a sequence of concrete class steps to `IEnumerable<IStep<Project>>`, or converting a delegate that returns a concrete step to one that returns `IStep<Project>`. Foam does not follow an endpoint handler through a variable. In a composition, Foam can reject a stored step with a known concrete type, but it cannot recover the conditions after that type has been hidden behind a runnable interface.
 
 For spreads, Foam checks arrays, spans, `List<T>`, `HashSet<T>`, standard collection interfaces, and collection builders. It does not infer what a custom `Add` method stores. It checks tuple deconstruction assignments, not deconstructing `foreach` loops, values returned by custom `Deconstruct` methods, or bindings in nested property or positional patterns. It does not check a tuple conversion when the source tuple is already nullable. Foam does not carry assumptions through stored collections or delegates. Name the assumptions where each step is converted to the runnable interface.

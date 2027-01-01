@@ -32,7 +32,7 @@ internal sealed class AssumptionGenerator : ISyntaxGenerator<AssumptionInfo>
                         && symbols.FindSourceType(WellKnownTypes.EmbeddedAttribute) is not null);
             });
         var guarded = steps
-            .Where(static step => step.Contract.HasRequirements)
+            .Where(static step => step.Shape.Flags.HasFlag(RecordFlags.CanAssume))
             .Select(static (step, _) => ReadStep(step))
             .Collect();
         var assumed = context

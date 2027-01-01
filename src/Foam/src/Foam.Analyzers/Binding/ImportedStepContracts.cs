@@ -1263,10 +1263,11 @@ internal sealed class ImportedStepContracts(Compilation compilation)
     public (string? Conditions, bool ReportMissingInput, bool OnResult) ReadComposedRequirements(
         INamedTypeSymbol step,
         INamedTypeSymbol owner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool inheritedOnly)
     {
-        if (!StepRequirement.HasContract(step, compilation, _symbols)
-            || StepRequirement.Read(step, compilation, _symbols, cancellationToken) is not { } requirements)
+        var contractType = inheritedOnly ? step.BaseType : step;
+        if (StepRequirement.Read(contractType, compilation, _symbols, cancellationToken) is not { } requirements)
         {
             return default;
         }
@@ -1276,8 +1277,11 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             return (GuardedStepUse.FormatRequirements(requirements), ReportMissingInput: false, OnResult: true);
         }
 
-        if (SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, compilation.Assembly)
-            || !step.HasAttribute(_symbols.StepContractAttribute))
+        if (!inheritedOnly
+            && (
+                SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, compilation.Assembly)
+                || !step.HasAttribute(_symbols.StepContractAttribute))
+            && StepRequirement.Read(step.BaseType, compilation, _symbols, cancellationToken) is null)
         {
             return default;
         }

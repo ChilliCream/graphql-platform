@@ -1,4 +1,5 @@
 using Foam.Analyzers.Analysis;
+using Foam.Analyzers.Analyzers;
 using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
@@ -534,6 +535,16 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             return null;
         }
 
+        var canAssume =
+            symbols.ReferencesTesting
+            && (
+                contract.HasRequirements
+                || StepRequirement.Read(
+                    type.BaseType,
+                    context.SemanticModel.Compilation,
+                    symbols,
+                    context.CancellationToken)
+                    is not null);
         var shape = new RecordInfo(
             kind,
             type.IsValueType ? "record struct" : "record",
@@ -556,10 +567,9 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             ValueWithoutNullable = valueWithoutNullable,
             Flags =
                 (UsesName(context, ReplaceName) ? RecordFlags.HasReplaceMember : RecordFlags.None)
+                | (canAssume ? RecordFlags.CanAssume : RecordFlags.None)
                 | (
-                    contract.HasRequirements
-                    && context.Symbols.ReferencesTesting
-                    && UsesName(context, AssumptionInspector.MethodName)
+                    canAssume && UsesName(context, AssumptionInspector.MethodName)
                         ? RecordFlags.HasAssumeMember
                         : RecordFlags.None)
                 | (HidesEntry(context) ? RecordFlags.HidesRunAsync : RecordFlags.None)

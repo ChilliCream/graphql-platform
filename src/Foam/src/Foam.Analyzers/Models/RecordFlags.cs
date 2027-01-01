@@ -10,5 +10,6 @@ internal enum RecordFlags
     CanReplace = 8,
     AsyncResultExecute = 16,
     HasAssumeMember = 32,
-    HasResultConversion = 64
+    HasResultConversion = 64,
+    CanAssume = 128
 }

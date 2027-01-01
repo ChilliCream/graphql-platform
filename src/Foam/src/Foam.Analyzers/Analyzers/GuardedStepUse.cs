@@ -147,7 +147,7 @@ internal static partial class GuardedStepUse
         }
         if (value is not null)
         {
-            Check(context, value.Type, value.Syntax, value, symbols, direct: true);
+            CheckRunnableValue(context, value, symbols, direct: true);
         }
     }
 

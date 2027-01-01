@@ -1107,6 +1107,12 @@
   <data name="PlanAnalysis_AnalyzeUnsupported_GuideDynamicComposition" xml:space="preserve">
     <value>Run the data-dependent work inside a leaf returning 'Result&lt;{0}&gt;'. Compose that leaf at this site.</value>
   </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_GuideGuardedDerivedStepResult" xml:space="preserve">
+    <value>Call the base step in the composition and check its result.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_GuideGuardedDerivedStepValue" xml:space="preserve">
+    <value>Call the base step in the composition.</value>
+  </data>
   <data name="PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepResult" xml:space="preserve">
     <value>Call the step in the composition and check its result.</value>
   </data>

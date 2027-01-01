@@ -203,23 +203,30 @@ internal sealed partial class PlanInspector(
         }
     }
 
-    private UnknownOperationInfo? ReadStoredStep(ExpressionSyntax expression, ITypeSymbol? type, bool resultOnly)
+    private UnknownOperationInfo? ReadStoredStep(
+        ExpressionSyntax expression,
+        ITypeSymbol? type,
+        bool resultOnly,
+        bool inheritedOnly = false)
     {
         if (type is not INamedTypeSymbol concrete
-            || _imports.ReadComposedRequirements(concrete, Owner, CancellationToken)
+            || _imports.ReadComposedRequirements(concrete, Owner, CancellationToken, inheritedOnly)
                 is not { Conditions: { } conditions } requirements
             || resultOnly && !requirements.OnResult
-            || IsLetVariable(expression)
-            || CanNameChild(expression)
-            || ContainsStepCreation(expression))
+            || !inheritedOnly
+                && (IsLetVariable(expression) || CanNameChild(expression) || ContainsStepCreation(expression)))
         {
             return null;
         }
 
         var rule = requirements.ReportMissingInput ? Errors.MissingInputCondition : Errors.UnexecutedStep;
-        var guide = requirements.OnResult
-            ? PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepResult
-            : PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepValue;
+        var guide = (inheritedOnly, requirements.OnResult) switch
+        {
+            (true, true) => PlanAnalysis_AnalyzeUnsupported_GuideGuardedDerivedStepResult,
+            (true, false) => PlanAnalysis_AnalyzeUnsupported_GuideGuardedDerivedStepValue,
+            (false, true) => PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepResult,
+            _ => PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepValue
+        };
         return Unsupported(expression, rule.Id, Source(expression), conditions, guide);
     }
 
@@ -678,7 +685,13 @@ internal sealed partial class PlanInspector(
 
     private PlanOperationInfo ReadConstructor(ObjectCreationExpressionSyntax creation)
     {
-        if (Model.GetTypeInfo(creation, CancellationToken).Type is INamedTypeSymbol type
+        var created = Model.GetTypeInfo(creation, CancellationToken).Type;
+        if (ReadStoredStep(creation, created, resultOnly: false, inheritedOnly: true) is { } guarded)
+        {
+            return guarded;
+        }
+
+        if (created is INamedTypeSymbol type
             && !type.HasAttribute(Symbols.StepAttribute)
             && type.AllInterfaces.FirstOrDefault(item => item.IsDefinition(Symbols.Step)) is { } step)
         {

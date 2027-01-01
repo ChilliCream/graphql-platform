@@ -1,3 +1,4 @@
+using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -63,8 +64,16 @@ internal sealed class GuardedValueCheck(
             requirements = StepRequirement.Read(named, context.Compilation, symbols, context.CancellationToken);
             _requirements.Add(named, requirements);
         }
-        if (requirements is null || IsPlanPosition(expression))
+        if (requirements is null)
         {
+            return;
+        }
+        if (IsPlanPosition(expression))
+        {
+            if (method?.HasAttribute(symbols.StepFactoryAttribute) == true)
+            {
+                CheckInheritedFactoryRequirements(expression, named);
+            }
             return;
         }
 
@@ -93,6 +102,38 @@ internal sealed class GuardedValueCheck(
         {
             (_reported ??= []).Add(site.Span);
         }
+    }
+
+    private void CheckInheritedFactoryRequirements(ExpressionSyntax expression, INamedTypeSymbol step)
+    {
+        // Generated factories may not be bound when the plan is inspected.
+        var owner = context.ContainingSymbol!.ContainingType;
+        var imports = ImportedStepContracts.For(context.Compilation);
+        if (imports.ReadComposedRequirements(step, owner, context.CancellationToken, inheritedOnly: true)
+                is not { Conditions: { } conditions } requirements
+            || factories.HasCompilerErrorBefore(context.Node))
+        {
+            return;
+        }
+
+        var name = owner.GetStepIdentity().DisplayName;
+        var rule = requirements.ReportMissingInput ? Errors.MissingInputCondition : Errors.UnexecutedStep;
+        var guide = requirements.OnResult
+            ? PlanAnalysis_AnalyzeUnsupported_GuideGuardedDerivedStepResult
+            : PlanAnalysis_AnalyzeUnsupported_GuideGuardedDerivedStepValue;
+        context.ReportDiagnostic(
+            FoamDiagnosticBuilder
+                .Create(rule, expression.GetLocation())
+                .Step(name)
+                .What(
+                    string.Format(
+                        PlanAnalysis_AnalyzeUnsupported_WhatGuardedStepValue,
+                        DiagnosticSource.Quote(expression),
+                        name,
+                        conditions))
+                .Found(PlanAnalysis_AnalyzeUnsupported_FoundGuardedStepValue)
+                .Guide(guide)
+                .BuildDiagnostic());
     }
 
     public static Diagnostic CreateDiagnostic(
