@@ -360,6 +360,54 @@ public sealed class TrackingRegressionTests
             run.Timeline.Count(m => m.Delivery == MessageDeliveryKind.SagaTransitioned));
     }
 
+    [Fact]
+    public async Task RunAsync_Should_LeaveCircuitWaitsOutOfTheTimeline_When_ACircuitIsOpen()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 17, 9, 0, 0, TimeSpan.Zero));
+        var waits = new CircuitWaitSkipper(time);
+        await using var host = await InMemoryTestHost.StartAsync(
+            b =>
+            {
+                b.Services.AddSingleton<TimeProvider>(time);
+                b.AddDiagnosticEventListener(waits)
+                    .AddCircuitBreaker(o =>
+                    {
+                        o.FailureRatio = 1.0;
+                        o.MinimumThroughput = 2;
+                    })
+                    .AddTestEventHandler<Booked>(
+                        m =>
+                        {
+                            if (m.Amount < 0)
+                            {
+                                throw new InvalidOperationException("declined");
+                            }
+                        });
+            },
+            ct);
+        await host.RunAsync(
+            async bus =>
+            {
+                await bus.PublishAsync(new Booked(1, -1m), ct);
+                await bus.PublishAsync(new Booked(2, -1m), ct);
+            },
+            s_noDeadline with { AllowFailures = true },
+            ct);
+
+        // act
+        var run = await host.RunAsync(
+            bus => bus.PublishAsync(new Booked(3, 1m), ct),
+            s_noDeadline,
+            ct);
+
+        // assert
+        Assert.Equal(new Booked(3, 1m), run.ShouldHaveConsumed<Booked>());
+        Assert.Equal(1, waits.Count);
+        Assert.Equal(0, run.Timeline.Count(m => m.Delivery == MessageDeliveryKind.CircuitOpen));
+    }
+
     public sealed record Booked(int Id, decimal Amount);
 
     public record Quote : IEventRequest<decimal>;
@@ -370,6 +418,24 @@ public sealed class TrackingRegressionTests
     {
         public ValueTask HandleAsync(Booked message, CancellationToken cancellationToken)
             => throw new InvalidOperationException("payment provider rejected the booking");
+    }
+
+    // Moves the clock to the end of each wait at an open circuit.
+    private sealed class CircuitWaitSkipper(FakeTimeProvider time)
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        private int _count;
+
+        public int Count => Volatile.Read(ref _count);
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.CircuitOpen)
+            {
+                Interlocked.Increment(ref _count);
+                time.Advance(delivery.Delay!.Value);
+            }
+        }
     }
 
     private sealed class SagaStepCounter

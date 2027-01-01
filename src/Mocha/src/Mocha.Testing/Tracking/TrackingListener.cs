@@ -36,7 +36,8 @@ internal sealed class TrackingListener(MessageTracker tracker, string host, stri
             or MessageDeliveryKind.AttemptFailed
             or MessageDeliveryKind.OutboxRelayed
             or MessageDeliveryKind.OutboxRelayFailed
-            or MessageDeliveryKind.SagaTransitioned)
+            or MessageDeliveryKind.SagaTransitioned
+            or MessageDeliveryKind.CircuitOpen)
         {
             return;
         }

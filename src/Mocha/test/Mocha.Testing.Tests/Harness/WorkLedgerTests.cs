@@ -674,6 +674,28 @@ public sealed class WorkLedgerTests
         Assert.Empty(Pending(ledger));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Pending_Should_StayTheSame_When_AMessageWaitsAtAnOpenCircuit(bool isDelivering)
+    {
+        // arrange
+        var clock = new FakeTimeProvider(s_now);
+        var ledger = isDelivering ? Delivering(clock) : Consuming(clock, Orders);
+        var before = Pending(ledger).ToArray();
+
+        // act
+        ledger.Account(
+            Retrying() with
+            {
+                Delivery = MessageDeliveryKind.CircuitOpen,
+                Parked = ParkedDeliveryKind.CircuitBreaker
+            });
+
+        // assert
+        Assert.Equal(before, Pending(ledger));
+    }
+
     [Fact]
     public void Pending_Should_BeEmpty_When_AMessageIsOnlyStaged()
     {

@@ -96,7 +96,10 @@ public enum ParkedDeliveryKind
     Redelivery,
 
     /// <summary>The message is stored until the time it was scheduled for.</summary>
-    Scheduled
+    Scheduled,
+
+    /// <summary>The message waits at an open circuit breaker within the same delivery.</summary>
+    CircuitBreaker
 }
 
 /// <summary>
@@ -235,5 +238,11 @@ public enum MessageDeliveryKind
     /// A saga saved or removed the state of an instance. It is reported before the messages that
     /// the saga publishes, sends or replies with after the step.
     /// </summary>
-    SagaTransitioned
+    SagaTransitioned,
+
+    /// <summary>
+    /// A message waits at an open circuit breaker before it is tried again. It is reported for
+    /// every wait.
+    /// </summary>
+    CircuitOpen
 }
