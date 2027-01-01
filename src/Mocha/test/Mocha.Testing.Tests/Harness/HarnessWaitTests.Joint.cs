@@ -89,13 +89,14 @@ public sealed partial class HarnessWaitTests
             Event(MessageDeliveryKind.OutboxOutcomeUnknown, "m2") with { OutboxRowId = row });
 
         // assert
+        // The wait has ended with the event, so a missing failure does not leave the test waiting.
+        Assert.Equal((0, 0), (orders.WaiterCount, payments.WaiterCount));
         var error = await Assert.ThrowsAsync<MessageBusTestHarnessException>(() => wait);
         Assert.Equal(
             "harness.WaitUntilIdleAsync cannot tell whether the host is idle.\n"
             + "The transaction that published OrderPlaced ended without a known outcome "
             + "(the transaction was still open when its DbContext was disposed).",
             error.Message);
-        Assert.Equal((0, 0), (orders.WaiterCount, payments.WaiterCount));
     }
 
     [Fact]
