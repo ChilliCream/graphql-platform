@@ -58,6 +58,9 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="DbContextSagaStore_SaveAsync_StateDeleted" xml:space="preserve">
+    <value>The state '{0}' of the saga '{1}' was deleted since it was loaded.</value>
+  </data>
   <data name="OutboxDeliveryNotifications_AfterSave_TransactionInDoubt" xml:space="preserve">
     <value>The transaction ended in doubt.</value>
   </data>

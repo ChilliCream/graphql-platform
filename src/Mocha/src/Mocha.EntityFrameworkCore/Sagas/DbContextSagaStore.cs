@@ -77,6 +77,12 @@ internal sealed class DbContextSagaStore(DbContext context, TimeProvider timePro
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        // A tracked state without a row was deleted by another writer since this store loaded it.
+        if (sagaState is null && set.Local.Any(x => x.SagaName == saga.Name && x.Id == state.Id))
+        {
+            throw EntityFrameworkCore.ThrowHelper.SagaStateDeleted(saga.Name, state.Id);
+        }
+
         var document = ToJsonDocument(saga, state);
         _documents.Add(document);
 

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Mocha.EntityFrameworkCore.Properties;
 
 namespace Mocha.EntityFrameworkCore;
 
@@ -12,6 +13,13 @@ internal static class ThrowHelper
             + $"{nameof(EntityFrameworkServiceCollectionExtensions.AddDbContextPool)}, "
             + $"{nameof(EntityFrameworkServiceCollectionExtensions.AddDbContextFactory)} or "
             + $"{nameof(EntityFrameworkServiceCollectionExtensions.AddPooledDbContextFactory)}.");
+
+    public static DbUpdateConcurrencyException SagaStateDeleted(string sagaName, Guid id)
+        => new(
+            string.Format(
+                EntityFrameworkResources.DbContextSagaStore_SaveAsync_StateDeleted,
+                id,
+                sagaName));
 
     public static InvalidOperationException OutboxNotConfigured(Type type)
         => new($"The {nameof(DbContext)} '{type.FullName}' has no outbox. "

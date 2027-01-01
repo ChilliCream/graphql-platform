@@ -82,6 +82,29 @@ public sealed class DbContextSagaStoreConcurrencyTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task SaveAsync_Should_Conflict_When_StateWasDeletedAfterLoad()
+    {
+        // arrange
+        var (saga, id, connectionString) = await SeedAsync("Initial");
+        var (_, storeA) = await CreateStoreAsync(connectionString);
+        var (_, storeB) = await CreateStoreAsync(connectionString);
+        var stateA = await storeA.LoadAsync<TestSagaState>(saga, id, CancellationToken.None);
+        await storeB.LoadAsync<TestSagaState>(saga, id, CancellationToken.None);
+        await storeB.DeleteAsync(saga, id, CancellationToken.None);
+
+        // act
+        var error = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => storeA.SaveAsync(saga, stateA!, CancellationToken.None));
+
+        // assert
+        Assert.Equal(
+            $"The state '{id}' of the saga '{saga.Name}' was deleted since it was loaded.",
+            error.Message);
+        var (_, verify) = await CreateStoreAsync(connectionString);
+        Assert.Null(await verify.LoadAsync<TestSagaState>(saga, id, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task SaveAsync_Should_WriteTheTimesOfTheHost_When_StateIsAddedAndUpdated()
     {
         // arrange
