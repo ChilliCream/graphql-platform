@@ -302,10 +302,11 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
         Transport transport)
     {
         // arrange
-        await using var host = await StartAsync(transport, HandleOrders);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var host = await StartAsync(transport, HandleOrdersOn(clock));
         await using var scope = host.Services.CreateAsyncScope();
         var (db, bus) = Resolve(scope);
-        var later = new PublishOptions { ScheduledTime = DateTimeOffset.UtcNow.AddHours(1) };
+        var later = new PublishOptions { ScheduledTime = clock.GetUtcNow().AddHours(1) };
 
         // act
         await db.Outbox(bus).PublishAsync(new OrderPlaced(1), later, TestToken);
@@ -315,6 +316,7 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
         // assert
         Assert.Equal(new OrderPlaced(1), Assert.Single(host.Harness.Scheduled()).Message);
         Assert.Empty(host.Harness.Published());
+        Assert.Empty(host.Harness.Consumed());
     }
 
     [Theory]
