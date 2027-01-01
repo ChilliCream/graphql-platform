@@ -148,6 +148,7 @@ public static partial class Loans
 - **Keep the access check separate from the lookup.** Here a member asking for someone else’s loan gets the same answer as for a missing loan. When a role or an ID decides access before the read, check that input first, even for a query. Require the proof on the same input wherever a step depends on it.
 - **Before an irreversible effect**, such as charging a card, check the same model rule that the change uses. If several reasons can prevent payment, let one model method return them and a `CheckPayable` step map them to errors.
 - **An update without loading**, such as `ExecuteUpdateAsync`, is one change step: it asks the model whether the value is valid, then updates.
+- **Preserve which error the caller gets first.** If the old code checked permission, validated a field, then looked up the record, keep those steps in that order in the operation. Checking the field only at the entry point can hide a permission error. Checking it only in the model’s change method can let a missing record hide the field error.
 - **Preserve the order of effects and existing transactions.** For a new flow, charge, save, then send the email. Save once if possible. When a read and change must be atomic, or two saves must succeed together, use a [transaction wrapper](resources.md). Send the email after commit.
 - **A value that must be unique** is checked in the change step, for a clear answer, and by a unique index, for two requests at once. When the old code answered that race with a fault, keep it and report it.
 

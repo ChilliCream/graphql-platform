@@ -339,6 +339,11 @@ internal static class GuideModel
             public void Dispose() { }
         }
 
+        public sealed class ProjectNotifier
+        {
+            public Task SendAsync(Project project, CancellationToken cancellationToken) => Task.CompletedTask;
+        }
+
         public sealed class ProjectCache
         {
             public void Remove(int id) { }

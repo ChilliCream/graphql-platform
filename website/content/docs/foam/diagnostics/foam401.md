@@ -48,6 +48,36 @@ Both `where` and `Do` run a check and continue with the same project if it succe
 
 If the project is read-only, `Projects.CanWrite` returns an `AccessDenied` error to the caller, and `Projects.Write.Rename` does not run.
 
+## The write is inside a transaction
+
+For `Transaction(Projects.Write.Rename(project, Name))`, applying the suggested fix at the call to `Rename` puts the check inside the [transaction wrapper](../resources/transactions.md). That builds, but even a denied request opens and releases a transaction.
+
+Usually, the check can run before the wrapper, as `Projects.CanWrite` only reads the project you already loaded:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in Projects.GetById(Id)
+where Projects.CanWrite(project)
+from renamed in Transaction(Projects.Write.Rename(project, Name))
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+Projects.GetById(Id)
+    .Do(project => Projects.CanWrite(project))
+    .Then(project => Transaction(Projects.Write.Rename(project, Name)))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+If the check must see the same database state as the write, put both the read and the check inside the transaction with the write.
+
 # The composition does not call the step
 
 Foam checks the conditions of a step only where the composition calls it. A stored `Projects.Write.Rename` from another project does not show the call. Even if the composition runs `Projects.CanWrite`, it cannot show that the check applies to that `Projects.Write.Rename`.

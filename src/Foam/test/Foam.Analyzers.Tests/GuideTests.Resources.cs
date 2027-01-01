@@ -212,6 +212,30 @@ public partial class GuideTests
 
     [Theory]
     [MemberData(nameof(Syntaxes))]
+    public async Task RenameAndNotify_Should_KeepTheCommittedResult_When_TheNotificationFails(string syntax)
+    {
+        // arrange
+        var project = CreateTransactionProject("resources/after-commit", syntax);
+
+        // act
+        var output = await RunAsync(
+            project,
+            """
+            var leases = new LeaseStore { FailedCommits = 1 };
+            using var services = leases.CreateServices();
+            var executor = new StepExecutor(services);
+            var first = await executor.ExecuteAsync(new RenameAndNotify(1, "First"));
+            var second = await executor.ExecuteAsync(new RenameAndNotify(1, "Launch"));
+            Console.WriteLine($"{first.Error is CommitFailed}: {second.Value.Name}");
+            Console.WriteLine(string.Join(", ", leases.Trace));
+            """);
+
+        // assert
+        Assert.Equal("True: Launch\nbegin, release, begin, commit, release, notify Launch\n", output);
+    }
+
+    [Theory]
+    [MemberData(nameof(Syntaxes))]
     public async Task Outbox_Should_StoreTheMessageOnlyWithTheChange_When_TheCommitFailsOrSucceeds(string syntax)
     {
         var output = await RunAsync(
@@ -360,6 +384,15 @@ public partial class GuideTests
                     public void Dispose() => store.Trace.Add("release");
                 }
 
+                public sealed class ProjectNotifier(LeaseStore store)
+                {
+                    public Task SendAsync(Project project, CancellationToken cancellationToken)
+                    {
+                        store.Trace.Add($"notify {project.Name}");
+                        throw new HttpRequestException();
+                    }
+                }
+
                 public sealed class ProjectCache(LeaseStore store)
                 {
                     public void Remove(int id) => store.Trace.Add($"clear {id}");
@@ -385,6 +418,7 @@ public partial class GuideTests
                             .AddSingleton(Projects)
                             .AddSingleton(this)
                             .AddSingleton<ProjectCache>()
+                            .AddSingleton<ProjectNotifier>()
                             .BuildServiceProvider();
                     }
                 }

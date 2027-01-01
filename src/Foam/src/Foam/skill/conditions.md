@@ -99,7 +99,7 @@ public sealed partial record CreateArchivedProject(int Id, string Name)
 
 ## Test the answer of a check that returns a bool
 
-Write `When` on every `Proves` input of a leaf whose `bool` is the result of the check. Turn the answer into an error in one composition, and call that composition in the use cases. A check that needs no service can be a plain method, as `IsEditable` below, whose call is the answer:
+Write `When` on every `Proves` input of a leaf whose `bool` is the result of the check. A leaf like `HasWriteAccess` can return `Task<bool>` from `Execute`; only a plain method like `IsEditable` must return exactly `bool`. Turn the answer into an error in one composition, and call that composition in the use cases. A check that needs no service can be a plain method, as `IsEditable` below, whose call is the answer:
 
 ```csharp
 // CanEdit.cs

@@ -1,13 +1,14 @@
 ---
 title: "After a Commit"
-description: "Clear a cache entry after a Foam transaction commits, or store a message with the change so you can send it later."
+description: "Clear a cache entry or send a notification after a Foam transaction commits, or store a message with the change so you can send it later."
 ---
 
-This page shows how to clear a cache entry after a [transaction](./transactions.md) commits and how to store a message that must reach another system. Choose where to put the work based on what happens if it never runs.
+This page shows how to clear a cache entry or send a notification after a [transaction](./transactions.md) commits, and how to store a message that must reach another system. Choose where to put the work based on what happens if it never runs.
 
 | Work                                           | If it gets lost                         | Where it goes                                               |
 | ---------------------------------------------- | --------------------------------------- | ----------------------------------------------------------- |
 | Clear a cache entry                            | The entry is stale until it expires     | `Finally` after the outermost transaction                   |
+| Send a best-effort notification                | A user misses an update                 | A step after the outermost transaction                      |
 | Send a message or an email that others rely on | The receiver never learns of the change | Store it in the same transaction and send it later (outbox) |
 
 # Clear a cache entry
@@ -45,6 +46,70 @@ If the caller cancels during the commit, the database can still save the new nam
 If the clear throws after a successful commit, the caller gets an exception even though the new name is saved. See [When cleanup fails](./index.md#when-cleanup-fails).
 
 Give cache entries an expiry time too. The process can stop between the commit and the clear. Even if the clear runs, a request that read the old name before the commit can put it back in the cache afterward.
+
+# Send a best-effort notification
+
+If users can miss a notification, send it in a step after the outermost transaction succeeds. Don't use `Finally`: it also runs after an error or cancellation. If the message must arrive, use an [outbox](#store-a-message-with-the-change).
+
+`Projects.Notify` calls your application's `ProjectNotifier` and turns only the expected `HttpRequestException` into a `NotificationFailed` error. `OrElse` handles errors, not thrown exceptions.
+
+```csharp
+public sealed record NotificationFailed;
+
+public static partial class Projects
+{
+    [Step]
+    public readonly partial record struct Notify(Project Project)
+    {
+        private async Task<Result<Unit>> Execute(ProjectNotifier notifier, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await notifier.SendAsync(Project, cancellationToken);
+                return Ok();
+            }
+            catch (HttpRequestException)
+            {
+                return Error(new NotificationFailed());
+            }
+        }
+    }
+}
+```
+
+Attach `OrElse` to `Projects.Notify` alone. If the notification fails with `NotificationFailed`, `RenameAndNotify` still returns the renamed project:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+[Step]
+public sealed partial record RenameAndNotify(int Id, string Name)
+{
+    private IStep<Project> Execute()
+        => from project in Transaction(new StageRename(Id, Name))
+           from _ in Projects.Notify(project)
+               .OrElse(error => error switch { NotificationFailed => Ok(), _ => error })
+           select project;
+}
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+[Step]
+public sealed partial record RenameAndNotify(int Id, string Name)
+{
+    private IStep<Project> Execute()
+        => Transaction(new StageRename(Id, Name))
+            .Do(project => Projects.Notify(project)
+                .OrElse(error => error switch { NotificationFailed => Ok(), _ => error }));
+}
+```
+
+</Fluent>
+</SyntaxTabs>
 
 # Store a message with the change
 

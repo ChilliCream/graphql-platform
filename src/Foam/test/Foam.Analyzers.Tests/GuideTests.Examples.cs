@@ -80,10 +80,11 @@ public partial class GuideTests
         => page == "diagnostics/foam401"
             ? new GuideProject(
                 "ProjectTracker",
-                "",
+                "global using static ProjectTracker.OperatorsExtensions;",
                 false,
                 GuideModel.ProjectTypes,
                 GuideModel.Projects,
+                GuideModel.Resources,
                 GuideModel.MissingCondition)
             : new GuideProject(
                 "ProjectTracker",
