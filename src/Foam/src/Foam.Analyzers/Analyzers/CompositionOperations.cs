@@ -1,3 +1,4 @@
+using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Inspectors;
 using Microsoft.CodeAnalysis;
@@ -44,12 +45,51 @@ internal static class CompositionOperations
                     && CompositionOperationTable.Has(method.Name, CompositionOperationFlags.Fluent)
             : !IsFramework(method, marker)
                 && (IsComputation(method.ReturnType, symbols) || method.ReturnType.IsDefinition(symbols.Result))
+                && !IsPrivateResultInPlanPosition(context, call, method, symbols)
                 && !(IsRejectedComposition(context) && IsAssumption(method, symbols, context.CancellationToken));
+
+    private static bool IsPrivateResultInPlanPosition(
+        SyntaxNodeAnalysisContext context,
+        InvocationExpressionSyntax call,
+        IMethodSymbol method,
+        KnownTypeSymbols symbols)
+        => PrivateResultMethods.IsCandidate(method, context.ContainingSymbol?.ContainingType, symbols)
+        && new PlanPositionCheck(context.SemanticModel, context.Node, symbols, context.CancellationToken)
+            .Contains(call);
 
     // The generator already reports an error on a composition without a plan. A plan can still read a value of a step
     // that is never run, where this is the only error.
     private static bool IsRejectedComposition(SyntaxNodeAnalysisContext context)
         => context.ContainingSymbol?.ContainingType.GetMembers("__FoamSharedPlan").IsEmpty is true;
+
+    public static string? ReadResultProjection(
+        SemanticModel model,
+        InvocationExpressionSyntax call,
+        IMethodSymbol method,
+        INamedTypeSymbol owner,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
+    {
+        if (!PrivateResultMethods.IsCandidate(method, owner, symbols))
+        {
+            return null;
+        }
+
+        SyntaxNode value = call;
+        while (value.Parent is ParenthesizedExpressionSyntax
+            || value.Parent.IsKind(SyntaxKind.SuppressNullableWarningExpression))
+        {
+            value = value.Parent;
+        }
+        return value.Parent switch
+        {
+            LetClauseSyntax => "let",
+            LambdaExpressionSyntax { Parent: ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax map } }
+                when model.GetSymbolInfo(map, cancellationToken).Symbol is IMethodSymbol { Name: "Map" } operation
+                    && operation.ContainingType.IsDefinition(symbols.StepExtensions) => "Map",
+            _ => null
+        };
+    }
 
     public static bool IsAssumption(IMethodSymbol method, KnownTypeSymbols symbols, CancellationToken cancellationToken)
     {
@@ -129,10 +169,17 @@ internal static class CompositionOperations
                 case SwitchExpressionSyntax match:
                     return match.Arms.Any(arm => RunsInlineResult(arm.Expression, isArm: true));
                 case InvocationExpressionSyntax invocation
-                    when model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol target
-                        && target.ContainingType.IsDefinition(symbols.Flow)
-                        && target.Name is "Ok" or "Error":
-                    return isArm || IsOkOfStep(target, symbols);
+                    when model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol target:
+                    if (target.ContainingType.IsDefinition(symbols.Flow) && target.Name is "Ok" or "Error")
+                    {
+                        return isArm || IsOkOfStep(target, symbols);
+                    }
+                    if (target.ReturnType.IsDefinition(symbols.Result))
+                    {
+                        var owner = model.GetEnclosingSymbol(invocation.SpanStart, cancellationToken)?.ContainingType;
+                        return PrivateResultMethods.IsCandidate(target, owner, symbols);
+                    }
+                    goto default;
                 default:
                     return isArm
                         && model.GetTypeInfo(expression, cancellationToken).Type is { } type

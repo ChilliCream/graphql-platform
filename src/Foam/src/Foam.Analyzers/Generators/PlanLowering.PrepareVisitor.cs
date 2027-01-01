@@ -19,6 +19,9 @@ internal sealed partial class PlanLowering
         public override LoweredNode? VisitHandwrittenCall(HandwrittenCallOperationInfo node, PrepareSite site)
             => lowering.PrepareCall(node, site);
 
+        public override LoweredNode? VisitResultCall(ResultCallOperationInfo node, PrepareSite site)
+            => lowering.PrepareResultCall(node, site);
+
         public override LoweredNode? VisitVariable(VariableOperationInfo node, PrepareSite site)
             => lowering.PrepareCall(node, site);
 

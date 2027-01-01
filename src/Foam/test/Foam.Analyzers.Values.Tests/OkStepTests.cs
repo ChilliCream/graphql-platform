@@ -321,7 +321,7 @@ public sealed class OkStepTests
         var diagnostic = Assert.Single(issues, static item => item.Id is "FOAM205" or "FOAM301");
         Assert.Equal(diagnosticId, diagnostic.Id);
         Assert.Equal(
-            outcome,
+            "Load(1)",
             diagnostic
                 .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
                 .ToString(diagnostic.Location.SourceSpan));

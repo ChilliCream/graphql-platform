@@ -79,6 +79,9 @@ internal partial class ComputedPlanTypes
             TypeSite site)
             => types.VisitChildren(node, site);
 
+        public override (string? Type, bool IsRebound) VisitResultCall(ResultCallOperationInfo node, TypeSite site)
+            => (node.ItemType, false);
+
         public override (string? Type, bool IsRebound) VisitVariable(VariableOperationInfo node, TypeSite site)
             => types.VisitChildren(node, site);
 

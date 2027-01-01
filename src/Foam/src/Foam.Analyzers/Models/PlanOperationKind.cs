@@ -27,5 +27,6 @@ internal enum PlanOperationKind
     WhenAll,
     ParallelForEach,
     Validate,
-    IfNull
+    IfNull,
+    ResultCall
 }

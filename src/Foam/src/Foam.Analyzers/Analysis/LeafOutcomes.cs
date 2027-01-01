@@ -37,6 +37,17 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
         && method.OriginalDefinition.ReturnType.IsDefinition(symbols.Result)
         && SymbolEqualityComparer.Default.Equals(method.ContainingType.OriginalDefinition, owner.OriginalDefinition);
 
+    public static bool IsFlowCall(SymbolInfo info, KnownTypeSymbols symbols)
+    {
+        // A generated factory in the argument may prevent binding the invocation yet.
+        return info.Symbol is { } selected
+            ? IsFlowMethod(selected)
+            : info.CandidateSymbols.Length > 0 && info.CandidateSymbols.All(IsFlowMethod);
+
+        bool IsFlowMethod(ISymbol symbol)
+            => symbol is IMethodSymbol method && method.ContainingType.IsDefinition(symbols.Flow);
+    }
+
     public List<OutcomeSite> ReadResultProvisional(MethodDeclarationSyntax syntax, Action<SyntaxTree>? addDependency)
         => ReadResult(syntax, BindingPhase.Provisional, addDependency);
 

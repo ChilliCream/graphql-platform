@@ -96,11 +96,23 @@
   <data name="CallAnalysis_ReportOmittedChild_What" xml:space="preserve">
     <value>'{0}' omits child input '{1}'.</value>
   </data>
+  <data name="CompositionErrorCheck_CheckResultCall_ChangedBinding" xml:space="preserve">
+    <value>The authored call '{0}' and its plan do not bind to the same private result method.</value>
+  </data>
+  <data name="CompositionErrorCheck_CheckResultCall_ChangedErrors" xml:space="preserve">
+    <value>The private method called by '{0}' returns different errors from those in the plan.</value>
+  </data>
   <data name="CompositionErrorCheck_Check_Fix" xml:space="preserve">
     <value>Name the concrete error type explicitly: '{0}'.</value>
   </data>
   <data name="CompositionErrorCheck_Check_Guide" xml:space="preserve">
     <value>Name the concrete error type explicitly as '{0}'.</value>
+  </data>
+  <data name="CompositionErrorCheck_UnclearOutcome_Guide" xml:space="preserve">
+    <value>Return 'Ok(value)' for success or 'Error(error)' with the concrete error for failure.</value>
+  </data>
+  <data name="CompositionErrorCheck_UnclearOutcome_What" xml:space="preserve">
+    <value>The private result method '{0}' returns an unclear outcome: '{1}'.</value>
   </data>
   <data name="ConditionAnalysis_AdviseAnswerTest_Guide" xml:space="preserve">
     <value>'{0}' proves '{1}' only when its answer is '{2}'. Test the answer in a conditional, alone or as an operand of '{3}'.</value>
@@ -537,6 +549,9 @@
   <data name="FactoryBindingAnalyzer_CheckInvocation_Guide" xml:space="preserve">
     <value>Remove '{0}'.</value>
   </data>
+  <data name="FactoryBindingAnalyzer_CheckInvocation_ResultInLet" xml:space="preserve">
+    <value>'let' treats the result of '{0}' as data in '{1}'.</value>
+  </data>
   <data name="FactoryBindingAnalyzer_CheckInvocation_What" xml:space="preserve">
     <value>'{0}' in '{1}' assumes a condition inside of a composition.</value>
   </data>
@@ -905,6 +920,12 @@
   </data>
   <data name="MisplacedProof_Analyze_Guide" xml:space="preserve">
     <value>Declare it on an input of a method or leaf that returns 'bool'.</value>
+  </data>
+  <data name="MisplacedProof_Analyze_ResultGuide" xml:space="preserve">
+    <value>Use a private 'bool' method or a '[Step]' to prove a condition.</value>
+  </data>
+  <data name="MisplacedProof_Analyze_ResultWhat" xml:space="preserve">
+    <value>The private result method '{0}' cannot declare 'Proves' on '{1}'.</value>
   </data>
   <data name="MisplacedProof_DescribeInput_WhatIgnoredProof" xml:space="preserve">
     <value>'Proves' on '{0}' has no effect, because Foam follows only the answer of a method.</value>
@@ -1763,6 +1784,9 @@
   </data>
   <data name="StepUsageAnalyzer_CheckProjection_Found" xml:space="preserve">
     <value>'{0}' treats the '{1}' as data.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckProjection_ResultGuide" xml:space="preserve">
+    <value>Use 'from' or 'Then' to continue with the value or propagate the error.</value>
   </data>
   <data name="StepUsageAnalyzer_CheckProjection_What" xml:space="preserve">
     <value>'{0}' creates an unexecuted step in '{1}'.</value>

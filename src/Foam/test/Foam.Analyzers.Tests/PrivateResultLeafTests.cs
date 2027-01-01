@@ -505,6 +505,39 @@ public sealed class PrivateResultLeafTests
         Assert.Equal(["Archived"], ReadErrors(unrelated));
     }
 
+    [Theory]
+    [InlineData("Ok(step)", "")]
+    [InlineData("Save(step)", "private static Result<T> Save<T, TKind>(IRunnable<T, TKind> input) => Ok(input);")]
+    public async Task Analyze_Should_ReportTheArgument_When_ALeafOutcomeWouldRunAStep(string outcome, string helper)
+    {
+        // arrange
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            using static Foam.Flow;
+
+            [Step] public sealed partial record Load { private int Execute() => 1; }
+            [Step] public sealed partial record Read
+            {
+                private Result<int> Execute()
+                {
+                    IRunnable<int, Never> step = new Load();
+                    return {{outcome}};
+                }
+                {{helper}}
+            }
+            """);
+
+        // act
+        var run = test.Run();
+        var diagnostics = await run.AnalyzeAsync();
+
+        // assert
+        run.AssertValid();
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(("FOAM205", helper.Length == 0 ? "step" : "input"), (diagnostic.Id, ReadSite(diagnostic)));
+    }
+
     private static string ReadSite(Diagnostic diagnostic)
         => diagnostic
             .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)

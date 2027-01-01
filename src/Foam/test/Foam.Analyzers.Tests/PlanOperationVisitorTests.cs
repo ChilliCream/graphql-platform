@@ -95,6 +95,8 @@ public sealed class PlanOperationVisitorTests
 
         public override string VisitRecovery(RecoveryOperationInfo node, int argument) => nameof(VisitRecovery);
 
+        public override string VisitResultCall(ResultCallOperationInfo node, int argument) => nameof(VisitResultCall);
+
         public override string VisitSequence(SequenceOperationInfo node, int argument) => nameof(VisitSequence);
 
         public override string VisitUnknown(UnknownOperationInfo node, int argument) => nameof(VisitUnknown);

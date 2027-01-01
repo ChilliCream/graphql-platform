@@ -1,4 +1,3 @@
-using Foam.Analyzers.Generators;
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -10,7 +9,7 @@ namespace Foam.Analyzers.Analyzers;
 /// <summary>
 /// Compares the error type used at each authored site with the type used by the plan.
 /// </summary>
-internal sealed class CompositionErrorCheck
+internal sealed partial class CompositionErrorCheck
 {
     private const string WitnessPrefix = "__FoamErrorType_";
 
@@ -19,15 +18,17 @@ internal sealed class CompositionErrorCheck
     private readonly CancellationToken _cancellationToken;
     private readonly KnownTypeSymbols _symbols;
     private readonly INamedTypeSymbol? _generatedError;
-    private readonly Dictionary<(string Kind, LinePositionSpan Span), ITypeSymbol> _types = [];
+    private readonly PlanSites _sites;
 
     public CompositionErrorCheck(
         SemanticModel model,
         MethodDeclarationSyntax syntax,
         INamedTypeSymbol owner,
+        SyntaxTree? plan,
         KnownTypeSymbols symbols,
         CancellationToken cancellationToken)
     {
+        _sites = ReadPlanSites(model.Compilation, syntax, owner, plan, cancellationToken);
         _model = model;
         _owner = owner;
         _cancellationToken = cancellationToken;
@@ -46,37 +47,6 @@ internal sealed class CompositionErrorCheck
                         )
                 )
             );
-
-        var path = PlanLowering.LineDirectiveFile(syntax.GetLocation().GetMappedLineSpan().Path);
-        foreach (var member in owner.GetMembers())
-        {
-            if (member is not IMethodSymbol method
-                || !method.Name.StartsWith(WitnessPrefix, StringComparison.Ordinal)
-                || method.DeclaringSyntaxReferences.FirstOrDefault() is not { } reference
-                || reference.SyntaxTree == authoredTree
-                || reference.GetSyntax(cancellationToken)
-                    is not MethodDeclarationSyntax { Body.Statements: { Count: 1 } statements }
-                || statements[0] is not ReturnStatementSyntax statement)
-            {
-                continue;
-            }
-            var separator = method.Name.IndexOf('_', WitnessPrefix.Length);
-            if (separator < 0)
-            {
-                continue;
-            }
-            var kind = method.Name.Substring(WitnessPrefix.Length, separator - WitnessPrefix.Length);
-            foreach (var trivia in statement.GetLeadingTrivia())
-            {
-                if (trivia.GetStructure() is LineSpanDirectiveTriviaSyntax directive
-                    && directive.File.ValueText == path)
-                {
-                    _types[(kind, new(Position(directive.Start), Position(directive.End, inclusiveEnd: true)))] =
-                        method.ReturnType;
-                    break;
-                }
-            }
-        }
     }
 
     public void CheckInvocation(
@@ -85,7 +55,8 @@ internal sealed class CompositionErrorCheck
         IAssemblySymbol foam,
         List<Diagnostic> diagnostics)
     {
-        if ((_types.Count == 0 && _generatedError is null) || call.ArgumentList.Arguments is not { Count: 1 } args)
+        if ((_sites.ErrorTypes.Count == 0 && _generatedError is null)
+            || call.ArgumentList.Arguments is not { Count: 1 } args)
         {
             return;
         }
@@ -109,7 +80,7 @@ internal sealed class CompositionErrorCheck
                 var value in body.DescendantNodesAndSelf(static node => node is not LambdaExpressionSyntax)
                     .OfType<ExpressionSyntax>())
             {
-                if (_types.ContainsKey(("MappedError", value.GetLocation().GetMappedLineSpan().Span)))
+                if (_sites.ErrorTypes.ContainsKey(("MappedError", value.GetLocation().GetMappedLineSpan().Span)))
                 {
                     var expression = SymbolExtensions.Unwrap(value);
                     var wrapped =
@@ -136,7 +107,7 @@ internal sealed class CompositionErrorCheck
         SyntaxNode spelling,
         List<Diagnostic> diagnostics)
     {
-        _types.TryGetValue((kind, site.GetLocation().GetMappedLineSpan().Span), out var expected);
+        _sites.ErrorTypes.TryGetValue((kind, site.GetLocation().GetMappedLineSpan().Span), out var expected);
         var step = _owner.TypeName();
         if (actual is not null
             && _generatedError is not null

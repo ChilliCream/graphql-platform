@@ -210,6 +210,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             context.SemanticModel,
             syntax,
             owner,
+            factories.PlanTree,
             symbols,
             context.CancellationToken);
         var checks = new BindingChecks(marker, factories, errors, symbols);
@@ -251,9 +252,15 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                         CheckQueryMethod(context, keyword, queryInfo.CastInfo, foam, symbols);
                     }
                     break;
-                case InvocationExpressionSyntax call
-                    when !factories.HasBranchHint(call) && !CheckFactory(context, call, factories):
-                    CheckInvocation(context, call, checks, diagnostics);
+                case InvocationExpressionSyntax call when !factories.HasBranchHint(call):
+                    if (errors.CheckResultCall(call, diagnostics))
+                    {
+                        ReportErrorBindings(context, diagnostics);
+                    }
+                    else if (!CheckFactory(context, call, factories))
+                    {
+                        CheckInvocation(context, call, checks, diagnostics);
+                    }
                     break;
             }
         }
@@ -834,8 +841,35 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         {
             return;
         }
+        var owner = ((IMethodSymbol)context.ContainingSymbol!).ContainingType;
+        switch (
+            CompositionOperations.ReadResultProjection(
+                context.SemanticModel,
+                call,
+                method,
+                owner,
+                symbols,
+                context.CancellationToken)
+        )
+        {
+            case "let":
+                context.ReportDiagnostic(
+                    FoamDiagnosticBuilder
+                        .Create(Errors.IndirectStepValue, call.GetLocation())
+                        .Step(owner.TypeName())
+                        .What(string.Format(FactoryBindingAnalyzer_CheckInvocation_ResultInLet, call, owner))
+                        .Guide(StepUsageAnalyzer_CheckProjection_ResultGuide)
+                        .BuildDiagnostic());
+                return;
+            case "Map":
+                return;
+        }
+
         var name = method.Name;
-        if (CompositionOperations.IsUnexpectedInvocation(context, call, method, marker, symbols))
+        var isPrivateResult = PrivateResultMethods.IsCandidate(method, owner, symbols);
+        if (isPrivateResult
+                ? factories.PlanTree is not null
+                : CompositionOperations.IsUnexpectedInvocation(context, call, method, marker, symbols))
         {
             if (CompositionOperations.IsAssumption(method, symbols, context.CancellationToken))
             {

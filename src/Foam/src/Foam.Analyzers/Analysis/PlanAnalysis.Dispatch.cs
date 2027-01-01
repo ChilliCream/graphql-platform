@@ -26,6 +26,31 @@ internal sealed partial class PlanAnalysis
         return opaqueCall;
     }
 
+    public override FlowResult VisitResultCall(ResultCallOperationInfo node, FlowSite site)
+    {
+        var value = new FlowValue(node.ItemType, valueType: node.ItemStaticType) { HasDeclaredType = true };
+        var result = FlowResult.Leaf(ResultCall, value: value);
+        if (node.HasOpenOutcomeErrors)
+        {
+            result.HasOpenErrorContract = true;
+            result.HasUnknownCalleeErrors = true;
+        }
+
+        if (node.HasRejectedOutcome)
+        {
+            _state.HasUnreliableErrors = true;
+            result.HasUnknownCalleeErrors = true;
+            result.MessageErrorSource = MessageErrorSource.InvalidCallee;
+        }
+
+        foreach (var error in node.Errors)
+        {
+            result.Errors.Add(error.Name);
+            result.AddErrorType(error.AtExposure(_state.Plan.Owner.Shape.Visibility, node.Location));
+        }
+        return result;
+    }
+
     public override FlowResult VisitVariable(VariableOperationInfo node, FlowSite site)
         => _calls.AnalyzeVariable(node, site.State.Lookup(node.Name), site.State, site.Region);
 

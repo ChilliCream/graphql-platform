@@ -538,6 +538,10 @@ internal sealed partial class StepDependencyGraph
                 {
                     facts += 2;
                 }
+                if (operation is ResultCallOperationInfo result)
+                {
+                    facts += 2L * result.Errors.Count;
+                }
                 if (monotone && readByAnalysis)
                 {
                     monotone = operation switch

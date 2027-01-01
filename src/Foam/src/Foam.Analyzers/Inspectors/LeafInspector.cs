@@ -58,7 +58,7 @@ internal sealed class LeafInspector : ISyntaxInspector
             canFail |= nameOfCall == "Error";
             ITypeSymbol? type = null;
             if (nameOfCall == "Error"
-                && IsFlowCall(binding)
+                && LeafOutcomes.IsFlowCall(binding, symbols)
                 && outcome is InvocationExpressionSyntax error)
             {
                 type = SymbolExtensions.FindFailureType(outcomeModel, error, cancellationToken);
@@ -97,25 +97,11 @@ internal sealed class LeafInspector : ISyntaxInspector
                     errors.Add(name, metadata);
                 }
             }
-            else if (nameOfCall != "Ok" || !IsFlowCall(binding))
+            else if (nameOfCall != "Ok" || !LeafOutcomes.IsFlowCall(binding, symbols))
             {
                 hasRejectedOutcome = true;
             }
         }
         return new(new(errors.Keys), new(errors.Values), canFail, hasRejectedOutcome) { OpenError = openError };
-
-        bool IsFlowCall(SymbolInfo info)
-        {
-            // A generated factory in the argument may prevent binding the invocation yet.
-            if (info.Symbol is { } selected)
-            {
-                return IsFlowMethod(selected);
-            }
-            var candidates = info.CandidateSymbols;
-            return candidates.Length > 0 && candidates.All(IsFlowMethod);
-        }
-
-        bool IsFlowMethod(ISymbol symbol)
-            => symbol is IMethodSymbol method && method.ContainingType.IsDefinition(symbols.Flow);
     }
 }

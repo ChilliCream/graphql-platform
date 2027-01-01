@@ -822,6 +822,11 @@ internal sealed partial class PlanInspector(
 
     private PlanOperationInfo ReadInvocation(InvocationExpressionSyntax call)
     {
+        if (ReadResultCall(call) is { } result)
+        {
+            return result;
+        }
+
         var site = At(call);
         var args = call.ArgumentList.Arguments;
         var name = SymbolExtensions.NameOf(call.Expression);

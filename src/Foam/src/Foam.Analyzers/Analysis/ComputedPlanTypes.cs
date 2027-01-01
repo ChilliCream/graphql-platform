@@ -729,7 +729,7 @@ internal partial class ComputedPlanTypes(
 
         switch (node.FlowKind)
         {
-            case Call or Wrapper or Variable or Ok or Fail:
+            case Call or Wrapper or Variable or Ok or Fail or ResultCall:
                 var syntax = FindSite(site);
                 if (syntax is InvocationExpressionSyntax invocation
                     && node.FlowKind is Call or Wrapper)

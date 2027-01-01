@@ -44,6 +44,22 @@ internal static class MisplacedProof
             return;
         }
 
+        if (target is IParameterSymbol resultInput
+            && declaring is IMethodSymbol resultMethod
+            && PrivateResultMethods.IsCandidate(resultMethod, resultMethod.ContainingType, symbols)
+            && resultMethod.ContainingType.HasAttribute(symbols.StepAttribute)
+            && resultMethod.ContainingType.GetMembers("Execute").OfType<IMethodSymbol>()
+                .Any(method => method.ReturnType.IsDefinition(symbols.Step)))
+        {
+            context.ReportDiagnostic(
+                FoamDiagnosticBuilder
+                    .Create(Errors.WrongConditionAttribute, attribute.GetLocation())
+                    .What(string.Format(MisplacedProof_Analyze_ResultWhat, resultMethod.Name, resultInput.Name))
+                    .Guide(MisplacedProof_Analyze_ResultGuide)
+                    .BuildDiagnostic());
+            return;
+        }
+
         var problem = target is IParameterSymbol input
             ? DescribeInput(input, declaring)
             : DescribeNonStepProof(declaring);

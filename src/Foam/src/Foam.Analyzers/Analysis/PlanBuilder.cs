@@ -85,6 +85,9 @@ internal sealed class PlanBuilder : PlanOperationVisitor<AnalyzedNodeInfo, PlanO
     public override PlanOperationInfo VisitQueryClause(QueryClauseOperationInfo node, AnalyzedNodeInfo analyzed)
         => new QueryClauseOperationInfo(node.OperationKind, default, default) { Analyzed = analyzed };
 
+    public override PlanOperationInfo VisitResultCall(ResultCallOperationInfo node, AnalyzedNodeInfo analyzed)
+        => new ResultCallOperationInfo(default, node.ResultType, node.ItemType, null, default) { Analyzed = analyzed };
+
     public override PlanOperationInfo VisitRecovery(RecoveryOperationInfo node, AnalyzedNodeInfo analyzed)
         => new RecoveryOperationInfo(default, default, ("", default))
         {

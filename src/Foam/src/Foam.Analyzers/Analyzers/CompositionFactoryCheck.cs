@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using Foam.Analyzers.Binding;
 using Foam.Analyzers.Generators;
 using Foam.Analyzers.Helpers;
@@ -14,6 +15,10 @@ namespace Foam.Analyzers.Analyzers;
 /// </summary>
 internal sealed class CompositionFactoryCheck
 {
+    private static readonly ConditionalWeakTable<
+        Compilation,
+        ConditionalWeakTable<SyntaxTree, SemanticModel>
+    > s_planModels = new();
     private readonly Dictionary<LinePositionSpan, ITypeSymbol?> _targets = [];
     private readonly HashSet<string>? _unmappedFactories;
     private readonly SemanticModel _model;
@@ -24,7 +29,6 @@ internal sealed class CompositionFactoryCheck
     private ILookup<(string Path, LinePositionSpan Span), QueryExpressionSyntax>? _copiedQueries;
     private HashSet<(string Path, LinePosition Start)>? _copiedResultUses;
     private bool _hasUnmappedResultUse;
-    private SemanticModel? _planModel;
     private int? _firstCompilerError;
     private int _firstChangedValue = int.MaxValue;
     private ImmutableArray<BranchTypeCheck.Hint> _branchHints;
@@ -43,12 +47,7 @@ internal sealed class CompositionFactoryCheck
         _owner = owner;
         var authoredTree = syntax.SyntaxTree;
         var path = PlanLowering.LineDirectiveFile(syntax.GetLocation().GetMappedLineSpan().Path);
-        PlanTree = owner
-            .GetMembers("__FoamSharedPlan")
-            .OfType<IPropertySymbol>()
-            .FirstOrDefault()
-            ?.DeclaringSyntaxReferences.FirstOrDefault()
-            ?.SyntaxTree;
+        PlanTree = FindPlanTree(owner);
         foreach (var member in owner.GetMembers())
         {
             if (member is not IMethodSymbol method
@@ -92,6 +91,19 @@ internal sealed class CompositionFactoryCheck
     /// The generated file with the plan, or <c>null</c> when the composition has none.
     /// </summary>
     public SyntaxTree? PlanTree { get; }
+
+    public static SyntaxTree? FindPlanTree(INamedTypeSymbol owner)
+        => owner
+            .GetMembers("__FoamSharedPlan")
+            .OfType<IPropertySymbol>()
+            .FirstOrDefault()
+            ?.DeclaringSyntaxReferences.FirstOrDefault()
+            ?.SyntaxTree;
+
+    public static SemanticModel GetPlanModel(Compilation compilation, SyntaxTree plan)
+        => s_planModels
+            .GetValue(compilation, static _ => new())
+            .GetValue(plan, tree => compilation.GetSemanticModel(tree));
 
     public ImmutableArray<BranchTypeCheck.Hint> BranchHints
         => PlanTree is null ? []
@@ -168,7 +180,7 @@ internal sealed class CompositionFactoryCheck
         }
 
         _copiedResultUses = [];
-        var model = _planModel ??= _model.Compilation.GetSemanticModel(plan);
+        var model = GetPlanModel(_model.Compilation, plan);
         foreach (var member in plan.GetRoot(_cancellationToken).DescendantNodes())
         {
             if (member is not (BaseMethodDeclarationSyntax or AccessorDeclarationSyntax or EqualsValueClauseSyntax)
@@ -208,7 +220,7 @@ internal sealed class CompositionFactoryCheck
 
         var authored = query.GetLocation().GetMappedLineSpan();
         var site = (PlanLowering.LineDirectiveFile(authored.Path), authored.Span);
-        var model = _planModel ??= _model.Compilation.GetSemanticModel(plan);
+        var model = GetPlanModel(_model.Compilation, plan);
         _copiedQueries ??= ReadCopiedQueries(plan, model)
             .ToLookup(static copy =>
             {

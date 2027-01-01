@@ -400,7 +400,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                     }
                 }
                 return node.FlowChildren.Count > 0;
-            case Select or Let or Ok or Fail:
+            case Select or Let or Ok or Fail or ResultCall:
                 return true;
             default:
                 return false;

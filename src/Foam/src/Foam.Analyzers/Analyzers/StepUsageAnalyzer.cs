@@ -45,6 +45,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         Errors.MissingOk,
         Errors.ReservedStepMember,
         Errors.SelfCallingMethod,
+        Errors.WrongConditionAttribute,
         Errors.ProofWithoutAnswer
     ];
 
@@ -144,18 +145,42 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         }
         else if (StepExecution.FindLeafContract(method, symbols) is { } contract)
         {
-            foreach (var outcome in BoundLeafOutcomes.Read(context, contract, symbols))
+            CheckOutcomePayloads(context, BoundLeafOutcomes.Read(context, contract, symbols), symbols, isLeaf: true);
+        }
+    }
+
+    private static void CheckOutcomePayloads(
+        SyntaxNodeAnalysisContext context,
+        IEnumerable<BoundLeafOutcomes.Outcome> outcomes,
+        KnownTypeSymbols symbols,
+        bool isLeaf = false)
+    {
+        foreach (var outcome in outcomes)
+        {
+            if (ReadOutcomePayload(outcome, isLeaf) is { } payload)
             {
-                if (outcome.Kind == BoundLeafOutcomes.OutcomeKind.Valid
-                    && outcome.Expression is InvocationExpressionSyntax { ArgumentList.Arguments: { Count: 1 } args }
-                    && outcome.Method is { } target
-                    && !CompositionOperations.IsOkOfStep(target, symbols))
-                {
-                    CheckProjection(context, args[0].Expression, target.Name, symbols, model: outcome.Site.Model);
-                }
+                CheckProjection(
+                    context,
+                    payload,
+                    outcome.Method!.Name,
+                    symbols,
+                    model: outcome.Site.Model,
+                    runnableType: ReadOkStepParameter(outcome, symbols),
+                    inspectStoredValues: !isLeaf);
             }
         }
     }
+
+    private static ExpressionSyntax? ReadOutcomePayload(BoundLeafOutcomes.Outcome outcome, bool isLeaf)
+        => (
+            outcome.Kind == BoundLeafOutcomes.OutcomeKind.Valid
+            || !isLeaf && outcome.Kind == BoundLeafOutcomes.OutcomeKind.NonConcreteError)
+        && outcome.Expression is InvocationExpressionSyntax { ArgumentList.Arguments: { Count: 1 } args }
+            ? args[0].Expression
+            : null;
+
+    private static ITypeSymbol? ReadOkStepParameter(BoundLeafOutcomes.Outcome outcome, KnownTypeSymbols symbols)
+        => CompositionOperations.IsOkOfStep(outcome.Method, symbols) ? outcome.Method!.Parameters[0].Type : null;
 
     private static void CheckComposition(
         SyntaxNodeAnalysisContext context,
@@ -175,6 +200,16 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             owner,
             symbols,
             context.CancellationToken);
+        CheckOutcomePayloads(
+            context,
+            CompositionErrorCheck.ReadResultOutcomes(
+                context.SemanticModel,
+                syntax,
+                owner,
+                factories.PlanTree,
+                symbols,
+                context.CancellationToken),
+            symbols);
         var guardedValues = new GuardedValueCheck(context, factories, marker, symbols);
         var hints = factories.BranchHints;
         BranchTypeCheck.Report(context, owner, hints);
@@ -305,7 +340,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             }
 
             if (isExecute && IsComposition(execute, context.IsGeneratedCode, symbols)
-                || IsUnclearLeafReturn(context, execute, symbols))
+                || IsCheckedOutcomeUse(context, execute, symbols))
             {
                 return;
             }
@@ -331,14 +366,13 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             ? owner.GetMembers("Execute").OfType<IMethodSymbol>().FirstOrDefault(item => IsStepExecute(item, symbols))
             : null;
 
-    private static bool IsUnclearLeafReturn(
+    private static bool IsCheckedOutcomeUse(
         OperationAnalysisContext context,
         IMethodSymbol execute,
         KnownTypeSymbols symbols)
     {
-        if (context.Operation is not (IConversionOperation or ICoalesceOperation)
+        if (context.Operation is not (IConversionOperation or ICoalesceOperation or IInvocationOperation)
             || context.Operation.SemanticModel is not { } model
-            || StepExecution.FindLeafContract(execute, symbols) is not { } contract
             || (execute.PartialImplementationPart ?? execute)
                 .DeclaringSyntaxReferences.FirstOrDefault()
                 ?.GetSyntax(context.CancellationToken)
@@ -348,13 +382,54 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         }
 
         var site = context.Operation.Syntax;
-        return BoundLeafOutcomes
-            .Read(model, declaration, contract, symbols, context.CancellationToken)
-            .Any(outcome =>
-                outcome.Kind == BoundLeafOutcomes.OutcomeKind.Unclear
-                && outcome.Expression.SyntaxTree == site.SyntaxTree
-                && outcome.Expression.Span == site.Span
-            );
+        var contract = StepExecution.FindLeafContract(execute, symbols);
+        var owner = execute.ContainingType;
+        var outcomes = contract is not null
+            ? BoundLeafOutcomes.Read(model, declaration, contract, symbols, context.CancellationToken)
+            : CompositionErrorCheck.ReadResultOutcomes(
+                model,
+                declaration,
+                owner,
+                CompositionFactoryCheck.FindPlanTree(owner),
+                symbols,
+                context.CancellationToken);
+        return outcomes.Any(ReportsOutcomeUse);
+
+        bool IsAtSite(BoundLeafOutcomes.Outcome outcome)
+            => outcome.Expression.SyntaxTree == site.SyntaxTree && outcome.Expression.Span == site.Span;
+
+        bool ReportsOutcomeUse(BoundLeafOutcomes.Outcome outcome)
+        {
+            if (outcome.Kind == BoundLeafOutcomes.OutcomeKind.Unclear)
+            {
+                return (contract is null || context.Operation is not IInvocationOperation) && IsAtSite(outcome);
+            }
+
+            if (ReadOutcomePayload(outcome, isLeaf: contract is not null) is not { } payload)
+            {
+                return false;
+            }
+
+            var runnable = ReadOkStepParameter(outcome, symbols);
+            return runnable is not null && IsAtSite(outcome)
+                || (contract is null || runnable is not null)
+                    && IsCoveredByProjection(payload, outcome.Site.Model, runnable);
+        }
+
+        bool IsCoveredByProjection(ExpressionSyntax expression, SemanticModel projectionModel, ITypeSymbol? runnable)
+        {
+            if (expression.SyntaxTree != site.SyntaxTree
+                || !expression.Span.Contains(site.Span))
+            {
+                return false;
+            }
+
+            var projection = UnwrapProjection(expression, out _);
+            var type = projectionModel.GetTypeInfo(projection, context.CancellationToken);
+            return runnable is not null
+                || ReadProjectionType(projectionModel, projection, type, symbols, context.CancellationToken) is not null
+                || ProjectionParts(projection).Any(part => IsCoveredByProjection(part, projectionModel, null));
+        }
     }
 
     private static string BranchResultAdvice(
@@ -934,78 +1009,167 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         KnownTypeSymbols symbols,
         bool allowResultAdvice = false,
         Action<Diagnostic>? reportProjection = null,
-        SemanticModel? model = null)
+        SemanticModel? model = null,
+        ITypeSymbol? runnableType = null,
+        bool inspectStoredValues = false)
     {
         var projectionModel = model ?? context.SemanticModel;
+        expression = UnwrapProjection(expression, out var suppressed);
+        allowResultAdvice &= !suppressed;
+
+        var owner = ((IMethodSymbol)context.ContainingSymbol!).ContainingType;
+        var resultProjection = kind is "let" or "Map"
+            && expression is InvocationExpressionSyntax call
+            && projectionModel.GetSymbolInfo(call, context.CancellationToken).Symbol is IMethodSymbol method
+                ? CompositionOperations.ReadResultProjection(
+                    projectionModel, call, method, owner, symbols, context.CancellationToken)
+                : null;
+        if (resultProjection == "let")
+        {
+            // The binding analyzer reports this as an indirect step value.
+            return;
+        }
+
+        var typeInfo = projectionModel.GetTypeInfo(expression, context.CancellationToken);
+        var stepType =
+            ReadProjectionType(projectionModel, expression, typeInfo, symbols, context.CancellationToken)
+            ?? runnableType;
+        if (stepType is not null)
+        {
+            var diagnostic = FoamDiagnosticBuilder
+                .Create(Errors.UnexecutedStep, expression.GetLocation())
+                .Step(owner.TypeName())
+                .What(string.Format(StepUsageAnalyzer_CheckProjection_What, DiagnosticSource.Quote(expression), owner))
+                .Found(string.Format(StepUsageAnalyzer_CheckProjection_Found, kind, stepType));
+            if (resultProjection == "Map")
+            {
+                diagnostic.Guide(StepUsageAnalyzer_CheckProjection_ResultGuide);
+            }
+            else
+            {
+                AddProjectionFix(
+                    diagnostic,
+                    context,
+                    projectionModel,
+                    expression,
+                    kind,
+                    symbols,
+                    allowResultAdvice && typeInfo.Type.IsDefinition(symbols.Result));
+            }
+            (reportProjection ?? context.ReportDiagnostic)(diagnostic.BuildDiagnostic());
+            return;
+        }
+
+        // A projection widened to object can hide an unexecuted step in one arm.
+        foreach (var part in ProjectionParts(expression))
+        {
+            CheckProjection(
+                context,
+                part,
+                kind,
+                symbols,
+                reportProjection: reportProjection,
+                model: projectionModel,
+                inspectStoredValues: inspectStoredValues);
+        }
+
+        if (inspectStoredValues)
+        {
+            foreach (var part in StoredValueParts(expression))
+            {
+                CheckStoredValue(part);
+            }
+        }
+
+        void CheckStoredValue(ExpressionSyntax part)
+        {
+            var type = projectionModel.GetTypeInfo(part, context.CancellationToken).Type;
+            if (type is INamedTypeSymbol step
+                && StepRequirement.HasContract(step, context.Compilation, symbols)
+                && StepRequirement.Read(step, context.Compilation, symbols, context.CancellationToken)
+                    is { } requirements)
+            {
+                context.ReportDiagnostic(GuardedValueCheck.CreateDiagnostic(part, owner, requirements, stored: false));
+                return;
+            }
+
+            foreach (var child in ProjectionParts(part).Concat(StoredValueParts(part)))
+            {
+                CheckStoredValue(child);
+            }
+        }
+    }
+
+    private static ExpressionSyntax UnwrapProjection(ExpressionSyntax expression, out bool suppressed)
+    {
         expression = SymbolExtensions.Unwrap(expression);
+        suppressed = false;
         while (
             expression is PostfixUnaryExpressionSyntax suppression
             && suppression.IsKind(SyntaxKind.SuppressNullableWarningExpression)
         )
         {
             expression = SymbolExtensions.Unwrap(suppression.Operand);
-            allowResultAdvice = false;
+            suppressed = true;
         }
-
-        var typeInfo = projectionModel.GetTypeInfo(expression, context.CancellationToken);
-        var stepType =
-            CompositionOperations.IsComputation(typeInfo.Type, symbols) || typeInfo.Type.IsDefinition(symbols.Failure)
-                ? typeInfo.Type
-                : FindComputationConversion(projectionModel, expression, typeInfo, symbols, context.CancellationToken);
-        if (stepType is not null)
-        {
-            var step = ((IMethodSymbol)context.ContainingSymbol!).ContainingType;
-            var diagnostic = FoamDiagnosticBuilder
-                .Create(Errors.UnexecutedStep, expression.GetLocation())
-                .Step(step.TypeName())
-                .What(string.Format(StepUsageAnalyzer_CheckProjection_What, DiagnosticSource.Quote(expression), step))
-                .Found(string.Format(StepUsageAnalyzer_CheckProjection_Found, kind, stepType));
-            AddProjectionFix(
-                diagnostic,
-                context,
-                projectionModel,
-                expression,
-                kind,
-                symbols,
-                allowResultAdvice && typeInfo.Type.IsDefinition(symbols.Result));
-            (reportProjection ?? context.ReportDiagnostic)(diagnostic.BuildDiagnostic());
-            return;
-        }
-
-        // A projection widened to object can hide an unexecuted step in one arm.
-        switch (expression)
-        {
-            case CastExpressionSyntax cast:
-                CheckChild(cast.Expression);
-                break;
-            case BinaryExpressionSyntax conversion when conversion.IsKind(SyntaxKind.AsExpression):
-                CheckChild(conversion.Left);
-                break;
-            case BinaryExpressionSyntax coalesce when coalesce.IsKind(SyntaxKind.CoalesceExpression):
-                CheckChild(coalesce.Left);
-                CheckChild(coalesce.Right);
-                break;
-            case ConditionalExpressionSyntax conditional:
-                CheckChild(conditional.WhenTrue);
-                CheckChild(conditional.WhenFalse);
-                break;
-            case SwitchExpressionSyntax match:
-                foreach (var arm in match.Arms)
-                {
-                    CheckChild(arm.Expression);
-                }
-                break;
-        }
-
-        void CheckChild(ExpressionSyntax child)
-            => CheckProjection(
-                context,
-                child,
-                kind,
-                symbols,
-                reportProjection: reportProjection,
-                model: projectionModel);
+        return expression;
     }
+
+    private static ITypeSymbol? ReadProjectionType(
+        SemanticModel model,
+        ExpressionSyntax expression,
+        TypeInfo info,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
+        => CompositionOperations.IsComputation(info.Type, symbols) || info.Type.IsDefinition(symbols.Failure)
+            ? info.Type
+            : FindComputationConversion(model, expression, info, symbols, cancellationToken);
+
+    private static IEnumerable<ExpressionSyntax> StoredValueParts(ExpressionSyntax expression)
+        => expression switch
+        {
+            TupleExpressionSyntax tuple => tuple.Arguments.Select(static arg => arg.Expression),
+            CollectionExpressionSyntax collection => collection
+                .Elements.Select(static element =>
+                    element switch
+                    {
+                        ExpressionElementSyntax item => item.Expression,
+                        SpreadElementSyntax spread => spread.Expression,
+                        _ => null
+                    }
+                )
+                .OfType<ExpressionSyntax>(),
+            AnonymousObjectCreationExpressionSyntax anonymous => anonymous.Initializers.Select(static item =>
+                item.Expression
+            ),
+            BaseObjectCreationExpressionSyntax created => (created.ArgumentList?.Arguments ?? default)
+                .Select(static arg => arg.Expression)
+                .Concat(created.Initializer is { } initializer ? StoredValueParts(initializer) : []),
+            ArrayCreationExpressionSyntax { Initializer: { } init } => init.Expressions,
+            ImplicitArrayCreationExpressionSyntax array => array.Initializer.Expressions,
+            InitializerExpressionSyntax init => init.Expressions.Select(static item =>
+                item is AssignmentExpressionSyntax assignment ? assignment.Right : item
+            ),
+            _ => []
+        };
+
+    private static IEnumerable<ExpressionSyntax> ProjectionParts(ExpressionSyntax expression)
+        => expression switch
+        {
+            ParenthesizedExpressionSyntax group => [group.Expression],
+            PostfixUnaryExpressionSyntax suppression
+                when suppression.IsKind(SyntaxKind.SuppressNullableWarningExpression) => [suppression.Operand],
+            CastExpressionSyntax cast => [cast.Expression],
+            BinaryExpressionSyntax conversion when conversion.IsKind(SyntaxKind.AsExpression) => [conversion.Left],
+            BinaryExpressionSyntax coalesce when coalesce.IsKind(SyntaxKind.CoalesceExpression) =>
+            [
+                coalesce.Left,
+                coalesce.Right
+            ],
+            ConditionalExpressionSyntax conditional => [conditional.WhenTrue, conditional.WhenFalse],
+            SwitchExpressionSyntax match => match.Arms.Select(static arm => arm.Expression),
+            _ => []
+        };
 
     private static ITypeSymbol? FindComputationConversion(
         SemanticModel model,

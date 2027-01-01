@@ -12,6 +12,9 @@ internal sealed partial class PlanLowering : PlanOperationVisitor<LowerSite, Low
 
     public override LoweredNode? VisitVariable(VariableOperationInfo node, LowerSite site) => LiftCall(node, site);
 
+    public override LoweredNode? VisitResultCall(ResultCallOperationInfo node, LowerSite site)
+        => PrepareResultCall(node, new(site.Type, site.Scope, PrepareContinuation.Identity(site.Type)));
+
     public override LoweredNode? VisitProjection(ProjectionOperationInfo node, LowerSite site)
     {
         if (node.FlowKind != Ok)

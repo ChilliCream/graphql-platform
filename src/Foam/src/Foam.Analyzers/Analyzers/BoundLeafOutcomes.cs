@@ -11,7 +11,7 @@ using Microsoft.CodeAnalysis.Text;
 namespace Foam.Analyzers.Analyzers;
 
 /// <summary>
-/// Shares the final leaf binding among the analyzers that check the outcome and its payload.
+/// Shares outcome classification and caches the final binding used to check returns and payloads.
 /// </summary>
 internal static class BoundLeafOutcomes
 {
@@ -34,7 +34,7 @@ internal static class BoundLeafOutcomes
     public static ImmutableArray<Outcome> Read(
         SemanticModel model,
         MethodDeclarationSyntax syntax,
-        AttributeData contract,
+        AttributeData? contract,
         KnownTypeSymbols symbols,
         CancellationToken cancellationToken)
     {
@@ -42,6 +42,23 @@ internal static class BoundLeafOutcomes
         return entries
             .GetOrAdd((syntax.SyntaxTree, syntax.Span), static _ => new())
             .Read(model, syntax, contract, symbols, cancellationToken);
+    }
+
+    public static Outcome Classify(LeafOutcomes.OutcomeSite site, INamedTypeSymbol? flow)
+    {
+        var method =
+            site.Expression is InvocationExpressionSyntax call
+            && CompositionOperationTable.Has(
+                SymbolExtensions.NameOf(call.Expression),
+                CompositionOperationFlags.LeafOutcome)
+                ? site.Binding.Symbol as IMethodSymbol
+                : null;
+        var kind =
+            method is null ? OutcomeKind.Unclear
+            : !SymbolEqualityComparer.Default.Equals(method.ContainingType, flow) ? OutcomeKind.Foreign
+            : method.Name == "Error" && !SymbolExtensions.IsConcreteErrorType(method.TypeArguments[0])
+                ? OutcomeKind.NonConcreteError : OutcomeKind.Valid;
+        return new(site, method, kind);
     }
 
     internal enum OutcomeKind
@@ -66,7 +83,7 @@ internal static class BoundLeafOutcomes
         public ImmutableArray<Outcome> Read(
             SemanticModel model,
             MethodDeclarationSyntax syntax,
-            AttributeData contract,
+            AttributeData? contract,
             KnownTypeSymbols symbols,
             CancellationToken cancellationToken)
         {
@@ -83,36 +100,36 @@ internal static class BoundLeafOutcomes
                     model = model.Compilation.GetSemanticModel(syntax.SyntaxTree);
                 }
 
-                var flow = symbols.FindFlowIn(contract.AttributeClass!.ContainingAssembly);
+                if (contract is null
+                    && FailingPattern.Find(model, syntax, cancellationToken) is { } pattern)
+                {
+                    var site =
+                        pattern.FirstAncestorOrSelf<ExpressionSyntax>()
+                        ?? pattern.FirstAncestorOrSelf<SwitchStatementSyntax>()!.Expression;
+                    return _outcomes = [new(new(site, syntax, model, default, null), null, OutcomeKind.Unclear)];
+                }
+
+                var assembly = contract?.AttributeClass?.ContainingAssembly ?? symbols.StepMarker!.ContainingAssembly;
+                var flow = symbols.FindFlowIn(assembly);
                 var outcomes = new LeafOutcomes(model, symbols, cancellationToken).ReadResultBound(syntax);
                 var bound = ImmutableArray.CreateBuilder<Outcome>(outcomes.Count);
                 foreach (var site in outcomes)
                 {
-                    var method =
-                        site.Expression is InvocationExpressionSyntax call
-                        && CompositionOperationTable.Has(
-                            SymbolExtensions.NameOf(call.Expression),
-                            CompositionOperationFlags.LeafOutcome)
-                            ? site.Binding.Symbol as IMethodSymbol
-                            : null;
-                    var kind =
-                        method is null ? OutcomeKind.Unclear
-                        : !SymbolEqualityComparer.Default.Equals(method.ContainingType, flow) ? OutcomeKind.Foreign
-                        : method.Name == "Error" && !SymbolExtensions.IsConcreteErrorType(method.TypeArguments[0])
-                            ? OutcomeKind.NonConcreteError : OutcomeKind.Valid;
+                    var outcome = Classify(site, flow);
                     if (site.ForwardingCall is not null)
                     {
-                        kind = kind switch
+                        outcome = outcome.Kind switch
                         {
-                            OutcomeKind.Foreign => OutcomeKind.Unclear,
+                            OutcomeKind.Foreign => outcome with { Kind = OutcomeKind.Unclear },
                             OutcomeKind.Valid
-                                when method is { Name: "Error" }
+                                when contract is not null
+                                    && outcome.Method is { Name: "Error" } method
                                     && !ContainsError(contract.ConstructorArguments[0], method.TypeArguments[0]) =>
-                                OutcomeKind.UnverifiedHelperError,
-                            _ => kind
+                                outcome with { Kind = OutcomeKind.UnverifiedHelperError },
+                            _ => outcome
                         };
                     }
-                    bound.Add(new(site, method, kind));
+                    bound.Add(outcome);
                 }
                 // Publish only complete results; a canceled analysis can be retried.
                 return _outcomes = bound.MoveToImmutable();

@@ -301,6 +301,11 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
 
     private bool DependsOnUnreliableErrors(PlanOperationInfo operation)
     {
+        if (operation is ResultCallOperationInfo { HasRejectedOutcome: true })
+        {
+            return true;
+        }
+
         if (operation is CallOperationInfo call
             && analysis.Plan.GetBinding(call).Contract is { } contract)
         {

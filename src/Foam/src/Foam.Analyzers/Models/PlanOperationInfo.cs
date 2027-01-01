@@ -111,9 +111,12 @@ internal abstract record PlanOperationInfo(LocationInfo Location)
             DeclaredErrors =
                 node.Target?.Errors
                 ?? (
-                    node is FailOperationInfo { FlowKind: PlanOperationKind.Fail, Type: { } type }
-                        ? new([type])
-                        : default);
+                    node switch
+                    {
+                        FailOperationInfo { FlowKind: PlanOperationKind.Fail, Type: { } type } => new([type]),
+                        ResultCallOperationInfo result => new(result.Errors.Select(static error => error.Name)),
+                        _ => default
+                    });
         }
     }
 

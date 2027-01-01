@@ -30,6 +30,8 @@ internal abstract class PlanOperationVisitor<TArg, TResult>
 
     public abstract TResult VisitRecovery(RecoveryOperationInfo node, TArg argument);
 
+    public abstract TResult VisitResultCall(ResultCallOperationInfo node, TArg argument);
+
     public abstract TResult VisitSequence(SequenceOperationInfo node, TArg argument);
 
     public abstract TResult VisitUnknown(UnknownOperationInfo node, TArg argument);

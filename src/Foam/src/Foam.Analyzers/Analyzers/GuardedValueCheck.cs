@@ -80,29 +80,39 @@ internal sealed class GuardedValueCheck(
 
         if (stored is null || !HasReportedSource(expression))
         {
-            var conditions = string.Join(
-                ", ",
-                requirements.Select(static requirement => $"'{requirement.Condition}'").Distinct());
-            var owner = context.ContainingSymbol!.ContainingType;
             context.ReportDiagnostic(
-                FoamDiagnosticBuilder
-                    .Create(Errors.UnexecutedStep, expression.GetLocation())
-                    .Step(owner.TypeName())
-                    .What(
-                        string.Format(
-                            stored is null
-                                ? GuardedValueCheck_Check_WhatInlineStep
-                                : GuardedValueCheck_Check_WhatStoredStep,
-                            expression,
-                            owner))
-                    .Found(string.Format(GuardedValueCheck_Check_Found, conditions))
-                    .Guide(stored is null ? GuardedValueCheck_Check_Guide : GuardedValueCheck_Check_GuideStoredStep)
-                    .BuildDiagnostic());
+                CreateDiagnostic(
+                    expression,
+                    context.ContainingSymbol!.ContainingType,
+                    requirements,
+                    stored is not null));
         }
         for (var site = expression; site is not null; site = FindEnclosingResult(site))
         {
             (_reported ??= []).Add(site.Span);
         }
+    }
+
+    public static Diagnostic CreateDiagnostic(
+        ExpressionSyntax expression,
+        INamedTypeSymbol owner,
+        List<StepRequirement> requirements,
+        bool stored)
+    {
+        var conditions = string.Join(
+            ", ",
+            requirements.Select(static requirement => $"'{requirement.Condition}'").Distinct());
+        return FoamDiagnosticBuilder
+            .Create(Errors.UnexecutedStep, expression.GetLocation())
+            .Step(owner.TypeName())
+            .What(
+                string.Format(
+                    stored ? GuardedValueCheck_Check_WhatStoredStep : GuardedValueCheck_Check_WhatInlineStep,
+                    expression,
+                    owner))
+            .Found(string.Format(GuardedValueCheck_Check_Found, conditions))
+            .Guide(stored ? GuardedValueCheck_Check_GuideStoredStep : GuardedValueCheck_Check_Guide)
+            .BuildDiagnostic();
     }
 
     public void RecordProjection(Diagnostic diagnostic) => (_projections ??= []).Add(diagnostic);
