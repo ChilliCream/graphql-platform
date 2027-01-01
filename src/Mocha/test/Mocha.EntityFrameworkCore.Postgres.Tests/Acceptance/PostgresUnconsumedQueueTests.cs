@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
-using Mocha.Testing;
+using Mocha.TestHelpers;
 using Mocha.Transport.Postgres;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests.Acceptance;
@@ -8,84 +8,43 @@ namespace Mocha.EntityFrameworkCore.Postgres.Tests.Acceptance;
 public sealed class PostgresUnconsumedQueueTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
     private const string AuditQueue = "mocha.entity-framework-core.postgres.tests.audit";
-    private const string AuditAddress = "postgres://localhost:5432/q/" + AuditQueue;
-
-    private static readonly TestRunOptions s_options = new()
-    {
-        Timeout = TimeSpan.FromMinutes(1),
-        StopTimeout = TimeSpan.FromMinutes(1)
-    };
+    private const string LedgerQueue = "mocha.entity-framework-core.postgres.tests.ledger";
 
     [Fact]
-    public async Task RunAsync_Should_FailNamingTheQueue_When_EarlierHostLeftAQueueNobodyConsumes()
+    public async Task PublishAsync_Should_LetTheWaitReturn_When_AnEarlierHostLeftAQueueNobodyConsumes()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var tracker = new MessageTracker();
         var connectionString = await fixture.CreateDatabaseAsync();
-        var earlier = await StartAsync(null, connectionString, b => b.AddEventHandler<AuditHandler>());
+        var earlier = await StartAsync(connectionString, b => b.AddEventHandler<AuditHandler>());
         await earlier.DisposeAsync();
 
+        var recorder = new DeliveryRecorder();
         await using var host = await StartAsync(
-            tracker,
             connectionString,
-            b => b.AddEventHandler<LedgerHandler>());
+            b => b.AddDiagnosticEventListener(recorder).AddEventHandler<LedgerHandler>());
         await using var scope = host.Services.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var error = await Record.ExceptionAsync(
-            () => tracker.RunAsync(() => bus.PublishAsync(new Paid(1), ct), s_options, ct));
+        await bus.PublishAsync(new Paid(1), ct);
+        await host.Harness.WaitUntilIdleAsync(ct);
 
         // assert
-        Assert.Equal(
-            "The run queued Paid on " + AuditAddress + ", and no receive endpoint of a tracked "
-                + "host consumes that queue, so nothing will handle the message. Register a "
-                + "handler for it on a tracked host, or add the queue name '" + AuditQueue
-                + "' to TestRunOptions.ExternalQueues when another system consumes the queue.",
-            Headline(error));
+        Assert.Equal(["/q/" + AuditQueue, "/q/" + LedgerQueue], EnqueuedQueues(recorder));
+        Assert.Equal(typeof(LedgerHandler), Assert.Single(host.Harness.Consumed<Paid>()).Handler);
+        host.Harness.Verify();
     }
 
     [Fact]
-    public async Task RunAsync_Should_Complete_When_QueueLeftByEarlierHostIsExternal()
+    public async Task SendAsync_Should_LetTheWaitReturn_When_TheQueueHasNoConsumer()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var tracker = new MessageTracker();
         var connectionString = await fixture.CreateDatabaseAsync();
-        var earlier = await StartAsync(tracker, connectionString, b => b.AddEventHandler<AuditHandler>());
-        await earlier.DisposeAsync();
-
-        await using var host = await StartAsync(
-            tracker,
-            connectionString,
-            b => b.AddEventHandler<LedgerHandler>());
-        await using var scope = host.Services.CreateAsyncScope();
-        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-
-        // act
-        var run = await tracker.RunAsync(
-            () => bus.PublishAsync(new Paid(1), ct),
-            s_options with { ExternalQueues = [AuditQueue] },
-            ct);
-
-        // assert
-        run.ShouldHaveConsumed<Paid, LedgerHandler>(p => p.Id == 1);
-        Assert.Equal(2, run.Deliveries(MessageDeliveryKind.Enqueued).Count);
-        Assert.Single(run.Deliveries(MessageDeliveryKind.Acknowledged));
-        Assert.Equal(["LedgerHandler"], run.Consumed<Paid>().Select(m => m.ConsumerName));
-        run.ShouldHaveNoFailures();
-    }
-
-    [Fact]
-    public async Task RunAsync_Should_FailNamingTheQueue_When_FailuresAreAllowed()
-    {
-        // arrange
-        var ct = TestContext.Current.CancellationToken;
-        var tracker = new MessageTracker();
-        var connectionString = await fixture.CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
         await using var host = await AcceptanceHost.StartAsync((_, b) =>
-            b.AddMessageTracking(tracker)
+            b.AddDiagnosticEventListener(recorder)
                 .AddEventHandler<LedgerHandler>()
                 .AddPostgres(t =>
                 {
@@ -97,101 +56,75 @@ public sealed class PostgresUnconsumedQueueTests(PostgresFixture fixture) : ICla
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var error = await Record.ExceptionAsync(
-            () => tracker.RunAsync(
-                () => bus.SendAsync(new Archive(1), ct),
-                s_options with { AllowFailures = true },
-                ct));
+        await bus.SendAsync(new Archive(1), ct);
+        await host.Harness.WaitUntilIdleAsync(ct);
 
         // assert
-        Assert.Equal(
-            "The run queued Archive on postgres://localhost:5432/q/archive, and no receive "
-                + "endpoint of a tracked host consumes that queue, so nothing will handle the "
-                + "message. Register a handler for it on a tracked host, or add the queue name "
-                + "'archive' to TestRunOptions.ExternalQueues when another system consumes the "
-                + "queue.",
-            Headline(error));
+        Assert.Equal(["/q/archive"], EnqueuedQueues(recorder));
+        Assert.Equal(new Archive(1), Assert.Single(host.Harness.Sent<Archive>()).Message);
+        Assert.Empty(host.Harness.Consumed());
+        host.Harness.Verify();
     }
 
     [Fact]
-    public async Task RunAsync_Should_ListTheDispatchAsUnrouted_When_ItReachesNoQueue()
+    public async Task WaitUntilIdleAsync_Should_Return_When_APublishAndASendReachNoQueue()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var tracker = new MessageTracker();
         var connectionString = await fixture.CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
         await using var host = await StartAsync(
-            tracker,
             connectionString,
-            b => b.AddEventHandler<LedgerHandler>());
+            b => b.AddDiagnosticEventListener(recorder).AddEventHandler<LedgerHandler>());
         await using var scope = host.Services.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var run = await tracker.RunAsync(
-            async () =>
-            {
-                await bus.PublishAsync(new Cancelled(1), ct);
-                await bus.SendAsync(new Archive(2), ct);
-            },
-            s_options,
-            ct);
+        await bus.PublishAsync(new Cancelled(1), ct);
+        await bus.SendAsync(new Archive(2), ct);
+        await host.Harness.WaitUntilIdleAsync(ct);
 
         // assert
-        Assert.Equal([new Cancelled(1), new Archive(2)], run.Unrouted.Select(m => m.Message));
-        Assert.Empty(run.Deliveries(MessageDeliveryKind.Enqueued));
-        Assert.Empty(run.Consumed);
+        Assert.Equal(new Cancelled(1), Assert.Single(host.Harness.Published()).Message);
+        Assert.Equal(new Archive(2), Assert.Single(host.Harness.Sent()).Message);
+        Assert.Empty(EnqueuedQueues(recorder));
+        host.Harness.Verify();
     }
 
     [Fact]
-    public async Task RunAsync_Should_ReportTheHandlerFailure_When_ErrorQueueHasNoConsumer()
+    public async Task PublishAsync_Should_ListTheDeadLetter_When_TheErrorQueueHasNoConsumer()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var tracker = new MessageTracker();
         var connectionString = await fixture.CreateDatabaseAsync();
         await using var host = await StartAsync(
-            tracker,
             connectionString,
             b => b.AddEventHandler<DecliningHandler>());
         await using var scope = host.Services.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var error = await Record.ExceptionAsync(
-            () => tracker.RunAsync(() => bus.PublishAsync(new Paid(1), ct), s_options, ct));
-        var allowed = await tracker.RunAsync(
-            () => bus.PublishAsync(new Paid(2), ct),
-            s_options with { AllowFailures = true },
-            ct);
+        await bus.PublishAsync(new Paid(1), ct);
+        await host.Harness.WaitUntilIdleAsync(ct);
 
         // assert
+        var failed = Assert.Single(host.Harness.Failed<Paid>());
+        var deadLettered = Assert.Single(host.Harness.DeadLettered<Paid>());
         Assert.Equal(
-            "The run failed: Paid HandlerFailed at DecliningHandler: InvalidOperationException: "
-                + "declined. Set TestRunOptions.AllowFailures to assert on failures instead.",
-            Headline(error));
-        Assert.Single(allowed.Deliveries(MessageDeliveryKind.DeadLettered));
-        Assert.Single(allowed.Deliveries(MessageDeliveryKind.Acknowledged));
-        Assert.Empty(allowed.Unrouted);
+            (typeof(DecliningHandler), "declined"),
+            (failed.Handler, failed.Exception.Message));
+        Assert.Equal(typeof(DecliningHandler), deadLettered.Handler);
+        host.Harness.Verify();
     }
 
-    private static string Headline(Exception? error)
-    {
-        var failed = Assert.IsType<MessageTrackingException>(error);
-        return failed.Message[..^(Environment.NewLine.Length + failed.DiagnosticOutput.Length)];
-    }
+    private static IEnumerable<string?> EnqueuedQueues(DeliveryRecorder recorder)
+        => recorder.Of(MessageDeliveryKind.Enqueued).Select(f => f.Queue).Order();
 
     private static Task<AcceptanceHost> StartAsync(
-        MessageTracker? tracker,
         string connectionString,
         Action<IMessageBusHostBuilder> configure)
         => AcceptanceHost.StartAsync((_, bus) =>
         {
-            if (tracker is not null)
-            {
-                bus.AddMessageTracking(tracker);
-            }
-
             configure(bus);
             bus.AddPostgres(t => t.ConnectionString(connectionString));
         });
