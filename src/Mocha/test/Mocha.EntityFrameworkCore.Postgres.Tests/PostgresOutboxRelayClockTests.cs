@@ -1,6 +1,7 @@
 using System.Data;
 using System.Text.Json;
 using System.Threading.Channels;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -25,6 +26,27 @@ public sealed class PostgresOutboxRelayClockTests(PostgresFixture fixture)
     private static readonly TimeSpan s_millisecond = TimeSpan.FromMilliseconds(1);
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task PublishAsync_Should_WriteTheTimeOfTheHost_When_RowIsInserted()
+    {
+        // arrange
+        // No relay runs, so the row stays.
+        await using var relay = await CreateRelayAsync(StartOf(2050));
+        await using var scope = relay.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        await bus.PublishAsync(new ClockEvent("pending"), TestToken);
+        await transaction.CommitAsync(TestToken);
+
+        // assert
+        var row = await db.Set<OutboxMessage>().AsNoTracking().SingleAsync(TestToken);
+        // The database stores whole microseconds.
+        Assert.Equal(StartOf(2050).UtcDateTime.AddTicks(-5), row.CreatedAt);
+    }
 
     [Theory]
     [InlineData(1990)]
