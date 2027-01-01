@@ -71,13 +71,20 @@ internal static partial class ThrowHelper
             $"{call} cannot be used: an earlier harness.ResetAsync did not finish.\n"
             + "Build a new host.");
 
-    public static MessageBusTestHarnessException NothingAnswers(UnansweredRequest request)
+    public static MessageBusTestHarnessException NothingAnswers(
+        string request,
+        string? sender,
+        IReadOnlyList<string> hosts)
     {
-        var sender = request.Sender is null ? "outside a handler" : $"by {request.Sender}";
+        var by = sender is null ? "outside a handler" : $"by {sender}";
+        var quoted = hosts.Select(h => $"'{h}'").ToArray();
+        var names = quoted.Length == 1
+            ? quoted[0]
+            : $"{string.Join(", ", quoted[..^1])} or {quoted[^1]}";
 
         return new(
-            $"{request.Type} was sent {sender}, but nothing answers it:\n"
-            + $"no handler in '{request.Host}', and no harness.On<{request.Type}>() in this test.");
+            $"{request} was sent {by}, but nothing answers it:\n"
+            + $"no handler in {names}, and no harness.On<{request}>() in this test.");
     }
 
     public static MessageBusTestHarnessException AcknowledgedRequestWithResponse(

@@ -55,7 +55,7 @@ internal sealed partial class HarnessRecorder
     {
         using (waiter.Lock())
         {
-            if (WaitFailure(waiter.Hosts) is { } failure)
+            if (WaitFailure(waiter.Hosts, waiter.Names) is { } failure)
             {
                 throw failure;
             }
@@ -82,7 +82,7 @@ internal sealed partial class HarnessRecorder
 
             using (waiter.Lock())
             {
-                if (WaitFailure(waiter.Hosts) is { } failure)
+                if (WaitFailure(waiter.Hosts, waiter.Names) is { } failure)
                 {
                     throw failure;
                 }
@@ -157,7 +157,7 @@ internal sealed partial class HarnessRecorder
             return;
         }
 
-        var failure = WaitFailure(waiter.Hosts);
+        var failure = WaitFailure(waiter.Hosts, waiter.Names);
 
         if (failure is null && Pending(waiter.Hosts).Count > 0)
         {
@@ -205,10 +205,30 @@ internal sealed partial class HarnessRecorder
     private static WorkLedger[] Ledgers(HarnessRecorder[] hosts)
         => Array.ConvertAll(hosts, h => h._ledger);
 
-    private static MessageBusTestHarnessException? WaitFailure(HarnessRecorder[] hosts)
+    private static MessageBusTestHarnessException? WaitFailure(
+        HarnessRecorder[] hosts,
+        string[] names)
         => Verdict(hosts) is { } unanswered
-            ? ThrowHelper.NothingAnswers(unanswered)
+            ? NothingAnswers(unanswered, hosts, names)
             : UnknownOutcome(hosts, "harness.WaitUntilIdleAsync");
+
+    private static MessageBusTestHarnessException NothingAnswers(
+        UnansweredRequest request,
+        HarnessRecorder[] hosts,
+        string[] names)
+    {
+        // A host that only received the request does not know who sent it.
+        var message = request.Message.IsReceived
+            ? HarnessTree
+                .Describe(Array.ConvertAll(hosts, h => h._tree), request.Event)
+                .Message
+            : request.Message;
+
+        return ThrowHelper.NothingAnswers(
+            message.Type,
+            message.Sender,
+            hosts.Length > 1 ? names : [request.Host]);
+    }
 
     // A parked message can hold back pending work: a queued message waits for a place of its
     // endpoint, and an outbox row can wait for a parked relay with its ordering key. So the text
@@ -256,8 +276,31 @@ internal sealed partial class HarnessRecorder
 
     // A candidate becomes the verdict only when a wait fails for it, and the verdict stays.
     private static UnansweredRequest? Verdict(HarnessRecorder[] hosts)
-        => hosts[0]._unanswered
-            ??= hosts[0]._candidates.Count > 0 ? hosts[0]._candidates[0].Request : null;
+    {
+        foreach (var host in hosts)
+        {
+            if (host._unanswered is { } verdict)
+            {
+                return verdict;
+            }
+        }
+
+        var ledgers = Ledgers(hosts);
+
+        foreach (var host in hosts)
+        {
+            // Another of the hosts can consume the queue that the request waits in.
+            foreach (var (messageId, request) in host._candidates)
+            {
+                if (!WorkLedger.HasConsumedCopy(ledgers, messageId))
+                {
+                    return host._unanswered = request;
+                }
+            }
+        }
+
+        return null;
+    }
 
     private static MessageBusTestHarnessException? UnknownOutcome(
         HarnessRecorder[] hosts,

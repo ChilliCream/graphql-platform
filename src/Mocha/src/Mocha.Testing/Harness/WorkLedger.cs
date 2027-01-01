@@ -135,10 +135,18 @@ internal sealed class WorkLedger(TimeProvider clock)
     /// <summary>
     /// Whether a copy of the message went to a queue that the host consumes.
     /// </summary>
-    public bool HasConsumedCopy(string? messageId)
-        => _opened.Any(
-            c => c.Value.MessageId == messageId
-                && _receivers.ContainsKey(new(c.Key.Broker, c.Key.Address)));
+    public bool HasConsumedCopy(string? messageId) => HasConsumedCopy([this], messageId);
+
+    /// <summary>
+    /// Whether a copy of the message went to a queue that one of the hosts of the ledgers
+    /// consumes.
+    /// </summary>
+    public static bool HasConsumedCopy(IReadOnlyList<WorkLedger> ledgers, string? messageId)
+        => ledgers
+            .SelectMany(l => l._opened)
+            .Any(
+                c => c.Value.MessageId == messageId
+                    && ledgers.Any(l => l.Consumes(c.Key.Broker, c.Key.Address)));
 
     /// <summary>
     /// Whether the host of the ledger consumes the queue that the copy went to.

@@ -417,6 +417,91 @@ public sealed partial class HarnessWaitTests
         await next;
     }
 
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_CoverTheRequest_When_TheOtherHostConsumesIt()
+    {
+        // arrange
+        await using var host = await HarnessTestHost.StartAsync(CT);
+        var (orders, payments) = (new HarnessRecorder(), new HarnessRecorder());
+        payments.Record(Event(MessageDeliveryKind.ReceiverStarted, address: ChargeQueue));
+        SendRequest(orders, host.Runtime.Host);
+
+        // act
+        var wait = HarnessRecorder.WaitUntilIdleAsync([orders, payments], s_names, CT);
+        var waiting = (orders.WaiterCount, payments.WaiterCount);
+        payments.Record(Event(MessageDeliveryKind.Acknowledged, "m1", ChargeQueue, "d1"));
+        await wait;
+
+        // assert
+        Assert.Equal((1, 1), waiting);
+        // The wait has seen the answer, so the host of the requester does not miss it either.
+        await orders.WaitUntilIdleAsync(CT);
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_NameEveryHost_When_NoneConsumesTheRequest()
+    {
+        // arrange
+        await using var host = await HarnessTestHost.StartAsync(CT);
+        var (orders, payments) = (new HarnessRecorder(), new HarnessRecorder());
+        // The same queue address on another broker.
+        payments.Record(
+            Event(MessageDeliveryKind.ReceiverStarted, address: ChargeQueue) with
+            {
+                Broker = "postgres://second"
+            });
+        SendRequest(orders, host.Runtime.Host);
+
+        // act
+        var error = await Assert.ThrowsAsync<MessageBusTestHarnessException>(
+            () => HarnessRecorder.WaitUntilIdleAsync(
+                [orders, payments, new HarnessRecorder()],
+                ["orders", "payments", "shipping"],
+                CT));
+
+        // assert
+        Assert.Equal(
+            "HarnessWaitTests.ShipOrder was sent outside a handler, but nothing answers it:\n"
+            + "no handler in 'orders', 'payments' or 'shipping', and no "
+            + "harness.On<HarnessWaitTests.ShipOrder>() in this test.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_FailTheRunningWait_When_TheOtherHostSkipsARequest()
+    {
+        // arrange
+        await using var host = await HarnessTestHost.StartAsync(CT);
+        var (orders, payments) = (new HarnessRecorder(), new HarnessRecorder());
+        payments.Record(Event(MessageDeliveryKind.ReceiverStarted, address: ChargeQueue));
+        SendRequest(orders, host.Runtime.Host);
+        var wait = HarnessRecorder.WaitUntilIdleAsync([orders, payments], s_names, CT);
+        var envelope = new MessageEnvelope
+        {
+            MessageId = "m1",
+            MessageType = "urn:message:ship-order",
+            Headers = new Headers()
+        };
+        envelope.Headers.SetMessageKind(MessageKind.Request);
+
+        // act
+        payments.Record(
+            Event(MessageDeliveryKind.Skipped, "m1") with
+            {
+                Envelope = envelope,
+                Host = host.Runtime.Host
+            });
+
+        // assert
+        var error = await Assert.ThrowsAsync<MessageBusTestHarnessException>(() => wait);
+        // The type and the sender are those that the host of the sender knows.
+        Assert.Equal(
+            "HarnessWaitTests.ShipOrder was sent outside a handler, but nothing answers it:\n"
+            + "no handler in 'orders' or 'payments', and no "
+            + "harness.On<HarnessWaitTests.ShipOrder>() in this test.",
+            error.Message);
+    }
+
     /// <summary>
     /// Records a sent message whose copy went to the queue of the broker.
     /// </summary>

@@ -349,11 +349,7 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
     }
 
     private UnansweredRequest Unanswered(HarnessEvent item)
-    {
-        var message = _tree.MessageOf(item);
-
-        return new UnansweredRequest(message.Type, message.Sender, NameOf(item.Host!));
-    }
+        => new(item, _tree.MessageOf(item), NameOf(item.Host!));
 
     /// <summary>
     /// The name of the host in a text.
@@ -363,6 +359,10 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
 }
 
 /// <summary>
-/// A request that nothing in the host can answer.
+/// A request that nothing in its host can answer, with the event that showed it, the message as
+/// that host knows it, and the name of that host.
 /// </summary>
-internal sealed record UnansweredRequest(string Type, string? Sender, string Host);
+internal sealed record UnansweredRequest(
+    HarnessEvent Event,
+    HarnessTree.Message Message,
+    string Host);
