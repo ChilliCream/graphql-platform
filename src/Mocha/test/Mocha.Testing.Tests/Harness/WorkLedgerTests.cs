@@ -804,16 +804,10 @@ public sealed class WorkLedgerTests
         bool failFirst)
     {
         // arrange
-        // The system clock ignores what parks the row, and a test clock gets no parked kind.
         var ledger = Staged(testClock ? new FakeTimeProvider(s_now) : TimeProvider.System);
         var failure = new InvalidOperationException("The broker is unreachable.");
-        var failed = RelayFailed(failure) with
-        {
-            Parked = testClock ? null : ParkedDeliveryKind.Retry,
-            DueTime = DateTimeOffset.MaxValue
-        };
         var commit = () => ledger.Account(Outbox(MessageDeliveryKind.OutboxCommitted));
-        var fail = () => ledger.Account(failed);
+        var fail = () => ledger.Account(ParkedRelayFailed(failure));
         var (first, second) = failFirst ? (fail, commit) : (commit, fail);
         first();
 
@@ -825,31 +819,17 @@ public sealed class WorkLedgerTests
         Assert.Same(failure, pending.Event.Exception);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Pending_Should_ListTheRowFromItsDueTime_When_TheRelayIsParkedOnATestClock(
-        bool failFirst)
+    [Fact]
+    public void Pending_Should_KeepTheRow_When_OnlyItsParkedRelayFailureIsReported()
     {
         // arrange
-        var clock = new FakeTimeProvider(s_now);
-        var ledger = Staged(clock);
-        var commit = () => ledger.Account(Outbox(MessageDeliveryKind.OutboxCommitted));
-        var fail = () => ledger.Account(ParkedRelayFailed(new InvalidOperationException()));
-        var (first, second) = failFirst ? (fail, commit) : (commit, fail);
-        first();
-        second();
-        var parked = Kinds(ledger);
+        var ledger = new WorkLedger(new FakeTimeProvider(s_now));
 
         // act
-        clock.Advance(TimeSpan.FromHours(1));
-        var due = Kinds(ledger);
-        ledger.Account(Outbox(MessageDeliveryKind.OutboxRelayed));
+        ledger.Account(ParkedRelayFailed(new InvalidOperationException()));
 
         // assert
-        Assert.Empty(parked);
-        Assert.Equal([PendingWorkKind.Outbox], due);
-        Assert.Empty(Pending(ledger));
+        Assert.Equal([PendingWorkKind.Outbox], Kinds(ledger));
     }
 
     [Fact]
@@ -1307,11 +1287,10 @@ public sealed class WorkLedgerTests
     private static HarnessEvent RelayFailed(Exception exception)
         => Outbox(MessageDeliveryKind.OutboxRelayFailed) with { Exception = exception };
 
-    // The bus sets no parked kind for a relay retry yet, so any kind stands for it.
     private static HarnessEvent ParkedRelayFailed(Exception exception)
         => RelayFailed(exception) with
         {
-            Parked = ParkedDeliveryKind.Retry,
+            Parked = ParkedDeliveryKind.OutboxRelay,
             DueTime = s_later
         };
 

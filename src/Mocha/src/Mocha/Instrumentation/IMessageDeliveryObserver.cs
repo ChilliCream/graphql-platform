@@ -99,7 +99,10 @@ public enum ParkedDeliveryKind
     Scheduled,
 
     /// <summary>The message waits at an open circuit breaker within the same delivery.</summary>
-    CircuitBreaker
+    CircuitBreaker,
+
+    /// <summary>The message stays in the outbox until the relay tries to send it again.</summary>
+    OutboxRelay
 }
 
 /// <summary>
