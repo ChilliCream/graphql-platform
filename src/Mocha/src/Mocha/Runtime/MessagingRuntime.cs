@@ -45,7 +45,7 @@ public sealed partial class MessagingRuntime(
     // Guards _stop.
     private readonly Lock _stopLock = new();
     // The stop of the current call chain, when the chain is part of a running stop.
-    private readonly AsyncLocal<Task?> _enclosingStop = new();
+    private readonly AsyncLocal<SharedStop?> _enclosingStop = new();
     private SharedStop? _stop;
     private volatile bool _stopped;
     private bool _disposed;
@@ -264,9 +264,13 @@ public sealed partial class MessagingRuntime(
         _stopped = true;
 
         // A call from within the running stop would wait for itself, so it does not join.
-        if (_enclosingStop.Value is { IsCompleted: false })
+        if (_enclosingStop.Value is { Completion.Task.IsCompleted: false } enclosingStop)
         {
-            await StopTransportsAsync(cancellationToken).ConfigureAwait(false);
+            // The running stop waits for this call, so what cancels that stop cancels it too.
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                enclosingStop.Cancellation.Token);
+            await StopTransportsAsync(linked.Token).ConfigureAwait(false);
             return;
         }
 
@@ -302,7 +306,7 @@ public sealed partial class MessagingRuntime(
 
     private async Task RunStopAsync(SharedStop stop)
     {
-        _enclosingStop.Value = stop.Completion.Task;
+        _enclosingStop.Value = stop;
 
         try
         {

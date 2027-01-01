@@ -394,6 +394,49 @@ public sealed class MessagingTransportLifecycleTests
         Assert.False(transport.IsStarted);
     }
 
+    [Fact]
+    public async Task DisposeAsync_Should_CancelAStopFromWithinTheRunningStop_When_ItHasNoToken()
+    {
+        // arrange
+        var transport = new TestTransport();
+        await using var provider = CreateProvider(transport);
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        var nestedCalls = 0;
+        transport.BeforeStopCallback = async () =>
+        {
+            if (nestedCalls++ == 0)
+            {
+                await runtime.StopAsync(CancellationToken.None);
+            }
+        };
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        transport.GetEndpoint("first").StopCallback = async ct =>
+        {
+            holding.TrySetResult();
+            await held.Task.WaitAsync(ct);
+        };
+        var stop = runtime.StopAsync(CancellationToken.None).AsTask();
+        await holding.Task.WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+
+        try
+        {
+            // act
+            await runtime.DisposeAsync().AsTask()
+                .WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+
+            // assert
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => stop.WaitAsync(s_timeout, TestContext.Current.CancellationToken));
+            Assert.True(transport.IsDisposed);
+        }
+        finally
+        {
+            held.TrySetResult();
+        }
+    }
+
     private static ServiceProvider CreateProvider(TestTransport transport)
     {
         var builder = new ServiceCollection().AddMessageBus();
