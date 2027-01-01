@@ -114,35 +114,98 @@ public sealed class ReturnProcessingSagaTests
         harness.Verify();
     }
 
-    [Theory]
-    [InlineData(true, "RestockDoneAwaitingRefund")]
-    [InlineData(false, "RefundDoneAwaitingRestock")]
-    public async Task ReplyToAsync_Should_Complete_When_BothCommandsHaveReplied(
-        bool restockFirst,
-        string intermediateState)
+    [Fact]
+    public async Task PublishAsync_Should_CompleteTheReturn_When_TheRestockIsAnsweredFirst()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        await using var saga = SagaTester.Create(new ReturnProcessingSaga());
-        var received = await saga.DeliverAsync(CreatePackageReceivedEvent(), new MessageInput(), ct);
-        var inspection = Assert.Single(received.Sends<InspectReturnCommand>());
-        var inspected = await saga.ReplyToAsync(inspection, CreateInspectionResponse(), ct);
-        var refund = Assert.Single(inspected.Sends<ProcessRefundCommand>());
-        var restock = Assert.Single(inspected.Sends<RestockInventoryCommand>());
+        using var restocked = new SagaStateGate("RestockDoneAwaitingRefund");
+        await using var provider = await StartAsync(ct, restocked);
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        harness.On<InspectReturnCommand>().Reply(CreateInspectionResponse());
+        harness.On<RestockInventoryCommand>().Reply(CreateRestockResponse());
+        harness.On<ProcessRefundCommand>().Reply(
+            _ =>
+            {
+                // Holds the refund back until the saga has taken the restock reply.
+                restocked.Wait(ct);
+                return CreateRefundSuccessResponse();
+            });
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var first = restockFirst
-            ? await saga.ReplyToAsync(restock, CreateRestockResponse(), ct)
-            : await saga.ReplyToAsync(refund, CreateRefundSuccessResponse(), ct);
-        var second = restockFirst
-            ? await saga.ReplyToAsync(refund, CreateRefundSuccessResponse(), ct)
-            : await saga.ReplyToAsync(restock, CreateRestockResponse(), ct);
+        await bus.PublishAsync(CreatePackageReceivedEvent(), ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert
-        Assert.Equal(s_orderId, refund.Message.OrderId);
-        Assert.Equal(intermediateState, first.State?.State);
-        Assert.Equal("Completed", second.State?.State);
-        Assert.True(second.Removed);
+        Assert.Equal(
+            [
+                typeof(InspectReturnCommand),
+                typeof(RestockInventoryCommand),
+                typeof(ProcessRefundCommand)
+            ],
+            harness.Requested().Select(x => x.Message.GetType()));
+        var steps = harness.Transitioned<RefundSagaState>();
+        Assert.Equal(
+            [
+                "AwaitingInspection",
+                "AwaitingBothReplies",
+                "RestockDoneAwaitingRefund",
+                "Completed"
+            ],
+            steps.Select(x => x.To));
+        var state = steps[^1].State;
+        Assert.Equivalent(CreateExpectedCompletedState(state), state, strict: true);
+        Assert.Equal(0, provider.GetRequiredService<InMemorySagaStateStorage>().Count);
+        harness.Verify();
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_CompleteTheReturn_When_TheRefundIsAnsweredFirst()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        using var refunded = new SagaStateGate("RefundDoneAwaitingRestock");
+        await using var provider = await StartAsync(ct, refunded);
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        harness.On<InspectReturnCommand>().Reply(CreateInspectionResponse());
+        harness.On<ProcessRefundCommand>().Reply(CreateRefundSuccessResponse());
+        harness.On<RestockInventoryCommand>().Reply(
+            _ =>
+            {
+                // Holds the restock back until the saga has taken the refund reply.
+                refunded.Wait(ct);
+                return CreateRestockResponse();
+            });
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(CreatePackageReceivedEvent(), ct);
+        await harness.WaitUntilIdleAsync(ct);
+
+        // assert
+        Assert.Equal(
+            [
+                typeof(InspectReturnCommand),
+                typeof(RestockInventoryCommand),
+                typeof(ProcessRefundCommand)
+            ],
+            harness.Requested().Select(x => x.Message.GetType()));
+        var steps = harness.Transitioned<RefundSagaState>();
+        Assert.Equal(
+            [
+                "AwaitingInspection",
+                "AwaitingBothReplies",
+                "RefundDoneAwaitingRestock",
+                "Completed"
+            ],
+            steps.Select(x => x.To));
+        var state = steps[^1].State;
+        Assert.Equivalent(CreateExpectedCompletedState(state), state, strict: true);
+        Assert.Equal(0, provider.GetRequiredService<InMemorySagaStateStorage>().Count);
+        harness.Verify();
     }
 
     [Fact]
@@ -247,13 +310,30 @@ public sealed class ReturnProcessingSagaTests
             ReturnTrackingNumber = TrackingNumber
         };
 
-    private static async Task<ServiceProvider> StartAsync(CancellationToken cancellationToken)
+    private static RefundSagaState CreateExpectedCompletedState(RefundSagaState actual)
+    {
+        var expected = CreateExpectedState("Completed", actual);
+        expected.InspectionResult = InspectionResult.Passed;
+        expected.InventoryRestocked = true;
+        expected.QuantityRestocked = Quantity;
+        expected.RefundId = s_refundId;
+        expected.RefundedAmount = Amount;
+        expected.RefundPercentage = 100;
+        return expected;
+    }
+
+    private static async Task<ServiceProvider> StartAsync(
+        CancellationToken cancellationToken,
+        SagaStateGate? gate = null)
     {
         var services = new ServiceCollection();
-        services
-            .AddMessageBus()
-            .AddSaga<ReturnProcessingSaga>()
-            .AddInMemory();
+        var bus = services.AddMessageBus().AddSaga<ReturnProcessingSaga>();
+        if (gate is not null)
+        {
+            bus.AddDiagnosticEventListener(gate);
+        }
+
+        bus.AddInMemory();
         services.AddInMemorySagas();
         services.AddMessageBusTestHarness();
 
@@ -261,5 +341,24 @@ public sealed class ReturnProcessingSagaTests
         var harness = provider.GetRequiredService<MessageBusTestHarness>();
         await harness.StartAsync(cancellationToken);
         return provider;
+    }
+
+    // Opens when the saga reports the step into the given state.
+    private sealed class SagaStateGate(string state)
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver, IDisposable
+    {
+        private readonly ManualResetEventSlim _open = new();
+
+        public void Wait(CancellationToken cancellationToken) => _open.Wait(cancellationToken);
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.SagaStep?.To == state)
+            {
+                _open.Set();
+            }
+        }
+
+        public void Dispose() => _open.Dispose();
     }
 }
