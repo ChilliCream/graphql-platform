@@ -9,19 +9,23 @@ namespace Mocha.Transport.Postgres;
 /// </summary>
 internal sealed class PostgresDelayedTrigger : IAsyncDisposable
 {
-    private readonly TimeSpan _delay;
+    // A timer cannot wait longer than about 49 days, so a trigger for a later time fires early.
+    private static readonly TimeSpan s_maxDelay = TimeSpan.FromDays(1);
+
     private readonly CancellationTokenSource _cts;
     private readonly AsyncAutoResetEvent _signal;
     private readonly Task _delayTask;
     private bool _isSet;
 
-    public PostgresDelayedTrigger(DateTimeOffset scheduledAt, AsyncAutoResetEvent receiveMessageSignal)
+    public PostgresDelayedTrigger(
+        DateTimeOffset scheduledAt,
+        AsyncAutoResetEvent receiveMessageSignal,
+        TimeProvider timeProvider)
     {
         ScheduledAt = scheduledAt;
-        _delay = scheduledAt - DateTimeOffset.UtcNow;
         _signal = receiveMessageSignal;
         _cts = new CancellationTokenSource();
-        _delayTask = DelayedTriggerAsync(_cts.Token);
+        _delayTask = DelayedTriggerAsync(timeProvider, _cts.Token);
     }
 
     /// <summary>
@@ -34,14 +38,15 @@ internal sealed class PostgresDelayedTrigger : IAsyncDisposable
     /// </summary>
     public bool IsSet => _isSet;
 
-    private async Task DelayedTriggerAsync(CancellationToken cancellationToken)
+    private async Task DelayedTriggerAsync(TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         try
         {
-            if (_delay > TimeSpan.Zero)
-            {
-                await Task.Delay(_delay, cancellationToken).ConfigureAwait(false);
-            }
+            var latest = timeProvider.GetUtcNow() + s_maxDelay;
+
+            await timeProvider
+                .DelayUntilAsync(ScheduledAt < latest ? ScheduledAt : latest, cancellationToken)
+                .ConfigureAwait(false);
 
             _isSet = true;
             _signal.Set();

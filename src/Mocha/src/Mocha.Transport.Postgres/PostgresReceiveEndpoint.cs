@@ -493,7 +493,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
             await _delayedTrigger.DisposeAsync().ConfigureAwait(false);
         }
 
-        _delayedTrigger = new PostgresDelayedTrigger(scheduledAt.Value, _signal!);
+        _delayedTrigger = new PostgresDelayedTrigger(scheduledAt.Value, _signal!, TimeProvider.System);
     }
 
     protected override async ValueTask OnStopAsync(
