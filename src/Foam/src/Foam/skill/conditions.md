@@ -2,7 +2,9 @@
 
 Read [SKILL.md](SKILL.md) first. This page adds steps to its `ProjectTracker` project. For depth, see the [conditions guide](../conditions/index.md).
 
-A **fact** is a condition that a check has proved for one value, named by an empty class such as `Writable`. Declare a fact when a later step relies on a check, such as permission to write. A read with no such dependency needs no fact. A model method that enforces its own rules needs no proof of them. The build reports [FOAM401](../diagnostics/foam401.md) when a path reaches a step without the fact. Run a composition that establishes the conditions of its steps. A guarded step that becomes runnable outside a composition is [FOAM410](../diagnostics/foam410.md).
+A **fact** is a condition that a check has proved for one value, named by an empty class such as `Writable`. Declare a fact when a later step relies on a check, such as permission to write. A model method that enforces its own rules needs no proof of them. Run guarded steps in a composition that establishes their conditions ([FOAM410](../diagnostics/foam410.md)).
+
+For a [lookup](../best-practices.md#make-a-lookup-ask-for-its-check), put `[return: Requires<Authorized>]` on `Execute` if most callers check permission on that record. If a checked parent covers the record, take that parent as an input with `[Requires<Authorized>]` instead. Leave public data and context such as the signed-in user unmarked. `Authorized` is an application class. Prove it alongside each specific permission. Foam catches a missing check on a marked result ([FOAM411](../diagnostics/foam411.md)), not a wrong permission. Check every successful path or [pass the check to the caller](diagnostics.md) only for the record you return.
 
 ## Declare a fact
 
@@ -159,8 +161,7 @@ public sealed partial record RenameOther(int FirstId, int SecondId, string Name)
         => from first in Projects.GetById(FirstId)
            from second in Projects.GetById(SecondId)
            where Projects.CanWrite(first)
-           from renamed in Projects.Write.Rename(second, Name)
-           select renamed;
+           select Projects.Write.Rename(second, Name);
 }
 // Wrong: FOAM401. The handler continues after a failed check.
 [Step]
@@ -169,8 +170,7 @@ public sealed partial record RenameAnyway(int Id, string Name)
     private IStep<Project> Execute()
         => from project in Projects.GetById(Id)
            where Projects.CanWrite(project).OrElse(error => error switch { AccessDenied => Ok(), _ => error })
-           from renamed in Projects.Write.Rename(project, Name)
-           select renamed;
+           select Projects.Write.Rename(project, Name);
 }
 ```
 

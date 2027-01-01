@@ -5,7 +5,7 @@ description: Use when writing, naming, splitting, composing, running, testing or
 
 # Foam
 
-Foam cuts a use case into **steps**. A step is a record marked `[Step]` that describes one operation. The build generates the rest of the record and checks how the steps fit together: which errors a caller has to handle, and which check has to run before a write. There are two kinds:
+Foam cuts a use case into **steps**. A step is a record marked `[Step]` that describes one operation. The build generates the rest of the record and checks how the steps fit together: which errors a caller has to handle and which checks must run after a lookup or before a write. There are two kinds:
 
 - A **leaf** does the work. Its `Execute` method is ordinary C# and returns a value or an error.
 - A **composition** describes a **plan** in one expression of type `IStep<T>`. Foam checks the plan at build time and follows it when the step runs.
@@ -41,7 +41,7 @@ public sealed class ProjectStore
 
 ## Decide what is a step
 
-- **Read the use case as a sequence of actions.** Load the records, check access, make the change and return the result. A filtered list can be one leaf. If the whole request is a lookup, run that step directly.
+- **Read the use case as a sequence of actions.** Load the records, check access, make the change and return the result. A filtered list can be one leaf. Run a lookup directly only if it has no requirements. If most callers check permission on the result itself, [require that check](conditions.md) with `[return: Requires<Authorized>]` on `Execute`.
 - **Keep one change together.** Load any inputs it needs, such as a count of open tasks, before the change. Split actions that need different permissions or make sense on their own. If a step only repeats a model rule or needs a filler word like `CloseOpenProject`, reconsider the split.
 - **Give each rule one home.** Check access in a step and require the proof on the write. Let the model enforce its limits and valid state changes. Map its rejections to errors. Before an irreversible effect, check the same model rule first. See [refactoring](refactoring.md).
 - **Keep calculations in C#.** Use a method or `.Map(project => project.Name.Trim())`. Use a step for a lookup, a check, a change, a save or a call to another system. Name a check that only validates input `Check<Condition>` and return an error without declaring a fact. A composition describes the plan in one expression. Its `Execute` takes no parameters.
@@ -187,7 +187,7 @@ Project 2 is read-only
 
 - [Refactoring](refactoring.md): move existing controllers, endpoints, resolvers, handlers or services to steps.
 - [Composition](composition.md): a branch on a value, a loop over items, steps that overlap, all errors of a form at once, recursion or a grouped call in a lambda.
-- [Conditions](conditions.md): a write that needs a check, or a FOAM4xx diagnostic.
+- [Conditions](conditions.md): a lookup or write that needs a check, or a FOAM4xx diagnostic.
 - [Recovery](recovery.md): a fallback, a translated error, a retry or a deadline, or a FOAM3xx diagnostic.
 - [Resources](resources.md): a transaction, a connection or another scoped resource, nested scopes, or a FOAM5xx diagnostic.
 - [Wrappers](wrappers.md): behaviour around a step that you write once, a generic step, or steps in a shared project.

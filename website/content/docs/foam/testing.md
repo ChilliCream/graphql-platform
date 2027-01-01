@@ -149,6 +149,40 @@ One `Assume` covers the named condition on all inputs of the step. It returns th
 
 Call `Assume` on the step, for example `step.Assume<Writable>()` or, if the step can be null, `step?.Assume<Writable>()`. If a generic step from another project gets its type argument from a step in the test project or from a value that depends on `Assume`, write the type argument explicitly, as in `Values.Echo<Project>(result.Value).Assume<Writable>()`. Foam cannot generate the method for a step from another project whose type argument is a private type or a type parameter of the test.
 
+## Test a lookup that asks for a check
+
+`Assume` also covers a requirement on the result. The [task lookup](./conditions/index.md#ask-for-a-check-on-a-result) asks for `Authorized`, so passing it straight to the executor would give you [FOAM410](./diagnostics/foam410.md). Use `Assume<Authorized>()` to test which task the lookup returns without running the permission check:
+
+```csharp
+using Foam.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
+public class TaskLookupTests
+{
+    [Fact]
+    public async Task GetById_Should_ReturnTheTask_When_TheTaskExists()
+    {
+        // arrange
+        var task = new ProjectTask(1, "Review the draft", NextId: 2);
+        var tasks = new Dictionary<int, ProjectTask> { [task.Id] = task };
+        using var services = new ServiceCollection()
+            .AddSingleton<IReadOnlyDictionary<int, ProjectTask>>(tasks)
+            .BuildServiceProvider();
+        var executor = new StepExecutor(services);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            ProjectTasks.GetById(1).Assume<Authorized>(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(task, result.Value);
+    }
+}
+```
+
+This test says nothing about who may read the task. Test the query separately with a user who has access and one who doesn't.
+
 # Test a whole operation
 
 To test a whole operation, run it with the inputs a caller would pass. Write one test for the successful case and one for each expected error.

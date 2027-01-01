@@ -14,6 +14,8 @@ Read [SKILL.md](SKILL.md) first. This page adds files to its `ProjectTracker` pr
 | That a use case handles an error           | Replace the step that can return it with a function that returns it                                                                                                                                                                                                                                                                                                         |
 | That code builds without a FOAM diagnostic | The build of the project. The package `Foam.Testing.Compilation` is for tests that compile source text, see the end of this page.                                                                                                                                                                                                                                           |
 
+For a lookup with `[return: Requires<Authorized>]`, use `lookup.Assume<Authorized>()` only in an [isolated test](../testing.md#test-a-lookup-that-asks-for-a-check). This tests the lookup, not permission. Test the operation with access granted and denied. To protect the attribute itself, compile a caller without the check and expect [FOAM411](../diagnostics/foam411.md).
+
 ## Replace a step
 
 Every step has a generated static `Replace` method. It takes a function that runs instead of the step, and returns a `StepReplacement`. Pass the replacements to a `StepRuntime`, the runtime to a `StepExecutor`, and run the use case as the application does.

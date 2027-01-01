@@ -135,6 +135,95 @@ Projects.GetBySlug(Slug)
 </Do>
 </DoDont>
 
+## Make a lookup ask for its check
+
+A lookup can [ask for a check on its result](./conditions/index.md#ask-for-a-check-on-a-result) without running it. If most operations that load a task check permission on that task, put `[return: Requires<Authorized>]` on `Execute` of `ProjectTasks.GetById`. Now a query that forgets the check fails to build, even if it returns only the task's title.
+
+Choose based on what the operations check, not on the kind of record they load:
+
+| The lookup                                                                                                       | Write                                                              |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Loads a record, and most operations that call it check the permission on that record                             | `[return: Requires<Authorized>]` on `Execute`                      |
+| Loads a record that belongs to one that was already checked                                                      | Take the checked record as an input, with `[Requires<Authorized>]` |
+| Loads a record that operations use only for context, such as the signed-in user, or data that everybody may read | nothing                                                            |
+
+Start with one lookup, build and read the [FOAM411](./diagnostics/foam411.md) reports. If most of the operations in those reports check another record, take the attribute off again. Don't add a second check at run time just to satisfy the build.
+
+For example, if permission to read a project covers its owner's name, pass the project to the lookup, not just its ID. Here `readableProjects` holds the IDs the user may read, and `owners` holds the owner's name for each project ID:
+
+```csharp
+public sealed class Authorized;
+public sealed class Readable;
+
+public static partial class Projects
+{
+    [Step]
+    public readonly partial record struct CanRead(
+        [Proves<Readable>, Proves<Authorized>] Project Project)
+    {
+        private Result<Unit> Execute(IReadOnlySet<int> readableProjects)
+            => readableProjects.Contains(Project.Id)
+                ? Ok()
+                : Error(new AccessDenied(Project.Id));
+    }
+}
+
+public static partial class Owners
+{
+    [Step]
+    public readonly partial record struct GetByProject(
+        [Requires<Authorized>] Project Project)
+    {
+        private string Execute(IReadOnlyDictionary<int, string> owners)
+            => owners[Project.Id];
+    }
+}
+```
+
+Without a check on `project`, the call to `Owners.GetByProject` fails to build:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in Projects.GetById(Id)
+select Owners.GetByProject(project) // FOAM401
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+Projects.GetById(Id)
+    .Then(project => Owners.GetByProject(project)) // FOAM401
+```
+
+</Fluent>
+</SyntaxTabs>
+
+Run the project's permission check before the lookup. If it already runs later, move it only if the caller still gets the same errors:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in Projects.GetById(Id)
+where Projects.CanRead(project)
+select Owners.GetByProject(project)
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+Projects.GetById(Id)
+    .Do(project => Projects.CanRead(project))
+    .Then(project => Owners.GetByProject(project))
+```
+
+</Fluent>
+</SyntaxTabs>
+
 ## Pass the checked project to the write
 
 A write step should take the project that passed the check, rather than its ID.
@@ -1346,6 +1435,7 @@ Where a row compares LINQ with fluent syntax, the LINQ form comes first.
 | Import shared wrappers                              | `global using static ProjectTracker.OperatorsExtensions;`       |
 | Run a step that needs an earlier value              | `from` or `Then`                                                |
 | Run a check and keep the value                      | `where` or `Do`                                                 |
+| Require a check on a lookup result                  | `[return: Requires<Authorized>]` on the lookup's `Execute`      |
 | Run an action and keep the previous value           | `from _ in` followed by `select` of the previous value, or `Do` |
 | Run an action only when needed                      | `When(condition, step)`                                         |
 | Calculate a value for a later line                  | `let` or `Map`                                                  |

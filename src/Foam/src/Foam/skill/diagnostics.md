@@ -111,6 +111,13 @@ public sealed partial record RenameNow(int Id, string Name, IStepExecutor Execut
 
 For [FOAM410](../diagnostics/foam410.md), call the guarded step in a composition that establishes its conditions. In an isolated test, name each condition with `Assume<TCondition>()`, see [testing](testing.md).
 
+For [FOAM411](../diagnostics/foam411.md), check the lookup result on every successful path, even if you return only one field. If the check already runs elsewhere, find the value it covers:
+
+1. The caller checks the returned record: put `[return: Requires<Authorized>]` on the operation's `Execute`. This covers only what it returns. Check inside a message, endpoint or resolver instead.
+2. A checked parent covers the record: pass the parent to the lookup with `[Requires<Authorized>]`. Move a later check ahead of the lookup only if the errors stay the same.
+3. A background job runs as the system: prove `Authorized` in a step such as `Authorization.TrustSystem(task)` used only there.
+4. If none fits and the lookup does not require a check of its own, remove the attribute. Follow the [lookup rule](conditions.md) rather than adding a second check or a duplicate lookup.
+
 A leaf has fewer rules, because its body is plain C#. These are the ones that the build checks:
 
 ```csharp

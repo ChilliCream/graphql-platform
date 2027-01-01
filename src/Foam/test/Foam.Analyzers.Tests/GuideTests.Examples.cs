@@ -67,13 +67,33 @@ public partial class GuideTests
             + $"{string.Join('\n', issues.Concat(compiler).Select(issue => issue.ToString()))}\n{example.Code}");
     }
 
+    [Fact]
+    public async Task UncheckedResultPage_Should_QuoteTheError_When_TheAccessCheckIsMissing()
+    {
+        // arrange
+        const string page = "diagnostics/foam411";
+        var source = Example(page, "", "record GetProject(")
+            .Replace("           where Projects.CheckAccess(project)\n", "", StringComparison.Ordinal);
+
+        // act
+        var issues = await new CompilationTest(source).Run(allowAuthoredErrors: true).AnalyzeAsync();
+
+        // assert
+        var issue = Assert.Single(issues);
+        Assert.Equal("FOAM411", issue.Id);
+        Assert.Equal(DocumentedMessage(page), issue.GetMessage());
+    }
+
     // The Hot Chocolate guide and the other diagnostics have complete files, which tests of their own compile.
     private static IEnumerable<string> GuidePages()
         => Directory
             .EnumerateFiles(s_guideFolder, "*.md", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(s_guideFolder, path)[..^".md".Length].Replace('\\', '/'))
             .Where(page => page != "hot-chocolate")
-            .Where(page => !page.StartsWith("diagnostics/", StringComparison.Ordinal) || page == "diagnostics/foam401")
+            .Where(page =>
+                !page.StartsWith("diagnostics/", StringComparison.Ordinal)
+                || page is "diagnostics/foam401" or "diagnostics/foam411"
+            )
             .Order(StringComparer.Ordinal);
 
     private static GuideProject CreateGuideProject(string page)
@@ -97,6 +117,9 @@ public partial class GuideTests
                 GuideModel.OtherLibraries,
                 page switch
                 {
+                    "testing" or "diagnostics/foam411" => Example("conditions/index", "", "record ProjectTask(")
+                        + "\n"
+                        + Example("conditions/index", "", "interface ITaskAccess"),
                     "best-practices" => GuideModel.BestPractices,
                     "hosting" => GuideModel.Hosting,
                     _ => ""

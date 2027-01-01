@@ -3,7 +3,7 @@ title: "Conditions"
 description: "Make a Foam step require a condition, such as a writable project, and let the build fail when an operation does not establish it."
 ---
 
-A **condition** is something that must be true about a value before a step may use it. This page shows how to make `Projects.Write.Rename` require a writable project, so that an operation that forgets the check fails to build.
+A **condition** is something that must be true about a value. This page shows how to require a writable project before a write and a permission check after a lookup, so that an operation that forgets the check fails to build.
 
 In [Your First Step](../first-step.md), `RenameProject` passes the project from `Projects.GetById` straight to `Projects.Write.Rename`. Here you'll put `Projects.CanWrite` between the lookup and the write. At run time, `Projects.CanWrite` stops the operation if the project is read-only. At build time, Foam checks that every path to `Projects.Write.Rename` establishes `Writable` for that same project.
 
@@ -11,11 +11,12 @@ In [Your First Step](../first-step.md), `RenameProject` passes the project from 
 
 `Projects.Write.Rename` is a **leaf**: it saves the project itself. `Projects.CanWrite` is an **operation**, also called a composition. It calls a `bool` method, `IsWritable`, and uses the answer to choose between success and an error.
 
-| Attribute              | Where it goes in this example                    | What it means                                                                   |
-| ---------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `[Requires<Writable>]` | On the project passed to `Projects.Write.Rename` | The caller must establish `Writable` before the write.                          |
-| `[Ensures<Writable>]`  | On the project passed to `Projects.CanWrite`     | If the operation succeeds, the project is writable. Foam checks this guarantee. |
-| `[Proves<Writable>]`   | On the project passed to `IsWritable`            | A `true` answer proves `Writable`. Foam trusts the method.                      |
+| Attribute                        | Where it goes in this example                    | What it means                                                                   |
+| -------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `[Requires<Writable>]`           | On the project passed to `Projects.Write.Rename` | The caller must establish `Writable` before the write.                          |
+| `[return: Requires<Authorized>]` | On `Execute` of `ProjectTasks.GetById`           | The caller must establish `Authorized` on the task before it succeeds.          |
+| `[Ensures<Writable>]`            | On the project passed to `Projects.CanWrite`     | If the operation succeeds, the project is writable. Foam checks this guarantee. |
+| `[Proves<Writable>]`             | On the project passed to `IsWritable`            | A `true` answer proves `Writable`. Foam trusts the method.                      |
 
 An operation can also [combine several checks](#guarantee-a-condition-from-an-operation). If you put `Ensures` on a leaf or `Proves` on an operation, [FOAM405](../diagnostics/foam405.md) tells you which attribute belongs there.
 
@@ -349,6 +350,152 @@ Projects.Write.CreateDraft(Id)
 `Projects.Write.CreateDraft` proves only `Writable`. If you want to publish the draft, you still need to establish `Complete`. And because Foam trusts `Proves`, test that `Projects.Write.CreateDraft` really does return a writable project.
 
 For an operation, `[return: Ensures<...>]` is optional, [as it is for an input](#guarantee-a-condition-from-an-operation). If an operation loads a project, checks that it's writable and returns it, Foam can follow that project back to the caller. The caller can pass it to `Projects.Write.Rename` without checking it again.
+
+# Ask for a check on a result
+
+`[return: Requires<Authorized>]` on a lookup makes a missing permission check a build error, even in a query that never writes anything. Use it when most callers check permission on the record they load. If they check the project instead of its tasks, [pass the checked project to the lookup](../best-practices.md#make-a-lookup-ask-for-its-check) instead.
+
+`Requires` on an input asks for the check before the call. `Requires` on the result asks for it after the call, before the operation succeeds.
+
+Here `ProjectTasks.GetById` loads a task from a dictionary. It asks for `Authorized` but doesn't run a check:
+
+```csharp
+public sealed record ProjectTask(int Id, string Title, int NextId);
+public sealed record TaskNotFound(int Id);
+public sealed class Authorized;
+
+public static partial class ProjectTasks
+{
+    [Step]
+    public readonly partial record struct GetById(int Id)
+    {
+        [return: Requires<Authorized>]
+        private Result<ProjectTask> Execute(IReadOnlyDictionary<int, ProjectTask> tasks)
+            => tasks.TryGetValue(Id, out var task)
+                ? Ok(task)
+                : Error(new TaskNotFound(Id));
+    }
+}
+```
+
+The lookup doesn't know whether the caller will read, change or delete the task. That's why `Authorized` is general. It's a class in your application, not part of Foam. Each permission check proves it alongside its own condition. Here `ITaskAccess` tells the check whether the signed-in user can read the task:
+
+```csharp
+public interface ITaskAccess
+{
+    bool CanRead(ProjectTask task);
+}
+
+public sealed class TaskReadable;
+
+public static partial class ProjectTasks
+{
+    [Step]
+    public readonly partial record struct CanRead(
+        [Proves<TaskReadable>, Proves<Authorized>] ProjectTask Task)
+    {
+        private Result<Unit> Execute(ITaskAccess access)
+            => access.CanRead(Task) ? Ok() : Error(new AccessDenied(Task.Id));
+    }
+}
+```
+
+The query checks the task before returning its title:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+[Step]
+public sealed partial record GetTaskTitle(int Id)
+{
+    private IStep<string> Execute()
+        => from task in ProjectTasks.GetById(Id)
+           where ProjectTasks.CanRead(task)
+           select task.Title;
+}
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+[Step]
+public sealed partial record GetTaskTitle(int Id)
+{
+    private IStep<string> Execute()
+        => ProjectTasks.GetById(Id)
+            .Do(task => ProjectTasks.CanRead(task))
+            .Map(task => task.Title);
+}
+```
+
+</Fluent>
+</SyntaxTabs>
+
+Leave out `CanRead` and you get [FOAM411](../diagnostics/foam411.md). Returning just the title doesn't change which value needs the check:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from task in ProjectTasks.GetById(Id) // FOAM411
+select task.Title
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+ProjectTasks.GetById(Id) // FOAM411
+    .Map(task => task.Title)
+```
+
+</Fluent>
+</SyntaxTabs>
+
+Foam checks every path on which the operation succeeds. It can't tell that you checked the wrong permission if both checks prove `Authorized`. And it can't report a missing result check on a lookup without the attribute.
+
+## Leave the check to the caller
+
+An operation with `[return: Requires<Authorized>]` leaves the check to its caller, but only for the value that it returns. Every other loaded value must be checked in the operation.
+
+`GetNextTask` loads one task to find the ID of the next. The caller can check the second task, but it never sees the first. That's why `GetNextTask` checks `first` itself:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+[Step]
+public sealed partial record GetNextTask(int FirstId)
+{
+    [return: Requires<Authorized>]
+    private IStep<ProjectTask> Execute()
+        => from first in ProjectTasks.GetById(FirstId)
+           where ProjectTasks.CanRead(first)
+           select ProjectTasks.GetById(first.NextId);
+}
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+[Step]
+public sealed partial record GetNextTask(int FirstId)
+{
+    [return: Requires<Authorized>]
+    private IStep<ProjectTask> Execute()
+        => ProjectTasks.GetById(FirstId)
+            .Do(first => ProjectTasks.CanRead(first))
+            .Then(first => ProjectTasks.GetById(first.NextId));
+}
+```
+
+</Fluent>
+</SyntaxTabs>
+
+For a plain list, a check of each item in a `ForEach` over the returned list counts. This works for arrays and .NET collection types. Check a type with members of its own, such as a page with a total count, as a whole. A check of the items says nothing about the count.
 
 # Let the caller decide with When
 
