@@ -35,7 +35,10 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         bool useTransaction)
     {
         // arrange
-        await using var provider = await StartAsync(store, useTransaction);
+        await using var provider = await StartAsync(
+            store,
+            useTransaction,
+            useOutbox: useTransaction);
         var harness = provider.GetRequiredService<MessageBusTestHarness>();
 
         // act
@@ -72,6 +75,7 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         await using var provider = await StartAsync(
             store,
             useTransaction,
+            useOutbox: useTransaction,
             configure: bus => bus
                 .AddDiagnosticEventListener(firstReply)
                 .AddSaga(() => new RacingSaga(replies, firstReply)));
@@ -109,6 +113,7 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         await using var provider = await StartAsync(
             store,
             useTransaction,
+            useOutbox: useTransaction,
             configure: bus => bus
                 .AddDiagnosticEventListener(secondReply)
                 .AddSaga(() => new OvertakenSaga(replies, secondReply)));
@@ -146,6 +151,7 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         await using var provider = await StartAsync(
             store,
             useTransaction,
+            useOutbox: useTransaction,
             configure: bus =>
             {
                 bus.Services.AddSingleton<TimeProvider>(new FakeTimeProvider());
@@ -835,6 +841,7 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         await using var provider = await StartAsync(
             store,
             useTransaction,
+            useOutbox: useTransaction,
             configure: bus => bus
                 .AddDiagnosticEventListener(runs)
                 .AddDiagnosticEventListener(firstReply)
@@ -863,6 +870,7 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         await using var provider = await StartAsync(
             store,
             useTransaction: false,
+            useOutbox: true,
             persistence: ef => ef.UseTransaction().UsePostgresInbox());
         var harness = provider.GetRequiredService<MessageBusTestHarness>();
 
@@ -897,6 +905,7 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         await using var provider = await StartAsync(
             store,
             useTransaction: false,
+            useOutbox: setup == InboxSetup.BeforeTransaction,
             persistence: ef =>
             {
                 ef.UsePostgresInbox();
