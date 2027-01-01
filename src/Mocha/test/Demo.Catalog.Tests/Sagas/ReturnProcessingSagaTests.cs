@@ -119,7 +119,7 @@ public sealed class ReturnProcessingSagaTests
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        using var restocked = new SagaStateGate("RestockDoneAwaitingRefund");
+        using var restocked = new FirstReplyGate();
         await using var provider = await StartAsync(ct, restocked);
         var harness = provider.GetRequiredService<MessageBusTestHarness>();
         harness.On<InspectReturnCommand>().Reply(CreateInspectionResponse());
@@ -166,7 +166,7 @@ public sealed class ReturnProcessingSagaTests
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        using var refunded = new SagaStateGate("RefundDoneAwaitingRestock");
+        using var refunded = new FirstReplyGate();
         await using var provider = await StartAsync(ct, refunded);
         var harness = provider.GetRequiredService<MessageBusTestHarness>();
         harness.On<InspectReturnCommand>().Reply(CreateInspectionResponse());
@@ -233,6 +233,14 @@ public sealed class ReturnProcessingSagaTests
                 typeof(ProcessRefundCommand)
             ],
             harness.Requested().Select(x => x.Message.GetType()));
+        Assert.Equivalent(
+            CreateExpectedRestockCommand(),
+            harness.Requested<RestockInventoryCommand>().Single().Message,
+            strict: true);
+        Assert.Equivalent(
+            CreateExpectedRefundCommand(),
+            harness.Requested<ProcessRefundCommand>().Single().Message,
+            strict: true);
         var steps = harness.Transitioned<RefundSagaState>();
         Assert.Equal(
             ["AwaitingInspection", "AwaitingBothReplies", "RefundDoneAwaitingRestock"],
@@ -265,33 +273,33 @@ public sealed class ReturnProcessingSagaTests
 
         // assert
         var restock = Assert.Single(harness.Requested<RestockInventoryCommand>()).Message;
-        Assert.Equivalent(
-            new RestockInventoryCommand
-            {
-                OrderId = s_orderId,
-                ProductId = s_productId,
-                Quantity = Quantity,
-                ReturnId = s_returnId
-            },
-            restock,
-            strict: true);
+        Assert.Equivalent(CreateExpectedRestockCommand(), restock, strict: true);
         var refund = Assert.Single(harness.Requested<ProcessRefundCommand>()).Message;
-        Assert.Equivalent(
-            new ProcessRefundCommand
-            {
-                OrderId = s_orderId,
-                Amount = Amount,
-                Reason = Reason,
-                CustomerId = CustomerId
-            },
-            refund,
-            strict: true);
+        Assert.Equivalent(CreateExpectedRefundCommand(), refund, strict: true);
         var state = harness.Transitioned<RefundSagaState>()[^1].State;
         var expected = CreateExpectedState("AwaitingBothReplies", state);
         expected.InspectionResult = InspectionResult.Defective;
         Assert.Equivalent(expected, state, strict: true);
         harness.Verify();
     }
+
+    private static RestockInventoryCommand CreateExpectedRestockCommand()
+        => new()
+        {
+            OrderId = s_orderId,
+            ProductId = s_productId,
+            Quantity = Quantity,
+            ReturnId = s_returnId
+        };
+
+    private static ProcessRefundCommand CreateExpectedRefundCommand()
+        => new()
+        {
+            OrderId = s_orderId,
+            Amount = Amount,
+            Reason = Reason,
+            CustomerId = CustomerId
+        };
 
     // The ID and the metadata are the saga's own bookkeeping, so they come from the actual state.
     private static RefundSagaState CreateExpectedState(string state, RefundSagaState actual)
@@ -324,7 +332,7 @@ public sealed class ReturnProcessingSagaTests
 
     private static async Task<ServiceProvider> StartAsync(
         CancellationToken cancellationToken,
-        SagaStateGate? gate = null)
+        FirstReplyGate? gate = null)
     {
         var services = new ServiceCollection();
         var bus = services.AddMessageBus().AddSaga<ReturnProcessingSaga>();
@@ -343,8 +351,8 @@ public sealed class ReturnProcessingSagaTests
         return provider;
     }
 
-    // Opens when the saga reports the step into the given state.
-    private sealed class SagaStateGate(string state)
+    // Opens when the saga takes the first of the two replies, whatever state it goes to.
+    private sealed class FirstReplyGate
         : MessagingDiagnosticEventListener, IMessageDeliveryObserver, IDisposable
     {
         private readonly ManualResetEventSlim _open = new();
@@ -353,7 +361,7 @@ public sealed class ReturnProcessingSagaTests
 
         public void OnDelivery(in MessageDeliveryEvent delivery)
         {
-            if (delivery.SagaStep?.To == state)
+            if (delivery.SagaStep?.From == "AwaitingBothReplies")
             {
                 _open.Set();
             }
