@@ -123,6 +123,51 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
     }
 
     [Theory]
+    [InlineData(Transport.InMemory, Staging.BusInTransaction)]
+    [InlineData(Transport.InMemory, Staging.ContextSavedInTransaction)]
+    [InlineData(Transport.InMemory, Staging.ContextNeverSaved)]
+    [InlineData(Transport.Postgres, Staging.BusInTransaction)]
+    [InlineData(Transport.Postgres, Staging.ContextSavedInTransaction)]
+    [InlineData(Transport.Postgres, Staging.ContextNeverSaved)]
+    public async Task Published_Should_BeEmpty_When_TheStagedMessageIsAbandoned(
+        Transport transport,
+        Staging staging)
+    {
+        // arrange
+        await using var host = await StartAsync(transport, HandleOrders);
+
+        // act
+        // Disposing the scope disposes the context and with it the transaction that is open.
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            switch (staging)
+            {
+                case Staging.BusInTransaction:
+                    await db.Database.BeginTransactionAsync(TestToken);
+                    await bus.PublishAsync(new OrderPlaced(1), TestToken);
+                    break;
+
+                case Staging.ContextSavedInTransaction:
+                    await db.Database.BeginTransactionAsync(TestToken);
+                    await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+                    await db.SaveChangesAsync(TestToken);
+                    break;
+
+                default:
+                    await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+                    break;
+            }
+        }
+
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Empty(host.Harness.Published());
+        Assert.Empty(host.Harness.Consumed());
+    }
+
+    [Theory]
     [InlineData(Transport.InMemory)]
     [InlineData(Transport.Postgres)]
     public async Task Published_Should_KeepTheEarlierMessage_When_RolledBackToASavepoint(
@@ -691,6 +736,13 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
     {
         InMemory,
         Postgres
+    }
+
+    public enum Staging
+    {
+        BusInTransaction,
+        ContextSavedInTransaction,
+        ContextNeverSaved
     }
 
     public sealed record OrderPlaced(int Id);
