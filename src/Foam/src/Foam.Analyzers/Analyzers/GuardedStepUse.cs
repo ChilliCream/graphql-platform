@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
@@ -16,8 +17,11 @@ internal static partial class GuardedStepUse
 {
     public static void Register(CompilationStartAnalysisContext start, KnownTypeSymbols symbols)
     {
-        RegisterConversions(start, symbols);
-        start.RegisterOperationAction(context => CheckMethodReference(context, symbols), OperationKind.MethodReference);
+        var runnable = symbols.FindRunnableStepTypes();
+        RegisterConversions(start, symbols, runnable);
+        start.RegisterOperationAction(
+            context => CheckMethodReference(context, symbols, runnable),
+            OperationKind.MethodReference);
         start.RegisterOperationAction(context => CheckInvocation(context, symbols), OperationKind.Invocation);
     }
 
@@ -67,10 +71,13 @@ internal static partial class GuardedStepUse
         return true;
     }
 
-    private static void CheckMethodReference(OperationAnalysisContext context, KnownTypeSymbols symbols)
+    private static void CheckMethodReference(
+        OperationAnalysisContext context,
+        KnownTypeSymbols symbols,
+        ImmutableArray<INamedTypeSymbol> runnable)
     {
         var reference = (IMethodReferenceOperation)context.Operation;
-        if (reference.Parent is not IDelegateCreationOperation)
+        if (reference.Parent is not IDelegateCreationOperation { Type: INamedTypeSymbol target })
         {
             return;
         }
@@ -81,7 +88,9 @@ internal static partial class GuardedStepUse
             Check(context, receiver.Type, receiver.Syntax, receiver, symbols, direct: true);
         }
         else if (reference.Method.ReturnType is INamedTypeSymbol step
-            && CompositionFactoryCheck.IsFactory(reference.Method, context.Compilation, symbols))
+            && (
+                IsRunnable(target.DelegateInvokeMethod?.ReturnType, runnable)
+                || CompositionFactoryCheck.IsFactory(reference.Method, context.Compilation, symbols)))
         {
             Check(context, step, reference.Syntax, value: null, symbols, direct: false);
         }

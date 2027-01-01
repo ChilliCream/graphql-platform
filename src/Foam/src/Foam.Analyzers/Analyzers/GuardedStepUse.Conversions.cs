@@ -10,9 +10,11 @@ namespace Foam.Analyzers.Analyzers;
 
 internal static partial class GuardedStepUse
 {
-    private static void RegisterConversions(CompilationStartAnalysisContext start, KnownTypeSymbols symbols)
+    private static void RegisterConversions(
+        CompilationStartAnalysisContext start,
+        KnownTypeSymbols symbols,
+        ImmutableArray<INamedTypeSymbol> runnable)
     {
-        var runnable = symbols.FindRunnableStepTypes();
         start.RegisterOperationAction(context => CheckConversion(context, symbols, runnable), OperationKind.Conversion);
         start.RegisterOperationAction(context => CheckSpread(context, symbols, runnable), OperationKind.Spread);
         start.RegisterOperationAction(context => CheckLoop(context, symbols, runnable), OperationKind.Loop);
