@@ -30,6 +30,11 @@ public class SagaFeature : IPooledFeature
     internal string? NewTimeoutToken { get; set; }
 
     /// <summary>
+    /// Cancels the timeout of the saga that this attempt ended, until that is done. Null otherwise.
+    /// </summary>
+    internal Func<IMessageBus, CancellationToken, ValueTask>? TimeoutCancellation { get; set; }
+
+    /// <summary>
     /// The exception of the running saga step that the store calls a conflict, or null.
     /// </summary>
     internal Exception? Conflict { get; set; }
@@ -53,6 +58,7 @@ public class SagaFeature : IPooledFeature
         Outcome = SagaOutcome.Ignored;
         Conflict = null;
         NewTimeoutToken = null;
+        TimeoutCancellation = null;
     }
 
     internal void Complete(Saga saga, SagaOutcome outcome)
@@ -86,6 +92,7 @@ public class SagaFeature : IPooledFeature
         Outcome = SagaOutcome.Ignored;
         Conflict = null;
         NewTimeoutToken = null;
+        TimeoutCancellation = null;
         Store = null!;
         PendingDispatches.Clear();
     }

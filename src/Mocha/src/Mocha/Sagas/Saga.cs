@@ -495,7 +495,7 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
     /// <remarks>
     /// When entering a final state, this method sends the configured response back to the originator
     /// (if a reply address was captured) and deletes the persisted saga state from the store. The
-    /// timeout of the saga is cancelled after the saga transaction is committed.
+    /// timeout of the saga is cancelled after the saga transaction, and an outer one, is committed.
     /// </remarks>
     /// <param name="state">The current saga state instance.</param>
     /// <param name="nextState">The state definition being entered.</param>
@@ -518,11 +518,8 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
         {
             if (state.TimeoutToken is { } timeoutToken)
             {
-                // The first dispatch, so that a later one that fails does not keep the timeout.
-                context
-                    .GetSagaFeature()
-                    .PendingDispatches
-                    .Insert(0, (bus, ct) => CancelTimeoutAsync(bus, timeoutToken, state.Id, ct));
+                context.GetSagaFeature().TimeoutCancellation =
+                    (bus, ct) => CancelTimeoutAsync(bus, timeoutToken, state.Id, ct);
             }
 
             if (nextState.Response is not null

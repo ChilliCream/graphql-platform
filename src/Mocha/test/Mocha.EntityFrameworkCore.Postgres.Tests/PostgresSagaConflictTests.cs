@@ -230,6 +230,73 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
     }
 
     [Theory]
+    [InlineData(StoreKind.Postgres, false)]
+    [InlineData(StoreKind.Postgres, true)]
+    [InlineData(StoreKind.DbContext, false)]
+    [InlineData(StoreKind.DbContext, true)]
+    public async Task Saga_Should_CancelItsTimeout_When_TheEndingStepIsCommitted(
+        StoreKind store,
+        bool useTransaction)
+    {
+        // arrange
+        await using var provider = await StartAsync(
+            store,
+            useTransaction,
+            configure: bus =>
+            {
+                bus.Services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+                bus.AddSaga(() => new WaitingSaga());
+            });
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await PublishAsync(provider, new StartWaiting(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // act
+        await PublishAsync(provider, new Finish(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), TestToken);
+
+        // assert
+        Assert.Empty(harness.Consumed<SagaTimedOutEvent>());
+        Assert.Equal(0, await CountSagaStatesAsync(provider));
+        harness.Verify();
+    }
+
+    [Theory]
+    [InlineData(StoreKind.Postgres)]
+    [InlineData(StoreKind.DbContext)]
+    public async Task Saga_Should_KeepItsTimeout_When_ALaterFailureRollsTheEndingStepBack(
+        StoreKind store)
+    {
+        // arrange
+        await using var provider = await StartAsync(
+            store,
+            useTransaction: true,
+            configure: bus =>
+            {
+                bus.Services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+                bus.AddSaga(() => new WaitingSaga());
+                // Runs in the transaction of the attempt, around the saga step.
+                bus.ConfigureMessageBus(h => h.UseConsume(FailAfter<Finish>()));
+            });
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await PublishAsync(provider, new StartWaiting(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // act
+        await PublishAsync(provider, new Finish(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+        var kept = await CountSagaStatesAsync(provider);
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), TestToken);
+
+        // assert
+        Assert.Equal(1, kept);
+        Assert.Single(harness.DeadLettered<Finish>());
+        Assert.Single(harness.Published<Expired>());
+        Assert.Equal(0, await CountSagaStatesAsync(provider));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Saga_Should_KeepItsTimeout_When_TheAttemptFailsAfterTheCreationIsCommitted(
@@ -1114,6 +1181,11 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
 
     public sealed record StartWaiting(Guid SagaId);
 
+    public sealed record Finish(Guid SagaId) : ICorrelatable
+    {
+        public Guid? CorrelationId => SagaId;
+    }
+
     public sealed class FirstHandler : IEventRequestHandler<First, FirstDone>
     {
         public ValueTask<FirstDone> HandleAsync(First request, CancellationToken cancellationToken)
@@ -1412,7 +1484,7 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
                 .StateFactory(e => new ParallelState { Id = e.SagaId })
                 .TransitionTo("Waiting");
 
-            descriptor.During("Waiting").OnEvent<Approve>().TransitionTo("Done");
+            descriptor.During("Waiting").OnEvent<Finish>().TransitionTo("Done");
 
             descriptor.Finally("Done");
         }

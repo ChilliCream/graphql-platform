@@ -20,8 +20,8 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
         descriptor.Name(saga.Name);
 
         // Right after the retry, so that it sees every failure of an attempt, also one of the
-        // commit of an outer transaction.
-        descriptor.UseConsumer(CreateTimeoutCleanup(), after: ConsumerMiddlewares.Retry.Key);
+        // commit of an outer transaction, and runs on after that commit.
+        descriptor.UseConsumer(CreateTimeoutMiddleware(), after: ConsumerMiddlewares.Retry.Key);
 
         var hasReplyTransition = false;
         var hasAcknowledgementTransition = false;
@@ -78,7 +78,7 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
         }
     }
 
-    private ConsumerMiddlewareConfiguration CreateTimeoutCleanup()
+    private ConsumerMiddlewareConfiguration CreateTimeoutMiddleware()
         => new(
             (_, next) => async context =>
             {
@@ -93,6 +93,12 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
                         .CancelUncommittedTimeoutAsync(context.Services, token, sagaId)
                         .ConfigureAwait(false);
                     throw;
+                }
+
+                // Still there when an outer transaction held it back. That one is committed now.
+                if (context.Features.Get<SagaFeature>() is { TimeoutCancellation: { } cancel })
+                {
+                    await cancel(context.GetBus(), context.CancellationToken).ConfigureAwait(false);
                 }
             },
             "SagaTimeout");
@@ -149,8 +155,17 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
             // Reported before the dispatches, so a fast answer cannot run the next step first.
             ReportStep(context, sagaFeature, isCommitted: !transaction.IsNested);
 
-            // Replies must see the state that handles them.
             var bus = context.GetBus();
+
+            // Cancelled first, so that a failing dispatch does not keep the timeout. An outer
+            // transaction can still roll this step back, so then the cancel waits for its commit.
+            if (!transaction.IsNested && sagaFeature.TimeoutCancellation is { } cancel)
+            {
+                sagaFeature.TimeoutCancellation = null;
+                await cancel(bus, ct).ConfigureAwait(false);
+            }
+
+            // Replies must see the state that handles them.
             foreach (var dispatch in sagaFeature.PendingDispatches)
             {
                 await dispatch(bus, ct).ConfigureAwait(false);
