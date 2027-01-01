@@ -586,6 +586,45 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
     }
 
     [Theory]
+    [InlineData(Transport.InMemory, false)]
+    [InlineData(Transport.InMemory, true)]
+    [InlineData(Transport.Postgres, false)]
+    [InlineData(Transport.Postgres, true)]
+    public async Task WaitUntilIdleAsync_Should_Return_When_TheRelayIsHeardBeforeTheCommit(
+        Transport transport,
+        bool saveWithoutTransaction)
+    {
+        // arrange
+        var gate = new CommitAfterAcknowledgementGate();
+        await using var host = await StartAsync(transport, HandleOrders, aheadOfHarness: gate);
+        gate.Host = host;
+
+        // act
+        if (saveWithoutTransaction)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var (db, bus) = Resolve(scope);
+            await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+            await db.SaveChangesAsync(TestToken);
+        }
+        else
+        {
+            await PublishInTransactionAsync(host, new OrderPlaced(1));
+        }
+
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Equal(
+            [MessageDeliveryKind.Acknowledged, MessageDeliveryKind.OutboxCommitted],
+            host.Events.Kinds.Where(
+                k => k is MessageDeliveryKind.Acknowledged
+                    or MessageDeliveryKind.OutboxCommitted));
+        Assert.Single(host.Harness.Published<OrderPlaced>());
+        Assert.Single(host.Harness.Consumed<OrderPlaced>());
+    }
+
+    [Theory]
     [InlineData(Transport.InMemory)]
     [InlineData(Transport.Postgres)]
     public async Task ResetAsync_Should_RemoveTheRows_When_TheyAreNotSent(Transport transport)
@@ -629,13 +668,19 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
     private async Task<Host> StartAsync(
         Transport transport,
         Action<IMessageBusHostBuilder> configure,
-        bool useOutbox = true)
+        bool useOutbox = true,
+        IMessagingDiagnosticEventListener? aheadOfHarness = null)
     {
         var connectionString = await fixture.CreateDatabaseAsync();
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(connectionString));
         var events = new SeenEvents();
+        if (aheadOfHarness is not null)
+        {
+            services.AddMessageBus().AddDiagnosticEventListener(aheadOfHarness);
+        }
+
         var bus = services.AddMessageBusTestHarness().AddMessageBus();
         // Behind the listener of the harness: when it sees an event, the harness has recorded it.
         bus.AddDiagnosticEventListener(events);
@@ -839,14 +884,40 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
     private sealed class SeenEvents : MessagingDiagnosticEventListener, IMessageDeliveryObserver
     {
         private readonly ConcurrentDictionary<MessageDeliveryKind, SemaphoreSlim> _seen = [];
+        private readonly ConcurrentQueue<MessageDeliveryKind> _kinds = [];
 
-        public void OnDelivery(in MessageDeliveryEvent delivery) => Signal(delivery.Kind).Release();
+        public IEnumerable<MessageDeliveryKind> Kinds => _kinds;
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            _kinds.Enqueue(delivery.Kind);
+            Signal(delivery.Kind).Release();
+        }
 
         public Task SeenAsync(MessageDeliveryKind kind, CancellationToken cancellationToken)
             => Signal(kind).WaitAsync(cancellationToken);
 
+        public bool Wait(MessageDeliveryKind kind, TimeSpan timeout) => Signal(kind).Wait(timeout);
+
         private SemaphoreSlim Signal(MessageDeliveryKind kind)
             => _seen.GetOrAdd(kind, static _ => new SemaphoreSlim(0));
+    }
+
+    // Ahead of the listener of the harness, so the harness hears of the commit only after the wait.
+    private sealed class CommitAfterAcknowledgementGate
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        public Host? Host { get; set; }
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.OutboxCommitted)
+            {
+                Host!.SignalRelay();
+                // The bus only logs what a listener throws, so the test asserts the order.
+                Host.Events.Wait(MessageDeliveryKind.Acknowledged, AcceptanceHost.Deadline);
+            }
+        }
     }
 
     // Moves the clock while the failure of the relay is reported.
