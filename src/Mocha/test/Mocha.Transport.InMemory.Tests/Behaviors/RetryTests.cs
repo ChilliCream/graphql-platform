@@ -11,8 +11,6 @@ public sealed class RetryTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 
-    private static readonly TestRunOptions s_allowFailures = new() { AllowFailures = true };
-
     [Fact]
     public async Task Retry_Should_RetryHandler_When_HandlerThrowsTransientException()
     {
@@ -110,11 +108,10 @@ public sealed class RetryTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var counter = new RetryInvocationCounter();
-        var tracker = new MessageTracker();
         await using var provider = await new ServiceCollection()
             .AddSingleton(counter)
+            .AddMessageBusTestHarness()
             .AddMessageBus()
-            .AddMessageTracking(tracker)
             .AddResilience(p =>
             {
                 p.On<Exception>()
@@ -124,18 +121,17 @@ public sealed class RetryTests
             .AddInMemory(t => t.AddResilience(p => p.On<Exception>().DeadLetter()))
             .BuildServiceProvider();
 
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
         using var scope = provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var run = await tracker.RunAsync(
-            () => bus.PublishAsync(new OrderCreated { OrderId = "ORD-TRANSPORT-DL" }, ct),
-            s_allowFailures,
-            ct);
+        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-TRANSPORT-DL" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert - the transport policy replaces the bus retry: only 1 invocation
         Assert.Equal(1, counter.Count);
-        Assert.Single(run.Failed);
+        Assert.Equal(1, Assert.Single(harness.Failed<OrderCreated>()).Attempt);
     }
 
     [Fact]
@@ -168,11 +164,10 @@ public sealed class RetryTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var counter = new RetryInvocationCounter();
-        var tracker = new MessageTracker();
         await using var provider = await new ServiceCollection()
             .AddSingleton(counter)
+            .AddMessageBusTestHarness()
             .AddMessageBus()
-            .AddMessageTracking(tracker)
             .AddResilience(p =>
             {
                 p.On<Exception>()
@@ -183,18 +178,17 @@ public sealed class RetryTests
             .AddInMemory()
             .BuildServiceProvider();
 
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
         using var scope = provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var run = await tracker.RunAsync(
-            () => bus.PublishAsync(new OrderCreated { OrderId = "ORD-IGNORED" }, ct),
-            s_allowFailures,
-            ct);
+        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-IGNORED" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert - only 1 invocation, exception propagates without retry
         Assert.Equal(1, counter.Count);
-        Assert.Single(run.Failed);
+        Assert.Equal(1, Assert.Single(harness.Failed<OrderCreated>()).Attempt);
     }
 
     [Fact]
@@ -203,14 +197,13 @@ public sealed class RetryTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var matchingCounter = new RetryInvocationCounter();
-        var tracker = new MessageTracker();
         var nonMatchingCounter = new RetryInvocationCounter();
 
         // Test 1: matching predicate (ParamName == "test") - should NOT retry
         await using var matchingProvider = await new ServiceCollection()
             .AddSingleton(matchingCounter)
+            .AddMessageBusTestHarness()
             .AddMessageBus()
-            .AddMessageTracking(tracker)
             .AddResilience(p =>
             {
                 p.On<Exception>()
@@ -221,17 +214,16 @@ public sealed class RetryTests
             .AddInMemory()
             .BuildServiceProvider();
 
+        var harness = matchingProvider.GetRequiredService<MessageBusTestHarness>();
         using var matchingScope = matchingProvider.CreateScope();
         var matchingBus = matchingScope.ServiceProvider.GetRequiredService<IMessageBus>();
 
-        var run = await tracker.RunAsync(
-            () => matchingBus.PublishAsync(new OrderCreated { OrderId = "ORD-MATCH" }, ct),
-            s_allowFailures,
-            ct);
+        await matchingBus.PublishAsync(new OrderCreated { OrderId = "ORD-MATCH" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert - matching predicate: no retry, only 1 invocation
         Assert.Equal(1, matchingCounter.Count);
-        Assert.Single(run.Failed);
+        Assert.Equal(1, Assert.Single(harness.Failed<OrderCreated>()).Attempt);
 
         // Test 2: non-matching predicate (ParamName == "other") - SHOULD retry
         await using var nonMatchingProvider = await new ServiceCollection()
@@ -333,11 +325,10 @@ public sealed class RetryTests
         // arrange - ignore ArgumentException, handler throws ArgumentNullException (subclass)
         var ct = TestContext.Current.CancellationToken;
         var counter = new RetryInvocationCounter();
-        var tracker = new MessageTracker();
         await using var provider = await new ServiceCollection()
             .AddSingleton(counter)
+            .AddMessageBusTestHarness()
             .AddMessageBus()
-            .AddMessageTracking(tracker)
             .AddResilience(p =>
             {
                 p.On<Exception>()
@@ -348,18 +339,17 @@ public sealed class RetryTests
             .AddInMemory()
             .BuildServiceProvider();
 
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
         using var scope = provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        var run = await tracker.RunAsync(
-            () => bus.PublishAsync(new OrderCreated { OrderId = "ORD-INHERIT" }, ct),
-            s_allowFailures,
-            ct);
+        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-INHERIT" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert - ArgumentNullException is a subclass of ArgumentException, so it's ignored: only 1 invocation
         Assert.Equal(1, counter.Count);
-        Assert.Single(run.Failed);
+        Assert.Equal(1, Assert.Single(harness.Failed<OrderCreated>()).Attempt);
     }
 
     [Fact]
