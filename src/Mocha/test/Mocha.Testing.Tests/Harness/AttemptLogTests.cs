@@ -263,6 +263,28 @@ public sealed class AttemptLogTests
                 });
     }
 
+    [Fact]
+    public void Observe_Should_ForgetTheFailedHandler_When_TheAttemptEndsWithASagaConflict()
+    {
+        // arrange
+        var log = new AttemptLog();
+        var context = new object();
+        log.Observe(
+            Attempt(MessageDeliveryKind.HandlerFailed, context) with
+            {
+                Exception = new InvalidOperationException("stale")
+            });
+
+        // act
+        // The context serves the repeat, which ends without a run of the handler.
+        log.Observe(Attempt(MessageDeliveryKind.SagaConflict, context));
+        log.Observe(Attempt(MessageDeliveryKind.AttemptSucceeded, context));
+
+        // assert
+        Assert.Empty(log.All());
+        Assert.Empty(log.Unread());
+    }
+
     /// <summary>
     /// The events of one attempt on the queue, which fails when it has a failure.
     /// </summary>

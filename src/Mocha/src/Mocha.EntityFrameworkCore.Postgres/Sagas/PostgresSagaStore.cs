@@ -216,6 +216,9 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
         return state;
     }
 
+    /// <inheritdoc />
+    public bool IsConflict(Exception exception) => exception is DbUpdateConcurrencyException;
+
     private void EnsureCurrentTransactionGeneration()
     {
         var transactionId = context.Database.CurrentTransaction?.TransactionId;

@@ -237,19 +237,12 @@ public sealed class SagaAloneTests
     }
 
     [Fact]
-    public async Task Transitioned_Should_ListOnePath_When_TwoOverlappingRepliesAreRetried()
+    public async Task Transitioned_Should_ListOnePath_When_TwoOverlappingRepliesConflict()
     {
         // arrange
         var overlap = new Overlap();
         await using var provider = await StartAsync(
-            bus =>
-            {
-                bus.AddSaga(() => new ParallelSaga(overlap));
-                bus.AddResilience(
-                    policy => policy
-                        .On<SagaConcurrencyException>()
-                        .Retry(1, TimeSpan.Zero, RetryBackoffType.Constant));
-            });
+            bus => bus.AddSaga(() => new ParallelSaga(overlap)));
         var harness = HarnessOf(provider);
         harness.On<ReserveRequest>().Reply(new ReserveResponse());
         harness.On<PrintRequest>().Reply(new PrintResponse());
@@ -259,7 +252,7 @@ public sealed class SagaAloneTests
         await harness.WaitUntilIdleAsync(CT);
 
         // assert
-        Assert.Single(harness.Failed());
+        Assert.Empty(harness.Failed());
         var steps = harness.Transitioned<ParallelState>();
         // Either reply can win, so only the chain of the states is fixed.
         Assert.Equal(
@@ -301,10 +294,6 @@ public sealed class SagaAloneTests
                 }));
         var overlap = new Overlap();
         bus.AddSaga(() => new ParallelSaga(overlap));
-        bus.AddResilience(
-            policy => policy
-                .On<SagaConcurrencyException>()
-                .Retry(1, TimeSpan.Zero, RetryBackoffType.Constant));
         bus.AddInMemory();
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         var harness = HarnessOf(provider);
@@ -322,6 +311,33 @@ public sealed class SagaAloneTests
             [StateNames.Initial, .. steps.SkipLast(1).Select(x => x.To)],
             steps.Select(x => x.From));
         Assert.Equal((3, "Done"), (steps.Count, steps[^1].To));
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_WaitForTheRepeat_When_AStepConflicts()
+    {
+        // arrange
+        var contention = new Contention();
+        await using var provider = await StartAsync(
+            bus => bus.AddSaga(() => new ContendedSaga(contention)));
+        var harness = HarnessOf(provider);
+        contention.Storage = provider.GetRequiredService<InMemorySagaStateStorage>();
+        await SendAsync(provider, bus => bus.PublishAsync(new CountingStarted(s_orderId), CT));
+        await harness.WaitUntilIdleAsync(CT);
+        await SendAsync(provider, bus => bus.PublishAsync(new CountingClosed(s_orderId), CT));
+        await contention.Repeating.Task.WaitAsync(TimeSpan.FromSeconds(30), CT);
+
+        // act
+        var idle = harness.WaitUntilIdleAsync(CT);
+        var endedDuringTheRepeat = idle.IsCompleted;
+        contention.Release.Set();
+        await idle;
+
+        // assert
+        Assert.False(endedDuringTheRepeat);
+        Assert.Empty(harness.Failed());
+        Assert.Single(harness.Consumed<CountingClosed>());
+        harness.Verify();
     }
 
     [Fact]
@@ -552,6 +568,59 @@ public sealed class SagaAloneTests
         private readonly Barrier _barrier = new(2);
 
         public void Wait() => _barrier.SignalAndWait(TestContext.Current.CancellationToken);
+    }
+
+    public sealed record CountingClosed(Guid Id) : ICorrelatable
+    {
+        public Guid? CorrelationId => Id;
+    }
+
+    /// <summary>
+    /// Lets another writer change the state under the first run of a step, and holds the repeat.
+    /// </summary>
+    public sealed class Contention
+    {
+        private int _runs;
+
+        public InMemorySagaStateStorage Storage { get; set; } = null!;
+
+        public TaskCompletionSource Repeating { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public ManualResetEventSlim Release { get; } = new();
+
+        public void Run(string sagaName, CountingState state)
+        {
+            if (Interlocked.Increment(ref _runs) == 1)
+            {
+                var other = new CountingState { Id = state.Id, State = "Open" };
+                Storage.Save(sagaName, state.Id, other);
+                return;
+            }
+
+            Repeating.TrySetResult();
+            Release.Wait(TestContext.Current.CancellationToken);
+        }
+    }
+
+    public sealed class ContendedSaga(Contention contention) : Saga<CountingState>
+    {
+        protected override void Configure(ISagaDescriptor<CountingState> descriptor)
+        {
+            descriptor
+                .Initially()
+                .OnEvent<CountingStarted>()
+                .StateFactory(e => new CountingState { Id = e.Id })
+                .TransitionTo("Open");
+
+            descriptor
+                .During("Open")
+                .OnEvent<CountingClosed>()
+                .Then((state, _) => contention.Run(Name, state))
+                .TransitionTo("Closed");
+
+            descriptor.Finally("Closed");
+        }
     }
 
     private sealed class StepListener(Action<SagaStep> onStep)

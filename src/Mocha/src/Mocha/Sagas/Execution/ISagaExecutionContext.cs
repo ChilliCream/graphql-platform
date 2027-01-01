@@ -25,6 +25,11 @@ public class SagaFeature : IPooledFeature
     internal SagaOutcome Outcome { get; set; }
 
     /// <summary>
+    /// The exception of the running saga step that the store calls a conflict, or null.
+    /// </summary>
+    internal Exception? Conflict { get; set; }
+
+    /// <summary>
     /// Copies a saved or removed state using the configured serializer.
     /// Returns null if this attempt did not save or remove a state.
     /// </summary>
@@ -41,6 +46,7 @@ public class SagaFeature : IPooledFeature
         SagaId = null;
         PreviousState = null;
         Outcome = SagaOutcome.Ignored;
+        Conflict = null;
     }
 
     internal void Complete(Saga saga, SagaOutcome outcome)
@@ -72,6 +78,7 @@ public class SagaFeature : IPooledFeature
         SagaId = null;
         PreviousState = null;
         Outcome = SagaOutcome.Ignored;
+        Conflict = null;
         Store = null!;
         PendingDispatches.Clear();
     }

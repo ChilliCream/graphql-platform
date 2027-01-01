@@ -55,6 +55,12 @@ internal sealed class AttemptLog
                 _stepped[attempt] = transition;
                 break;
 
+            // The attempt runs again, so its failed handler is no failure of it. A conflicted
+            // step has reported no transition.
+            case MessageDeliveryKind.SagaConflict when item.Work is { } attempt:
+                _running.Remove(attempt);
+                break;
+
             case MessageDeliveryKind.AttemptSucceeded or MessageDeliveryKind.AttemptFailed
                 when item.Work is { } attempt:
                 _running.Remove(attempt, out var handled);

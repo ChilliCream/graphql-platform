@@ -38,4 +38,11 @@ public interface ISagaStore
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The loaded saga state, or <c>null</c> if no instance was found.</returns>
     Task<T?> LoadAsync<T>(Saga saga, Guid id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether the exception means that another writer changed the saga state since it was loaded.
+    /// A saga step that fails with such an exception is repeated.
+    /// </summary>
+    /// <param name="exception">The exception that a saga step failed with.</param>
+    bool IsConflict(Exception exception) => exception is SagaConcurrencyException;
 }

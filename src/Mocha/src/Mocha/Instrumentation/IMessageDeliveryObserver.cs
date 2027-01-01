@@ -247,5 +247,12 @@ public enum MessageDeliveryKind
     /// A message waits at an open circuit breaker before it is tried again. It is reported for
     /// every wait.
     /// </summary>
-    CircuitOpen
+    CircuitOpen,
+
+    /// <summary>
+    /// A saga step failed because another writer changed the saga state, and it runs again at once.
+    /// It takes the place of <see cref="AttemptFailed"/>, and the next
+    /// <see cref="AttemptStarted"/> has the same attempt number.
+    /// </summary>
+    SagaConflict
 }

@@ -57,6 +57,7 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
                 or MessageDeliveryKind.AttemptSucceeded
                 or MessageDeliveryKind.AttemptFailed
                 or MessageDeliveryKind.SagaTransitioned
+                or MessageDeliveryKind.SagaConflict
                     ? context
                     : null,
             Message = delivery.Kind is MessageDeliveryKind.AttemptSucceeded

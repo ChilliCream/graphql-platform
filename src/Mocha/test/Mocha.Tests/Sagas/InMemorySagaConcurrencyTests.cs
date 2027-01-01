@@ -338,7 +338,7 @@ public sealed class InMemorySagaConcurrencyTests
     }
 
     [Fact]
-    public async Task Saga_Should_FailOneAttempt_When_OverlappingRepliesAreNotRetried()
+    public async Task Saga_Should_CompleteAndPublishOnce_When_OverlappingRepliesHaveNoPolicy()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
@@ -349,13 +349,13 @@ public sealed class InMemorySagaConcurrencyTests
 
         // act
         await bus.PublishAsync(new StartParallel(), ct);
-        await probe.BothRepliesEnded.Task.WaitAsync(s_timeout, ct);
+        await probe.Done.Task.WaitAsync(s_timeout, ct);
 
         // assert
         Assert.Equal(2, probe.Arrived);
+        Assert.Equal(1, probe.Published);
+        Assert.Equal(0, provider.GetRequiredService<InMemorySagaStateStorage>().Count);
         Assert.IsType<SagaConcurrencyException>(Assert.Single(probe.Errors));
-        Assert.Equal(0, probe.Published);
-        Assert.Equal(1, provider.GetRequiredService<InMemorySagaStateStorage>().Count);
     }
 
     private static Guid Seed(InMemorySagaStateStorage storage, CounterSaga saga)
@@ -515,7 +515,6 @@ public sealed class InMemorySagaConcurrencyTests
         private readonly Barrier _barrier = new(2);
         private int _arrived;
         private int _published;
-        private int _repliesEnded;
 
         public int Arrived => Volatile.Read(ref _arrived);
 
@@ -524,9 +523,6 @@ public sealed class InMemorySagaConcurrencyTests
         public ConcurrentQueue<Exception> Errors { get; } = new();
 
         public TaskCompletionSource Done { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public TaskCompletionSource BothRepliesEnded { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         // Holds both replies until each has loaded the state that the other one changes.
@@ -554,15 +550,6 @@ public sealed class InMemorySagaConcurrencyTests
                     {
                         Errors.Enqueue(ex);
                         throw;
-                    }
-                    finally
-                    {
-                        var result = context.Features.Get<SagaFeature>()?.Result;
-                        if (result is { PreviousState: "AwaitingBoth" }
-                            && Interlocked.Increment(ref _repliesEnded) == 2)
-                        {
-                            BothRepliesEnded.TrySetResult();
-                        }
                     }
                 },
                 "ObserveOverlap");

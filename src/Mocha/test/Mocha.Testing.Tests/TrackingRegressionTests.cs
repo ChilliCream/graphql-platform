@@ -8,6 +8,8 @@ public sealed class TrackingRegressionTests
 {
     private static readonly TestRunOptions s_noDeadline = new() { Timeout = TimeSpan.FromDays(1) };
 
+    private static readonly Guid s_orderId = new("0199c000-0000-7000-8000-000000000003");
+
     [Fact]
     public async Task AddTestEventHandler_Should_KeepNamedDelegatesSeparate_When_NamesDiffer()
     {
@@ -361,6 +363,39 @@ public sealed class TrackingRegressionTests
     }
 
     [Fact]
+    public async Task RunAsync_Should_LeaveSagaConflictsOutOfTheTimeline_When_AStepConflicts()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new InMemorySagaStateStorage();
+        var conflicts = new SagaConflictCounter();
+        await using var host = await InMemoryTestHost.StartAsync(
+            b =>
+            {
+                b.Services.AddSingleton(storage);
+                b.AddDiagnosticEventListener(conflicts)
+                    .AddSaga(() => new ContendedSaga(storage));
+            },
+            ct);
+        await host.RunAsync(
+            bus => bus.PublishAsync(new Opened(s_orderId), ct),
+            s_noDeadline,
+            ct);
+
+        // act
+        var run = await host.RunAsync(
+            bus => bus.PublishAsync(new Paid(s_orderId), ct),
+            s_noDeadline with { AllowFailures = true },
+            ct);
+
+        // assert
+        Assert.Equal(1, conflicts.Count);
+        Assert.Equal(
+            0,
+            run.Timeline.Count(m => m.Delivery == MessageDeliveryKind.SagaConflict));
+    }
+
+    [Fact]
     public async Task RunAsync_Should_LeaveCircuitWaitsOutOfTheTimeline_When_ACircuitIsOpen()
     {
         // arrange
@@ -409,6 +444,60 @@ public sealed class TrackingRegressionTests
     }
 
     public sealed record Booked(int Id, decimal Amount);
+
+    public sealed record Opened(Guid OrderId);
+
+    public sealed record Paid(Guid OrderId) : ICorrelatable
+    {
+        public Guid? CorrelationId => OrderId;
+    }
+
+    // Another writer changes the state while its first payment step runs.
+    private sealed class ContendedSaga(InMemorySagaStateStorage storage) : Saga<SagaStateBase>
+    {
+        private int _steps;
+
+        protected override void Configure(ISagaDescriptor<SagaStateBase> descriptor)
+        {
+            descriptor
+                .Initially()
+                .OnEvent<Opened>()
+                .StateFactory(e => new SagaStateBase { Id = e.OrderId })
+                .TransitionTo("Open");
+
+            descriptor
+                .During("Open")
+                .OnEvent<Paid>()
+                .Then(
+                    (state, _) =>
+                    {
+                        if (Interlocked.Increment(ref _steps) == 1)
+                        {
+                            var other = new SagaStateBase { Id = state.Id, State = "Open" };
+                            storage.Save(Name, state.Id, other);
+                        }
+                    })
+                .TransitionTo("Closed");
+
+            descriptor.Finally("Closed");
+        }
+    }
+
+    private sealed class SagaConflictCounter
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        private int _count;
+
+        public int Count => Volatile.Read(ref _count);
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.SagaConflict)
+            {
+                Interlocked.Increment(ref _count);
+            }
+        }
+    }
 
     public record Quote : IEventRequest<decimal>;
 

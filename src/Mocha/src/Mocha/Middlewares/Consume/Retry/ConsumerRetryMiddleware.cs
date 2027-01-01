@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mocha.Middlewares;
+using Mocha.Sagas;
 
 namespace Mocha;
 
@@ -17,6 +18,8 @@ internal sealed class ConsumerRetryMiddleware(
     TimeProvider timeProvider,
     ILogger<ConsumerRetryMiddleware> logger)
 {
+    private const int MaxConflictRepeats = 10;
+
     public async ValueTask InvokeAsync(IConsumeContext context, ConsumerDelegate next)
     {
         // Read delayed retry count from headers (set by redelivery middleware).
@@ -38,7 +41,12 @@ internal sealed class ConsumerRetryMiddleware(
                 (next, context, retryState, consumer, executionStrategy, timeProvider, logger),
                 static (s) => s.executionStrategy.ExecuteAsync(
                     s.context,
-                    ct => ExecuteAttemptAsync(s.next, s.context, s.retryState, s.consumer, ct)),
+                    ct => ExecuteRepeatingConflictsAsync(
+                        s.next,
+                        s.context,
+                        s.retryState,
+                        s.consumer,
+                        ct)),
                 onRetry: static (s, exception, attempt, delay) =>
                 {
                     s.logger.RetryingMessage(exception, s.context.MessageId, s.consumer.Name, attempt, delay);
@@ -63,13 +71,41 @@ internal sealed class ConsumerRetryMiddleware(
     }
 
     /// <summary>
-    /// Executes one consumer attempt on a clone of the context in a new service scope.
+    /// Executes one consumer attempt, and runs it again at once while its saga step fails with a
+    /// conflict.
     /// </summary>
-    private static async ValueTask ExecuteAttemptAsync(
+    private static async ValueTask ExecuteRepeatingConflictsAsync(
         ConsumerDelegate next,
         IConsumeContext context,
         RetryFeature retryState,
         Consumer consumer,
+        CancellationToken cancellationToken)
+    {
+        var repeats = 0;
+
+        while (await ExecuteAttemptAsync(
+                next,
+                context,
+                retryState,
+                consumer,
+                canRepeat: repeats < MaxConflictRepeats,
+                cancellationToken)
+            .ConfigureAwait(false))
+        {
+            repeats++;
+        }
+    }
+
+    /// <summary>
+    /// Executes one consumer attempt on a clone of the context in a new service scope. Returns
+    /// true when the attempt has to run again.
+    /// </summary>
+    private static async ValueTask<bool> ExecuteAttemptAsync(
+        ConsumerDelegate next,
+        IConsumeContext context,
+        RetryFeature retryState,
+        Consumer consumer,
+        bool canRepeat,
         CancellationToken cancellationToken)
     {
         var scope = context.Services.CreateAsyncScope();
@@ -111,9 +147,20 @@ internal sealed class ConsumerRetryMiddleware(
                 attempt.ReportDelivery(MessageDeliveryKind.AttemptStarted);
                 await next(attempt).ConfigureAwait(false);
                 attempt.ReportDelivery(MessageDeliveryKind.AttemptSucceeded);
+                return false;
             }
             catch (Exception ex)
             {
+                if (canRepeat
+                    && !cancellationToken.IsCancellationRequested
+                    && attempt.Features.Get<SagaFeature>() is { } sagaFeature
+                    && ReferenceEquals(sagaFeature.Conflict, ex))
+                {
+                    // The repeat is the same attempt, so this run is not a failed one.
+                    attempt.ReportDelivery(MessageDeliveryKind.SagaConflict, ex);
+                    return true;
+                }
+
                 attempt.ReportDelivery(MessageDeliveryKind.AttemptFailed, ex);
 
                 // Counts every failed attempt, including the ones the execution strategy repeats.

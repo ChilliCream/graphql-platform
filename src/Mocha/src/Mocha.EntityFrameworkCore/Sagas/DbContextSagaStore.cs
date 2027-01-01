@@ -162,6 +162,9 @@ internal sealed class DbContextSagaStore(DbContext context, TimeProvider timePro
         return FromJsonDocument<T>(saga, document);
     }
 
+    /// <inheritdoc />
+    public bool IsConflict(Exception exception) => exception is DbUpdateConcurrencyException;
+
     private JsonDocument ToJsonDocument(Saga saga, SagaStateBase state)
     {
         lock (_lock)

@@ -133,8 +133,15 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
                 await dispatch(bus, ct).ConfigureAwait(false);
             }
         }
-        catch when (sagaFeature.Result is null)
+        catch (Exception ex) when (sagaFeature.Result is null)
         {
+            // Only a step on a loaded state can conflict and be repeated. A repeat of the step
+            // that creates an instance would create it again.
+            if (sagaFeature.PreviousState is not null && sagaFeature.Store.IsConflict(ex))
+            {
+                sagaFeature.Conflict = ex;
+            }
+
             sagaFeature.Complete(saga, SagaOutcome.Faulted);
             throw;
         }
