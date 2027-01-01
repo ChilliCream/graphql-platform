@@ -1,4 +1,5 @@
 using Mocha.Middlewares;
+using Mocha.Sagas;
 
 namespace Mocha.Testing.Tests.Harness;
 
@@ -237,6 +238,34 @@ public sealed class AttemptLogTests
     /// <summary>
     /// The events of one attempt on the queue, which fails when it has a failure.
     /// </summary>
+    [Fact]
+    public void Transitions_Should_OrderEachInstanceInItsPlaces_When_AnInstanceHasNoFirstStep()
+    {
+        // arrange
+        // The first instance was started before the last reset, and its reports are swapped.
+        var log = new AttemptLog();
+        var older = ("orders", Guid.NewGuid());
+        var newer = ("orders", Guid.NewGuid());
+        Observe(older, "Packing", "Sent");
+        Observe(newer, StateNames.Initial, "Charging");
+        Observe(older, "Charging", "Packing");
+
+        // act
+        var transitions = log.Transitions();
+
+        // assert
+        Assert.Equal(
+            [(older, "Packing"), (newer, "Charging"), (older, "Sent")],
+            transitions.Select(t => (t.Instance, t.To)));
+
+        void Observe((string, Guid) instance, string from, string to)
+            => log.Observe(
+                Attempt(MessageDeliveryKind.SagaTransitioned, new object()) with
+                {
+                    Transition = new(instance, from, to, new SagaStateBase(), isCommitted: true)
+                });
+    }
+
     private static void ObserveAttempt(AttemptLog log, Consumer consumer, Exception? failure)
     {
         var context = new object();

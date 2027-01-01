@@ -90,7 +90,12 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
             Origin = context is IDispatchContext dispatch ? OriginOf(dispatch) : null,
             // The state can be copied only while the step is being reported.
             Transition = delivery.SagaStep is { } step && step.From != step.To
-                ? new RecordedTransition(step.From, step.To, step.CopyState(), step.IsCommitted)
+                ? new RecordedTransition(
+                    (step.SagaName, step.SagaId),
+                    step.From,
+                    step.To,
+                    step.CopyState(),
+                    step.IsCommitted)
                 : null
         });
     }

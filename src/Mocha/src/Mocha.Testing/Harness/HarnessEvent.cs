@@ -125,11 +125,14 @@ internal sealed record MessageOrigin(
 /// committed is part of a transaction of its attempt.
 /// </summary>
 internal sealed class RecordedTransition(
+    (string SagaName, Guid SagaId) instance,
     string from,
     string to,
     SagaStateBase state,
     bool isCommitted)
 {
+    public (string SagaName, Guid SagaId) Instance => instance;
+
     public string From => from;
 
     public string To => to;

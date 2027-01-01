@@ -1,4 +1,5 @@
 using Mocha.Middlewares;
+using Mocha.Sagas;
 
 namespace Mocha.Testing;
 
@@ -26,7 +27,8 @@ internal sealed class AttemptLog
     // their delivery.
     private readonly List<HarnessEvent> _ended = [];
 
-    // In the order of their reports, which is the order of the steps of a saga instance.
+    // In the order of their reports. Two reports of one saga instance can arrive against the order
+    // of its steps, so they are put in order when they are read.
     private readonly List<RecordedTransition> _transitions = [];
 
     // The step of each running attempt, by the context of the attempt.
@@ -100,7 +102,29 @@ internal sealed class AttemptLog
         _stepped.Clear();
     }
 
-    public RecordedTransition[] Transitions() => [.. _transitions];
+    /// <summary>
+    /// The saga steps to another state, with those of one instance in the order of its states.
+    /// </summary>
+    public RecordedTransition[] Transitions()
+    {
+        RecordedTransition[] transitions = [.. _transitions];
+        var instances = Enumerable
+            .Range(0, transitions.Length)
+            .GroupBy(i => _transitions[i].Instance);
+
+        // The steps of an instance change places among themselves only.
+        foreach (var places in instances)
+        {
+            var ordered = InOrderOfStates([.. places.Select(i => _transitions[i])]);
+
+            foreach (var (place, transition) in places.Zip(ordered))
+            {
+                transitions[place] = transition;
+            }
+        }
+
+        return transitions;
+    }
 
     public AttemptEntry[] Of(AttemptKind kind) => [.. _entries.Where(e => e.Kind == kind)];
 
@@ -119,6 +143,30 @@ internal sealed class AttemptLog
     /// read covered, and the dead letters and dropped messages that no read can cover.
     /// </summary>
     public AttemptEntry[] Unread() => [.. _unread, .. _lost];
+
+    // Each step starts in the state that the step before it ended in. Where no step does, the
+    // earliest reported one follows.
+    private static IEnumerable<RecordedTransition> InOrderOfStates(
+        List<RecordedTransition> reported)
+    {
+        // An instance that is older than the last reset has no step from the initial state.
+        var next = reported.Find(t => t.From == StateNames.Initial)
+            ?? reported.Find(t => !reported.Exists(other => other != t && other.To == t.From))
+            ?? reported[0];
+
+        while (true)
+        {
+            reported.Remove(next);
+            yield return next;
+
+            if (reported.Count == 0)
+            {
+                yield break;
+            }
+
+            next = reported.Find(t => t.From == next.To) ?? reported[0];
+        }
+    }
 
     private void End(HarnessEvent end, HarnessEvent? handled, RecordedTransition? transition)
     {

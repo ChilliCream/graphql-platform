@@ -244,6 +244,61 @@ public sealed class SagaAloneTests
     }
 
     [Fact]
+    public async Task Transitioned_Should_FollowTheStates_When_ReportsArriveOutOfOrder()
+    {
+        // arrange
+        var cancellationToken = CT;
+        using var lastStepRecorded = new ManualResetEventSlim();
+        var services = new ServiceCollection();
+        services.AddInMemorySagas();
+        // Before the listener of the harness, so the step of the first reply reaches it last.
+        services.AddMessageBus().AddDiagnosticEventListener(
+            new StepListener(
+                step =>
+                {
+                    if (step.From == "AwaitingBoth")
+                    {
+                        lastStepRecorded.Wait(cancellationToken);
+                    }
+                }));
+        services.AddMessageBusTestHarness();
+        var bus = services.AddMessageBus();
+        // Behind it, so the harness has recorded a step that this listener sees.
+        bus.AddDiagnosticEventListener(
+            new StepListener(
+                step =>
+                {
+                    if (step.To == "Done")
+                    {
+                        lastStepRecorded.Set();
+                    }
+                }));
+        var overlap = new Overlap();
+        bus.AddSaga(() => new ParallelSaga(overlap));
+        bus.AddResilience(
+            policy => policy
+                .On<SagaConcurrencyException>()
+                .Retry(1, TimeSpan.Zero, RetryBackoffType.Constant));
+        bus.AddInMemory();
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+        var harness = HarnessOf(provider);
+        await harness.StartAsync(CT);
+        harness.On<ReserveRequest>().Reply(new ReserveResponse());
+        harness.On<PrintRequest>().Reply(new PrintResponse());
+
+        // act
+        await SendAsync(provider, b => b.PublishAsync(new ParallelStarted(s_orderId), CT));
+        await harness.WaitUntilIdleAsync(CT);
+
+        // assert
+        var steps = harness.Transitioned<ParallelState>();
+        Assert.Equal(
+            [StateNames.Initial, .. steps.SkipLast(1).Select(x => x.To)],
+            steps.Select(x => x.From));
+        Assert.Equal((3, "Done"), (steps.Count, steps[^1].To));
+    }
+
+    [Fact]
     public async Task ToString_Should_GiveTheSameText_When_TheScenarioRunsTwice()
     {
         // arrange
@@ -471,6 +526,18 @@ public sealed class SagaAloneTests
         private readonly Barrier _barrier = new(2);
 
         public void Wait() => _barrier.SignalAndWait(TestContext.Current.CancellationToken);
+    }
+
+    private sealed class StepListener(Action<SagaStep> onStep)
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.SagaStep is { } step)
+            {
+                onStep(step);
+            }
+        }
     }
 
     public sealed class ParallelSaga(Overlap overlap) : Saga<ParallelState>
