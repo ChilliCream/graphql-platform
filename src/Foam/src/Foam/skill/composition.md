@@ -1,14 +1,18 @@
 # Branches, loops, groups and recursion
 
-A [composition](../composition/index.md) returns one expression from `Execute`. Keep calls to other steps there, not in a helper that builds part of the plan ([FOAM212](../diagnostics/foam212.md)). The examples use the `ProjectTracker` model from [SKILL.md](SKILL.md).
+A [composition](../composition/index.md) returns one expression from `Execute`. The examples use the `ProjectTracker` model from [SKILL.md](SKILL.md).
 
-1. Answer one question per line. Combine checks that decide whether a user may rename a project into one `CanRename` check. Use `Check<Condition>` for input validation alone.
-2. If only one later line uses a value, load it in the step on that line.
-3. Give a branch with several steps in one arm its own step. One step per arm can stay inline.
-4. If a branch needs a cast to `IStep<T>`, it is usually too big. Split it before adding the cast.
-5. Throw in a leaf, not in an operation. A `throw` in a branch of an operation causes [FOAM201](../diagnostics/foam201.md).
-6. End with `select Projects.Write.Rename(project, Name)`. Name the result only if another line reads it.
-7. Put a type such as the class that names a condition next to the steps that use it, not in one operation's file.
+- Answer one question per line. Combine permission checks in `CanRename`. Use `Check<Condition>` for input validation alone. Keep condition types next to the steps that use them, not in one operation's file.
+- Load a value used only once in the step that needs it. End with `select Projects.Write.Rename(project, Name)`. Name a result only if another line reads it.
+- Keep one step per arm inline. Give a longer branch its own step. Split a branch before casting to `IStep<T>`. Throw in a leaf, not in a branch of an operation ([FOAM201](../diagnostics/foam201.md)).
+
+## Private methods
+
+A [private method on the operation](../writing-steps.md#name-a-part-with-a-private-method) names work only that operation needs. Use a grouped `[Step]` for shared work and a leaf for services or `await`. A helper on another type cannot supply a plan ([FOAM212](../diagnostics/foam212.md)).
+
+- `Result<T>`: plain C# with statements, no step calls or proofs. Foam reads errors from `Error(...)`. Run the result with `from`; `let` would keep it as data ([FOAM214](../diagnostics/foam214.md)).
+- `IStep<T>`: one expression. Checks and scopes apply as if the body stood at the call. Declare no conditions. Call it only in the plan ([FOAM231](../diagnostics/foam231.md)). It cannot call itself or the operation. Write [recursive calls](../composition/for-each.md#recursion) in `Execute`.
+- Replace and trace the steps inside, not the method. Count its body at the first call. Each written step call has one number even if the method runs several times.
 
 ## Pick the shape
 
@@ -149,13 +153,9 @@ public sealed partial record GetPath(Folder Folder)
 
 ## Know when a step is created
 
-A factory call creates a step, and creating runs nothing. What differs is when the arguments are read:
+A factory creates a step without running it. Keep I/O in a leaf's `Execute`, not in arguments or constructors.
 
-- `source.Do(Projects.Write.Save(name))` creates `Projects.Write.Save` when the composition starts, with the `name` of that moment.
-- `source.Do(_ => Projects.Write.Save(name))` creates `Projects.Write.Save` after `source` succeeded. A query clause after the first does the same: `from _ in Projects.Write.Save(name)` creates `Projects.Write.Save` when the clause is reached.
-- An arm of a branch or of an error handler creates its step only when the arm is chosen.
-
-So keep I/O out of arguments and constructors, and put it in the `Execute` of a leaf.
+`source.Do(Projects.Write.Save(name))` reads `name` at the start. `source.Do(_ => Projects.Write.Save(name))` creates the step after `source` succeeds. Query clauses after the first create steps when reached. A branch or error handler creates only the chosen arm's step.
 
 ## Run it
 

@@ -7,6 +7,8 @@ Composition means combining steps into an operation, where you describe which st
 
 You can write operations as LINQ queries or as chains of method calls (the Fluent style).
 
+A [private method on the operation](../writing-steps.md#name-a-part-with-a-private-method) can name part of the work. Return `Result<T>` for a calculation that can fail, or `IStep<T>` for a part of the plan that calls steps.
+
 # Run steps in order
 
 The `Execute` method of an operation returns a single expression that describes the steps in the order they run.

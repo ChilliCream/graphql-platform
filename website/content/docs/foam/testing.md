@@ -387,7 +387,9 @@ public class CompareProjectsTests
 }
 ```
 
-Foam counts the calls of each step from 1, in the order in which you write them in the operation. A call in a loop has one number. Without `call`, `In` covers all calls that the operation itself makes, but not those of the operations it calls.
+A test can replace the steps inside a [private method](./writing-steps.md#name-a-part-with-a-private-method), but not the method itself.
+
+Foam counts the calls of each step from 1, in the order in which you write them in the operation. The body of a private method counts at the first call of that method. A call in a loop has one number, and so has a call in a private method that the operation calls several times. Without `call`, `In` covers all calls that the operation itself makes, but not those of the operations it calls.
 
 If several replacements match a call, Foam uses the first one in the list, so put the specific one first.
 

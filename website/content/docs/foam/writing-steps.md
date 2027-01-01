@@ -276,3 +276,124 @@ The second `from` includes the mail step in the operation. Since the step return
 The `Execute` method of an operation cannot take a service or a cancellation token and cannot be `async` ([FOAM103](./diagnostics/foam103.md)). Work that needs them belongs in a leaf.
 
 Do not run a step from inside another step. In an operation, calling the executor fails the build ([FOAM207](./diagnostics/foam207.md)). In a leaf, taking `IStepExecutor` as a service and running a step with it compiles, but it hides that step and its errors from Foam. [Combine the steps](./composition/index.md) in an operation instead.
+
+# Name a part with a private method
+
+A private method on the operation's record gives a name to a calculation or a part of the plan. Use it when the name makes `Execute` easier to read and no other operation needs that code.
+
+| The code                                   | Write                                     |
+| ------------------------------------------ | ----------------------------------------- |
+| Used by one operation, only computes       | a private method that returns `Result<T>` |
+| Used by one operation, calls steps         | a private method that returns `IStep<T>`  |
+| Used by two operations, or needs a service | a `[Step]` in the group                   |
+
+## Calculate a value or return an error
+
+A private `Result<T>` method is plain C#. It can use statements. Here `ParseId` reads the operation's input and returns either a number or an error. The plan calls it before looking up the project.
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+public sealed record InvalidProjectId(string Text);
+
+[Step]
+public sealed partial record FindProject(string Text)
+{
+    private IStep<Project> Execute()
+        => from id in ParseId()
+           select Projects.GetById(id);
+
+    private Result<int> ParseId()
+    {
+        if (!int.TryParse(Text, out var id))
+        {
+            return Error(new InvalidProjectId(Text));
+        }
+
+        return Ok(id);
+    }
+}
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+public sealed record InvalidProjectId(string Text);
+
+[Step]
+public sealed partial record FindProject(string Text)
+{
+    private IStep<Project> Execute()
+        => ParseId().Then(id => Projects.GetById(id));
+
+    private Result<int> ParseId()
+    {
+        if (!int.TryParse(Text, out var id))
+        {
+            return Error(new InvalidProjectId(Text));
+        }
+
+        return Ok(id);
+    }
+}
+```
+
+</Fluent>
+</SyntaxTabs>
+
+Foam reads the `Error(...)` calls in the method, so `InvalidProjectId` is one of the operation's errors. Use `from` to run the result: the plan continues with the number or stops with the error. A `let` would keep the `Result<int>` as data instead, which Foam rejects here ([FOAM214](./diagnostics/foam214.md)).
+
+## Combine steps
+
+A private `IStep<T>` method names part of the plan. Its body is one expression, just like `Execute`. Here `CanRename` checks write access and the length of the new name. `Projects.CanWrite` proves `Writable` for the project passed to `CanRename`, so `Execute` can pass that same project to `Projects.Write.Rename`.
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+[Step]
+public sealed partial record RenameById(int Id, string Name)
+{
+    private IStep<Project> Execute()
+        => from project in Projects.GetById(Id)
+           where CanRename(project)
+           select Projects.Write.Rename(project, Name);
+
+    private IStep<Unit> CanRename(Project project)
+        => from _ in Projects.CanWrite(project)
+           select Projects.CheckName(Name);
+}
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+[Step]
+public sealed partial record RenameById(int Id, string Name)
+{
+    private IStep<Project> Execute()
+        => Projects.GetById(Id)
+            .Do(project => CanRename(project))
+            .Then(project => Projects.Write.Rename(project, Name));
+
+    private IStep<Unit> CanRename(Project project)
+        => Projects.CanWrite(project)
+            .Then(_ => Projects.CheckName(Name));
+}
+```
+
+</Fluent>
+</SyntaxTabs>
+
+Foam treats the body of a private `IStep<T>` method as if it stood at the call. Checks before the call count inside, and checks inside count after it.
+
+The same scope is available inside the method. You don't declare conditions on the method. A private `Result<T>` method cannot prove a condition or call steps. For either kind of method, put work that needs a service or `await` in a leaf.
+
+A private `IStep<T>` method has these limits:
+
+- You can call it only as part of the plan ([FOAM231](./diagnostics/foam231.md)).
+- It cannot call itself, even through another private method.
+- It cannot call the operation itself. Write that call in `Execute`. See [Recursion](./composition/for-each.md#recursion).

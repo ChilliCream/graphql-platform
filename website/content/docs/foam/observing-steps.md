@@ -26,7 +26,7 @@ services.AddOpenTelemetry()
 
 ## What a trace shows
 
-The span of a step is nested inside the span of the operation that calls it.
+The span of a step is nested inside the span of the operation that calls it. A trace shows the steps inside a [private method](./writing-steps.md#name-a-part-with-a-private-method), but the method has no span of its own.
 
 The operation `NotifyRename` runs two async steps: `Projects.Fetch`, which loads a project over HTTP, and `Projects.SendRenameMail`, which sends an email about the rename. A tracing tool shows one run of this operation roughly like this:
 

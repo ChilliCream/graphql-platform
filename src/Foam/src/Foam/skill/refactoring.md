@@ -66,6 +66,8 @@ public sealed class Loan(int id, string member, DateOnly dueOn)
 
 ## 4. Write the use cases
 
+When only one operation needs part of the handler, name it with a [private method](composition.md#private-methods) on that record. Return `Result<T>` for a calculation that can fail or `IStep<T>` for a sequence of steps. Move shared work to a `[Step]` in the group. Put service calls in a leaf.
+
 Keep the operation and its changes in the entity folder. The remaining blocks complete the `Library` project above. `Extend` has two rules and is one step, because it is one change:
 
 ```csharp

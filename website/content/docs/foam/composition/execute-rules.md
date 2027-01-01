@@ -87,11 +87,11 @@ This table lists code that causes an error or a warning in an operation. Each li
 | `await` in a lambda in `Execute`                                  | [FOAM201](../diagnostics/foam201.md) |
 | A service as a parameter of the operation's `Execute`             | [FOAM103](../diagnostics/foam103.md) |
 | Calling the executor (call the step directly)                     | [FOAM207](../diagnostics/foam207.md) |
-| A helper that returns a step (call the steps in `Execute`)        | [FOAM212](../diagnostics/foam212.md) |
+| A helper on another type that returns a step                      | [FOAM212](../diagnostics/foam212.md) |
 | `??` between steps (use `?:`)                                     | [FOAM201](../diagnostics/foam201.md) |
 | `orderby`, `join` or `group` in a query                           | [FOAM219](../diagnostics/foam219.md) |
 | A step as the result of `Map` (use `Then`)                        | [FOAM205](../diagnostics/foam205.md) |
 | `Select` that creates steps (a warning)                           | [FOAM220](../diagnostics/foam220.md) |
 | `list.ForEach(...)` that creates steps (use `ForEach(list, ...)`) | [FOAM221](../diagnostics/foam221.md) |
 
-Foam cannot see the steps inside an ordinary helper method. See [Best Practices](../best-practices.md) for guidance on deciding what to make a step.
+Foam cannot see the steps inside a helper method on another type. Use a [private `IStep<T>` method](../writing-steps.md#name-a-part-with-a-private-method) on the operation itself, or put shared work in a `[Step]` in the group. See [Best Practices](../best-practices.md) for guidance on deciding what to make a step.

@@ -402,6 +402,12 @@ Projects.GetById(Id)
 
 A larger calculation shared by several operations can still be worth its own step.
 
+## Use a private method for a part that only one operation needs
+
+A [private method on the operation](./writing-steps.md#name-a-part-with-a-private-method) gives a few lines of code a name without adding a step to the group. Use `Result<T>` for a calculation that can fail, such as parsing a project ID. Use `IStep<T>` to combine steps, such as checking write access and the length of the new project name.
+
+If a second operation needs the same code, move it to a `[Step]` in the group. Use a leaf if the work needs a service.
+
 # Name your steps
 
 Good names let someone understand an operation without opening each of its steps. The following table shows naming conventions for steps and related types, such as conditions and errors. The compiler does not enforce these conventions.
@@ -1334,6 +1340,7 @@ Where a row compares LINQ with fluent syntax, the LINQ form comes first.
 | You want to                                         | Use                                                             |
 | --------------------------------------------------- | --------------------------------------------------------------- |
 | Call a shared step                                  | `Projects.GetById(id)`                                          |
+| Name work only one operation needs                  | A private method returning `Result<T>` or `IStep<T>`            |
 | Run a command or query                              | `await executor.ExecuteAsync(new RenameProject(id, name))`      |
 | Require a scope for every write                     | `[Requires<TransactionScope>]` on the `Write` group             |
 | Import shared wrappers                              | `global using static ProjectTracker.OperatorsExtensions;`       |

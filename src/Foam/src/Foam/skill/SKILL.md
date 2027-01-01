@@ -134,7 +134,7 @@ public sealed partial record RenameProject(int Id, string Name)
 
 Keep `where` for checks. Use `from _ in Projects.NotifyOwner(project)` for an action whose result you do not need. Because `_` is a range variable and can be declared only once in a query, chain two actions in one clause: `from _ in Calls.LogStart("Notify").Then(Projects.NotifyOwner(project))`.
 
-Use a query when later steps need earlier values, and methods when one value flows through. The first error ends the plan and becomes its result. Write each step call directly in the expression, and put statements and calls to other systems in a leaf. A branch on a value, items or steps that overlap, all errors of a form at once and recursion are on the [composition](composition.md) page.
+Use a query when later steps need earlier values, and methods when one value flows through. The first error ends the plan and becomes its result. Use a [private method](composition.md#private-methods) on the operation for a calculation that can fail (`Result<T>`) or a part of the plan (`IStep<T>`). Put calls to other systems in a leaf. A branch on a value, items or steps that overlap, all errors of a form at once and recursion are on the [composition](composition.md) page.
 
 | To                                                      | Query                                                                                                | Method                                     |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------ |
