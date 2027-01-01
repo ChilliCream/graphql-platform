@@ -184,6 +184,8 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
                 sagaFeature.Conflict = ex;
             }
 
+            // A middleware can swallow the exception, and a failed step cancels nothing.
+            sagaFeature.TimeoutCancellation = null;
             sagaFeature.Complete(saga, SagaOutcome.Faulted);
             throw;
         }

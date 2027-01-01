@@ -486,6 +486,59 @@ public sealed class InMemorySagaConcurrencyTests
     }
 
     [Fact]
+    public async Task Saga_Should_KeepItsTimeout_When_AMiddlewareSwallowsTheFailedEndingStep()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new InMemorySagaStateStorage();
+        await using var provider = await CreateHarnessAsync(
+            bus =>
+            {
+                bus.Services.AddSingleton(storage);
+                // Another writer saves its own copy of the state while the ending step runs,
+                // so that the commit of that step fails.
+                bus.AddSaga(
+                    () => new WaitingSaga(
+                        (saga, state) => storage.Save(
+                            saga.Name,
+                            state.Id,
+                            new CounterState { Id = state.Id, State = state.State })));
+                bus.ConfigureMessageBus(
+                    h => h.UseConsume(
+                        new ConsumerMiddlewareConfiguration(
+                            (_, next) => async context =>
+                            {
+                                try
+                                {
+                                    await next(context);
+                                }
+                                catch (SagaConcurrencyException)
+                                {
+                                    // The delivery succeeds although the step did not.
+                                }
+                            },
+                            "SwallowTheConflict")));
+            });
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        await bus.PublishAsync(new StartParallel(), ct);
+        await harness.WaitUntilIdleAsync(ct);
+        var sagaId = harness.Published<Started>()[0].Message.SagaId;
+
+        // act
+        await bus.PublishAsync(new Stop(sagaId), ct);
+        await harness.WaitUntilIdleAsync(ct);
+        var kept = storage.Count;
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), ct);
+
+        // assert
+        Assert.Equal(1, kept);
+        Assert.Single(harness.Consumed<SagaTimedOutEvent>());
+        Assert.Equal(0, storage.Count);
+    }
+
+    [Fact]
     public async Task Saga_Should_Complete_When_TheCancelOfItsTimeoutFails()
     {
         // arrange
@@ -965,7 +1018,8 @@ public sealed class InMemorySagaConcurrencyTests
     }
 
     // A saga with a timeout that waits from its start on until it is stopped.
-    private sealed class WaitingSaga : Saga<CounterState>
+    private sealed class WaitingSaga(Action<Saga, CounterState>? whileStopping = null)
+        : Saga<CounterState>
     {
         protected override void Configure(ISagaDescriptor<CounterState> descriptor)
         {
@@ -982,6 +1036,7 @@ public sealed class InMemorySagaConcurrencyTests
             descriptor
                 .During("Waiting")
                 .OnEvent<Stop>()
+                .Then((state, _) => whileStopping?.Invoke(this, state))
                 .Publish((_, _) => new ParallelDone())
                 .TransitionTo("Done");
 

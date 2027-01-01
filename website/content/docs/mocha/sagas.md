@@ -720,7 +720,7 @@ protected override void Configure(ISagaDescriptor<OrderState> descriptor)
 2. Returns an `ISagaFinalStateDescriptor<TState>` so you can chain `.Respond()` to send a response when the saga times out.
 3. Tells the saga framework to schedule a timeout event when a new saga instance is created.
 
-The timeout clock starts when the saga is created - that is, when the first event arrives and a new instance is provisioned. If the saga reaches any final state before the deadline, the pending timeout is automatically cancelled. The cancellation runs after the saga step is committed, so a step that fails or is repeated keeps the timeout. When the step that creates an instance fails, its timeout is cancelled. If the timeout fires, a `SagaTimedOutEvent` is delivered to the saga instance.
+The timeout clock starts when the saga is created - that is, when the first event arrives and a new instance is provisioned. If the saga reaches any final state before the deadline, the pending timeout is automatically cancelled. The cancellation runs after the saga step is committed, so a step that fails or is repeated keeps the timeout. To run the step in a transaction, use `UseTransaction()`: with a transaction that your own middleware starts around the retries, the cancellation runs before that commit. When the step that creates an instance fails, its timeout is cancelled. If the timeout fires, a `SagaTimedOutEvent` is delivered to the saga instance.
 
 Use `OnTimeout()` on a state descriptor to define what happens when the timeout arrives. Handle it the same way you handle any other event - run `.Then()` actions, dispatch commands, or transition to a different state.
 
