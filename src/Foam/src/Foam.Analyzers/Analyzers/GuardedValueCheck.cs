@@ -118,8 +118,9 @@ internal sealed class GuardedValueCheck(
 
         var name = owner.GetStepIdentity().DisplayName;
         var rule = requirements.ReportMissingInput ? Errors.MissingInputCondition : Errors.UnexecutedStep;
-        var guide = requirements.OnResult
-            ? PlanAnalysis_AnalyzeUnsupported_GuideGuardedDerivedStepResult
+        var guide =
+            requirements.HasLocalHandwrittenResult ? StepRequirement_LocalHandwrittenResultGuide
+            : requirements.OnResult ? PlanAnalysis_AnalyzeUnsupported_GuideGuardedDerivedStepResult
             : PlanAnalysis_AnalyzeUnsupported_GuideGuardedDerivedStepValue;
         context.ReportDiagnostic(
             FoamDiagnosticBuilder
@@ -147,7 +148,9 @@ internal sealed class GuardedValueCheck(
             ? GuardedStepUse.FormatRequirements(requirements)
             : string.Join(", ", requirements.Select(static requirement => $"'{requirement.Condition}'").Distinct());
         var guide =
-            hasResult ? GuardedValueCheck_Check_GuideResult
+            requirements.Exists(static requirement => requirement.IsLocalHandwrittenResult)
+                ? StepRequirement_LocalHandwrittenResultGuide
+            : hasResult ? GuardedValueCheck_Check_GuideResult
             : stored ? GuardedValueCheck_Check_GuideStoredStep : GuardedValueCheck_Check_Guide;
         return FoamDiagnosticBuilder
             .Create(Errors.UnexecutedStep, expression.GetLocation())

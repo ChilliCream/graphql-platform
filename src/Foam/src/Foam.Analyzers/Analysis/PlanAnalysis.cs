@@ -709,8 +709,12 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         ApplyNullTests(conditional, nullTests, 0);
         var work = Analyze(operation.Children[0], conditional, region);
         state.Intersect(conditional);
-        if (nullTests is not null)
+        if (skipped.HasResultChecks || state.HasResultChecks)
         {
+            if (work.CanSucceed)
+            {
+                skipped.MarkSkippedWhen(operation.Location, conditional);
+            }
             state.ClearResultChecks();
             state.IncludeResultChecks(skipped);
         }

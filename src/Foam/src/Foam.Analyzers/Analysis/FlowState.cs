@@ -248,6 +248,28 @@ internal sealed class FlowState(EquatableArray<ValueWrite> writes)
         }
     }
 
+    public void MarkSkippedWhen(LocationInfo location, FlowState taken)
+    {
+        if (_resultChecks is not { Count: > 0 } checks)
+        {
+            return;
+        }
+
+        var remaining = taken.ResultCheckIdentities();
+        _resultChecks =
+        [
+            .. checks.Select(check =>
+                check.Fact is { } fact
+                && check.Path is null
+                && remaining?.Contains(check.Identity) != true
+                // A null path can also remove a pending check without establishing the fact.
+                && check.Aliases.Any(value => taken.Has(value, fact) && !Has(value, fact))
+                    ? check with { Path = location, SkipsWhen = true }
+                    : check
+            )
+        ];
+    }
+
     public HashSet<object>? ResultCheckIdentities()
         => _resultChecks is { Count: > 0 } checks ? new(checks.Select(static check => check.Identity)) : null;
 

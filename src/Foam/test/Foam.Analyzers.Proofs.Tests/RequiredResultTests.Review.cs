@@ -334,7 +334,7 @@ public sealed partial class RequiredResultTests
     [InlineData("Items.Load(1).Do(i => Items.Check(new Item(i.Id)))")]
     [InlineData("Items.Load(1).Do(i => Items.Check(i ?? Other))")]
     [InlineData(Loads + ".Do(all => Items.Check(all[0]))", "ImmutableArray<Item>")]
-    public async Task Analyze_Should_ReportOnlyUnnamedCheck_When_TheConditionAlreadyHasAnError(
+    public async Task Analyze_Should_ReportBothErrors_When_TheUnnamedInputDoesNotEstablishTheCondition(
         string body,
         string type = "Item")
     {
@@ -345,7 +345,7 @@ public sealed partial class RequiredResultTests
         var diagnostics = await test.Run().AnalyzeAsync();
 
         // assert
-        Assert.Equal("FOAM404", Assert.Single(diagnostics).Id);
+        Assert.Equal(["FOAM411", "FOAM404"], diagnostics.Select(static issue => issue.Id));
     }
 
     [Fact]
@@ -362,12 +362,15 @@ public sealed partial class RequiredResultTests
         var diagnostics = await test.Run().AnalyzeAsync();
 
         // assert
-        Assert.Equal(2, diagnostics.Length);
         var unnamed = Assert.Single(diagnostics, static issue => issue.Id == "FOAM404");
         Assert.Equal(DiagnosticSeverity.Error, unnamed.Severity);
         Assert.False(unnamed.IsSuppressed);
-        var uncheckedResult = Assert.Single(diagnostics, static issue => issue.Id == "FOAM411");
-        Assert.Equal("global::Example.Active", uncheckedResult.Properties["foam.fact"]);
+        Assert.Equal(
+            ["global::Example.Active", "global::Example.Authorized"],
+            diagnostics
+                .Where(static issue => issue.Id == "FOAM411")
+                .Select(static issue => issue.Properties["foam.fact"])
+                .Order(StringComparer.Ordinal));
     }
 
     [Fact]

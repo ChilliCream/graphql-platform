@@ -1197,6 +1197,12 @@
   <data name="PlanAnalysis_ReportUncheckedResults_FoundInFile" xml:space="preserve">
     <value>The successful path '{0}' at line {1} in '{2}' does not establish it.</value>
   </data>
+  <data name="PlanAnalysis_ReportUncheckedResults_FoundSkippedWhen" xml:space="preserve">
+    <value>The path that skips the step in '{0}' at line {1} does not establish it.</value>
+  </data>
+  <data name="PlanAnalysis_ReportUncheckedResults_FoundSkippedWhenInFile" xml:space="preserve">
+    <value>The path that skips the step in '{0}' at line {1} in '{2}' does not establish it.</value>
+  </data>
   <data name="PlanAnalysis_ReportUncheckedResults_Guide" xml:space="preserve">
     <value>Pass the result to a check that proves '{0}'.</value>
   </data>
@@ -1913,6 +1919,9 @@
   </data>
   <data name="StepInputInspector_Inspect_WhatNonValueInput" xml:space="preserve">
     <value>Input '{0}' of '{1}' must be passed by value.</value>
+  </data>
+  <data name="StepRequirement_LocalHandwrittenResultGuide" xml:space="preserve">
+    <value>Foam does not read this handwritten step's contract in a composition in the same project. Declare the step with '[Step]' or move it to a referenced project before composing the check.</value>
   </data>
   <data name="StepUsageAnalyzer_AddProjectionFix_Fix" xml:space="preserve">
     <value>Compose the step instead of returning it as data: '{0}'.</value>

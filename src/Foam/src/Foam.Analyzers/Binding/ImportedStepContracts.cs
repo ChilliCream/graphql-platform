@@ -1260,7 +1260,11 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             owner,
             out _);
 
-    public (string? Conditions, bool ReportMissingInput, bool OnResult) ReadComposedRequirements(
+    public (
+        string? Conditions,
+        bool ReportMissingInput,
+        bool OnResult,
+        bool HasLocalHandwrittenResult) ReadComposedRequirements(
         INamedTypeSymbol step,
         INamedTypeSymbol owner,
         CancellationToken cancellationToken,
@@ -1274,7 +1278,11 @@ internal sealed class ImportedStepContracts(Compilation compilation)
 
         if (requirements.Exists(static requirement => requirement.OnResult))
         {
-            return (GuardedStepUse.FormatRequirements(requirements), ReportMissingInput: false, OnResult: true);
+            return (
+                GuardedStepUse.FormatRequirements(requirements),
+                ReportMissingInput: false,
+                OnResult: true,
+                HasLocalHandwrittenResult: requirements.Exists(static item => item.IsLocalHandwrittenResult));
         }
 
         if (!inheritedOnly
@@ -1291,7 +1299,8 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         return (
             $"'{conditions}'",
             requirements.All(requirement => CanNameType(requirement.Condition, NameKind.Type, owner)),
-            OnResult: false);
+            OnResult: false,
+            HasLocalHandwrittenResult: false);
     }
 
     private StepContract? ReadContract(

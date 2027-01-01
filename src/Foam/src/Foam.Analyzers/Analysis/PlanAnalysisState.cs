@@ -22,7 +22,6 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
     public CancellationToken CancellationToken { get; } = cancellationToken;
     public List<DiagnosticInfo> Diagnostics { get; } = [];
     public HashSet<object>? ReportedResultChecks { get; set; }
-    public HashSet<string>? UnnamedResultCheckFacts { get; set; }
     public Dictionary<(LocationInfo Site, string Fact), HashSet<LocationInfo>>? ResultCheckCalls { get; set; }
 
     /// <summary>

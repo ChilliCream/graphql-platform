@@ -53,11 +53,13 @@ internal static partial class GuardedStepUse
                             ? GuardedStepUse_ReportResolverReturn_FoundResult
                             : GuardedStepUse_ReportResolverReturn_FoundConditionsAndResult)
                     .Guide(
-                        string.Format(
-                            onlyResult
-                                ? GuardedStepUse_ReportResolverReturn_GuideResult
-                                : GuardedStepUse_ReportResolverReturn_GuideConditionsAndResult,
-                            name))
+                        missing.Exists(static item => item.IsLocalHandwrittenResult)
+                            ? StepRequirement_LocalHandwrittenResultGuide
+                            : string.Format(
+                                onlyResult
+                                    ? GuardedStepUse_ReportResolverReturn_GuideResult
+                                    : GuardedStepUse_ReportResolverReturn_GuideConditionsAndResult,
+                                name))
                     .BuildDiagnostic());
             return true;
         }
@@ -672,6 +674,12 @@ internal static partial class GuardedStepUse
             {
                 diagnostic.Guide(string.Format(GuardedStepUse_Report_Guide, name, assumptions));
             }
+        }
+        else if (missing.Exists(static item => item.IsLocalHandwrittenResult))
+        {
+            diagnostic
+                .What(string.Format(GuardedStepUse_Report_WhatConditions, call, FormatRequirements(missing)))
+                .Guide(StepRequirement_LocalHandwrittenResultGuide);
         }
         else
         {

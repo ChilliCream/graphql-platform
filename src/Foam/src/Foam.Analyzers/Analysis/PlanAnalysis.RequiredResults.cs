@@ -19,19 +19,20 @@ internal sealed partial class PlanAnalysis
 
         var groups = state
             .ResultChecks.Where(static check => check.Fact is not null)
-            .GroupBy(static check => (check.Site, Fact: check.Fact!));
+            .ToLookup(static check => (check.Site, Fact: check.Fact!));
+        var uncheckedValues = groups
+            .SelectMany(static group => group)
+            .Where(NeedsReport)
+            .ToLookup(static check => (check.Fact, Value: check.Aliases[0]));
         foreach (var group in groups)
         {
             var (site, fact) = group.Key;
-            if (_state.UnnamedResultCheckFacts?.Contains(fact) == true)
-            {
-                continue;
-            }
             var forwards = owner.RequiresResult.Contains(fact);
             var check = group.FirstOrDefault(check =>
-                _state.ReportedResultChecks?.Contains(check.Identity) != true
-                && (!forwards || !check.NamesResult(result.Value))
+                NeedsReport(check)
+                && !uncheckedValues[(fact, check.Aliases[0])].Any(other => IsNestedCheck(other, check))
             );
+
             if (check is null)
             {
                 continue;
@@ -62,15 +63,20 @@ internal sealed partial class PlanAnalysis
                 path = check.Site;
                 text = check.Call;
             }
+            const int maxPathLength = 80;
+            if (text.Length > maxPathLength)
+            {
+                text = text.Substring(0, maxPathLength - 3).TrimEnd() + "...";
+            }
             var line = (path.Lines.Start.Line + 1).ToString(CultureInfo.InvariantCulture);
-            var found =
-                path.Path == site.Path
-                    ? string.Format(PlanAnalysis_ReportUncheckedResults_Found, text, line)
-                    : string.Format(
-                        PlanAnalysis_ReportUncheckedResults_FoundInFile,
-                        text,
-                        line,
-                        Path.GetFileName(path.Path));
+            var template = (check.SkipsWhen && path == check.Path, path.Path == site.Path) switch
+            {
+                (true, true) => PlanAnalysis_ReportUncheckedResults_FoundSkippedWhen,
+                (true, false) => PlanAnalysis_ReportUncheckedResults_FoundSkippedWhenInFile,
+                (false, true) => PlanAnalysis_ReportUncheckedResults_Found,
+                _ => PlanAnalysis_ReportUncheckedResults_FoundInFile
+            };
+            var found = string.Format(template, text, line, Path.GetFileName(path.Path));
             _state.Diagnostics.Add(
                 FoamDiagnosticBuilder
                     .Create(Errors.UncheckedResult, site)
@@ -83,5 +89,19 @@ internal sealed partial class PlanAnalysis
                     .At(path.ToLocation())
                     .Build());
         }
+
+        bool NeedsReport(PendingResultCheck check)
+            => _state.ReportedResultChecks?.Contains(check.Identity) != true
+            && (!owner.RequiresResult.Contains(check.Fact!) || !check.NamesResult(result.Value));
+    }
+
+    private static bool IsNestedCheck(PendingResultCheck inner, PendingResultCheck outer)
+    {
+        var innerCall = inner.PrivateCall ?? inner.Site;
+        var outerCall = outer.PrivateCall ?? outer.Site;
+        return innerCall == outerCall ? IsInside(inner.Site, outer.Site) : IsInside(innerCall, outerCall);
+
+        static bool IsInside(LocationInfo inner, LocationInfo outer)
+            => inner.Path == outer.Path && inner.Span != outer.Span && outer.Span.Contains(inner.Span);
     }
 }

@@ -280,12 +280,69 @@ public sealed class RequiredResultUseTests
         run.AssertValid();
         var issue = Assert.Single(issues);
         Assert.Equal("FOAM410", issue.Id);
+        var advice = referenced
+            ? "Foam verifies this only in the Execute of a composition. "
+                + "Call 'Manual' in a [Step] that meets its requirements and checks the result, and run that step."
+            : "Foam does not read this handwritten step's contract in a composition in the same project. "
+                + "Declare the step with '[Step]' or move it to a referenced project before composing the check.";
         Assert.Equal(
             "'stored' requires 'Library.Active' on input 'value', 'Library.Available' on input 'name', "
-                + "'Library.Authorized' on its result. Foam verifies this only in the Execute of a composition. "
-                + "Call 'Manual' in a [Step] that meets its requirements and checks the result, and run that step."
+                + "'Library.Authorized' on its result. "
+                + advice
                 + DiagnosticMessages.Docs("FOAM410"),
             issue.GetMessage());
+    }
+
+    [Theory]
+    [InlineData(
+        "Stored",
+        "Stored",
+        "'Stored' in 'Read' requires 'Library.Authorized' on its result. "
+            + "Foam checks the conditions of a step only where the composition calls it. ")]
+    [InlineData(
+        "Ok(new IStep<int>[] { new Manual() }).Map(_ => Id)",
+        "new Manual()",
+        "'new Manual()' creates an unexecuted step in 'Read'. The step requires 'Library.Authorized' on its result. "
+            + "Foam cannot check a step's conditions inside a value. ")]
+    public async Task Analyze_Should_ExplainTheContractLimit_When_ALocalHandwrittenStepIsStored(
+        string plan,
+        string site,
+        string description)
+    {
+        // arrange
+        var test = Caller("");
+        test.Add(
+            $$"""
+            using Foam;
+            using Library;
+            using static Foam.Flow;
+
+            [Step]
+            public sealed partial record Read(int Id)
+            {
+                private static readonly Manual Stored = new();
+                private IStep<int> Execute() => {{plan}};
+            }
+
+            [StepContract(RequiresResult = [typeof(Authorized)])]
+            public sealed class Manual : IStep<int>
+            {
+                public IPlan<int> Plan => throw new System.NotSupportedException();
+            }
+            """,
+            "Read.cs");
+
+        // act
+        var error = Assert.Single(await test.Run().AnalyzeAsync());
+
+        // assert
+        Assert.Equal(("FOAM205", site), (error.Id, Span(error)));
+        Assert.Equal(
+            description
+                + "Foam does not read this handwritten step's contract in a composition in the same project. "
+                + "Declare the step with '[Step]' or move it to a referenced project before composing the check."
+                + DiagnosticMessages.Docs("FOAM205"),
+            error.GetMessage());
     }
 
     [Theory]

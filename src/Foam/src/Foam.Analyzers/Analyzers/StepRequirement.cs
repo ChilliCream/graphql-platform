@@ -10,6 +10,8 @@ internal readonly record struct StepRequirement(ITypeSymbol Condition, string? I
 {
     public bool IsScope => Input is null && !OnResult;
 
+    public bool IsLocalHandwrittenResult { get; private init; }
+
     public static bool HasContract(INamedTypeSymbol step, Compilation compilation, KnownTypeSymbols symbols)
         => FindContract(step, compilation, symbols) is not null;
 
@@ -187,7 +189,11 @@ internal readonly record struct StepRequirement(ITypeSymbol Condition, string? I
                             && CSharpIdentifier.GetParameterName(prior) == CSharpIdentifier.Escape(input))
                 ) != true)
             {
-                (requirements ??= []).Add(new(condition, input, onResult));
+                (requirements ??= []).Add(
+                    new(condition, input, onResult)
+                    {
+                        IsLocalHandwrittenResult = onResult && handwritten && !imported
+                    });
             }
         }
     }

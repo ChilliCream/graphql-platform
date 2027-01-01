@@ -255,6 +255,8 @@ A lookup with `[return: Requires<T>]` must be called inside the composition so F
 
 If outside code converts the guarded lookup to `IStep<T>`, Foam reports [FOAM410](./foam410.md) at the conversion, before the composition receives it.
 
+A handwritten step with `RequiresResult` in `[StepContract]` can also trigger FOAM205. Moving the call alone does not make Foam check its result: a composition does not read a handwritten contract from the same project ([FOAM224](./foam224.md)). Declare the step with `[Step]` or move it to a referenced project before composing the check.
+
 ## A composition stores a step in a local
 
 A local initializer such as `var work = Projects.ReadTitle(Id);` also creates work without running it. A statement before the composition's return can be rejected first with FOAM211. Return the call as the composition expression, or put it in `Then` if another step must run first.

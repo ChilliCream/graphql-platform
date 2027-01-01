@@ -252,6 +252,8 @@ public static class Example
 
 See [FOAM411](./foam411.md) for a missing result check inside a composition.
 
+For a handwritten step with `RequiresResult` in `[StepContract]`, FOAM410 still rejects the direct call. A composition in the same project reports [FOAM224](./foam224.md) instead of using that contract to check the result. Declare the step with `[Step]` or move it to a referenced project before composing the check.
+
 # Run the original step in a replacement
 
 Only a lambda written directly in `Replace` can run the original step with its original context as received. For a method, local function, or stored delegate, name the conditions at the run, for example `step.Assume<Writable>().RunAsync(context)`.

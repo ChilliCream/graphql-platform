@@ -1,6 +1,5 @@
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
-using Microsoft.CodeAnalysis;
 using static Foam.Analyzers.Analysis.PlanAnalysisState;
 using static Foam.Analyzers.AnalyzerResources;
 
@@ -537,7 +536,7 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             .Input(input.Name)
             .Fact(fact);
 
-    private DiagnosticInfo UnnamedArgument(
+    private static DiagnosticInfo UnnamedArgument(
         StepContract contract,
         string call,
         LocationInfo location,
@@ -548,16 +547,8 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             .Ensures.Concat(input.AnswerProofs.Select(static proof => proof.Fact))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-        var descriptor = Errors.UnnamedPostconditionArgument;
-        if (!analysis.IsUnreachableContinuation
-            && !analysis.IsUnreachableRecovery
-            && descriptor.DefaultSeverity == DiagnosticSeverity.Error
-            && descriptor.CustomTags.Contains(WellKnownDiagnosticTags.NotConfigurable))
-        {
-            (analysis.UnnamedResultCheckFacts ??= []).UnionWith(facts);
-        }
         return FoamDiagnosticBuilder
-            .Create(descriptor, location)
+            .Create(Errors.UnnamedPostconditionArgument, location)
             .Step(contract.DisplayName)
             .Input(input.Name)
             .Fact(facts.Length == 1 ? facts[0] : "")

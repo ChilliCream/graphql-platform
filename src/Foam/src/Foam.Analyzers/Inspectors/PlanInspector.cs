@@ -220,11 +220,12 @@ internal sealed partial class PlanInspector(
         }
 
         var rule = requirements.ReportMissingInput ? Errors.MissingInputCondition : Errors.UnexecutedStep;
-        var guide = (inheritedOnly, requirements.OnResult) switch
+        var guide = (inheritedOnly, requirements.OnResult, requirements.HasLocalHandwrittenResult) switch
         {
-            (true, true) => PlanAnalysis_AnalyzeUnsupported_GuideGuardedDerivedStepResult,
-            (true, false) => PlanAnalysis_AnalyzeUnsupported_GuideGuardedDerivedStepValue,
-            (false, true) => PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepResult,
+            (_, _, true) => StepRequirement_LocalHandwrittenResultGuide,
+            (true, true, false) => PlanAnalysis_AnalyzeUnsupported_GuideGuardedDerivedStepResult,
+            (true, false, false) => PlanAnalysis_AnalyzeUnsupported_GuideGuardedDerivedStepValue,
+            (false, true, false) => PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepResult,
             _ => PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepValue
         };
         return Unsupported(expression, rule.Id, Source(expression), conditions, guide);

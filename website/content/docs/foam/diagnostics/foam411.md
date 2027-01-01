@@ -17,6 +17,10 @@ description: "Unchecked result: what this Foam build error means and how to fix 
 `[return: Requires<Authorized>]` on `Execute` tells Foam that the caller must establish `Authorized` on the returned value. The diagnostic points to a path that succeeds without doing so. Checking another value does not count, even if it has the same type. Projecting the result to a new value does not remove the requirement.
 Foam suggests adding a return requirement only if the operation returns the loaded value on every path where that check is still due; an existing return requirement covers only the values the operation returns.
 
+If a step in `When` can succeed and establish the condition on the lookup result, the message can point to the path that skips that step. Look at what happens when the condition in `When` is false. For long expressions, such as a nested `OrNull` call, the message shows the start of the expression and its line number.
+
+If a lookup and its wrapper require the same check on the same result, Foam reports the lookup rather than repeating the message at the wrapper. A [FOAM404](./foam404.md) on an unnamed check argument does not hide missing checks on lookup results.
+
 A recovery handler keeps the checks that were pending when the failed computation started. It does not inherit checks on values loaded inside that computation.
 
 # How to fix it

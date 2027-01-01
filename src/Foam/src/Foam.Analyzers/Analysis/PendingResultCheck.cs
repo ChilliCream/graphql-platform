@@ -21,6 +21,8 @@ internal sealed record PendingResultCheck(
     // This belongs to the lookup contract, not to any later view of its result.
     public int CollectionIterationDepth { get; init; }
 
+    public bool SkipsWhen { get; init; }
+
     // These values can prove the check inside an iteration, but do not name the loaded value.
     private ImmutableArray<(FlowValue Value, int Depth)> IterationAliases { get; init; } = [];
 
