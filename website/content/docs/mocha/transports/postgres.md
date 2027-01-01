@@ -440,7 +440,7 @@ Receive endpoints do not busy-poll the database. Instead, they wait on an `Async
 2. A long-lived LISTEN connection receives the notification and sets the signal for the matching receive endpoint.
 3. The endpoint wakes up and reads available messages.
 
-If the endpoint drains all messages (empty read), it goes back to waiting on the signal. If it reads a full batch, it immediately reads again until the queue is drained.
+A read fetches at most as many messages as the endpoint has free places. If it returns fewer than that, the endpoint goes back to waiting on the signal. Otherwise the endpoint reads again as soon as it has a free place, until the queue is drained.
 
 ## Concurrent consumers with SKIP LOCKED
 

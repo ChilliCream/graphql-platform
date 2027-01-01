@@ -73,7 +73,7 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         var store = bus.Transport.MessageStore;
         using var batch = await store.ReadMessagesAsync(10, QueueName, Guid.NewGuid(), TestToken);
         Assert.Empty(batch.Messages);
-        Assert.Equal(default, await store.GetNextWakeUpAsync(QueueName, TestToken));
+        Assert.Equal(default, await store.GetNextWakeUpAsync(QueueName, [], TestToken));
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         var store = bus.Transport.MessageStore;
         using var batch = await store.ReadMessagesAsync(10, QueueName, Guid.NewGuid(), TestToken);
         Assert.Empty(batch.Messages);
-        Assert.Equal(default, await store.GetNextWakeUpAsync(QueueName, TestToken));
+        Assert.Equal(default, await store.GetNextWakeUpAsync(QueueName, [], TestToken));
     }
 
     [Fact]
@@ -211,7 +211,7 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
 
         // act
         using var batch = await store.Messages.ReadMessagesAsync(10, QueueName, Guid.NewGuid(), TestToken);
-        var next = await store.Messages.GetNextWakeUpAsync(QueueName, TestToken);
+        var next = await store.Messages.GetNextWakeUpAsync(QueueName, [], TestToken);
 
         // assert
         Assert.Empty(batch.Messages);
@@ -375,6 +375,7 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
             QueueName,
             ErrorQueueName,
             s_faultedAt,
+            [],
             TestToken);
 
         // assert
@@ -421,6 +422,7 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
             QueueName,
             ErrorQueueName,
             s_faultedAt,
+            [],
             TestToken);
 
         // assert

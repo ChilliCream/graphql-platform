@@ -267,8 +267,7 @@ public sealed class ConcurrencyTests
         var bus = await CreateHeldBusAsync(db, probe, maxConcurrency: 3);
         await PublishAsync(bus, "hold-first");
         await probe.NextAsync();
-        // What the cleanup of orphaned messages does to a lease that is older than five minutes.
-        await ExecuteAsync(db, "UPDATE mocha_message SET consumer_id = NULL, last_delivered = NULL");
+        await LoseLeaseAsync(db, "hold-first");
 
         // act
         await PublishAsync(bus, "next");
@@ -277,8 +276,84 @@ public sealed class ConcurrencyTests
         await bus.DisposeAsync();
 
         // assert
-        Assert.Contains(("hold-first", true, 2), rows);
+        Assert.Contains(("hold-first", false, 1), rows);
         Assert.Equal(["hold-first", "next"], probe.Entered);
+    }
+
+    [Fact]
+    public async Task Receive_Should_LeaveARunningMessageAlone_When_ItsLeaseIsLostUpToTheDeliveryLimit()
+    {
+        // arrange
+        var probe = new HoldProbe();
+        var deliveries = new DeliveryRecorder();
+        await using var db = await _fixture.CreateDatabaseAsync();
+        await using var bus = await CreateHeldBusAsync(
+            db,
+            probe,
+            maxConcurrency: 3,
+            builder => builder.Services
+                .AddSingleton<IMessagingDiagnosticEventListener>(deliveries));
+        await PublishAsync(bus, "hold-first");
+        await probe.NextAsync();
+        var held = deliveries.Of(MessageDeliveryKind.HandlerStarted)[0].DeliveryId;
+
+        // act
+        // The delivery limit of a message is ten.
+        for (var i = 0; i < 10; i++)
+        {
+            await LoseLeaseAsync(db, "hold-first");
+            await PublishAsync(bus, $"next-{i}");
+            await probe.NextAsync();
+        }
+
+        // The pass that reads this one starts after the pass for the last of them has ended.
+        await PublishAsync(bus, "last");
+        await probe.NextAsync();
+        var row = (await ReadRowsAsync(db)).Single(r => r.OrderId == "hold-first");
+        probe.Release("hold-first");
+        await WaitForAcknowledgedAsync(deliveries, held);
+
+        // assert
+        Assert.Equal(("hold-first", false, 1), row);
+        Assert.Empty(deliveries.Of(MessageDeliveryKind.DeadLettered));
+        Assert.Single(probe.Entered, "hold-first");
+        Assert.Single(deliveries.Of(MessageDeliveryKind.Acknowledged), f => f.DeliveryId == held);
+    }
+
+    [Fact]
+    public async Task Receive_Should_LeaveTheLastAllowedDeliveryAlone_When_ItsLeaseIsLost()
+    {
+        // arrange
+        var probe = new HoldProbe();
+        var deliveries = new DeliveryRecorder();
+        await using var db = await _fixture.CreateDatabaseAsync();
+        await using var bus = await CreateHeldBusAsync(
+            db,
+            probe,
+            maxConcurrency: 3,
+            builder => builder.Services
+                .AddSingleton<IMessagingDiagnosticEventListener>(deliveries));
+        await PublishAsync(bus, "hold-first");
+        await probe.NextAsync();
+        var held = deliveries.Of(MessageDeliveryKind.HandlerStarted)[0].DeliveryId;
+        await ExecuteAsync(db, "UPDATE mocha_message SET delivery_count = max_delivery_count");
+        await LoseLeaseAsync(db, "hold-first");
+
+        // act
+        await PublishAsync(bus, "next");
+        await probe.NextAsync();
+        // The pass that reads this one starts after the pass for the one before has ended.
+        await PublishAsync(bus, "last");
+        await probe.NextAsync();
+        var row = (await ReadRowsAsync(db)).Single(r => r.OrderId == "hold-first");
+        probe.Release("hold-first");
+        await WaitForAcknowledgedAsync(deliveries, held);
+
+        // assert
+        Assert.Equal(("hold-first", false, 10), row);
+        Assert.Empty(deliveries.Of(MessageDeliveryKind.DeadLettered));
+        Assert.Single(probe.Entered, "hold-first");
+        Assert.Single(deliveries.Of(MessageDeliveryKind.Acknowledged), f => f.DeliveryId == held);
     }
 
     [Fact]
@@ -312,10 +387,11 @@ public sealed class ConcurrencyTests
     }
 
     [Fact]
-    public async Task Receive_Should_LengthenThePause_When_TheMoveOfExhaustedMessagesKeepsFailing()
+    public async Task Receive_Should_KeepTheFirstPause_When_TheMoveOfExhaustedMessagesKeepsFailing()
     {
         // arrange
-        const string secondPause = "Error in polling loop for queue held, retrying in 4s.";
+        const string firstPause = "Error in polling loop for queue held, retrying in 2s.";
+        var pauses = 0;
         var logs = FakeLogging.CreateProvider<PostgresReceiveEndpoint>();
         await using var db = await _fixture.CreateDatabaseAsync();
         await using var bus = await CreateHeldBusAsync(
@@ -340,13 +416,14 @@ public sealed class ConcurrencyTests
 
         // act
         await ExecuteAsync(db, $"SELECT pg_notify('mocha_queue_changed', '{HeldQueue}')");
-        var record = await logs.Collector.WaitForLogAsync(
-            log => log.Message == secondPause,
+        var second = await logs.Collector.WaitForLogAsync(
+            log => log.Message.StartsWith("Error in polling loop", StringComparison.Ordinal)
+                && ++pauses == 2,
             s_timeout,
             TestToken);
 
         // assert
-        Assert.Equal(secondPause, record.Message);
+        Assert.Equal(firstPause, second.Message);
     }
 
     [Fact]
@@ -427,6 +504,21 @@ public sealed class ConcurrencyTests
         await using var command = new NpgsqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync(TestToken);
     }
+
+    // What the cleanup of orphaned messages does to a lease that is older than five minutes.
+    private static Task LoseLeaseAsync(DatabaseContext db, string orderId)
+        => ExecuteAsync(
+            db,
+            $"""
+            UPDATE mocha_message SET consumer_id = NULL, last_delivered = now() - INTERVAL '1 day'
+            WHERE convert_from(body, 'UTF8')::jsonb ->> 'OrderId' = '{orderId}'
+            """);
+
+    private static Task WaitForAcknowledgedAsync(DeliveryRecorder deliveries, string? deliveryId)
+        => deliveries.WaitAsync(
+            facts => facts.Any(
+                f => f.Kind == MessageDeliveryKind.Acknowledged && f.DeliveryId == deliveryId),
+            TestToken);
 
     private static async Task<List<(string OrderId, bool Leased, int DeliveryCount)>> ReadRowsAsync(
         DatabaseContext db)

@@ -250,7 +250,10 @@ public sealed class MessageStoreTests
         await CreateQueueAsync(db, "sched-queue");
 
         // act
-        var result = await messageStore.GetNextWakeUpAsync("sched-queue", CancellationToken.None);
+        var result = await messageStore.GetNextWakeUpAsync(
+            "sched-queue",
+            [],
+            CancellationToken.None);
 
         // assert
         Assert.Equal(default, result);
@@ -431,7 +434,10 @@ public sealed class MessageStoreTests
         }
 
         // act
-        var result = await messageStore.GetNextWakeUpAsync("future-queue", CancellationToken.None);
+        var result = await messageStore.GetNextWakeUpAsync(
+            "future-queue",
+            [],
+            CancellationToken.None);
 
         // assert
         Assert.NotNull(result.ScheduledTime);
@@ -462,7 +468,10 @@ public sealed class MessageStoreTests
         await ShiftLastDeliveredAsync(db, TimeSpan.FromHours(-1));
 
         // act
-        var result = await messageStore.GetNextWakeUpAsync("elapsed-queue", CancellationToken.None);
+        var result = await messageStore.GetNextWakeUpAsync(
+            "elapsed-queue",
+            [],
+            CancellationToken.None);
 
         // assert
         Assert.Equal(new PostgresNextWakeUp(null, TimeSpan.Zero), result);
@@ -496,7 +505,10 @@ public sealed class MessageStoreTests
         await ShiftLastDeliveredAsync(db, TimeSpan.FromHours(1));
 
         // act
-        var result = await messageStore.GetNextWakeUpAsync("backoff-queue", CancellationToken.None);
+        var result = await messageStore.GetNextWakeUpAsync(
+            "backoff-queue",
+            [],
+            CancellationToken.None);
 
         // assert
         Assert.Null(result.ScheduledTime);

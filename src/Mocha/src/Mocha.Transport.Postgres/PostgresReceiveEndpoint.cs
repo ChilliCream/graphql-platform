@@ -45,7 +45,8 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
     // Only the polling loop changes the list, and only while it holds the queue gate.
     private readonly List<Task> _running = [];
 
-    // The messages whose pipeline has not ended. The ones that a stop interrupted stay until the
+    // The messages whose pipeline or settlement has not ended. The endpoint neither reads nor moves
+    // them again, even when they lose their lease. The ones that a stop interrupted stay until the
     // stop has released them.
     private readonly ConcurrentDictionary<Guid, bool> _inPipeline = new();
 
@@ -171,6 +172,8 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                     }
                 }
 
+                consecutiveFailures = 0;
+
                 await QueueGate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
                 try
@@ -185,8 +188,6 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
                 // After draining all messages, check for messages that become due later
                 await UpdateTriggersAsync(cancellationToken).ConfigureAwait(false);
-
-                consecutiveFailures = 0;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -253,6 +254,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 count,
                 Queue.Name,
                 _consumerId,
+                RunningIds(),
                 cancellationToken)
             .ConfigureAwait(false);
 
@@ -268,11 +270,8 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
         foreach (var message in batch.Messages)
         {
-            // A message whose lease was lost can be read again while it still runs here.
-            if (_inPipeline.TryAdd(message.TransportMessageId, true))
-            {
-                started.Add(ProcessMessageAsync(message, logger, cancellationToken));
-            }
+            _inPipeline[message.TransportMessageId] = true;
+            started.Add(ProcessMessageAsync(message, logger, cancellationToken));
         }
 
         _running.AddRange(started);
@@ -299,6 +298,8 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
     internal Task WaitForRunningMessagesAsync(CancellationToken cancellationToken)
         => Task.WhenAll(_running).WaitAsync(cancellationToken);
 
+    private Guid[] RunningIds() => [.. _inPipeline.Keys];
+
     private async Task ProcessMessageAsync(
         PostgresMessageItem message,
         ILogger logger,
@@ -308,7 +309,6 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         await Task.Yield();
 
         var settlement = _observers is null ? null : new StrongBox<MessageEnvelope?>();
-        Exception? failure = null;
         try
         {
             await ExecuteAsync(
@@ -333,16 +333,9 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         }
         catch (Exception ex)
         {
-            failure = ex;
-        }
-
-        // Before the settlement, which can make the message readable again.
-        _inPipeline.TryRemove(message.TransportMessageId, out _);
-
-        if (failure is not null)
-        {
-            await ReleaseFailedMessageAsync(message, failure, logger, settlement?.Value)
+            await ReleaseFailedMessageAsync(message, ex, logger, settlement?.Value)
                 .ConfigureAwait(false);
+            ForgetReleasedMessage(message.TransportMessageId, cancellationToken);
             return;
         }
 
@@ -356,6 +349,8 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 MessageDeliveryKind.Acknowledged,
                 message.TransportMessageId,
                 settlement?.Value);
+            // The row is gone, so no read has to follow.
+            _inPipeline.TryRemove(message.TransportMessageId, out _);
         }
         catch (Exception ex)
         {
@@ -365,6 +360,20 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 settlement?.Value,
                 ex);
             await ReleaseFailedMessageAsync(message, ex, logger, settlement?.Value).ConfigureAwait(false);
+            ForgetReleasedMessage(message.TransportMessageId, cancellationToken);
+        }
+    }
+
+    // Called after the release, so that no read takes the message while it is being settled. A read
+    // or a query for the next wake-up may have left it out since then, so the endpoint reads again.
+    private void ForgetReleasedMessage(Guid transportMessageId, CancellationToken cancellationToken)
+    {
+        _inPipeline.TryRemove(transportMessageId, out _);
+
+        // A stopping endpoint reads no more, and its signal may be disposed.
+        if (!cancellationToken.IsCancellationRequested)
+        {
+            _signal!.Set();
         }
     }
 
@@ -514,6 +523,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 Queue.Name,
                 errorQueue.Name,
                 DateTimeOffset.UtcNow,
+                RunningIds(),
                 cancellationToken)
             .ConfigureAwait(false);
 
@@ -535,7 +545,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
     private async Task UpdateTriggersAsync(CancellationToken cancellationToken)
     {
         var next = await transport.MessageStore
-            .GetNextWakeUpAsync(Queue.Name, cancellationToken)
+            .GetNextWakeUpAsync(Queue.Name, RunningIds(), cancellationToken)
             .ConfigureAwait(false);
 
         if (next.ScheduledTime is { } scheduledTime)

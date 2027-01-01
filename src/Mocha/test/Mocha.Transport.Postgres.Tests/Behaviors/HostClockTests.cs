@@ -108,20 +108,13 @@ public sealed class HostClockTests(PostgresFixture fixture)
         var probe = new Probe();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var middleware = new ReceiveMiddlewareConfiguration(
-            (_, next) =>
-                async context =>
-                {
-                    entered.TrySetResult();
-                    await release.Task.WaitAsync(context.CancellationToken);
-                    await next(context);
-                },
-            "test-hold");
         await using var bus = await CreateBusAsync(
             db,
             TimeProvider.System,
             probe,
-            transport: t => t.UseReceive(middleware, after: PostgresReceiveMiddlewares.Parsing.Key));
+            transport: t => t.UseReceive(
+                Hold(entered, release.Task),
+                after: PostgresReceiveMiddlewares.Parsing.Key));
         await PublishAsync(bus, "first");
         await entered.Task.WaitAsync(s_timeout, TestToken);
         await using var claims = await ClaimListener.StartAsync(db);
@@ -135,6 +128,112 @@ public sealed class HostClockTests(PostgresFixture fixture)
         Assert.Equal("first", await probe.NextAsync());
         Assert.Equal("second", await probe.NextAsync());
         Assert.Equal(0, count);
+    }
+
+    [Fact]
+    public async Task Receive_Should_NotQueryInALoop_When_ARunningMessageLosesItsLease()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var probe = new Probe();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var bus = await CreateBusAsync(
+            db,
+            TimeProvider.System,
+            probe,
+            transport: t =>
+            {
+                t.Endpoint(QueueName).MaxConcurrency(2);
+                t.UseReceive(
+                    Hold(entered, release.Task),
+                    after: PostgresReceiveMiddlewares.Parsing.Key);
+            });
+        await PublishAsync(bus, "running");
+        await entered.Task.WaitAsync(s_timeout, TestToken);
+        await using var claims = await ClaimListener.StartAsync(db);
+
+        // act
+        // What the cleanup of orphaned messages does to a lease that is older than five minutes.
+        await ExecuteAsync(
+            db,
+            $"""
+            UPDATE mocha_message SET consumer_id = NULL, last_delivered = now() - INTERVAL '1 hour';
+            SELECT pg_notify('mocha_queue_changed', '{QueueName}');
+            """);
+        // Longer than the wait for a locked row, so that a read that repeats after it is counted.
+        var count = await claims.CountUntilQuietAsync(limit: 5, TimeSpan.FromSeconds(2));
+        release.SetResult();
+
+        // assert
+        Assert.Equal("running", await probe.NextAsync());
+        Assert.InRange(count, 1, 2);
+    }
+
+    [Fact]
+    public async Task Receive_Should_RedeliverTheMessage_When_TheWakeUpIsQueriedBeforeItsReleaseEnds()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var clock = new ArmingClock(DateTimeOffset.UtcNow);
+        var probe = new Probe();
+        var gate = new ReleasedGate();
+        var fail = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failures = 1;
+        var middleware = new ReceiveMiddlewareConfiguration(
+            (_, next) =>
+                async context =>
+                {
+                    if (Interlocked.Decrement(ref failures) >= 0)
+                    {
+                        await fail.Task.WaitAsync(context.CancellationToken);
+                        throw new InvalidOperationException("receive middleware failed");
+                    }
+
+                    await next(context);
+                },
+            "test-fail-once");
+        await using var bus = await CreateBusAsync(
+            db,
+            clock,
+            probe,
+            builder => builder.AddDiagnosticEventListener(gate),
+            t =>
+            {
+                t.Endpoint(QueueName).MaxConcurrency(3);
+                t.UseReceive(middleware, after: PostgresReceiveMiddlewares.Parsing.Key);
+            });
+        // A claim stores a message that is due in three hours, and a release moves it an hour
+        // closer. The endpoint arms a trigger for each when it queries the next wake-up.
+        await ExecuteAsync(
+            db,
+            """
+            CREATE FUNCTION mark_query() RETURNS trigger AS $$
+            BEGIN
+                IF NEW.consumer_id IS NULL THEN
+                    UPDATE mocha_message SET scheduled_time = now() + INTERVAL '2 hours'
+                    WHERE scheduled_time > now();
+                ELSE
+                    INSERT INTO mocha_message (body, headers, queue_id, scheduled_time)
+                    VALUES (NEW.body, NEW.headers, NEW.queue_id, now() + INTERVAL '3 hours');
+                END IF;
+                RETURN NEW;
+            END;
+            $$ LANGUAGE plpgsql;
+            CREATE TRIGGER mark_query BEFORE UPDATE OF consumer_id ON mocha_message
+            FOR EACH ROW EXECUTE FUNCTION mark_query();
+            """);
+        await PublishAsync(bus, "released");
+        await clock.NextArmedDelayAsync();
+        fail.SetResult();
+        // The query after the release, while the message still counts as running.
+        await clock.NextArmedDelayAsync();
+
+        // act
+        gate.Open();
+
+        // assert
+        Assert.Equal("released", await probe.NextAsync());
     }
 
     [Fact]
@@ -322,7 +421,7 @@ public sealed class HostClockTests(PostgresFixture fixture)
         await ExecuteAsync(db, $"UPDATE mocha_message SET expiration_time = '{expirationYear}-01-01Z'");
 
         // act
-        var next = await store.Messages.GetNextWakeUpAsync(QueueName, TestToken);
+        var next = await store.Messages.GetNextWakeUpAsync(QueueName, [], TestToken);
 
         // assert
         Assert.Equal(isLive ? scheduledTime : null, next.ScheduledTime);
@@ -341,7 +440,7 @@ public sealed class HostClockTests(PostgresFixture fixture)
         clock.Advance(TimeSpan.FromHours(1));
 
         // act
-        var next = await store.Messages.GetNextWakeUpAsync(QueueName, TestToken);
+        var next = await store.Messages.GetNextWakeUpAsync(QueueName, [], TestToken);
 
         // assert
         Assert.Empty(early.Messages);
@@ -406,6 +505,18 @@ public sealed class HostClockTests(PostgresFixture fixture)
             new PublishOptions { ScheduledTime = scheduledTime },
             TestToken);
     }
+
+    // Holds every message before its consumer until the test releases it.
+    private static ReceiveMiddlewareConfiguration Hold(TaskCompletionSource entered, Task released)
+        => new(
+            (_, next) =>
+                async context =>
+                {
+                    entered.TrySetResult();
+                    await released.WaitAsync(context.CancellationToken);
+                    await next(context);
+                },
+            "test-hold");
 
     private static async Task ExecuteAsync(DatabaseContext db, string sql)
     {
@@ -496,6 +607,26 @@ public sealed class HostClockTests(PostgresFixture fixture)
         }
 
         public Task<DateTimeOffset> DueTimeAsync() => _dueTime.Task.WaitAsync(s_timeout, TestToken);
+    }
+
+    /// <summary>
+    /// Holds the report of a released message until the test opens it.
+    /// </summary>
+    private sealed class ReleasedGate
+        : MessagingDiagnosticEventListener
+        , IMessageDeliveryObserver
+    {
+        private readonly ManualResetEventSlim _open = new();
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.Released)
+            {
+                _open.Wait(s_timeout);
+            }
+        }
+
+        public void Open() => _open.Set();
     }
 
     /// <summary>

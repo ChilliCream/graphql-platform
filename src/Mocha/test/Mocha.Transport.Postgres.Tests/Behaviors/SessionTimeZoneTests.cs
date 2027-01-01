@@ -192,7 +192,7 @@ public sealed class SessionTimeZoneTests(PostgresFixture fixture)
         await store.SendAndReleaseAsync();
 
         // act
-        var next = await store.Messages.GetNextWakeUpAsync(QueueName, TestToken);
+        var next = await store.Messages.GetNextWakeUpAsync(QueueName, [], TestToken);
 
         // assert
         var elapsed = await ReadClockAsync(db) - before;
@@ -219,7 +219,7 @@ public sealed class SessionTimeZoneTests(PostgresFixture fixture)
         await ExecuteAsync(db, "UPDATE mocha_message SET expiration_time = now() - INTERVAL '1 minute'");
 
         // act
-        var next = await store.Messages.GetNextWakeUpAsync(QueueName, TestToken);
+        var next = await store.Messages.GetNextWakeUpAsync(QueueName, [], TestToken);
 
         // assert
         Assert.Equal(default, next);
@@ -238,7 +238,7 @@ public sealed class SessionTimeZoneTests(PostgresFixture fixture)
         await ExecuteAsync(db, "UPDATE mocha_message SET expiration_time = now() + INTERVAL '1 hour'");
 
         // act
-        var next = await store.Messages.GetNextWakeUpAsync(QueueName, TestToken);
+        var next = await store.Messages.GetNextWakeUpAsync(QueueName, [], TestToken);
 
         // assert
         Assert.Equal(new PostgresNextWakeUp(scheduledTime, null), next);

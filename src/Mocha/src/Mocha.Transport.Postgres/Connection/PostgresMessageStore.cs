@@ -139,6 +139,13 @@ public sealed class PostgresMessageStore
         await ExecuteInsertAsync(command, copies, cancellationToken).ConfigureAwait(false);
     }
 
+    private static void AddRunningIds(NpgsqlCommand command, Guid[] runningIds)
+        => command.Parameters.Add(
+            new NpgsqlParameter("running_ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
+            {
+                Value = runningIds
+            });
+
     private static void AddTimestamp(NpgsqlCommand command, string name, DateTimeOffset? time)
     {
         object value = DBNull.Value;
@@ -360,10 +367,22 @@ public sealed class PostgresMessageStore
     /// Messages that have reached their max delivery count are not returned. The delivery that
     /// reaches it has the <see cref="PostgresMessageItem.ExceededMaxDelivery"/> flag set.
     /// </summary>
-    public async Task<PostgresMessageBatch> ReadMessagesAsync(
+    public Task<PostgresMessageBatch> ReadMessagesAsync(
         int count,
         string queueName,
         Guid consumerId,
+        CancellationToken cancellationToken)
+        => ReadMessagesAsync(count, queueName, consumerId, runningIds: [], cancellationToken);
+
+    /// <summary>
+    /// Reads and locks a batch like the public overload, and leaves out the messages that the
+    /// caller is still running.
+    /// </summary>
+    internal async Task<PostgresMessageBatch> ReadMessagesAsync(
+        int count,
+        string queueName,
+        Guid consumerId,
+        Guid[] runningIds,
         CancellationToken cancellationToken)
     {
         var connection = await _connectionManager
@@ -384,6 +403,7 @@ public sealed class PostgresMessageStore
                 INNER JOIN {_schemaOptions.QueueTable} q ON m.queue_id = q.id
                 WHERE q.name = @queue_name
                   AND m.consumer_id IS NULL
+                  AND m.transport_message_id <> ALL(@running_ids)
                   AND m.delivery_count < m.max_delivery_count
                   AND (m.expiration_time IS NULL OR m.expiration_time > @now)
                   AND (m.scheduled_time IS NULL OR m.scheduled_time <= @now)
@@ -424,6 +444,7 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
         command.Parameters.Add(new NpgsqlParameter("consumer_id", NpgsqlDbType.Uuid) { Value = consumerId });
         command.Parameters.Add(new NpgsqlParameter("count", NpgsqlDbType.Integer) { Value = count });
+        AddRunningIds(command, runningIds);
         AddTimestamp(command, "now", _timeProvider.GetUtcNow());
 
         var batch = new PostgresMessageBatch();
@@ -692,6 +713,7 @@ public sealed class PostgresMessageStore
         string queueName,
         string errorQueueName,
         DateTimeOffset faultedAt,
+        Guid[] runningIds,
         CancellationToken cancellationToken)
     {
         var connection = await _connectionManager
@@ -702,11 +724,17 @@ public sealed class PostgresMessageStore
         await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = CreateMoveToErrorQueueSql(
-            "q.name = @queue_name AND m.consumer_id IS NULL AND m.delivery_count >= m.max_delivery_count",
+            """
+            q.name = @queue_name
+            AND m.consumer_id IS NULL
+            AND m.transport_message_id <> ALL(@running_ids)
+            AND m.delivery_count >= m.max_delivery_count
+            """,
             "FOR UPDATE OF m SKIP LOCKED LIMIT @count");
 
         command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
         command.Parameters.Add(new NpgsqlParameter("count", NpgsqlDbType.Integer) { Value = count });
+        AddRunningIds(command, runningIds);
         command.Parameters.Add(new NpgsqlParameter("error_queue_name", NpgsqlDbType.Text) { Value = errorQueueName });
         command.Parameters.Add(new NpgsqlParameter("error_entry", NpgsqlDbType.Jsonb) { Value = DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("exception_type", NpgsqlDbType.Text) { Value = DBNull.Value });
@@ -805,6 +833,7 @@ public sealed class PostgresMessageStore
     /// </summary>
     internal async Task<PostgresNextWakeUp> GetNextWakeUpAsync(
         string queueName,
+        Guid[] runningIds,
         CancellationToken cancellationToken)
     {
         var connection = await _connectionManager
@@ -827,12 +856,14 @@ public sealed class PostgresMessageStore
             INNER JOIN {_schemaOptions.QueueTable} q ON m.queue_id = q.id
             WHERE q.name = @queue_name
               AND m.consumer_id IS NULL
+              AND m.transport_message_id <> ALL(@running_ids)
               AND m.delivery_count < m.max_delivery_count
               AND (m.expiration_time IS NULL OR m.expiration_time > @now)
               AND (m.scheduled_time IS NOT NULL OR m.last_delivered IS NOT NULL);
             """;
 
         command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
+        AddRunningIds(command, runningIds);
         AddTimestamp(command, "now", _timeProvider.GetUtcNow());
 
         var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
