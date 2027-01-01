@@ -170,6 +170,32 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
     [Theory]
     [InlineData(Transport.InMemory)]
     [InlineData(Transport.Postgres)]
+    public async Task Consumed_Should_BeEmpty_When_TheCommittedMessageExpiresBeforeTheRelay(
+        Transport transport)
+    {
+        // arrange
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var host = await StartAsync(transport, HandleOrdersOn(clock));
+        await using var scope = host.Services.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        var expiring = new PublishOptions { ExpirationTime = clock.GetUtcNow().AddMinutes(1) };
+        await bus.PublishAsync(new OrderPlaced(1), expiring, TestToken);
+        // The relay cannot read the row before the commit, so it has expired when the relay does.
+        clock.Advance(TimeSpan.FromMinutes(2));
+
+        // act
+        await transaction.CommitAsync(TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Single(host.Harness.Published<OrderPlaced>());
+        Assert.Empty(host.Harness.Consumed());
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
     public async Task Published_Should_KeepTheEarlierMessage_When_RolledBackToASavepoint(
         Transport transport)
     {
