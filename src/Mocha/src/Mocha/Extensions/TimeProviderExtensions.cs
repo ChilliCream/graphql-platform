@@ -29,18 +29,58 @@ internal static class TimeProviderExtensions
 
         var elapsed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var timer = timeProvider
-            .CreateTimer(
-                static state => ((TaskCompletionSource)state!).TrySetResult(),
-                elapsed,
-                delay,
-                Timeout.InfiniteTimeSpan)
-            .ConfigureAwait(false);
-        await using var registration = cancellationToken
-            .UnsafeRegister(
-                static (state, token) => ((TaskCompletionSource)state!).TrySetCanceled(token),
-                elapsed)
+            .CreateElapsedTimer(elapsed, delay)
             .ConfigureAwait(false);
 
-        await elapsed.Task.ConfigureAwait(false);
+        await elapsed.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Waits until the clock of the provider reaches the deadline, without cutting the wait to whole
+    /// milliseconds, and completes at once for a deadline that has come.
+    /// </summary>
+    public static async Task DelayUntilAsync(
+        this TimeProvider timeProvider,
+        DateTimeOffset deadline,
+        CancellationToken cancellationToken)
+    {
+        var delay = deadline - timeProvider.GetUtcNow();
+
+        if (delay <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var elapsed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timer = timeProvider.CreateElapsedTimer(elapsed, delay);
+        await using var timerDisposal = timer.ConfigureAwait(false);
+
+        // The timer counts from when it is armed, so a clock that moved since the delay was
+        // computed makes it fire late.
+        var remaining = deadline - timeProvider.GetUtcNow();
+
+        if (remaining <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        if (remaining < delay)
+        {
+            timer.Change(remaining, Timeout.InfiniteTimeSpan);
+        }
+
+        await elapsed.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static ITimer CreateElapsedTimer(
+        this TimeProvider timeProvider,
+        TaskCompletionSource elapsed,
+        TimeSpan delay)
+        => timeProvider.CreateTimer(
+            static state => ((TaskCompletionSource)state!).TrySetResult(),
+            elapsed,
+            delay,
+            Timeout.InfiniteTimeSpan);
 }

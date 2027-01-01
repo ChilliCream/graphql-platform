@@ -76,6 +76,22 @@ public sealed class MessageBusSchedulerSignalTests
     }
 
     [Fact]
+    public async Task WaitUntilAsync_Should_ReturnAtTheWakeTime_When_ClockMovesAPartOfTheDelayAsTimerIsArmed()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var timeProvider = new AdvanceOnFirstTimerTimeProvider(s_baseTime, TimeSpan.FromMinutes(1));
+        using var signal = new MessageBusSchedulerSignal(timeProvider);
+        var waitTask = signal.WaitUntilAsync(s_baseTime.AddMinutes(3), ct);
+
+        // act
+        timeProvider.Advance(TimeSpan.FromMinutes(2));
+
+        // assert
+        await waitTask.WaitAsync(TimeSpan.FromSeconds(5), ct);
+    }
+
+    [Fact]
     public async Task WaitUntilAsync_Should_CapDelayAtFiveMinutes_When_WakeTimeIsFarInFuture()
     {
         // arrange
