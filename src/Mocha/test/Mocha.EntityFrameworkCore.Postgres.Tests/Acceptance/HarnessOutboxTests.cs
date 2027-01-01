@@ -944,8 +944,9 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
         }
     }
 
-    // Ahead of the listener of the harness, so the harness hears of a relayed row after the release.
-    private sealed class HoldRelayedGate : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    // Ahead of the listener of the harness, so the harness hears of a relayed row once released.
+    private sealed class HoldRelayedGate
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
     {
         private readonly TaskCompletionSource _released =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
