@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Mocha.Events;
 using Mocha.Sagas;
 using Mocha.Transport.InMemory;
@@ -120,6 +121,31 @@ public sealed class SagaAloneTests
         var timeout = Assert.Single(harness.Scheduled<SagaTimedOutEvent>());
         Assert.Equal(s_orderId, timeout.Message.SagaId);
         Assert.Equal(["Charging", "Placed"], harness.Transitioned<OrderState>().Select(x => x.To));
+    }
+
+    [Fact]
+    public async Task AdvanceAsync_Should_TimeOutTheSaga_When_NoReplyComesInTime()
+    {
+        // arrange
+        await using var provider = await StartAsync(
+            bus =>
+            {
+                bus.Services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+                bus.AddSaga<OrderSaga>();
+            });
+        var harness = HarnessOf(provider);
+        harness.On<ChargeCardRequest>().NeverReply();
+        await SendAsync(provider, bus => bus.SendAsync(new PlaceOrderRequest(s_orderId), CT));
+        await harness.WaitUntilIdleAsync(CT);
+
+        // act
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), CT);
+
+        // assert
+        Assert.Single(harness.Consumed<SagaTimedOutEvent>());
+        Assert.Equal(
+            ["Charging", StateNames.TimedOut],
+            harness.Transitioned<OrderState>().Select(x => x.To));
     }
 
     [Fact]

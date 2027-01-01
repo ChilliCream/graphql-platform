@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Mocha.Sagas;
 
 namespace Mocha.Testing;
@@ -16,6 +17,10 @@ namespace Mocha.Testing;
 /// </remarks>
 public sealed class MessageBusTestHarness
 {
+    // Nothing that waits for a timer continues inside a clock that moves on this scheduler.
+    private static readonly TaskScheduler s_clockScheduler =
+        new ConcurrentExclusiveSchedulerPair().ConcurrentScheduler;
+
     private readonly IServiceProvider _services;
     private readonly HarnessRecorder _recorder;
     private readonly PlayedConsumers _played = new();
@@ -77,12 +82,14 @@ public sealed class MessageBusTestHarness
 
     /// <summary>
     /// Waits until the host has no messaging work left: nothing queued, running, due, or committed
-    /// to the outbox and unsent. A message scheduled for later and a retry delay on a test clock do
-    /// not count.
+    /// to the outbox and unsent. A message scheduled for later and a wait on a test clock, such as
+    /// a retry delay, do not count.
     /// </summary>
     /// <remarks>
     /// Work that a handler starts outside messaging and does not await is not seen. Only the token
-    /// ends the wait for a host that stays busy.
+    /// ends the wait for a host that stays busy, such as one whose queued message cannot be read
+    /// because waiting messages fill every place of its endpoint. A test of that case needs more
+    /// places or moves the clock itself.
     /// </remarks>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <exception cref="MessageBusTestHarnessException">
@@ -100,6 +107,85 @@ public sealed class MessageBusTestHarness
 
         await _recorder.WaitUntilIdleAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Moves the clock of the host by the amount and runs what comes due on the way, in order and
+    /// each at its own due time. It returns when the host is idle.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The clock is the <see cref="TimeProvider"/> of the host, which must be a
+    /// <see cref="FakeTimeProvider"/>. Moving that clock directly also runs due work, but does not
+    /// stop at the due times in between.
+    /// </para>
+    /// <para>
+    /// A message that was committed to the outbox on the <c>DbTransaction</c> of the application
+    /// is sent once the clock has moved by the polling interval of the outbox.
+    /// </para>
+    /// </remarks>
+    /// <param name="amount">
+    /// How far the clock moves. Zero only waits for the host to be idle.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the waits. The clock stays where it is then.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The amount is below zero.</exception>
+    /// <exception cref="MessageBusTestHarnessException">
+    /// The host uses another clock, or for one of the reasons of
+    /// <see cref="WaitUntilIdleAsync"/>.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The token was cancelled before the call ended.
+    /// </exception>
+    public async Task AdvanceAsync(TimeSpan amount, CancellationToken cancellationToken)
+    {
+        const string call = "harness.AdvanceAsync";
+        var clock = TestClockFor(call);
+        ArgumentOutOfRangeException.ThrowIfLessThan(amount, TimeSpan.Zero);
+
+        await StepToAsync(clock, () => clock.GetUtcNow() + amount, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Moves the clock of the host to the next immediate retry of a message of the type, as
+    /// <see cref="AdvanceAsync"/> does, after the host is idle.
+    /// </summary>
+    /// <typeparam name="T">A type that the message of the retry is assignable to.</typeparam>
+    /// <param name="cancellationToken">Cancels the waits. The clock stays where it is then.</param>
+    /// <exception cref="MessageBusTestHarnessException">
+    /// No such retry is parked, the host uses another clock than a
+    /// <see cref="FakeTimeProvider"/>, or for one of the reasons of
+    /// <see cref="WaitUntilIdleAsync"/>.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The token was cancelled before the call ended.
+    /// </exception>
+    public Task AdvanceToNextRetryAsync<T>(CancellationToken cancellationToken)
+        => AdvanceToNextAsync<T>(
+            ParkedDeliveryKind.Retry,
+            "harness.AdvanceToNextRetryAsync",
+            "retry",
+            cancellationToken);
+
+    /// <summary>
+    /// Moves the clock of the host to the next delayed redelivery of a message of the type, as
+    /// <see cref="AdvanceAsync"/> does, after the host is idle.
+    /// </summary>
+    /// <typeparam name="T">A type that the redelivered message is assignable to.</typeparam>
+    /// <param name="cancellationToken">Cancels the waits. The clock stays where it is then.</param>
+    /// <exception cref="MessageBusTestHarnessException">
+    /// No such redelivery is parked, the host uses another clock than a
+    /// <see cref="FakeTimeProvider"/>, or for one of the reasons of
+    /// <see cref="WaitUntilIdleAsync"/>.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The token was cancelled before the call ended.
+    /// </exception>
+    public Task AdvanceToNextRedeliveryAsync<T>(CancellationToken cancellationToken)
+        => AdvanceToNextAsync<T>(
+            ParkedDeliveryKind.Redelivery,
+            "harness.AdvanceToNextRedeliveryAsync",
+            "redelivery",
+            cancellationToken);
 
     /// <summary>
     /// The check at the end of a test: throws while the host still has messaging work, when a
@@ -549,6 +635,96 @@ public sealed class MessageBusTestHarness
             }
         }
     }
+
+    private FakeTimeProvider TestClockFor(string call)
+    {
+        ThrowIfUnusable($"{call}()");
+        ThrowIfQueueDeliveriesAreNotReported(call);
+
+        return _services.GetService<TimeProvider>() as FakeTimeProvider
+            ?? throw ThrowHelper.TestClockRequired(call);
+    }
+
+    private async Task AdvanceToNextAsync<T>(
+        ParkedDeliveryKind kind,
+        string method,
+        string kindName,
+        CancellationToken cancellationToken)
+    {
+        var messageType = MessageTypeName.Format(typeof(T));
+        var call = $"{method}<{messageType}>";
+        var clock = TestClockFor(call);
+        var runtime = _services.GetRequiredService<IMessagingRuntime>();
+
+        await StepToAsync(clock, NextDue, cancellationToken).ConfigureAwait(false);
+
+        DateTimeOffset NextDue()
+        {
+            var due = _recorder
+                .Parked()
+                .Where(p => p.Kind == kind && IsOfType<T>(runtime, p.Event))
+                .Select(p => (DateTimeOffset?)p.Due)
+                .Min();
+
+            return due
+                ?? throw ThrowHelper.NothingParked(
+                    call,
+                    kindName,
+                    messageType,
+                    _recorder.RenderParked(clock.GetUtcNow()));
+        }
+    }
+
+    // Waits for the host to be idle, reads the target, and then stops at each due time of a parked
+    // message on the way to it, until the host is idle at the target.
+    private async Task StepToAsync(
+        FakeTimeProvider clock,
+        Func<DateTimeOffset> target,
+        CancellationToken cancellationToken)
+    {
+        await _recorder.WaitUntilIdleAsync(cancellationToken).ConfigureAwait(false);
+
+        var end = target();
+        DateTimeOffset next;
+
+        do
+        {
+            next = _recorder.Parked().Select(p => p.Due).Append(end).Min();
+
+            await MoveAsync(clock, next, cancellationToken).ConfigureAwait(false);
+            await _recorder.WaitUntilIdleAsync(cancellationToken).ConfigureAwait(false);
+        }
+        while (next < end);
+    }
+
+    // The timers of the clock fire on the thread that moves it. On a scheduler of its own, what
+    // waits for one continues on the thread pool, so one handler cannot hold back another one.
+    private static Task MoveAsync(
+        FakeTimeProvider clock,
+        DateTimeOffset time,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.Factory.StartNew(
+            () =>
+            {
+                var amount = time - clock.GetUtcNow();
+
+                if (amount > TimeSpan.Zero)
+                {
+                    clock.Advance(amount);
+                }
+            },
+            CancellationToken.None,
+            TaskCreationOptions.DenyChildAttach,
+            s_clockScheduler);
+    }
+
+    private static bool IsOfType<T>(IMessagingRuntime runtime, HarnessEvent item)
+        => item.Envelope is { } envelope
+            && EnvelopeReader.TypeOf(runtime, envelope) is { } type
+            && typeof(T).IsAssignableFrom(type.RuntimeType);
 
     // Never fails: the recorder keeps the exception for the test.
     private async Task RunRedeliveryAsync(

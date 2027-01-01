@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Outbox;
 using Mocha.Testing;
@@ -275,6 +276,100 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
     [Theory]
     [InlineData(Transport.InMemory)]
     [InlineData(Transport.Postgres)]
+    public async Task AdvanceAsync_Should_SendTheMessage_When_TheRelayFailedOnATestClock(
+        Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(
+            transport,
+            HandleOrdersOn(new FakeTimeProvider()));
+        FailDispatches(host, attempts: 1);
+        await PublishInTransactionAsync(host, new OrderPlaced(1));
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+        var whileParked = host.Harness.Consumed<OrderPlaced>();
+        var noRetry = await Assert.ThrowsAsync<MessageBusTestHarnessException>(
+            () => host.Harness.AdvanceToNextRetryAsync<OrderPlaced>(TestToken));
+
+        // act
+        await host.Harness.AdvanceAsync(TimeSpan.FromSeconds(10), TestToken);
+
+        // assert
+        Assert.Empty(whileParked);
+        Assert.Equal(
+            "harness.AdvanceToNextRetryAsync<HarnessOutboxTests.OrderPlaced>() found no parked "
+            + "retry of HarnessOutboxTests.OrderPlaced.\n"
+            + "Parked instead:\n\n"
+            + "  HarnessOutboxTests.OrderPlaced  outbox relay, due in 10 s",
+            noRetry.Message);
+        Assert.Single(host.Harness.Consumed<OrderPlaced>());
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task AdvanceAsync_Should_SendBothMessages_When_TheFirstOfTheTransactionFailed(
+        Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(
+            transport,
+            HandleOrdersOn(new FakeTimeProvider()));
+        FailFirstDispatch(host);
+        await using var scope = host.Services.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        await bus.PublishAsync(new OrderPlaced(1), TestToken);
+        await bus.PublishAsync(new OrderPlaced(2), TestToken);
+        await transaction.CommitAsync(TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+        var whileParked = host.Harness.Consumed<OrderPlaced>();
+
+        // act
+        await host.Harness.AdvanceAsync(TimeSpan.FromSeconds(10), TestToken);
+
+        // assert
+        Assert.Empty(whileParked);
+        Assert.Equal([1, 2], host.Harness.Published<OrderPlaced>().Select(p => p.Message.Id));
+        Assert.Equal(
+            [1, 2],
+            host.Harness.Consumed<OrderPlaced>().Select(c => c.Message.Id).Order());
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory, 4)]
+    [InlineData(Transport.InMemory, 10)]
+    [InlineData(Transport.Postgres, 4)]
+    [InlineData(Transport.Postgres, 10)]
+    public async Task AdvanceAsync_Should_SendAtTheDueTime_When_TheClockMovedAtTheReport(
+        Transport transport,
+        int seconds)
+    {
+        // arrange
+        var clock = new FakeTimeProvider();
+        // The relay reports its failure before it stores the due time and arms its poll.
+        var relay = new MoveClockAtRelayFailure(clock, TimeSpan.FromSeconds(seconds));
+        await using var host = await StartAsync(
+            transport,
+            bus =>
+            {
+                HandleOrdersOn(clock)(bus);
+                bus.AddDiagnosticEventListener(relay);
+            });
+        FailDispatches(host, attempts: 1);
+        await PublishInTransactionAsync(host, new OrderPlaced(1));
+        await host.Events.SeenAsync(MessageDeliveryKind.OutboxRelayFailed, TestToken);
+
+        // act
+        await host.Harness.AdvanceAsync(TimeSpan.FromSeconds(10 - seconds), TestToken);
+
+        // assert
+        Assert.Equal(relay.Due, relay.RelayedAt);
+        Assert.Single(host.Harness.Consumed<OrderPlaced>());
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
     public async Task Verify_Should_Throw_When_ACommittedMessageIsNotSent(Transport transport)
     {
         // arrange
@@ -465,6 +560,13 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
         bus.AddEventHandler<OrderPlacedHandler>();
     }
 
+    private static Action<IMessageBusHostBuilder> HandleOrdersOn(TimeProvider clock)
+        => bus =>
+        {
+            bus.Services.AddSingleton(clock);
+            HandleOrders(bus);
+        };
+
     private static (TestDbContext Db, IMessageBus Bus) Resolve(AsyncServiceScope scope)
         => (
             scope.ServiceProvider.GetRequiredService<TestDbContext>(),
@@ -498,6 +600,18 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
     {
         var dispatch = new ScriptedDispatch(
             attempt => attempt.Number <= attempts
+                ? throw new InvalidOperationException("The broker is unreachable.")
+                : attempt.SendAsync());
+        dispatch.InterceptPublishEndpoint<OrderPlaced>(
+            (MessagingRuntime)host.Services.GetRequiredService<IMessagingRuntime>());
+    }
+
+    // Fails the first send of all, whichever message it is.
+    private static void FailFirstDispatch(Host host)
+    {
+        var sends = 0;
+        var dispatch = new ScriptedDispatch(
+            attempt => Interlocked.Increment(ref sends) == 1
                 ? throw new InvalidOperationException("The broker is unreachable.")
                 : attempt.SendAsync());
         dispatch.InterceptPublishEndpoint<OrderPlaced>(
@@ -608,6 +722,28 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
 
         private SemaphoreSlim Signal(MessageDeliveryKind kind)
             => _seen.GetOrAdd(kind, static _ => new SemaphoreSlim(0));
+    }
+
+    // Moves the clock while the failure of the relay is reported.
+    private sealed class MoveClockAtRelayFailure(FakeTimeProvider clock, TimeSpan amount)
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        public DateTimeOffset? Due { get; private set; }
+
+        public DateTimeOffset? RelayedAt { get; private set; }
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.OutboxRelayFailed)
+            {
+                Due = delivery.DueTime;
+                clock.Advance(amount);
+            }
+            else if (delivery.Kind == MessageDeliveryKind.OutboxRelayed)
+            {
+                RelayedAt = clock.GetUtcNow();
+            }
+        }
     }
 
     private sealed class Host(

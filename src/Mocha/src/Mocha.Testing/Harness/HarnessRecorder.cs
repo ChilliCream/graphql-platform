@@ -124,13 +124,36 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
+    /// The messages that wait for a time that the clock of the host has not reached.
+    /// </summary>
+    public IReadOnlyList<ParkedWork> Parked()
+    {
+        lock (_sync)
+        {
+            return WorkLedger.Parked([_ledger]);
+        }
+    }
+
+    /// <summary>
+    /// The parked messages as a text with their due times from the given time on, or a text that
+    /// says that nothing is parked.
+    /// </summary>
+    public string RenderParked(DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            return _tree.Render(WorkLedger.Parked([_ledger]), now);
+        }
+    }
+
+    /// <summary>
     /// The pending work as a text, which is empty when the host has none.
     /// </summary>
     public string RenderPending()
     {
         lock (_sync)
         {
-            return _tree.Render(PendingCore());
+            return RenderBusy(PendingCore());
         }
     }
 
@@ -229,7 +252,7 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
             var pending = PendingCore();
             if (pending.Count > 0)
             {
-                throw ThrowHelper.EndedWhileBusy(_tree.Render(pending));
+                throw ThrowHelper.EndedWhileBusy(RenderBusy(pending));
             }
 
             ThrowIfRedeliveryFailed();
@@ -309,7 +332,7 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
                     return;
                 }
 
-                busy = _tree.Render(pending);
+                busy = RenderBusy(pending);
             }
 
             throw ThrowHelper.WaitCancelled(busy, cancellationToken);
@@ -357,6 +380,22 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
 
     private IReadOnlyList<PendingWork> PendingCore() => WorkLedger.Pending([_ledger]);
 
+    // A parked message can hold a place of its endpoint, and a queued message then waits for it.
+    // So the text of a busy host names the parked messages of the queues with queued messages.
+    private string RenderBusy(IReadOnlyList<PendingWork> pending)
+    {
+        var queued = pending
+            .Where(p => p.Kind == PendingWorkKind.QueuedCopy)
+            .Select(p => p.Event.Address)
+            .ToHashSet();
+        var holding = WorkLedger
+            .Parked([_ledger])
+            .Where(p => p.Queue is not null && queued.Contains(p.Queue))
+            .ToList();
+
+        return _tree.Render(pending, holding);
+    }
+
     private void ThrowIfRedeliveryFailed()
     {
         if (_failedRedeliveries.TryPeek(out var failed))
@@ -379,7 +418,7 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
         var pending = PendingCore();
         if (pending.Count > 0)
         {
-            throw ThrowHelper.ReadWhileBusy(call, _tree.Render(pending));
+            throw ThrowHelper.ReadWhileBusy(call, RenderBusy(pending));
         }
 
         ThrowIfRedeliveryFailed();

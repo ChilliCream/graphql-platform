@@ -21,6 +21,18 @@ internal static partial class ThrowHelper
             + "the transport cannot empty its queues.\n"
             + "Run this test on a transport that does (in-memory, PostgreSQL).");
 
+    public static MessageBusTestHarnessException TestClockRequired(string call)
+        => new(
+            $"{call}() needs a test clock, but this host uses the system clock.\n"
+            + "Register one: services.AddSingleton<TimeProvider>(new FakeTimeProvider());");
+
+    public static MessageBusTestHarnessException NothingParked(
+        string call,
+        string kind,
+        string messageType,
+        string parked)
+        => new($"{call}() found no parked {kind} of {messageType}.\n{parked}");
+
     public static MessageBusTestHarnessException RedeliveryNotRecorded(string messageType)
         => new(
             $"harness.RedeliverAsync needs an entry from harness.Consumed<{messageType}>() "

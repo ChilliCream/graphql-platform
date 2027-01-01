@@ -68,7 +68,12 @@ internal sealed class HarnessTree
                 IsReceived: true,
                 IsRequest: false);
 
-    public string Render(IReadOnlyList<PendingWork> pending)
+    /// <summary>
+    /// Renders the pending work, and the parked messages that hold a place of an endpoint.
+    /// </summary>
+    public string Render(
+        IReadOnlyList<PendingWork> pending,
+        IReadOnlyList<ParkedWork> holding)
     {
         var received = pending
             .Where(p => p.Kind == PendingWorkKind.Receive)
@@ -79,6 +84,8 @@ internal sealed class HarnessTree
             // The line of the running receive covers the copy that it took from the queue.
             .Where(p => p.Kind != PendingWorkKind.QueuedCopy
                 || !received.Contains((p.Event.Address, p.Event.DeliveryId)))
+            .Select(p => (p.Event, Line: LineOf(p)))
+            .Concat(holding.Select(p => (p.Event, Line: LineOf(p))))
             .GroupBy(p => KeyOf(p.Event))
             .OrderBy(g => MessageOf(g.First().Event).Order);
 
@@ -88,7 +95,7 @@ internal sealed class HarnessTree
         {
             AppendMessage(text, work.First().Event);
 
-            var all = work.Select(LineOf).ToList();
+            var all = work.Select(p => p.Line).ToList();
             var lines = all.Where(l => l != BeingSent).Order(StringComparer.Ordinal).ToList();
 
             // A dispatch and the send of its transport are one line.
@@ -104,6 +111,26 @@ internal sealed class HarnessTree
         }
 
         return text.ToString().TrimStart('\n');
+    }
+
+    /// <summary>
+    /// Renders the parked messages in the order they are due, with the time from now until then.
+    /// </summary>
+    public string Render(IReadOnlyList<ParkedWork> parked, DateTimeOffset now)
+    {
+        if (parked.Count == 0)
+        {
+            return "Nothing is parked.";
+        }
+
+        var lines = parked
+            .OrderBy(p => p.Due)
+            .ThenBy(p => MessageOf(p.Event).Order)
+            .Select(
+                p => $"  {MessageOf(p.Event).Type}  {NameOf(p.Kind)}, "
+                    + $"due in {Format(p.Due - now)}");
+
+        return $"Parked instead:\n\n{string.Join('\n', lines)}";
     }
 
     /// <summary>
@@ -235,8 +262,55 @@ internal sealed class HarnessTree
         return $"{attempt.Handler}  running for {seconds} s, attempt {attempt.Number}";
     }
 
-    private static string QueuedOn(string? address)
-        => $"queued on '{Uri.UnescapeDataString(address?.Split('/')[^1] ?? "")}'";
+    private static string LineOf(ParkedWork parked)
+    {
+        var waits = parked.Kind switch
+        {
+            ParkedDeliveryKind.Retry => "retry waiting",
+            ParkedDeliveryKind.CircuitBreaker => "waiting at an open circuit breaker",
+            _ => "waiting for a reply"
+        };
+
+        return $"{waits}, holds a place of '{QueueName(parked.Queue)}'";
+    }
+
+    private static string NameOf(ParkedDeliveryKind? kind)
+        => kind switch
+        {
+            ParkedDeliveryKind.Retry => "retry",
+            ParkedDeliveryKind.Redelivery => "redelivery",
+            ParkedDeliveryKind.Scheduled => "scheduled",
+            ParkedDeliveryKind.CircuitBreaker => "circuit breaker",
+            ParkedDeliveryKind.OutboxRelay => "outbox relay",
+            _ => "request timeout"
+        };
+
+    // The units from days to seconds that are not zero, or milliseconds below one second.
+    private static string Format(TimeSpan time)
+    {
+        if (time < TimeSpan.FromSeconds(1))
+        {
+            return $"{Math.Ceiling(time.TotalMilliseconds)} ms";
+        }
+
+        var rounded = TimeSpan.FromSeconds(Math.Round(time.TotalSeconds));
+        var parts = new[]
+        {
+            (Value: rounded.Days, Unit: "d"),
+            (Value: rounded.Hours, Unit: "h"),
+            (Value: rounded.Minutes, Unit: "min"),
+            (Value: rounded.Seconds, Unit: "s")
+        };
+
+        return string.Join(
+            ' ',
+            parts.Where(p => p.Value > 0).Select(p => $"{p.Value} {p.Unit}"));
+    }
+
+    private static string QueuedOn(string? address) => $"queued on '{QueueName(address)}'";
+
+    private static string QueueName(string? address)
+        => Uri.UnescapeDataString(address?.Split('/')[^1] ?? "");
 
     /// <summary>
     /// What tells the messages of the events apart.
