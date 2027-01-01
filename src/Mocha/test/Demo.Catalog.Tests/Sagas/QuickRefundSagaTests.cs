@@ -91,7 +91,7 @@ public sealed class QuickRefundSagaTests
         Assert.Equivalent(
             new RefundSagaState
             {
-                // The saga chooses the ID and keeps the reply address in the metadata.
+                // The ID and the metadata are the saga's own bookkeeping.
                 Id = state.Id,
                 Metadata = state.Metadata,
                 State = "AwaitingRefund",
