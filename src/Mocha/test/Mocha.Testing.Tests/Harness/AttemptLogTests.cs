@@ -235,9 +235,6 @@ public sealed class AttemptLogTests
         Assert.Equal([AttemptKind.Failed], log.Unread().Select(e => e.Kind));
     }
 
-    /// <summary>
-    /// The events of one attempt on the queue, which fails when it has a failure.
-    /// </summary>
     [Fact]
     public void Transitions_Should_OrderEachInstanceInItsPlaces_When_AnInstanceHasNoFirstStep()
     {
@@ -266,6 +263,9 @@ public sealed class AttemptLogTests
                 });
     }
 
+    /// <summary>
+    /// The events of one attempt on the queue, which fails when it has a failure.
+    /// </summary>
     private static void ObserveAttempt(AttemptLog log, Consumer consumer, Exception? failure)
     {
         var context = new object();
