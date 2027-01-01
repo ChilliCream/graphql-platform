@@ -1,10 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Sagas;
 using Mocha.TestHelpers;
 using Mocha.Testing;
 using Mocha.Transport.Postgres;
+using static Mocha.TestHelpers.HarnessContractTests;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests.Acceptance;
 
@@ -243,11 +243,11 @@ public sealed class PostgresTransportShapeTests(PostgresFixture fixture) : IClas
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var connectionString = await fixture.CreateDatabaseAsync();
-        var plug = new Plug();
+        var gates = new Gates();
         var firstStep = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await AcceptanceHost.StartAsync((services, bus) =>
         {
-            services.AddSingleton(plug).AddSingleton(firstStep);
+            services.AddSingleton(gates).AddSingleton(firstStep);
             bus.AddEventHandler<StepAHandler>()
                 .AddEventHandler<StepBHandler>()
                 .AddEventHandler<StepCHandler>()
@@ -261,18 +261,22 @@ public sealed class PostgresTransportShapeTests(PostgresFixture fixture) : IClas
         await using var scope = host.Services.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
         await bus.PublishAsync(new StepB(0, Plug: true), ct);
-        await plug.Entered.WaitAsync(ct);
+        await gates.Started("step-b 0").WaitAsync(ct);
 
         // act
         await bus.PublishAsync(new StepA(1), ct);
         var wait = host.Harness.WaitUntilIdleAsync(ct);
         await firstStep.Task.WaitAsync(ct);
-        var completedWhileBlocked = wait.IsCompleted;
-        plug.Release();
+        var completedWhilePlugged = wait.IsCompleted;
+        gates.Release("step-b 0");
+        await gates.Started("step-b 1").WaitAsync(ct);
+        var completedWithTheSecondHeld = wait.IsCompleted;
+        gates.Release("step-b 1");
         await wait;
 
         // assert
-        Assert.False(completedWhileBlocked);
+        Assert.False(completedWhilePlugged);
+        Assert.False(completedWithTheSecondHeld);
         Assert.Equal(
             [
                 (typeof(StepAHandler), new StepA(1)),
@@ -356,25 +360,6 @@ public sealed class PostgresTransportShapeTests(PostgresFixture fixture) : IClas
 
     public sealed record Reminder(int Id);
 
-    public sealed class Plug
-    {
-        private readonly TaskCompletionSource _entered =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        private readonly TaskCompletionSource _released =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public Task Entered => _entered.Task;
-
-        public void Release() => _released.TrySetResult();
-
-        public Task HoldAsync(CancellationToken cancellationToken)
-        {
-            _entered.TrySetResult();
-            return _released.Task.WaitAsync(cancellationToken);
-        }
-    }
-
     public sealed class LedgerHandler : IEventHandler<Paid>
     {
         public ValueTask HandleAsync(Paid message, CancellationToken cancellationToken) => default;
@@ -454,17 +439,17 @@ public sealed class PostgresTransportShapeTests(PostgresFixture fixture) : IClas
         }
     }
 
-    public sealed class StepBHandler(IMessageBus bus, Plug plug) : IEventHandler<StepB>
+    public sealed class StepBHandler(IMessageBus bus, Gates gates) : IEventHandler<StepB>
     {
         public async ValueTask HandleAsync(StepB message, CancellationToken cancellationToken)
         {
-            if (message.Plug)
-            {
-                await plug.HoldAsync(cancellationToken);
-                return;
-            }
+            var step = $"step-b {message.Id}";
+            await gates.HoldAsync(step, step, cancellationToken);
 
-            await bus.PublishAsync(new StepC(message.Id), cancellationToken);
+            if (!message.Plug)
+            {
+                await bus.PublishAsync(new StepC(message.Id), cancellationToken);
+            }
         }
     }
 
