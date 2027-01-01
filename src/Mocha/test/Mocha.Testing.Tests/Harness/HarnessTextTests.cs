@@ -434,6 +434,7 @@ public sealed class HarnessTextTests
             "HarnessTextTests.OrderPlaced  published\n"
             + "  {\"OrderId\":\"A1\"}\n"
             + "└─ shipping-saga  consumed, attempt 1\n"
+            + "     moved from __Initial to Waiting\n"
             + "   └─ SagaTimedOutEvent  scheduled",
             text);
     }
