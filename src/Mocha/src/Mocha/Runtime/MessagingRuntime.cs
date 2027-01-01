@@ -42,6 +42,11 @@ public sealed partial class MessagingRuntime(
 {
     // Held while the messages are cleared and while a consumer is added or removed.
     private readonly SemaphoreSlim _endpointsLock = new(1, 1);
+    // Guards _stop.
+    private readonly Lock _stopLock = new();
+    // The stop of the current call chain, when the chain is part of a running stop.
+    private readonly AsyncLocal<Task?> _enclosingStop = new();
+    private SharedStop? _stop;
     private volatile bool _stopped;
     private bool _disposed;
 
@@ -245,12 +250,71 @@ public sealed partial class MessagingRuntime(
     /// <summary>
     /// Stops the started transports so their receive endpoints stop consuming messages. A stopped
     /// runtime cannot be started again, and a transport that fails to stop does not prevent the
-    /// others from stopping; the first failure is rethrown.
+    /// others from stopping; the first failure is rethrown. Calls that overlap share one stop and
+    /// its result.
     /// </summary>
-    /// <param name="cancellationToken">A token to cancel the shutdown operations.</param>
+    /// <param name="cancellationToken">
+    /// A token to cancel the shutdown operations. Canceling it cancels the stop for all callers that
+    /// share it.
+    /// </param>
     public async ValueTask StopAsync(CancellationToken cancellationToken)
     {
         _stopped = true;
+
+        // A call from within the running stop would wait for itself, so it does not join.
+        if (_enclosingStop.Value is { IsCompleted: false })
+        {
+            await StopTransportsAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        SharedStop stop;
+        bool isFirst;
+
+        lock (_stopLock)
+        {
+            // A stop that has ended is not joined, so that a later call tries again.
+            isFirst = _stop is null or { Completion.Task.IsCompleted: true };
+
+            if (isFirst)
+            {
+                _stop = new SharedStop();
+            }
+
+            stop = _stop!;
+        }
+
+        // CancelAsync, so that the callbacks of the stop do not run on the caller that cancels.
+        var registration = cancellationToken.UnsafeRegister(
+            static state => _ = ((CancellationTokenSource)state!).CancelAsync(),
+            stop.Cancellation);
+        await using var registrationDisposal = registration.ConfigureAwait(false);
+
+        if (isFirst)
+        {
+            await RunStopAsync(stop).ConfigureAwait(false);
+        }
+
+        await stop.Completion.Task.ConfigureAwait(false);
+    }
+
+    private async Task RunStopAsync(SharedStop stop)
+    {
+        _enclosingStop.Value = stop.Completion.Task;
+
+        try
+        {
+            await StopTransportsAsync(stop.Cancellation.Token).ConfigureAwait(false);
+            stop.Completion.SetResult();
+        }
+        catch (Exception ex)
+        {
+            stop.Completion.SetException(ex);
+        }
+    }
+
+    private async ValueTask StopTransportsAsync(CancellationToken cancellationToken)
+    {
         ExceptionDispatchInfo? failure = null;
 
         foreach (var transport in transports)
@@ -332,6 +396,14 @@ public sealed partial class MessagingRuntime(
 
         _changeTokenSource?.Dispose();
         failure?.Throw();
+    }
+
+    private sealed class SharedStop
+    {
+        public TaskCompletionSource Completion { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public CancellationTokenSource Cancellation { get; } = new();
     }
 }
 

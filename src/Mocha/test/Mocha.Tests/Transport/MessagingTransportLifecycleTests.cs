@@ -222,6 +222,178 @@ public sealed class MessagingTransportLifecycleTests
         Assert.False(transport.IsStarted);
     }
 
+    [Fact]
+    public async Task StopAsync_Should_StopEveryEndpointOnce_When_ASecondStopArrivesWhileTheFirstIsHeld()
+    {
+        // arrange
+        var transport = new TestTransport();
+        await using var provider = CreateProvider(transport);
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        transport.GetEndpoint("first").StopCallback = async ct => await release.Task.WaitAsync(ct);
+
+        // act
+        var first = runtime.StopAsync(TestContext.Current.CancellationToken).AsTask();
+        var second = runtime.StopAsync(TestContext.Current.CancellationToken).AsTask();
+        var endedWhileHeld = first.IsCompleted || second.IsCompleted;
+        release.SetResult();
+        await Task.WhenAll(first, second)
+            .WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.False(endedWhileHeld);
+        Assert.Equal(["after", "before", "first", "reply", "second"], transport.Stops.Order());
+        Assert.False(runtime.IsStarted);
+    }
+
+    [Fact]
+    public async Task StopAsync_Should_FailBothCallersAndStopAgainLater_When_TheSharedStopFails()
+    {
+        // arrange
+        var failure = new InvalidOperationException("Stop failed.");
+        var transport = new TestTransport();
+        await using var provider = CreateProvider(transport);
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var endpoint = transport.GetEndpoint("first");
+        endpoint.StopCallback = async ct => await release.Task.WaitAsync(ct);
+        endpoint.StopFailure = failure;
+
+        // act
+        var first = runtime.StopAsync(TestContext.Current.CancellationToken).AsTask();
+        var second = runtime.StopAsync(TestContext.Current.CancellationToken).AsTask();
+        release.SetResult();
+        var firstException = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => first.WaitAsync(s_timeout, TestContext.Current.CancellationToken));
+        var secondException = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => second.WaitAsync(s_timeout, TestContext.Current.CancellationToken));
+        await runtime.StopAsync(TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Same(failure, firstException);
+        Assert.Same(failure, secondException);
+        Assert.Equal((2, false), (endpoint.StopCount, transport.IsStarted));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task StopAsync_Should_CancelTheSharedStop_When_OneCallerIsCanceled(int canceledCaller)
+    {
+        // arrange
+        var transport = new TestTransport();
+        await using var provider = CreateProvider(transport);
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var endpoint = transport.GetEndpoint("first");
+        endpoint.StopCallback = async ct => await held.Task.WaitAsync(s_timeout, ct);
+        using var cancellation = new CancellationTokenSource();
+        CancellationToken[] tokens = [CancellationToken.None, CancellationToken.None];
+        tokens[canceledCaller] = cancellation.Token;
+
+        // act
+        var first = runtime.StopAsync(tokens[0]).AsTask();
+        var second = runtime.StopAsync(tokens[1]).AsTask();
+        await cancellation.CancelAsync();
+
+        // assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => first.WaitAsync(s_timeout, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => second.WaitAsync(s_timeout, TestContext.Current.CancellationToken));
+        Assert.Equal(1, endpoint.StopCount);
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_CancelAndAwaitTheRunningStop_When_AStopIsHeld()
+    {
+        // arrange
+        var transport = new TestTransport();
+        await using var provider = CreateProvider(transport);
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var canceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var unwound = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        transport.GetEndpoint("first").StopCallback = async ct =>
+        {
+            try
+            {
+                await held.Task.WaitAsync(s_timeout, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                canceled.TrySetResult();
+                await unwound.Task;
+            }
+        };
+
+        // act
+        var stop = runtime.StopAsync(TestContext.Current.CancellationToken).AsTask();
+        var dispose = runtime.DisposeAsync().AsTask();
+        await canceled.Task.WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+        var disposedWhileStopping = dispose.IsCompleted || transport.IsDisposed;
+        unwound.SetResult();
+        await Task.WhenAll(stop, dispose)
+            .WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.False(disposedWhileStopping);
+        Assert.True(transport.IsDisposed);
+        Assert.Equal(["after", "before", "first", "reply", "second"], transport.Stops.Order());
+    }
+
+    [Fact]
+    public async Task StopAsync_Should_DoNothing_When_TheRuntimeIsAlreadyStopped()
+    {
+        // arrange
+        var transport = new TestTransport();
+        await using var provider = CreateProvider(transport);
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        await runtime.StopAsync(TestContext.Current.CancellationToken);
+
+        // act
+        await runtime.StopAsync(TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(["after", "before", "first", "reply", "second"], transport.Stops.Order());
+        Assert.False(transport.IsStarted);
+    }
+
+    [Fact]
+    public async Task StopAsync_Should_Complete_When_AStopIsCalledFromWithinTheRunningStop()
+    {
+        // arrange
+        var transport = new TestTransport();
+        await using var provider = CreateProvider(transport);
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        var nestedCalls = 0;
+        transport.BeforeStopCallback = async () =>
+        {
+            if (nestedCalls++ == 0)
+            {
+                await runtime.StopAsync(TestContext.Current.CancellationToken)
+                    .AsTask()
+                    .WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+            }
+        };
+
+        // act
+        await runtime.StopAsync(TestContext.Current.CancellationToken);
+
+        // assert
+        // the nested call runs the hooks again and stops the endpoints, which the outer stop then skips
+        Assert.Equal(
+            ["after", "after", "before", "before", "first", "reply", "second"],
+            transport.Stops.Order());
+        Assert.False(transport.IsStarted);
+    }
+
     private static ServiceProvider CreateProvider(TestTransport transport)
     {
         var builder = new ServiceCollection().AddMessageBus();
@@ -242,6 +414,8 @@ public sealed class MessagingTransportLifecycleTests
         public Exception? BeforeStartFailure { get; set; }
 
         public Exception? BeforeStopFailure { get; set; }
+
+        public Func<ValueTask> BeforeStopCallback { get; set; } = static () => ValueTask.CompletedTask;
 
         public Exception? AfterStopFailure { get; set; }
 
@@ -290,12 +464,16 @@ public sealed class MessagingTransportLifecycleTests
             CancellationToken cancellationToken)
             => BeforeStartFailure is { } failure ? ValueTask.FromException(failure) : ValueTask.CompletedTask;
 
-        protected override ValueTask OnBeforeStopAsync(CancellationToken cancellationToken)
+        protected override async ValueTask OnBeforeStopAsync(CancellationToken cancellationToken)
         {
             Stops.Enqueue("before");
+            await BeforeStopCallback();
             var failure = BeforeStopFailure;
             BeforeStopFailure = null;
-            return failure is null ? ValueTask.CompletedTask : ValueTask.FromException(failure);
+            if (failure is not null)
+            {
+                throw failure;
+            }
         }
 
         protected override ValueTask OnAfterStopAsync(CancellationToken cancellationToken)
