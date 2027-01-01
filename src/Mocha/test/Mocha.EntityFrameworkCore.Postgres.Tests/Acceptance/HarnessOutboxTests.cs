@@ -627,6 +627,30 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
     [Theory]
     [InlineData(Transport.InMemory)]
     [InlineData(Transport.Postgres)]
+    public async Task WaitUntilIdleAsync_Should_CoverTheRelayReport_When_ItComesAfterTheConsumer(
+        Transport transport)
+    {
+        // arrange
+        var gate = new HoldRelayedGate();
+        await using var host = await StartAsync(transport, HandleOrders, aheadOfHarness: gate);
+        await PublishInTransactionAsync(host, new OrderPlaced(1));
+        await host.Events.SeenAsync(MessageDeliveryKind.Acknowledged, TestToken);
+
+        // act
+        var wait = host.Harness.WaitUntilIdleAsync(TestToken);
+        var completedBeforeTheReport = wait.IsCompleted;
+        gate.Release();
+        await wait;
+
+        // assert
+        Assert.False(completedBeforeTheReport);
+        Assert.Single(host.Harness.Published<OrderPlaced>());
+        Assert.Single(host.Harness.Consumed<OrderPlaced>());
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
     public async Task ResetAsync_Should_RemoveTheRows_When_TheyAreNotSent(Transport transport)
     {
         // arrange
@@ -916,6 +940,24 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
                 Host!.SignalRelay();
                 // The bus only logs what a listener throws, so the test asserts the order.
                 Host.Events.Wait(MessageDeliveryKind.Acknowledged, AcceptanceHost.Deadline);
+            }
+        }
+    }
+
+    // Ahead of the listener of the harness, so the harness hears of a relayed row after the release.
+    private sealed class HoldRelayedGate : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        private readonly TaskCompletionSource _released =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Release() => _released.TrySetResult();
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.OutboxRelayed)
+            {
+                // Only stops a broken test from blocking the relay for ever.
+                _released.Task.Wait(AcceptanceHost.Deadline);
             }
         }
     }
