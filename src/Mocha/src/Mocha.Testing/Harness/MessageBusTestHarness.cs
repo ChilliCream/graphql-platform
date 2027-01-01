@@ -118,7 +118,7 @@ public sealed class MessageBusTestHarness
     /// <remarks>
     /// The hosts must use the same clock, because the clock of the host that sent a message says
     /// whether it is due, and must name their database server the same way. No call advances or
-    /// resets several hosts.
+    /// resets several hosts. All hosts that are waited for together have to be reset after a test.
     /// </remarks>
     /// <param name="harnesses">
     /// The harnesses of the hosts. A harness that is given twice counts once.
