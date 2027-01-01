@@ -499,7 +499,10 @@ public sealed class SagaAloneTests
 
             descriptor.During("AwaitingPrint").OnReply<PrintResponse>().TransitionTo("Done");
 
-            descriptor.During("AwaitingReservation").OnReply<ReserveResponse>().TransitionTo("Done");
+            descriptor
+                .During("AwaitingReservation")
+                .OnReply<ReserveResponse>()
+                .TransitionTo("Done");
 
             descriptor.Finally("Done");
         }
