@@ -131,6 +131,13 @@ internal sealed partial class PlanInspector(
                     Syntax = new() { Form = PlanForm.DynamicallyBuiltStep }
                 };
             }
+            var storedRead =
+                expression is IdentifierNameSyntax or MemberAccessExpressionSyntax or ElementAccessExpressionSyntax
+                || expression.IsKind(SyntaxKind.SuppressNullableWarningExpression);
+            if (storedRead && ReadStoredStep(expression, type, resultOnly: false) is { } guarded)
+            {
+                return guarded;
+            }
             if (orElseResult
                 && expression is not (SwitchExpressionSyntax or ConditionalExpressionSyntax)
                 && type.TypeKind != TypeKind.Error
@@ -139,8 +146,7 @@ internal sealed partial class PlanInspector(
             {
                 return Unsupported(expression, Errors.ErrorFromOrElse.Id, Source(expression));
             }
-            if (expression is IdentifierNameSyntax or MemberAccessExpressionSyntax or ElementAccessExpressionSyntax
-                || expression.IsKind(SyntaxKind.SuppressNullableWarningExpression))
+            if (storedRead)
             {
                 var step = type.IsDefinition(Symbols.Step)
                     ? type as INamedTypeSymbol
@@ -150,15 +156,6 @@ internal sealed partial class PlanInspector(
                     if (ContainsStepCreation(expression))
                     {
                         return Unsupported(expression);
-                    }
-
-                    if (type is INamedTypeSymbol concrete
-                        && _imports.ReadComposedRequirements(concrete, Owner, CancellationToken)
-                            is { Conditions: { } conditions } requirements
-                        && !IsLetVariable(expression))
-                    {
-                        var rule = requirements.CanName ? Errors.MissingInputCondition : Errors.UnexecutedStep;
-                        return Unsupported(expression, rule.Id, Source(expression), conditions);
                     }
 
                     return new HandwrittenCallOperationInfo(
@@ -204,6 +201,26 @@ internal sealed partial class PlanInspector(
             default:
                 return Unsupported(expression);
         }
+    }
+
+    private UnknownOperationInfo? ReadStoredStep(ExpressionSyntax expression, ITypeSymbol? type, bool resultOnly)
+    {
+        if (type is not INamedTypeSymbol concrete
+            || _imports.ReadComposedRequirements(concrete, Owner, CancellationToken)
+                is not { Conditions: { } conditions } requirements
+            || resultOnly && !requirements.OnResult
+            || IsLetVariable(expression)
+            || CanNameChild(expression)
+            || ContainsStepCreation(expression))
+        {
+            return null;
+        }
+
+        var rule = requirements.ReportMissingInput ? Errors.MissingInputCondition : Errors.UnexecutedStep;
+        var guide = requirements.OnResult
+            ? PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepResult
+            : PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepValue;
+        return Unsupported(expression, rule.Id, Source(expression), conditions, guide);
     }
 
     private bool ContainsStepCreation(ExpressionSyntax expression)
@@ -254,7 +271,7 @@ internal sealed partial class PlanInspector(
         var condition = SymbolExtensions.Unwrap(conditional.Condition);
         var syntax = new PlanSyntaxInfo { Form = PlanForm.Conditional };
         var operands = OperandInspector.ReadConditional(conditional, _methodStart);
-        var (tests, unresolvedOperands) = ReadTests(condition);
+        var (tests, nullTests, unresolvedOperands) = ReadTests(condition);
         if (!condition
                 .DescendantNodesAndSelf(static node => node is not AnonymousFunctionExpressionSyntax)
                 .Any(static node => node is SingleVariableDesignationSyntax))
@@ -264,6 +281,7 @@ internal sealed partial class PlanInspector(
                 new([read(conditional.WhenTrue), read(conditional.WhenFalse)]))
             {
                 Tests = tests,
+                NullTests = nullTests,
                 UnresolvedOperands = unresolvedOperands,
                 ConditionalOperands = operands,
                 Syntax = syntax
@@ -276,6 +294,7 @@ internal sealed partial class PlanInspector(
         return new ChoiceOperationInfo(At(conditional), new([whenTrue, whenFalse]))
         {
             Tests = tests,
+            NullTests = nullTests,
             UnresolvedOperands = unresolvedOperands,
             ConditionalOperands = operands,
             ConditionVariables = bindings is null ? default : new(bindings.OfType<ProjectionOperationInfo>()),
@@ -316,14 +335,24 @@ internal sealed partial class PlanInspector(
         }
     }
 
-    private (EquatableArray<AnswerTestInfo> Tests, EquatableArray<TextSpan> UnresolvedOperands) ReadTests(
-        ExpressionSyntax condition)
+    private (
+        EquatableArray<AnswerTestInfo> Tests,
+        EquatableArray<NullTestInfo> NullTests,
+        EquatableArray<TextSpan> UnresolvedOperands) ReadTests(ExpressionSyntax condition, bool includeAnswers = true)
     {
-        var tests = new List<AnswerTestInfo>();
+        List<AnswerTestInfo>? tests = null;
+        List<NullTestInfo>? nullTests = null;
         AddTests(condition, branch: true, outcome: true);
         AddTests(condition, branch: false, outcome: false);
-        _testsAnswers |= tests.Count > 0;
-        return tests.Count > 0 && ReadUnresolvedOperands(condition) is { } operands ? (new(tests), operands) : default;
+        _testsAnswers |= tests is not null;
+        if ((tests is null && nullTests is null) || ReadUnresolvedOperands(condition) is not { } operands)
+        {
+            return default;
+        }
+
+        _hasUnresolvedValues |=
+            nullTests?.Any(static test => test.Comparison is not null || test.TypeMatch is not null) == true;
+        return (tests is null ? default : new(tests), nullTests is null ? default : new(nullTests), operands);
 
         // When 'a && b' is true, both are true. When 'a || b' is false, both are false. The other outcome does not
         // tell which operand decided it.
@@ -331,11 +360,11 @@ internal sealed partial class PlanInspector(
         {
             switch (SymbolExtensions.Unwrap(expression))
             {
-                case IdentifierNameSyntax name when _values.FindReference(name) is { } reference:
-                    tests.Add(new(reference, new(name.SpanStart - _methodStart, name.Span.Length), branch, outcome));
+                case IdentifierNameSyntax name when includeAnswers && _values.FindReference(name) is { } reference:
+                    (tests ??= []).Add(new(reference, RelativeSpan(name), branch, outcome));
                     break;
-                case InvocationExpressionSyntax call when ReadAnswerCall(call) is { } span:
-                    tests.Add(new(null, span, branch, outcome));
+                case InvocationExpressionSyntax call when includeAnswers && ReadAnswerCall(call) is { } span:
+                    (tests ??= []).Add(new(null, span, branch, outcome));
                     break;
                 case PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalNotExpression } not:
                     AddTests(not.Operand, branch, !outcome);
@@ -345,9 +374,56 @@ internal sealed partial class PlanInspector(
                     AddTests(both.Left, branch, outcome);
                     AddTests(both.Right, branch, outcome);
                     break;
+                case IsPatternExpressionSyntax match:
+                    var (matchesNull, type) = SwitchArmInspector.ReadNullMatch(match.Pattern);
+                    if (matchesNull == outcome)
+                    {
+                        AddNullTest(match.Expression, branch, type: type);
+                    }
+                    break;
+                case BinaryExpressionSyntax match
+                    when !outcome && match.IsKind(SyntaxKind.IsExpression) && match.Right is TypeSyntax testedType:
+                    AddNullTest(match.Left, branch, type: testedType);
+                    break;
+                case BinaryExpressionSyntax comparison
+                    when comparison.IsKind(outcome ? SyntaxKind.EqualsExpression : SyntaxKind.NotEqualsExpression):
+                    if (IsNullLiteral(comparison.Right))
+                    {
+                        AddNullTest(comparison.Left, branch, comparison);
+                    }
+                    else if (IsNullLiteral(comparison.Left))
+                    {
+                        AddNullTest(comparison.Right, branch, comparison);
+                    }
+                    break;
             }
         }
+
+        void AddNullTest(
+            ExpressionSyntax expression,
+            bool branch,
+            BinaryExpressionSyntax? comparison = null,
+            TypeSyntax? type = null)
+        {
+            if (ReadNullSubject(expression) is { } variable)
+            {
+                (nullTests ??= []).Add(
+                    new(
+                        variable,
+                        branch ? 0 : 1,
+                        comparison is null ? null : RelativeSpan(comparison),
+                        type is null ? null : (RelativeSpan(expression), RelativeSpan(type))));
+            }
+        }
+
+        static bool IsNullLiteral(ExpressionSyntax expression)
+            => SymbolExtensions.Unwrap(expression).IsKind(SyntaxKind.NullLiteralExpression);
     }
+
+    private ValueReference? ReadNullSubject(ExpressionSyntax expression)
+        => _values.FindReference(expression) is { Declaration: not null } variable ? variable : null;
+
+    private TextSpan RelativeSpan(SyntaxNode node) => new(node.SpanStart - _methodStart, node.Span.Length);
 
     // Reads the call of a method whose answer can prove a fact. C# binds a call that takes the value of a step only
     // after linking, so until then every such call counts.
@@ -484,10 +560,31 @@ internal sealed partial class PlanInspector(
         read ??= Read;
         var selector = Declare(match.SwitchKeyword, "$match", PlanRole.Selector);
         var failure = FailureBinding(match.GoverningExpression);
+        var subject = failure is null ? ReadNullSubject(match.GoverningExpression) : null;
         var branches = new List<PlanOperationInfo>(match.Arms.Count);
+        List<NullTestInfo>? nullTests = null;
         var hasSelectorBinding = false;
         foreach (var arm in match.Arms)
         {
+            if (subject is { } variable)
+            {
+                var (matchesNull, type) = SwitchArmInspector.ReadNullMatch(arm.Pattern);
+                var nextBranch = branches.Count + 1;
+                var following = matchesNull == false && arm.WhenClause is null && nextBranch < match.Arms.Count;
+                if (matchesNull == true || following)
+                {
+                    (nullTests ??= []).Add(
+                        new(
+                            variable,
+                            following ? nextBranch : branches.Count,
+                            TypeMatch: type is null
+                                ? null
+                                : (RelativeSpan(match.GoverningExpression), RelativeSpan(type)),
+                            IncludesFollowingBranches: following));
+                    _hasUnresolvedValues |= type is not null;
+                }
+            }
+
             var aliases = failure is null
                 ? []
                 : HandlerRules.ReadErrorAliases(arm.Pattern, Model, CancellationToken).ToArray();
@@ -562,6 +659,7 @@ internal sealed partial class PlanInspector(
         {
             FailureBinding = failure,
             ErrorPatterns = patterns,
+            NullTests = nullTests is null ? default : new(nullTests),
             SwitchOperands = operands with
             {
                 Tests = SwitchArmInspector.Read(match, operands, _methodStart, Model, CancellationToken)
@@ -735,6 +833,7 @@ internal sealed partial class PlanInspector(
                         Binding: binding.Identifier.ValueText,
                         Projection: _values.ReadPattern(binding, wholeValue, selector))
                     {
+                        ResultCheckSubject = wholeValue is null ? ReadResultCheckSubject(binding) : null,
                         Syntax = new()
                         {
                             NamesPart = NamesPart(binding, test),
@@ -757,6 +856,13 @@ internal sealed partial class PlanInspector(
             || projection.Projection.Type is null && _values.FindReference(match.Value) is null)
             ? LinkType(projection, match.Value, variable)
             : projection;
+
+    // A designation under an empty property pattern names the result, also when the pattern is negated.
+    private ValueReference? ReadResultCheckSubject(SingleVariableDesignationSyntax designation)
+        => ForEachSourceBinding.FindMatch(designation) is { Value: var value, Pattern: var pattern }
+        && SwitchArmInspector.ReadNullMatch(pattern) is (not null, null)
+            ? ReadNullSubject(value)
+            : null;
 
     // A designation names the whole matched value when it is the pattern itself, or when every pattern around
     // it is parenthesized or combined with 'and'.
@@ -1089,11 +1195,14 @@ internal sealed partial class PlanInspector(
             case "When" when args.Count == 2:
                 var condition = SymbolExtensions.ArgumentFor(args, 0, "condition");
                 var action = SymbolExtensions.ArgumentFor(args, 1, "action");
+                var (_, nullTests, unresolvedOperands) = ReadTests(condition, includeAnswers: false);
                 return new WhenOperationInfo(site, new([Read(action)]))
                 {
                     Syntax = ResourceSyntax(
                         condition.SpanStart < action.SpanStart ? PlanForm.ResourceFirst : PlanForm.ChildFirst),
-                    ConditionOperand = OperandInspector.ReadExpression(condition, _methodStart)
+                    ConditionOperand = OperandInspector.ReadExpression(condition, _methodStart),
+                    NullTests = nullTests,
+                    UnresolvedOperands = unresolvedOperands
                 };
         }
         return null;
@@ -1397,10 +1506,12 @@ internal sealed partial class PlanInspector(
 
         if (expression is SimpleNameSyntax or MemberAccessExpressionSyntax)
         {
-            if (_values.FindReference(expression) is not null
-                && Model.GetTypeInfo(expression, CancellationToken).Type.IsDefinition(Symbols.Step))
+            var type = Model.GetTypeInfo(expression, CancellationToken).Type;
+            var guarded = ReadStoredStep(expression, type, resultOnly: true);
+            if (guarded is not null
+                || _values.FindReference(expression) is not null && type.IsDefinition(Symbols.Step))
             {
-                return new ContinuationOperationInfo(kind, site, new([first, Read(expression)]))
+                return new ContinuationOperationInfo(kind, site, new([first, guarded ?? Read(expression)]))
                 {
                     AuthoredOperands = operands
                 };
@@ -1568,7 +1679,12 @@ internal sealed partial class PlanInspector(
             var arg = args[i];
             var variable = _values.FindReference(arg.Expression);
             var possiblePlan =
-                variable is not null || arg.Expression is LiteralExpressionSyntax ? null : Read(arg.Expression);
+                arg.Expression is LiteralExpressionSyntax ? null
+                : variable is null ? Read(arg.Expression)
+                : ReadStoredStep(
+                    SymbolExtensions.Unwrap(arg.Expression),
+                    Model.GetTypeInfo(arg.Expression, CancellationToken).Type,
+                    resultOnly: true);
             // An argument before a child is copied into a separate capture, which needs its own type.
             var boundType =
                 i + 1 < args.Count

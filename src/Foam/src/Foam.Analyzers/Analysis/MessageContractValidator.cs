@@ -40,19 +40,22 @@ internal static class MessageContractValidator
         }
 
         if (contract.Requires.Count != 0
+            || contract.RequiresResult.Count != 0
             || contract.Inputs.Any(static input => input.Requires.Count != 0))
         {
             var inputs = contract.Inputs.Where(static input => input.Requires.Count != 0).ToArray();
             var facts = contract.Requires.Concat(inputs.SelectMany(static input => input.Requires)).ToArray();
-            var input = inputs.Length == 1 ? inputs[0].Name : "";
-            var affected =
-                inputs.Length == 0 ? contract.Name : string.Join(", ", inputs.Select(static item => item.Name));
-            diagnostics.Add(
-                FoamDiagnosticBuilder
-                    .Create(Errors.MessageEntryPrecondition, location)
-                    .Step(contract.DisplayName)
-                    .Input(input)
-                    .Fact(facts.Length == 1 ? facts[0] : "")
+            var results = contract.RequiresResult;
+            var issue = FoamDiagnosticBuilder
+                .Create(Errors.MessageEntryPrecondition, location)
+                .Step(contract.DisplayName)
+                .Input(inputs.Length == 1 ? inputs[0].Name : "")
+                .Fact(facts.Length + results.Count == 1 ? facts.FirstOrDefault() ?? results[0] : "");
+            if (results.Count == 0)
+            {
+                var affected =
+                    inputs.Length == 0 ? contract.Name : string.Join(", ", inputs.Select(static item => item.Name));
+                issue
                     .What(
                         string.Format(
                             MessageContractValidator_Validate_What,
@@ -60,8 +63,28 @@ internal static class MessageContractValidator
                             string.Join(", ", facts.Select(static fact => fact.Replace("global::", "")))))
                     .Found(string.Format(MessageContractValidator_Validate_Found, affected))
                     .Guide(string.Format(MessageContractValidator_Validate_Guide, contract.Name))
-                    .Avoid(MessageContractValidator_Validate_Avoid)
-                    .Build());
+                    .Avoid(MessageContractValidator_Validate_Avoid);
+            }
+            else if (facts.Length == 0)
+            {
+                issue
+                    .What(string.Format(MessageContractValidator_Validate_WhatResult, contract.Name, Quote(results)))
+                    .Found(MessageContractValidator_Validate_FoundResult)
+                    .Guide(string.Format(MessageContractValidator_Validate_GuideResult, contract.Name));
+            }
+            else
+            {
+                issue
+                    .What(
+                        string.Format(
+                            MessageContractValidator_Validate_WhatEntryAndResult,
+                            contract.Name,
+                            Quote(facts),
+                            Quote(results)))
+                    .Found(MessageContractValidator_Validate_FoundEntryAndResult)
+                    .Guide(string.Format(MessageContractValidator_Validate_GuideEntryAndResult, contract.Name));
+            }
+            diagnostics.Add(issue.Build());
         }
 
         foreach (var resource in contract.Resources)
@@ -123,4 +146,7 @@ internal static class MessageContractValidator
                     $"{(shape.Message.IsQuery ? "IQuery" : "ICommand")}<{contract.Name}.Result>"));
         }
     }
+
+    private static string Quote(IEnumerable<string> facts)
+        => string.Join(", ", facts.Select(static fact => $"'{fact.Replace("global::", "")}'"));
 }

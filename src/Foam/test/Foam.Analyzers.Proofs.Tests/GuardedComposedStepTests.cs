@@ -2,7 +2,7 @@ using Microsoft.CodeAnalysis;
 
 namespace Foam.Analyzers.Tests;
 
-public sealed class GuardedComposedStepTests
+public sealed partial class GuardedComposedStepTests
 {
     private const string Library = """
         using Foam;
@@ -156,6 +156,9 @@ public sealed class GuardedComposedStepTests
 
     [Theory]
     [InlineData("from value in Stored select value", false, "FOAM214")]
+    [InlineData("Input", false, "FOAM214")]
+    [InlineData("Stored", false, "FOAM214")]
+    [InlineData("Property", false, "FOAM214")]
     [InlineData("from value in Ok() let item = Stored from result in item select result", true, "FOAM205")]
     [InlineData("Forward(Property)", true, "FOAM214")]
     [InlineData("Ok().Finally(WithoutConditions)", true, "FOAM503")]

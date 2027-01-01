@@ -6,13 +6,20 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Foam.Analyzers.Analyzers;
 
-internal readonly record struct StepRequirement(ITypeSymbol Condition, string? Input)
+internal readonly record struct StepRequirement(ITypeSymbol Condition, string? Input, bool OnResult)
 {
+    public bool IsScope => Input is null && !OnResult;
+
     public static bool HasContract(INamedTypeSymbol step, Compilation compilation, KnownTypeSymbols symbols)
         => step.HasAttribute(symbols.StepAttribute)
         || step.HasAttribute(symbols.StepContractAttribute)
-            && !SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, compilation.Assembly)
-            && step.AllInterfaces.Any(item => item.IsDefinition(symbols.Step));
+            && step.AllInterfaces.Any(item => item.IsDefinition(symbols.Step))
+            && (
+                !SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, compilation.Assembly)
+                || HasResultMetadata(step, symbols));
+
+    public static bool HasResultMetadata(INamedTypeSymbol step, KnownTypeSymbols symbols)
+        => ReadResultMetadata(step, symbols).Any();
 
     public static List<StepRequirement>? Read(
         INamedTypeSymbol step,
@@ -38,36 +45,54 @@ internal readonly record struct StepRequirement(ITypeSymbol Condition, string? I
                     Read(input, input.Name);
                 }
             }
-            if (imported)
+            var imports = ImportedStepContracts.For(compilation);
+            foreach (var factory in imports.FindGuardedFactories(step, cancellationToken))
             {
-                var imports = ImportedStepContracts.For(compilation);
-                foreach (var factory in imports.FindGuardedFactories(step, cancellationToken))
+                foreach (var input in factory.Parameters)
                 {
-                    foreach (var input in factory.Parameters)
+                    Read(input, input.Name, factory);
+                }
+            }
+        }
+        else
+        {
+            var canonical = step.HasAttribute(symbols.StepAttribute)
+                ? ImportedStepContracts.FindConstructorFactory(step, symbols)
+                : null;
+            var positional =
+                canonical?.Constructor
+                ?? step.InstanceConstructors.FirstOrDefault(constructor =>
+                    !constructor.Parameters.IsEmpty && IsPositional(constructor, step, symbols, cancellationToken)
+                );
+            if (positional is not null)
+            {
+                foreach (var input in positional.Parameters)
+                {
+                    Read(input, input.Name);
+                    if (canonical is { Factory: var factory })
                     {
-                        Read(input, input.Name, factory);
+                        Read(factory.Parameters[input.Ordinal], input.Name);
                     }
                 }
             }
-            return requirements;
         }
 
-        var canonical = step.HasAttribute(symbols.StepAttribute)
-            ? ImportedStepContracts.FindConstructorFactory(step, symbols)
-            : null;
-        var positional =
-            canonical?.Constructor
-            ?? step.InstanceConstructors.FirstOrDefault(constructor =>
-                !constructor.Parameters.IsEmpty && IsPositional(constructor, step, symbols, cancellationToken)
-            );
-        if (positional is not null)
+        if (imported || handwritten)
         {
-            foreach (var input in positional.Parameters)
+            foreach (var condition in ReadResultMetadata(step, symbols))
             {
-                Read(input, input.Name);
-                if (canonical is { Factory: var factory })
+                Add(condition ?? compilation.CreateErrorTypeSymbol(null, "?", 0), input: null, onResult: true);
+            }
+        }
+        else if (step.GetMembers("Execute") is { Length: 1 } methods
+            && methods[0] is IMethodSymbol execute)
+        {
+            foreach (var attribute in execute.GetReturnTypeAttributes())
+            {
+                if (attribute.AttributeClass is { } type
+                    && type.IsDefinition(symbols.RequiresAttribute))
                 {
-                    Read(factory.Parameters[input.Ordinal], input.Name);
+                    Add(type.TypeArguments[0], input: null, onResult: true);
                 }
             }
         }
@@ -86,7 +111,7 @@ internal readonly record struct StepRequirement(ITypeSymbol Condition, string? I
                 else if (attribute.AttributeClass.IsDefinition(symbols.RequiresNameAttribute))
                 {
                     var name = OpenConditions.ReadName(attribute);
-                    if (imported && handwritten)
+                    if (handwritten)
                     {
                         condition =
                             name is not { Length: > 0 } ? null
@@ -107,17 +132,18 @@ internal readonly record struct StepRequirement(ITypeSymbol Condition, string? I
                 }
                 if (condition is not null)
                 {
-                    Add(condition, input, storedFactory is not null);
+                    Add(condition, input, fromFactory: storedFactory is not null);
                 }
             }
         }
 
-        void Add(ITypeSymbol condition, string? input, bool fromFactory = false)
+        void Add(ITypeSymbol condition, string? input, bool onResult = false, bool fromFactory = false)
         {
-            // An imported contract still requires a condition whose assembly is not referenced.
-            if ((condition.TypeKind != TypeKind.Error || imported)
+            // A contract still requires a condition whose assembly is not referenced.
+            if ((condition.TypeKind != TypeKind.Error || imported || handwritten)
                 && requirements?.Any(requirement =>
                     SymbolEqualityComparer.Default.Equals(requirement.Condition, condition)
+                    && requirement.OnResult == onResult
                     && (
                         requirement.Input == input
                         || fromFactory
@@ -126,9 +152,29 @@ internal readonly record struct StepRequirement(ITypeSymbol Condition, string? I
                             && CSharpIdentifier.GetParameterName(prior) == CSharpIdentifier.Escape(input))
                 ) != true)
             {
-                (requirements ??= []).Add(new(condition, input));
+                (requirements ??= []).Add(new(condition, input, onResult));
             }
         }
+    }
+
+    private static IEnumerable<ITypeSymbol?> ReadResultMetadata(INamedTypeSymbol step, KnownTypeSymbols symbols)
+    {
+        var attribute = step.GetAttributes()
+            .FirstOrDefault(data => data.AttributeClass.IsDefinition(symbols.StepContractAttribute));
+        if (attribute?.NamedArguments.FirstOrDefault(static item => item.Key == "RequiresResult")
+            is not { Key: "RequiresResult", Value: var argument })
+        {
+            return [];
+        }
+
+        return argument switch
+        {
+            { Kind: TypedConstantKind.Array, IsNull: false } => argument.Values.Select(static item =>
+                item.Value as ITypeSymbol
+            ),
+            { Kind: TypedConstantKind.Error } => [null],
+            _ => []
+        };
     }
 
     private static ITypeSymbol? FindConstructorArgument(INamedTypeSymbol step, string name)

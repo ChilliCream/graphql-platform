@@ -23,6 +23,8 @@ internal sealed record ProjectionOperationInfo(
     /// </summary>
     public TextSpan? AnswerCall { get; init; }
 
+    public ValueReference? ResultCheckSubject { get; init; }
+
     public override PlanOperationKind Kind => OperationKind;
 
     public override TResult Accept<TArg, TResult>(PlanOperationVisitor<TArg, TResult> visitor, TArg argument)

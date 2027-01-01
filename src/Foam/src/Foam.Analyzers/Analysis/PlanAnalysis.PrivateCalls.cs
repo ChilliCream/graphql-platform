@@ -82,9 +82,19 @@ internal sealed partial class PlanAnalysis
         for (var i = 0; i < values.Length; i++)
         {
             var input = contract.Inputs[i];
-            state.AddParameter(
-                new(input.Name, body.ParameterOffsets[i]),
-                AsDeclaredValue(values[i], input.Type, input.StaticType));
+            var value = values[i];
+            var parameter = AsDeclaredValue(value, input.Type, input.StaticType);
+            if (state.HasResultChecks
+                && value is not null
+                && (
+                    value.Type == input.Type
+                    || value.ResultElement is not null
+                        && ForEachTypes.KeepsCollectedItems(value.CertainType, input.StaticType)
+                    || KeepsTupleItemTypes(value, input.StaticType)))
+            {
+                state.AliasResultChecks(value, parameter);
+            }
+            state.AddParameter(new(input.Name, body.ParameterOffsets[i]), parameter);
         }
 
         // Only reachable calls replace standalone proof checks; even dead calls contribute private condition names.
@@ -123,7 +133,29 @@ internal sealed partial class PlanAnalysis
         {
             caller.Adopt(state);
         }
-        result.Value = AsDeclaredValue(result.Value, contract.Value, contract.ResultType);
+        var returned = result.Value;
+        result.Value = AsDeclaredValue(returned, contract.Value, contract.ResultType);
+        if (result.Value.Identity != returned.Identity
+            && returned.TupleItems is { } items
+            && contract.ResultType is { } type
+            && returned.CertainType == contract.Value
+            && items.Length == type.Arguments.Count
+            && items
+                .Select((item, i) => item.StaticType?.IsSameType(type.Arguments[i]) == true)
+                .All(static same => same))
+        {
+            result.Value = new FlowValue(contract.Value, valueType: type)
+            {
+                HasDeclaredType = true,
+                TupleItems = items
+            };
+        }
+        if (result.CanSucceed
+            && caller.HasResultChecks
+            && (returned.Type == contract.Value || KeepsTupleItemTypes(returned, contract.ResultType)))
+        {
+            caller.AliasResultChecks(returned, result.Value);
+        }
         // Only flow is inlined. The runtime still invokes the independently lowered private body.
         result.Node = FlowOperationInfo.Create(Call, contract.DisplayName, default);
         return result;
@@ -137,6 +169,39 @@ internal sealed partial class PlanAnalysis
         => value?.StaticType is { } source && type is not null && source.CanPassTo(type)
             ? value.WithDeclaredType(type)
             : new FlowValue(name, valueType: type) { HasDeclaredType = true };
+
+    private static bool KeepsTupleItemTypes(FlowValue value, FlowTypeInfo? target)
+    {
+        if (value.ResultTupleItems is not { } items
+            || target is null
+            || TupleItems.Types(target.DisplayName, items.Length) is null)
+        {
+            return false;
+        }
+
+        var arguments = target.Arguments;
+        for (var i = 0; i < items.Length; i++)
+        {
+            // ValueTuple stores the eighth and later elements in its Rest argument.
+            var index = i % 7;
+            if (i > 0 && index == 0)
+            {
+                arguments = arguments[7].Arguments;
+            }
+            var expected = arguments[index];
+            var item = items[i];
+            if (item.ResultCheckType?.IsSameType(expected) != true
+                && !(
+                    item.ResultElement is not null
+                    && item.CertainType == expected.DisplayName
+                    && ForEachTypes.KeepsCollectedItems(item.CertainType, expected))
+                && !KeepsTupleItemTypes(item, expected))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
 
     private void CountAnswer(TextSpan test, AnswerProof proof)
     {

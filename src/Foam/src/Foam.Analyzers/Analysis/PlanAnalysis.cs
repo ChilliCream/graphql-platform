@@ -59,6 +59,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
 
         var conditions = _conditions.CheckPostconditions(contract, inputs, state, result);
         _state.IncludeDiagnostics(conditions.Diagnostics);
+        ReportUncheckedResults(contract, state, result);
         // A private body emits no error contract. Only its containing operation can expose these errors.
         var hasUnnameableErrors =
             contract.PrivateOwnerArity is null && ReportUnnameableErrors(contract, result, body.Location)
@@ -70,7 +71,10 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             || _state.Diagnostics.Any(PrivateMethodDiagnostics.RejectsPlan);
         var tree =
             hasRejectedPlan || hasReservedError ? null : PlanBuilder.Build(PlanNormalizer.Normalize(result.Node));
-        var linked = CompleteContract(contract, body, result, conditions) with { HasRejectedPlan = hasRejectedPlan };
+        var linked = CompleteContract(contract, body, state, result, conditions) with
+        {
+            HasRejectedPlan = hasRejectedPlan
+        };
         if (hasUnnameableErrors || hasReservedError)
         {
             linked = linked with
@@ -289,6 +293,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
     private StepContract CompleteContract(
         StepContract contract,
         PlanBodyInfo body,
+        FlowState state,
         FlowResult result,
         ConditionAnalysis.PostconditionResult conditions)
     {
@@ -345,6 +350,10 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                 ? default
                 : PlanAnalysisState.Sorted(_state.Supplied.Where(fact => inaccessible?.Contains(fact) != true)),
             PreservesChildValue = result.Value.Identity == _state.ChildResult,
+            ReturnsSuccessfulChildValue =
+                _state.ChildResult is not null
+                && state.ResultChecks.Any(static check => check.Fact is null)
+                && state.ResultChecks.All(check => check.Fact is not null || check.Names(result.Value)),
             HandledChildErrors = result.HandledChildErrors,
             RecoversChild = _state.RecoversChild
         };
@@ -556,6 +565,16 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             return state.Lookup(variable);
         }
 
+        if (expression.TupleItems.Count != 0 && state.HasResultChecks)
+        {
+            return new FlowValue(expression.Type?.DisplayName, valueType: expression.Type)
+            {
+                HasDeclaredType = expression.Type is { HasIncompleteIdentity: false },
+                ResultTupleItems = expression
+                    .TupleItems.Select(item => ReadValue(item, null, state) ?? new(null))
+                    .ToArray()
+            };
+        }
         var original = state.Lookup(expression.Binding);
         if (expression.Type is not { } type)
         {
@@ -578,13 +597,22 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
     private FlowResult AnalyzeForEach(ForEachOperationInfo operation, FlowState state, Region region)
     {
         var iteration = state.Fork();
-        iteration.Bind(
-            operation,
-            new FlowValue(operation.ItemType, valueType: operation.ItemStaticType)
+        var item = new FlowValue(operation.ItemType, valueType: operation.ItemStaticType)
+        {
+            HasDeclaredType = operation.HasDeclaredItemType,
+            CertainType = operation.ItemStaticType?.DisplayName
+        };
+        var source = state.HasResultChecks ? state.Lookup(operation.SourceBinding) : null;
+        if (source is not null)
+        {
+            if (source.ResultElement is { } element)
             {
-                HasDeclaredType = operation.HasDeclaredItemType,
-                CertainType = operation.ItemStaticType?.DisplayName
-            });
+                item.ResultElement = element.ResultElement;
+                iteration.AliasResultChecks(element, item);
+            }
+            iteration.LinkIterationChecks(source, item);
+        }
+        iteration.Bind(operation, item);
         SortedSet<string>? resources = null;
         var body = operation.IsParallel
             ? _resources.AnalyzeConcurrentBranch(operation.Children[0], iteration, region, out resources)
@@ -606,6 +634,33 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             },
             FlowOperationInfo.Create(operation.Kind, operation.Binding, new([body.Node])));
         result.Include(body);
+        var entry = state.ResultCheckIdentities();
+        if (source is not null)
+        {
+            state.DropCompletedIterationChecks(source, body.CanSucceed ? iteration : null);
+        }
+        if (body.CanSucceed)
+        {
+            foreach (var check in iteration.ResultChecks)
+            {
+                if (entry?.Contains(check.Identity) == true)
+                {
+                    continue;
+                }
+
+                // The new list represents only the checks introduced by this loop.
+                if (operation.Syntax?.Form != PlanForm.ForEachUnit
+                    && check.NamesResult(body.Value))
+                {
+                    result.Value.ResultElement ??= new FlowValue(body.Value.Type);
+                    state.RequireResult(check.Alias(body.Value, result.Value.ResultElement));
+                }
+                else
+                {
+                    state.RequireResult(check);
+                }
+            }
+        }
         return result;
 
         string? ReadType(string? value)
@@ -649,8 +704,20 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         skipped.PathStart = operation.Location;
         var conditional = state.Fork();
         conditional.PathStart = operation.Children[0].Location;
+        var nullTests = ReadNullTests(operation.NullTests, operation.UnresolvedOperands, state);
+        ApplyNullTests(skipped, nullTests, 1);
+        ApplyNullTests(conditional, nullTests, 0);
         var work = Analyze(operation.Children[0], conditional, region);
         state.Intersect(conditional);
+        if (nullTests is not null)
+        {
+            state.ClearResultChecks();
+            state.IncludeResultChecks(skipped);
+        }
+        if (work.CanSucceed)
+        {
+            state.IncludeResultChecks(conditional, conditional.PathStart);
+        }
         var skip = FlowResult.Leaf(When);
         skip.SuccessEnd = operation.Location;
         state.RecordPaths([(skipped, skip), (conditional, work)], skip.Value);
@@ -733,7 +800,9 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         // that a proof does not come and go with the errors of the leaf.
         if (operation.Handler.Name == "OrElse" && flow.Value.HasAnswerProofs)
         {
-            flow.Value = flow.Value.Replace();
+            var previous = flow.Value;
+            flow.Value = previous.Replace();
+            state.AliasResultChecks(previous, flow.Value);
         }
         return flow;
     }
@@ -789,7 +858,14 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
     {
         foreach (var variable in operation.ConditionVariables)
         {
-            state.BindConditionVariable(variable.Syntax!.Locals[0], ReadProjectedValue(variable, state));
+            var value = ReadProjectedValue(variable, state);
+            state.BindConditionVariable(variable.Syntax!.Locals[0], value);
+            if (state.HasResultChecks
+                && variable.ResultCheckSubject is { } subject
+                && state.Lookup(subject) is { StaticType: { IsReferenceType: true, IsDynamic: false } } original)
+            {
+                state.AliasResultChecks(original, value, includeChild: false);
+            }
         }
 
         using var scope = state.EnterScope();
@@ -802,16 +878,26 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         var possible = _recovery.GetFailure(operation.FailureBinding);
         var sourceFailures = possible;
         var proofs = ReadAnswerProofs(operation, state);
+        var nullTests = ReadNullTests(operation.NullTests, operation.UnresolvedOperands, state);
         for (var i = 0; i < operation.Children.Count; i++)
         {
             var child = operation.Children[i];
             var branch = state.Fork();
             branch.PathStart = child.Location;
+            ApplyNullTests(branch, nullTests, i);
+
             foreach (var (test, proof) in proofs)
             {
                 if (test.Branch == (i == 0))
                 {
-                    branch.Establish(proof.Subject, new([proof.Fact]));
+                    if (proof.ResultOnly)
+                    {
+                        branch.EstablishResultCheck(proof.Subject, new([proof.Fact]));
+                    }
+                    else
+                    {
+                        branch.Establish(proof.Subject, new([proof.Fact]));
+                    }
                     CountAnswer(test.Source, proof);
                 }
             }
@@ -892,11 +978,54 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                 proofs.AddRange(tests.Where(test => test.Answer == proof.When).Select(test => (test, proof)));
             }
         }
-        return proofs.Count == 0 || operation.UnresolvedOperands.All(IsBool) ? proofs : [];
-
-        bool IsBool(TextSpan operand)
-            => _linkedTypes?.ReadValue(operand, state).Type is { IsBuiltInValue: true, Name: "global::System.Boolean" };
+        return proofs.Count == 0 || HasBooleanOperands(operation.UnresolvedOperands, state) ? proofs : [];
     }
+
+    private List<(NullTestInfo Test, FlowValue Value)>? ReadNullTests(
+        EquatableArray<NullTestInfo> tests,
+        EquatableArray<TextSpan> unresolvedOperands,
+        FlowState state)
+    {
+        if (!state.HasResultChecks || tests.Count == 0 || !HasBooleanOperands(unresolvedOperands, state))
+        {
+            return null;
+        }
+
+        List<(NullTestInfo, FlowValue)>? known = null;
+        foreach (var test in tests)
+        {
+            if (state.Lookup(test.Variable) is { StaticType.IsDynamic: false } value
+                && (test.Comparison is not { } comparison || _linkedTypes?.IsNullComparison(comparison, state) == true)
+                && (
+                    test.TypeMatch is not { } match
+                    || _linkedTypes?.CoversNonNullValues(match.Subject, match.Type, state) == true))
+            {
+                (known ??= []).Add((test, value));
+            }
+        }
+        return known;
+    }
+
+    private static void ApplyNullTests(FlowState state, List<(NullTestInfo Test, FlowValue Value)>? tests, int branch)
+    {
+        if (tests is null)
+        {
+            return;
+        }
+
+        foreach (var (test, value) in tests)
+        {
+            if (test.AppliesTo(branch))
+            {
+                state.ExemptNullResult(value);
+            }
+        }
+    }
+
+    private bool HasBooleanOperands(EquatableArray<TextSpan> operands, FlowState state)
+        => operands.All(operand =>
+            _linkedTypes?.ReadValue(operand, state).Type is { IsBuiltInValue: true, Name: "global::System.Boolean" }
+        );
 
     private List<AnswerProof>? ReadAnswer(TextSpan call, FlowState state)
     {
@@ -995,6 +1124,14 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             }
         }
 
+        state.ClearResultChecks();
+        foreach (var (path, part) in branches)
+        {
+            if (part.CanSucceed)
+            {
+                state.IncludeResultChecks(path, path.PathStart, part.Value, combined.Value);
+            }
+        }
         state.RecordPaths(branches, combined.Value);
         combined.Node = FlowOperationInfo.Create(kind, name, new(nodes));
         return combined;
@@ -1093,7 +1230,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                 "FOAM401" or "FOAM205" => diagnostic
                     .What(string.Format(PlanAnalysis_AnalyzeUnsupported_WhatGuardedStepValue, args[0], step, args[1]))
                     .Found(PlanAnalysis_AnalyzeUnsupported_FoundGuardedStepValue)
-                    .Guide(PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepValue)
+                    .Guide(args[2])
                     .PlanRejection(GuardedStepValueRejection, step),
                 "FOAM306" => diagnostic
                     .What(string.Format(PlanAnalysis_AnalyzeUnsupported_WhatDirectErrorUse, args[0], step, args[1]))

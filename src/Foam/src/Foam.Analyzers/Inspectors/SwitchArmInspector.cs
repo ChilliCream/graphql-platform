@@ -88,6 +88,39 @@ internal sealed class SwitchArmInspector
         }
     }
 
+    // A pattern matches only null (true) or all non-null values (false) if its optional type test is total.
+    public static (bool? MatchesNull, TypeSyntax? Type) ReadNullMatch(PatternSyntax pattern)
+    {
+        switch (pattern)
+        {
+            case ParenthesizedPatternSyntax inner:
+                return ReadNullMatch(inner.Pattern);
+            case UnaryPatternSyntax not:
+                var (matchesNull, type) = ReadNullMatch(not.Pattern);
+                return (!matchesNull, type);
+            case ConstantPatternSyntax constant when IsNull(constant):
+                return (true, null);
+            case RecursivePatternSyntax
+            {
+                Type: null,
+                PositionalPatternClause: null,
+                PropertyPatternClause.Subpatterns.Count: 0
+            }:
+                return (false, null);
+            case DeclarationPatternSyntax declaration:
+                return (false, declaration.Type);
+            case TypePatternSyntax typePattern:
+                return (false, typePattern.Type);
+            case ConstantPatternSyntax { Expression: TypeSyntax possibleType }:
+                return (false, possibleType);
+            default:
+                return default;
+        }
+    }
+
+    private static bool IsNull(ConstantPatternSyntax pattern)
+        => SymbolExtensions.Unwrap(pattern.Expression).IsKind(SyntaxKind.NullLiteralExpression);
+
     private bool CanTakeNull(SyntaxNode part)
         => part.RawKind is (int)SyntaxKind.NullLiteralExpression or (int)SyntaxKind.NotPattern
         || part is ConstantPatternSyntax constant

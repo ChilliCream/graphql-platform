@@ -15,6 +15,8 @@ internal sealed record ChoiceOperationInfo(
     /// </summary>
     public EquatableArray<AnswerTestInfo> Tests { get; init; }
 
+    public EquatableArray<NullTestInfo> NullTests { get; init; }
+
     /// <summary>
     /// The operands of <c>&amp;&amp;</c> and <c>||</c> whose types only the plan knows. The tests count only when each
     /// of them is a <c>bool</c>.

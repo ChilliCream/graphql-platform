@@ -45,6 +45,11 @@ public sealed class StepContractAttribute(
     public string[] EnsuresTypeParameters { get; set; } = [];
 
     /// <summary>
+    /// Facts that the caller must establish on the returned value.
+    /// </summary>
+    public Type[] RequiresResult { get; set; } = [];
+
+    /// <summary>
     /// Resources required at invocation.
     /// </summary>
     public Type[] Resources { get; } = resources;
@@ -75,6 +80,15 @@ public sealed class StepContractAttribute(
     /// The generator writes this property. Set it yourself only on a wrapper whose contract you write by hand.
     /// </remarks>
     public bool RecoversChild { get; set; }
+
+    /// <summary>
+    /// Whether the step returns the value of its child when the child succeeds.
+    /// </summary>
+    /// <remarks>
+    /// The generator writes this property. Set it yourself only on a wrapper whose contract you write by hand.
+    /// </remarks>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public bool ReturnsChildValue { get; set; }
 
     /// <summary>
     /// Whether the generated leaf completes synchronously.

@@ -14,6 +14,11 @@ internal sealed class FlowState(EquatableArray<ValueWrite> writes)
     private Dictionary<ValueReference, Binding> _conditionVariables = [];
     private readonly Dictionary<FlowValue, HashSet<string>> _facts = [];
     private List<(ValueReference Variable, Binding? Previous)>? _changes;
+    private HashSet<PendingResultCheck>? _resultChecks;
+
+    public IEnumerable<PendingResultCheck> ResultChecks => _resultChecks ?? Enumerable.Empty<PendingResultCheck>();
+
+    public bool HasResultChecks => _resultChecks is { Count: > 0 };
 
     private IReadOnlyList<(FlowState State, FlowResult Result)>? _paths;
     private FlowValue? _joinedValue;
@@ -169,6 +174,7 @@ internal sealed class FlowState(EquatableArray<ValueWrite> writes)
         {
             return;
         }
+        EstablishResultCheck(value, facts);
         if (!_facts.TryGetValue(value.Identity, out var set))
         {
             _facts[value.Identity] = set = [with(StringComparer.Ordinal)];
@@ -177,6 +183,89 @@ internal sealed class FlowState(EquatableArray<ValueWrite> writes)
         {
             set.Add(fact);
         }
+    }
+
+    public void EstablishResultCheck(FlowValue value, EquatableArray<string> facts)
+        => _resultChecks?.RemoveWhere(check =>
+            check.Fact is { } fact && check.CanBeProvedBy(value) && facts.Contains(fact)
+        );
+
+    public void RequireResult(PendingResultCheck check) => (_resultChecks ??= []).Add(check);
+
+    public void ExemptNullResult(FlowValue value)
+        => _resultChecks?.RemoveWhere(check => check.Fact is not null && check.Names(value));
+
+    public void ClearResultChecks() => _resultChecks?.Clear();
+
+    public void LinkIterationChecks(FlowValue source, FlowValue item)
+    {
+        if (_resultChecks is { Count: > 0 } checks)
+        {
+            _resultChecks = [.. checks.Select(check => check.ForIteration(source, item))];
+        }
+    }
+
+    public void DropCompletedIterationChecks(FlowValue source, FlowState? successfulIteration)
+    {
+        if (_resultChecks is not { Count: > 0 } checks)
+        {
+            return;
+        }
+
+        var remaining = successfulIteration?._resultChecks is { Count: > 0 } pending
+            ? new HashSet<object>(
+                pending.Where(check => check.IsCoveredByIteration(source)).Select(static check => check.Identity))
+            : null;
+        checks.RemoveWhere(check => check.IsCoveredByIteration(source) && remaining?.Contains(check.Identity) != true);
+    }
+
+    public void AliasResultChecks(FlowValue original, FlowValue alias, bool includeChild = true)
+    {
+        if (_resultChecks is { Count: > 0 } checks && original.Identity != alias.Identity)
+        {
+            _resultChecks =
+            [
+                .. checks.Select(check => includeChild || check.Fact is not null ? check.Alias(original, alias) : check)
+            ];
+        }
+    }
+
+    public void IncludeResultChecks(
+        FlowState branch,
+        LocationInfo? path = null,
+        FlowValue? original = null,
+        FlowValue? alias = null)
+    {
+        if (!branch.HasResultChecks)
+        {
+            return;
+        }
+
+        foreach (var check in branch._resultChecks!)
+        {
+            var pending = original is not null && alias is not null ? check.Alias(original, alias) : check;
+            RequireResult(pending.Path is null && path is not null ? pending with { Path = path } : pending);
+        }
+    }
+
+    public HashSet<object>? ResultCheckIdentities()
+        => _resultChecks is { Count: > 0 } checks ? new(checks.Select(static check => check.Identity)) : null;
+
+    public void DropDischargedResultChecks(HashSet<object>? entry, FlowState branch)
+    {
+        if (entry is not null && _resultChecks is { Count: > 0 } checks)
+        {
+            var remaining = branch.ResultCheckIdentities();
+            checks.RemoveWhere(check => entry.Contains(check.Identity) && remaining?.Contains(check.Identity) != true);
+        }
+    }
+
+    public void DropEstablishedResultChecks(FlowState? evidence = null)
+    {
+        evidence ??= this;
+        _resultChecks?.RemoveWhere(check =>
+            check.Fact is { } fact && check.Aliases.Any(value => evidence.Has(value, fact))
+        );
     }
 
     /// <summary>
@@ -210,6 +299,7 @@ internal sealed class FlowState(EquatableArray<ValueWrite> writes)
         {
             _facts[pair.Key] = new(pair.Value, StringComparer.Ordinal);
         }
+        _resultChecks = branch.HasResultChecks ? [.. branch._resultChecks!] : null;
         ChildCalls = branch.ChildCalls;
         _paths = branch._paths;
         _joinedValue = branch._joinedValue;

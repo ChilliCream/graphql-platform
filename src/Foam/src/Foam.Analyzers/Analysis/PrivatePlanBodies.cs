@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Foam.Analyzers.Binding;
+using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 
@@ -25,6 +26,18 @@ internal sealed class PrivatePlanBodies(Compilation? compilation, CancellationTo
 
     public (BoundPlan? Plan, ForEachSourceBinding? Types) Find(StepIdentityInfo identity, int construction)
         => _bodies.TryGetValue((identity, construction), out var body) ? body : default;
+
+    public string? AuthoredText(LocationInfo location)
+    {
+        foreach (var (plan, _) in _bodies.Values)
+        {
+            if (DiagnosticChoices.AuthoredText(plan.Owner, location) is { } text)
+            {
+                return DiagnosticSource.Quote(text);
+            }
+        }
+        return null;
+    }
 
     public static bool IsContextDiagnostic(DiagnosticInfo diagnostic)
         => diagnostic.DescriptorId == Errors.MissingInputCondition.Id

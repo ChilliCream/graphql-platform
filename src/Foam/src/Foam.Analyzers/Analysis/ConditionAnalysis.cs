@@ -1,5 +1,6 @@
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
+using Microsoft.CodeAnalysis;
 using static Foam.Analyzers.Analysis.PlanAnalysisState;
 using static Foam.Analyzers.AnalyzerResources;
 
@@ -28,9 +29,10 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         var site = new CallSite(operation, contract, call, constructed, childType, analysis.Plan.Owner.Contract);
         var needsChildType = false;
         (CallArgumentInfo Argument, int InputIndex)? childArgument = null;
-        List<(FlowValue Value, EquatableArray<string> Facts)>? ensures = null;
+        List<(FlowValue Value, EquatableArray<string> Facts, bool ResultOnly)>? ensures = null;
         List<AnswerProof>? proofs = null;
         List<DiagnosticInfo>? diagnostics = null;
+        List<object>? reportedResults = null;
         for (var i = 0; i < operation.Arguments.Count; i++)
         {
             var argument = operation.Arguments[i];
@@ -53,18 +55,33 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             }
 
             needsChildType |= site.HasOpenType(input);
-            var checkedValue = CheckArgument(argument, input, site, state, ref diagnostics);
+            var (checkedValue, resultOnly) = CheckArgument(
+                argument,
+                input,
+                site,
+                state,
+                ref diagnostics,
+                ref reportedResults);
             if (checkedValue is not null && input.Ensures.Count != 0)
             {
-                (ensures ??= []).Add((checkedValue, input.Ensures));
+                (ensures ??= []).Add((checkedValue, input.Ensures, resultOnly));
             }
             if (checkedValue is not null && input.AnswerProofs.Count != 0)
             {
                 (proofs ??= []).AddRange(
-                    input.AnswerProofs.Select(proof => new AnswerProof(checkedValue, proof.Fact, proof.When, call)));
+                    input.AnswerProofs.Select(proof => new AnswerProof(checkedValue, proof.Fact, proof.When, call)
+                    {
+                        ResultOnly = resultOnly
+                    }));
             }
         }
-        return new(childArgument, ensures, proofs, diagnostics, needsChildType && childArgument is not null);
+        return new(
+            childArgument,
+            ensures,
+            proofs,
+            diagnostics,
+            reportedResults,
+            needsChildType && childArgument is not null);
     }
 
     /// <summary>
@@ -199,12 +216,13 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         return type;
     }
 
-    private FlowValue? CheckArgument(
+    private (FlowValue? Value, bool ResultOnly) CheckArgument(
         CallArgumentInfo argument,
         StepInputInfo input,
         CallSite site,
         FlowState state,
-        ref List<DiagnosticInfo>? diagnostics)
+        ref List<DiagnosticInfo>? diagnostics,
+        ref List<object>? reportedResults)
     {
         var (operation, contract, call, constructed, childType, _) = site;
         var name = (argument.Value?.Binding ?? argument.Variable)?.Name;
@@ -288,9 +306,28 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                     };
                 }
                 (diagnostics ??= []).Add(issue);
+                if (variable is not null
+                    && !analysis.IsUnreachableContinuation
+                    && !analysis.IsUnreachableRecovery)
+                {
+                    foreach (var check in state.ResultChecks)
+                    {
+                        if (check.Fact == required && check.Names(variable))
+                        {
+                            (reportedResults ??= []).Add(check.Identity);
+                        }
+                    }
+                }
             }
         }
-        return checkedValue;
+        var resultOnly =
+            checkedValue is null
+            && target is not null
+            && (
+                variable?.ResultCheckType?.CanPassTo(target) == true
+                || variable is { StaticType: null, ResultElement: not null }
+                    && ForEachTypes.KeepsCollectedItems(variable.CertainType, target));
+        return (resultOnly ? variable : checkedValue, resultOnly);
     }
 
     public List<DiagnosticInfo>? CheckOmittedInputs(CallOperationInfo operation, StepContract contract)
@@ -500,7 +537,7 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             .Input(input.Name)
             .Fact(fact);
 
-    private static DiagnosticInfo UnnamedArgument(
+    private DiagnosticInfo UnnamedArgument(
         StepContract contract,
         string call,
         LocationInfo location,
@@ -511,8 +548,16 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             .Ensures.Concat(input.AnswerProofs.Select(static proof => proof.Fact))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
+        var descriptor = Errors.UnnamedPostconditionArgument;
+        if (!analysis.IsUnreachableContinuation
+            && !analysis.IsUnreachableRecovery
+            && descriptor.DefaultSeverity == DiagnosticSeverity.Error
+            && descriptor.CustomTags.Contains(WellKnownDiagnosticTags.NotConfigurable))
+        {
+            (analysis.UnnamedResultCheckFacts ??= []).UnionWith(facts);
+        }
         return FoamDiagnosticBuilder
-            .Create(Errors.UnnamedPostconditionArgument, location)
+            .Create(descriptor, location)
             .Step(contract.DisplayName)
             .Input(input.Name)
             .Fact(facts.Length == 1 ? facts[0] : "")
@@ -558,9 +603,10 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
 
     public readonly record struct ArgumentResult(
         (CallArgumentInfo Argument, int InputIndex)? ChildArgument,
-        List<(FlowValue Value, EquatableArray<string> Facts)>? Ensures,
+        List<(FlowValue Value, EquatableArray<string> Facts, bool ResultOnly)>? Ensures,
         List<AnswerProof>? AnswerProofs,
         List<DiagnosticInfo>? Diagnostics,
+        List<object>? ReportedResults,
         bool NeedsChildType);
 
     public readonly record struct PostconditionResult(

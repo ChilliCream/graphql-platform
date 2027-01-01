@@ -101,9 +101,13 @@ internal sealed class GuardedValueCheck(
         List<StepRequirement> requirements,
         bool stored)
     {
-        var conditions = string.Join(
-            ", ",
-            requirements.Select(static requirement => $"'{requirement.Condition}'").Distinct());
+        var hasResult = requirements.Exists(static requirement => requirement.OnResult);
+        var conditions = hasResult
+            ? GuardedStepUse.FormatRequirements(requirements)
+            : string.Join(", ", requirements.Select(static requirement => $"'{requirement.Condition}'").Distinct());
+        var guide =
+            hasResult ? GuardedValueCheck_Check_GuideResult
+            : stored ? GuardedValueCheck_Check_GuideStoredStep : GuardedValueCheck_Check_Guide;
         return FoamDiagnosticBuilder
             .Create(Errors.UnexecutedStep, expression.GetLocation())
             .Step(owner.TypeName())
@@ -113,7 +117,7 @@ internal sealed class GuardedValueCheck(
                     expression,
                     owner))
             .Found(string.Format(GuardedValueCheck_Check_Found, conditions))
-            .Guide(stored ? GuardedValueCheck_Check_GuideStoredStep : GuardedValueCheck_Check_Guide)
+            .Guide(guide)
             .BuildDiagnostic();
     }
 

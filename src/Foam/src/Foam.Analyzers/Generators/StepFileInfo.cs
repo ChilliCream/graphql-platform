@@ -145,10 +145,12 @@ internal sealed class StepFileInfo
             LeafLocation = shape.PlanLocation;
         }
         Ensures = contract.Ensures;
+        RequiresResult = contract.RequiresResult;
         OpenEnsures = contract.OpenEnsures;
         Resources = contract.Resources;
         Supplies = contract.Supplies;
         PreservesChildValue = contract.PreservesChildValue ? "true" : "false";
+        ReturnsChildValue = contract.ReturnsSuccessfulChildValue && !contract.PreservesChildValue;
         HasDetailedContract =
             Ensures.Count != 0
             || OpenEnsures.Count != 0
@@ -250,12 +252,14 @@ internal sealed class StepFileInfo
     public PlanDependencyInfo? LeafDependencies { get; }
     public LocationInfo? LeafLocation { get; }
     public EquatableArray<string> Ensures { get; }
+    public EquatableArray<string> RequiresResult { get; }
     public EquatableArray<string> OpenEnsures { get; }
     public EquatableArray<string> Resources { get; }
     public EquatableArray<string> Supplies { get; }
     public bool IsInvalid { get; }
 
     public string PreservesChildValue { get; }
+    public bool ReturnsChildValue { get; }
     public bool HasDetailedContract { get; }
     public bool HasOpenErrorContract { get; }
     public bool HasFailureCase { get; }

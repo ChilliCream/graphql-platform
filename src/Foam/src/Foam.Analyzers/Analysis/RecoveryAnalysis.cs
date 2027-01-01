@@ -194,6 +194,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         {
             analysis.Diagnostics.Add(handlerDiagnostic);
         }
+        // A handler inherits the checks due at entry, not the effects of the failed computation.
         var secondary = state.Fork();
         secondary.PathStart = operation.Children[1].Location;
         if (failsOnlyAfterChild)
@@ -574,7 +575,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         CallOperationInfo operation,
         StepContract wrapper,
         FlowResult child,
-        (FlowState Before, FlowState After) states,
+        FlowState after,
         FlowState state,
         int diagnosticStart)
     {
@@ -610,7 +611,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             child.AddHandledChildErrors(handled);
         }
 
-        var (before, after) = states;
+        var before = state.Fork();
         analysis.RecoversChild |= wrapper.RecoversChild && after.ChildCalls != before.ChildCalls;
         state.Adopt(after);
         if (!wrapper.RecoversChild)
@@ -629,6 +630,12 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             before.ContinueAfterChild(after);
         }
         state.Intersect(before);
+        if (!child.CanSucceed)
+        {
+            state.ClearResultChecks();
+        }
+        // A declared recovery can return before the child finishes, even if the child declares no errors.
+        state.IncludeResultChecks(before, operation.Location);
         var recovered = FlowResult.Leaf(Call);
         recovered.SuccessEnd = operation.Location;
         state.RecordPaths([(after, child), (before, recovered)], recovered.Value);

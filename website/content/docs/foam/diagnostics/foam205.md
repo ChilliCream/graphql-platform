@@ -249,6 +249,12 @@ public sealed partial record RenameProject(Project Project, string Name)
 }
 ```
 
+## A composition tries to run a stored lookup
+
+A lookup with `[return: Requires<T>]` must be called inside the composition so Foam can check what happens to its result. If the composition tries to run an already-created lookup from an input, field, property, or collection item, Foam reports FOAM205. Pass the lookup's input values to the composition instead. Call the lookup there, then check its result before returning that value.
+
+If outside code converts the guarded lookup to `IStep<T>`, Foam reports [FOAM410](./foam410.md) at the conversion, before the composition receives it.
+
 ## A composition stores a step in a local
 
 A local initializer such as `var work = Projects.ReadTitle(Id);` also creates work without running it. A statement before the composition's return can be rejected first with FOAM211. Return the call as the composition expression, or put it in `Then` if another step must run first.

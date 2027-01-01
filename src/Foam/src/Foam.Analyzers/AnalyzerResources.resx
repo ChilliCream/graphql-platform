@@ -216,6 +216,9 @@
   <data name="ConditionAttributeInspector_InspectAnswers_WhatProofIgnoresAnswer" xml:space="preserve">
     <value>'{0}' returns a 'bool', but success alone proves '{1}' on '{2}', also when the answer is 'false'.</value>
   </data>
+  <data name="ConditionAttributeInspector_InspectResultRequirements_NoValue" xml:space="preserve">
+    <value>'{0}' declares 'Requires&lt;{1}&gt;' on its result, but it returns no value. Remove the attribute.</value>
+  </data>
   <data name="ConditionAttributeInspector_Inspect_Fix" xml:space="preserve">
     <value>Foam verifies 'Ensures' only on a composition. Write 'Proves&lt;{0}&gt;' if the code of '{1}' checks this.</value>
   </data>
@@ -498,6 +501,12 @@
   <data name="Errors_PrivateMethodOutsidePlan_What" xml:space="preserve">
     <value>'{0}.{1}' runs only as part of a plan. Call it in 'Execute' or in another private method that returns 'IStep&lt;T&gt;'.</value>
   </data>
+  <data name="Errors_UncheckedResult_Description" xml:space="preserve">
+    <value>A composition can succeed without establishing a condition on a step's result.</value>
+  </data>
+  <data name="Errors_UncheckedResult_Title" xml:space="preserve">
+    <value>Unchecked result</value>
+  </data>
   <data name="ErrorTypeDiagnostic_At_Avoid" xml:space="preserve">
     <value>Do not use 'object' as the error type.</value>
   </data>
@@ -678,6 +687,9 @@
   <data name="GuardedStepUse_FormatRequirements_RequirementInput" xml:space="preserve">
     <value>{0} on input '{1}'</value>
   </data>
+  <data name="GuardedStepUse_FormatRequirements_RequirementResult" xml:space="preserve">
+    <value>{0} on its result</value>
+  </data>
   <data name="GuardedStepUse_FormatRequirements_RequirementScope" xml:space="preserve">
     <value>the scope {0}</value>
   </data>
@@ -690,14 +702,26 @@
   <data name="GuardedStepUse_ReportResolverReturn_Found" xml:space="preserve">
     <value>Hot Chocolate runs the step without proving it.</value>
   </data>
+  <data name="GuardedStepUse_ReportResolverReturn_FoundConditionsAndResult" xml:space="preserve">
+    <value>Hot Chocolate runs the step without meeting its entry requirements or checking its result.</value>
+  </data>
   <data name="GuardedStepUse_ReportResolverReturn_FoundMultipleConditions" xml:space="preserve">
     <value>Hot Chocolate runs the step without proving its conditions.</value>
+  </data>
+  <data name="GuardedStepUse_ReportResolverReturn_FoundResult" xml:space="preserve">
+    <value>Hot Chocolate runs the step without checking its result.</value>
   </data>
   <data name="GuardedStepUse_ReportResolverReturn_GuideConditions" xml:space="preserve">
     <value>Return a [Step] whose Execute establishes {0} first and then calls '{1}'.</value>
   </data>
+  <data name="GuardedStepUse_ReportResolverReturn_GuideConditionsAndResult" xml:space="preserve">
+    <value>Return a [Step] whose Execute meets the requirements before calling '{0}' and checks the result afterward.</value>
+  </data>
   <data name="GuardedStepUse_ReportResolverReturn_GuideConditionsAndScope" xml:space="preserve">
     <value>Return a [Step] whose Execute establishes {0} and provides the scope {1} before calling '{2}'.</value>
+  </data>
+  <data name="GuardedStepUse_ReportResolverReturn_GuideResult" xml:space="preserve">
+    <value>Return a [Step] whose Execute calls '{0}' and checks the result.</value>
   </data>
   <data name="GuardedStepUse_ReportResolverReturn_GuideScope" xml:space="preserve">
     <value>Return a [Step] whose Execute provides the scope {0} first and then calls '{1}'.</value>
@@ -714,8 +738,14 @@
   <data name="GuardedStepUse_Report_Guide" xml:space="preserve">
     <value>If this test runs '{0}' on its own, add {1}.</value>
   </data>
+  <data name="GuardedStepUse_Report_GuideConditionsAndResult" xml:space="preserve">
+    <value>Call '{0}' in a [Step] that meets its requirements and checks the result, and run that step.</value>
+  </data>
   <data name="GuardedStepUse_Report_GuideInputConditions" xml:space="preserve">
     <value>Call '{0}' in a [Step] that establishes {1} first, and run that step.</value>
+  </data>
+  <data name="GuardedStepUse_Report_GuideResult" xml:space="preserve">
+    <value>Call '{0}' in a [Step] that checks the result, and run that step.</value>
   </data>
   <data name="GuardedStepUse_Report_GuideScopeConditions" xml:space="preserve">
     <value>Call '{0}' inside that scope in a [Step], and run that step.</value>
@@ -726,14 +756,14 @@
   <data name="GuardedStepUse_Report_WhatAssumption" xml:space="preserve">
     <value>'{0}' does not name {1}, which '{2}' requires.</value>
   </data>
+  <data name="GuardedStepUse_Report_WhatConditions" xml:space="preserve">
+    <value>'{0}' requires {1}.</value>
+  </data>
   <data name="GuardedStepUse_Report_WhatInputAndScopeAssumption" xml:space="preserve">
     <value>'{0}' does not name {1}, which '{2}' requires on input '{3}' and in the surrounding scope.</value>
   </data>
   <data name="GuardedStepUse_Report_WhatInputAssumption" xml:space="preserve">
     <value>'{0}' does not name {1}, which '{2}' requires on input '{3}'.</value>
-  </data>
-  <data name="GuardedStepUse_Report_WhatInputConditions" xml:space="preserve">
-    <value>'{0}' requires {1}.</value>
   </data>
   <data name="GuardedStepUse_Report_WhatInputsAndScopeAssumption" xml:space="preserve">
     <value>'{0}' does not name {1}, which '{2}' requires on inputs {3} and in the surrounding scope.</value>
@@ -741,11 +771,20 @@
   <data name="GuardedStepUse_Report_WhatInputsAssumption" xml:space="preserve">
     <value>'{0}' does not name {1}, which '{2}' requires on inputs {3}.</value>
   </data>
+  <data name="GuardedStepUse_Report_WhatMixedAssumption" xml:space="preserve">
+    <value>'{0}' does not name these conditions that '{1}' requires: {2}.</value>
+  </data>
+  <data name="GuardedStepUse_Report_WhatResultAssumption" xml:space="preserve">
+    <value>'{0}' does not name {1}, which '{2}' requires on its result.</value>
+  </data>
   <data name="GuardedValueCheck_Check_Found" xml:space="preserve">
     <value>The step requires {0}. Foam cannot check a step's conditions inside a value.</value>
   </data>
   <data name="GuardedValueCheck_Check_Guide" xml:space="preserve">
     <value>Run the step with 'from' or 'Then' and pass on its returned value instead.</value>
+  </data>
+  <data name="GuardedValueCheck_Check_GuideResult" xml:space="preserve">
+    <value>Call the step in the composition, check its result, and pass on the checked value instead.</value>
   </data>
   <data name="GuardedValueCheck_Check_GuideStoredStep" xml:space="preserve">
     <value>Call the step in the composition and pass on its returned value instead.</value>
@@ -903,14 +942,26 @@
   <data name="MessageContractValidator_Validate_Found" xml:space="preserve">
     <value>Mocha dispatch does not supply that proof for '{0}'.</value>
   </data>
+  <data name="MessageContractValidator_Validate_FoundEntryAndResult" xml:space="preserve">
+    <value>Mocha neither supplies the entry proof nor checks the result.</value>
+  </data>
+  <data name="MessageContractValidator_Validate_FoundResult" xml:space="preserve">
+    <value>Mocha gives the result to the sender without that check.</value>
+  </data>
   <data name="MessageContractValidator_Validate_FoundUnknownErrors" xml:space="preserve">
     <value>Foam cannot determine every error type that Execute can return.</value>
   </data>
   <data name="MessageContractValidator_Validate_Guide" xml:space="preserve">
     <value>Put the precondition on an inner step. Establish it inside '{0}.Execute'.</value>
   </data>
+  <data name="MessageContractValidator_Validate_GuideEntryAndResult" xml:space="preserve">
+    <value>Establish both inside '{0}.Execute'.</value>
+  </data>
   <data name="MessageContractValidator_Validate_GuideObjectArm" xml:space="preserve">
     <value>Return concrete error types from MapError arms.</value>
+  </data>
+  <data name="MessageContractValidator_Validate_GuideResult" xml:space="preserve">
+    <value>Check it inside '{0}.Execute'.</value>
   </data>
   <data name="MessageContractValidator_Validate_GuideUnknownErrorCall" xml:space="preserve">
     <value>Handle every error of '{0}' with OrElse or MapError, or call a step with known errors.</value>
@@ -920,6 +971,12 @@
   </data>
   <data name="MessageContractValidator_Validate_What" xml:space="preserve">
     <value>Message '{0}' requires '{1}' at entry.</value>
+  </data>
+  <data name="MessageContractValidator_Validate_WhatEntryAndResult" xml:space="preserve">
+    <value>Message '{0}' requires {1} at entry and {2} on its result.</value>
+  </data>
+  <data name="MessageContractValidator_Validate_WhatResult" xml:space="preserve">
+    <value>Message '{0}' requires {1} on its result.</value>
   </data>
   <data name="MessageContractValidator_Validate_WhatUnknownErrors" xml:space="preserve">
     <value>Message '{0}' cannot expose response '{1}'.</value>
@@ -935,6 +992,9 @@
   </data>
   <data name="MisplacedProof_Analyze_ResultWhat" xml:space="preserve">
     <value>The private result method '{0}' cannot declare 'Proves' on '{1}'.</value>
+  </data>
+  <data name="MisplacedProof_Analyze_ReturnRequires" xml:space="preserve">
+    <value>'{0}' declares 'Requires&lt;{1}&gt;' on its result, but only 'Execute' of a '[Step]' record can ask its caller for a check. Remove the attribute.</value>
   </data>
   <data name="MisplacedProof_DescribeInput_WhatIgnoredProof" xml:space="preserve">
     <value>'Proves' on '{0}' has no effect, because Foam follows only the answer of a method.</value>
@@ -1047,6 +1107,9 @@
   <data name="PlanAnalysis_AnalyzeUnsupported_GuideDynamicComposition" xml:space="preserve">
     <value>Run the data-dependent work inside a leaf returning 'Result&lt;{0}&gt;'. Compose that leaf at this site.</value>
   </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepResult" xml:space="preserve">
+    <value>Call the step in the composition and check its result.</value>
+  </data>
   <data name="PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepValue" xml:space="preserve">
     <value>Call the step in the composition.</value>
   </data>
@@ -1081,7 +1144,7 @@
     <value>'{0}' builds steps dynamically in '{1}'.</value>
   </data>
   <data name="PlanAnalysis_AnalyzeUnsupported_WhatGuardedStepValue" xml:space="preserve">
-    <value>'{0}' in '{1}' requires '{2}'.</value>
+    <value>'{0}' in '{1}' requires {2}.</value>
   </data>
   <data name="PlanAnalysis_AnalyzeUnsupported_WhatIfNullFailure" xml:space="preserve">
     <value>'{0}' cannot compose the IfNull error '{1}'.</value>
@@ -1112,6 +1175,27 @@
   </data>
   <data name="PlanAnalysis_CheckParallelLoop_What" xml:space="preserve">
     <value>'{0}' in '{1}' runs one item at a time.</value>
+  </data>
+  <data name="PlanAnalysis_ReportUncheckedResults_AlreadyForwarding" xml:space="preserve">
+    <value>'[return: Requires&lt;{0}&gt;]' on 'Execute' of '{1}' covers only the value that it returns.</value>
+  </data>
+  <data name="PlanAnalysis_ReportUncheckedResults_Avoid" xml:space="preserve">
+    <value>Do not remove the condition from '{0}'.</value>
+  </data>
+  <data name="PlanAnalysis_ReportUncheckedResults_Forward" xml:space="preserve">
+    <value>To leave the check to the caller, write '[return: Requires&lt;{0}&gt;]' on 'Execute' of '{1}'.</value>
+  </data>
+  <data name="PlanAnalysis_ReportUncheckedResults_Found" xml:space="preserve">
+    <value>The successful path '{0}' at line {1} does not establish it.</value>
+  </data>
+  <data name="PlanAnalysis_ReportUncheckedResults_FoundInFile" xml:space="preserve">
+    <value>The successful path '{0}' at line {1} in '{2}' does not establish it.</value>
+  </data>
+  <data name="PlanAnalysis_ReportUncheckedResults_Guide" xml:space="preserve">
+    <value>Pass the result to a check that proves '{0}'.</value>
+  </data>
+  <data name="PlanAnalysis_ReportUncheckedResults_What" xml:space="preserve">
+    <value>'{0}' requires '{1}' on its result before '{2}' succeeds.</value>
   </data>
   <data name="PlanAnalysis_ValidateBody_Avoid" xml:space="preserve">
     <value>Do not replace the child with a synthetic Ok.</value>

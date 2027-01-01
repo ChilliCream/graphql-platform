@@ -111,6 +111,7 @@ A required check does not run, or Foam cannot prove that it does.
 | [FOAM408](./foam408.md) | Proof without a `bool` answer          | Error    |
 | [FOAM409](./foam409.md) | Proof ignores the answer               | Warning  |
 | [FOAM410](./foam410.md) | Guarded step outside of a composition  | Error    |
+| [FOAM411](./foam411.md) | Unchecked result                       | Error    |
 
 # Scopes and resources
 

@@ -679,6 +679,42 @@ public class MochaTests
     }
 
     [Theory]
+    [InlineData("int Id", "Message 'Read' requires 'Area.Missing' on its result. ")]
+    [InlineData(
+        "[Requires<Available>] int Id",
+        "Message 'Read' requires 'Area.Available' at entry and 'Area.Missing' on its result. ")]
+    public async Task Inspect_Should_ReportFoam603_When_TheMessageRequiresACheckOnItsResult(
+        string inputs,
+        string message)
+    {
+        // arrange
+        var test = new CompilationTest(
+            Steps
+                + $$"""
+
+                public sealed class Available;
+
+                [Step] public sealed partial record Read({{inputs}}) : M.IQuery<int>
+                {
+                    [return: Requires<Missing>]
+                    private int Execute() => Id;
+                }
+                """,
+            withMocha: true);
+
+        // act
+        var issues = await test.Run().AnalyzeAsync();
+
+        // assert
+        var issue = Assert.Single(issues);
+        Assert.Equal("FOAM603", issue.Id);
+        var explanation = inputs.StartsWith('[')
+            ? "Mocha neither supplies the entry proof nor checks the result. Establish both inside 'Read.Execute'."
+            : "Mocha gives the result to the sender without that check. Check it inside 'Read.Execute'.";
+        Assert.Equal(message + explanation + DiagnosticMessages.Docs("FOAM603"), issue.GetMessage());
+    }
+
+    [Theory]
     [InlineData("[Step, Requires<Missing>] public readonly partial record struct Read(int Id)")]
     [InlineData("[Step] public readonly partial record struct Read([Requires<Missing>] int Id)")]
     public async Task Inspect_Should_ReportOnlyTheMessageError_When_AHandlerReceivesAGuardedMessage(string declaration)

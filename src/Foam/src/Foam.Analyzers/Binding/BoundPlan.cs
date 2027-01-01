@@ -106,7 +106,9 @@ internal record BoundPlan(DeclarationInfo Owner, EquatableArray<StepBinding> Cal
     public static bool NeedLinkedTypes(IReadOnlyCollection<BoundPlan> plans)
         => plans.Any(static plan => plan.Owner.Body?.HasUnresolvedForEach == true)
         || plans.Any(static plan => plan.Owner.Body?.HasUnresolvedValues == true)
-            && plans.Any(static plan => plan.ChecksValues);
+            && plans.Any(static plan =>
+                plan.ChecksValues || plan.Calls.Any(static call => call.Contract is { RequiresResult.Count: > 0 })
+            );
 
     public ForEachSourceBinding? BindLinkedTypes(Compilation? compilation, CancellationToken cancellationToken)
     {

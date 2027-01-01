@@ -26,6 +26,7 @@ Foam distinguishes a check it trusts from a guarantee it can verify:
 - `[Ensures<T>]` is for a composition, a step whose `Execute` returns an `IStep<T>`. Foam verifies that every successful path establishes the condition.
 
 The error means that a leaf declares `Ensures`, or that a composition declares `Proves`. The same rule applies to `[return: ...]` on `Execute`.
+Only `Execute` of a `[Step]` record can declare `[return: Requires<T>]`; remove it from any other declaration.
 
 # How to fix it
 

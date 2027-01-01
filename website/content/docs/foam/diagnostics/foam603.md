@@ -1,10 +1,10 @@
 ---
 title: "FOAM603"
 metaTitle: "FOAM603: Message entry precondition - Foam"
-description: "Message entry precondition: what this Foam build error means and how to fix it."
+description: "A Foam step exposed as a Mocha message must check its own inputs and result."
 ---
 
-**Message entry precondition.** This is a build error.
+FOAM603 reports a Foam step exposed as a Mocha message that requires a check on its input or result, or an enclosing scope.
 
 # What you saw
 
@@ -14,7 +14,7 @@ Message 'RenameProject' requires 'ProjectTracker.Writable' at entry. Mocha dispa
 
 # Why it fires
 
-Neither a Foam leaf nor a composition exposed as a Mocha message can declare `[Requires<T>]` on the record or on a positional input. Mocha dispatch supplies the message values, but Foam cannot prove those values have passed a check or that the handler runs inside a required scope. If the message declares several entry facts, Foam lists them together in one diagnostic.
+Mocha dispatch supplies the message inputs and hands the result back to the sender. It neither proves facts about the inputs nor checks the result. It also does not open a scope that the step declares. Declare these requirements on inner steps instead. Foam reports the input and result requirements of a message together.
 
 # How to fix it
 
@@ -181,9 +181,83 @@ public sealed partial record ReadProjectTitle(Project Project) : Mocha.Mediator.
 }
 ```
 
+## The message result requires a fact
+
+This query requires `Readable` on the project it returns, but Mocha returns the project without checking it:
+
+```csharp
+using Foam;
+
+namespace ProjectTracker;
+
+public sealed record Project(int Id, bool IsReadable);
+public sealed class Readable;
+
+public interface IProjectStore
+{
+    Project Get(int id);
+}
+
+[Step]
+public sealed partial record ReadProject(int Id) : Mocha.Mediator.IQuery<Project>
+{
+    [return: Requires<Readable>]
+    private Project Execute(IProjectStore store) => store.Get(Id);
+}
+```
+
+```text wrap
+Message 'ReadProject' requires 'ProjectTracker.Readable' on its result. Mocha gives the result to the sender without that check. Check it inside 'ReadProject.Execute'. See https://chillicream.com/docs/foam/diagnostics/foam603 or docs/diagnostics/foam603.md in the Foam package.
+```
+
+Put the requirement on the lookup. In the message's `Execute`, check the project returned by the lookup before returning it. Use the generated response so the query can return `AccessDenied` instead of a project when the check fails.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+
+namespace ProjectTracker;
+
+public sealed record Project(int Id, bool IsReadable);
+public sealed record AccessDenied;
+public sealed class Readable;
+
+public interface IProjectStore
+{
+    Project Get(int id);
+}
+
+public static partial class Projects
+{
+    [Step]
+    public sealed partial record GetById(int Id)
+    {
+        [return: Requires<Readable>]
+        private Project Execute(IProjectStore store) => store.Get(Id);
+    }
+
+    [Step]
+    public sealed partial record CheckRead([Ensures<Readable>] Project Project)
+    {
+        private static bool CanRead([Proves<Readable>] Project project) => project.IsReadable;
+
+        private IStep<Unit> Execute() => CanRead(Project) ? Ok() : Error(new AccessDenied());
+    }
+}
+
+[Step]
+public sealed partial record ReadProject(int Id) : Mocha.Mediator.IQuery<ReadProject.Result>
+{
+    private IStep<Project> Execute()
+        => from project in Projects.GetById(Id)
+           where Projects.CheckRead(project)
+           select project;
+}
+```
+
 # What not to do
 
-Do not drop the inner precondition to make the call compile. Without it, Foam no longer rejects other calls that skip the check or wrapper.
+Do not drop the requirement from the inner step to make the call compile. Without it, Foam no longer rejects other calls that skip the check or wrapper.
 
 # Related
 

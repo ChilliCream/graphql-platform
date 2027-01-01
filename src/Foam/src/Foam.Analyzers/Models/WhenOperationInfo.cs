@@ -1,4 +1,5 @@
 using Foam.Analyzers.Helpers;
+using Microsoft.CodeAnalysis.Text;
 
 namespace Foam.Analyzers.Models;
 
@@ -6,6 +7,10 @@ internal sealed record WhenOperationInfo(LocationInfo Location, EquatableArray<P
     : PlanOperationInfo(Location)
 {
     public OperandInfo? ConditionOperand { get; init; }
+
+    public EquatableArray<NullTestInfo> NullTests { get; init; }
+
+    public EquatableArray<TextSpan> UnresolvedOperands { get; init; }
 
     public override PlanOperationKind Kind => PlanOperationKind.When;
 

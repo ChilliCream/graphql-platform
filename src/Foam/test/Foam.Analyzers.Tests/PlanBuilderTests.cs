@@ -56,6 +56,7 @@ public sealed class PlanBuilderTests
         "ChoiceOperationInfo.ErrorPatterns",
         "ChoiceOperationInfo.Name",
         "ChoiceOperationInfo.NonExhaustiveErrorSwitch",
+        "ChoiceOperationInfo.NullTests",
         "ChoiceOperationInfo.Operands",
         "ChoiceOperationInfo.Projection",
         // Flow analysis reads the tested answers, and the authored condition has the test for lowering.
@@ -79,6 +80,7 @@ public sealed class PlanBuilderTests
         "ForEachOperationInfo.ItemStaticType",
         "ForEachOperationInfo.LinkedSource",
         "ForEachOperationInfo.Operands",
+        "ForEachOperationInfo.SourceBinding",
         "ForEachOperationInfo.SourceText",
         "HandwrittenCallOperationInfo.Name",
         "IfNullOperationInfo.Operands",
@@ -91,6 +93,7 @@ public sealed class PlanBuilderTests
         "ProjectionOperationInfo.LinkedSource",
         "ProjectionOperationInfo.Name",
         "ProjectionOperationInfo.Projection",
+        "ProjectionOperationInfo.ResultCheckSubject",
         "ProvideOperationInfo.Name",
         "ProvideOperationInfo.Operands",
         "ProvideOperationInfo.Source",
@@ -126,7 +129,9 @@ public sealed class PlanBuilderTests
         "VariableOperationInfo.Name",
         "WhenAllOperationInfo.Branches",
         "WhenAllOperationInfo.Type",
+        "WhenOperationInfo.NullTests",
         "WhenOperationInfo.Operands",
+        "WhenOperationInfo.UnresolvedOperands",
         // The semantic read sets these on the plan. No node has them before.
         "ForEachOperationInfo.ComputedItemType",
         "PlanOperationInfo.CallTarget",

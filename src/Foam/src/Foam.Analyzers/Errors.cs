@@ -208,6 +208,15 @@ internal static class Errors
         "A guarded step becomes runnable where Foam cannot verify its requirements.");
 
     /// <summary>
+    /// A composition can succeed without establishing a condition on a step's result.
+    /// </summary>
+    public static readonly DiagnosticDescriptor UncheckedResult = Error(
+        "FOAM411",
+        AnalyzerResources.Errors_UncheckedResult_Title,
+        "{0}",
+        AnalyzerResources.Errors_UncheckedResult_Description);
+
+    /// <summary>
     /// The declaration does not expose a supported single-child wrapper contract.
     /// </summary>
     public static readonly DiagnosticDescriptor InvalidWrapperSignature = Error(

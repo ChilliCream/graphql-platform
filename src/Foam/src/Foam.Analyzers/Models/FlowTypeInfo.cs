@@ -26,6 +26,11 @@ internal sealed record FlowTypeInfo(
 
     public bool IsSZArray { get; init; }
 
+    /// <summary>
+    /// The number of consecutive array or framework collection types in this declared type and its element types.
+    /// </summary>
+    public int CollectionIterationDepth { get; init; }
+
     public bool IsInvariantArrayInterface { get; init; }
 
     public EquatableArray<FlowTypeInfo> ReferenceTargets { get; init; }

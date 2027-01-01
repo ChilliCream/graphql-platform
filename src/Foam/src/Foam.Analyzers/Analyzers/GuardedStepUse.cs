@@ -41,6 +41,27 @@ internal static partial class GuardedStepUse
         var name = step.WithNullableAnnotation(NullableAnnotation.None)
             .ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
         var member = $"{resolver.ContainingType.Name}.{resolver.Name}";
+        var diagnostic = CreateDiagnostic(step, returned.GetLocation(), missing)
+            .What(string.Format(GuardedStepUse_ReportResolverReturn_What, member, name, FormatRequirements(missing)));
+        if (missing.Exists(static item => item.OnResult))
+        {
+            var onlyResult = missing.TrueForAll(static item => item.OnResult);
+            context.ReportDiagnostic(
+                diagnostic
+                    .Found(
+                        onlyResult
+                            ? GuardedStepUse_ReportResolverReturn_FoundResult
+                            : GuardedStepUse_ReportResolverReturn_FoundConditionsAndResult)
+                    .Guide(
+                        string.Format(
+                            onlyResult
+                                ? GuardedStepUse_ReportResolverReturn_GuideResult
+                                : GuardedStepUse_ReportResolverReturn_GuideConditionsAndResult,
+                            name))
+                    .BuildDiagnostic());
+            return true;
+        }
+
         var conditions = FormatConditions(missing.Where(static item => item.Input is not null));
         var scopes = FormatConditions(missing.Where(static item => item.Input is null));
         var guide = (conditions.Length > 0, scopes.Length > 0) switch
@@ -54,9 +75,7 @@ internal static partial class GuardedStepUse
             _ => string.Format(GuardedStepUse_ReportResolverReturn_GuideScope, scopes, name)
         };
         context.ReportDiagnostic(
-            CreateDiagnostic(step, returned.GetLocation(), missing)
-                .What(
-                    string.Format(GuardedStepUse_ReportResolverReturn_What, member, name, FormatRequirements(missing)))
+            diagnostic
                 .Found(
                     missing.Count == 1
                         ? GuardedStepUse_ReportResolverReturn_Found
@@ -608,6 +627,8 @@ internal static partial class GuardedStepUse
         var diagnostic = CreateDiagnostic(step, site.GetLocation(), missing);
         var conditions = FormatConditions(missing);
         var call = DiagnosticSource.Quote(site);
+        var hasResult = missing.Exists(static item => item.OnResult);
+        var onlyResult = hasResult && missing.TrueForAll(static item => item.OnResult);
         if (hasAssumption)
         {
             var assumptions = string.Join(
@@ -620,18 +641,33 @@ internal static partial class GuardedStepUse
                         $"'.Assume<{item.Condition.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}>()'"
                     )
                     .Distinct());
-            var inputs = missing.Select(static item => item.Input).OfType<string>().Distinct().ToArray();
-            var scoped = missing.Any(static item => item.Input is null);
-            var template = (inputs.Length, scoped) switch
+            if (hasResult)
             {
-                (0, _) => GuardedStepUse_Report_WhatAssumption,
-                (1, false) => GuardedStepUse_Report_WhatInputAssumption,
-                (1, true) => GuardedStepUse_Report_WhatInputAndScopeAssumption,
-                (_, false) => GuardedStepUse_Report_WhatInputsAssumption,
-                _ => GuardedStepUse_Report_WhatInputsAndScopeAssumption
-            };
-            var input = inputs.Length == 1 ? inputs[0] : string.Join(", ", inputs.Select(static name => $"'{name}'"));
-            diagnostic.What(string.Format(template, call, conditions, name, input));
+                diagnostic.What(
+                    onlyResult
+                        ? string.Format(GuardedStepUse_Report_WhatResultAssumption, call, conditions, name)
+                        : string.Format(
+                            GuardedStepUse_Report_WhatMixedAssumption,
+                            call,
+                            name,
+                            FormatRequirements(missing)));
+            }
+            else
+            {
+                var inputs = missing.Select(static item => item.Input).OfType<string>().Distinct().ToArray();
+                var scoped = missing.Exists(static item => item.IsScope);
+                var template = (inputs.Length, scoped) switch
+                {
+                    (0, _) => GuardedStepUse_Report_WhatAssumption,
+                    (1, false) => GuardedStepUse_Report_WhatInputAssumption,
+                    (1, true) => GuardedStepUse_Report_WhatInputAndScopeAssumption,
+                    (_, false) => GuardedStepUse_Report_WhatInputsAssumption,
+                    _ => GuardedStepUse_Report_WhatInputsAndScopeAssumption
+                };
+                var input =
+                    inputs.Length == 1 ? inputs[0] : string.Join(", ", inputs.Select(static item => $"'{item}'"));
+                diagnostic.What(string.Format(template, call, conditions, name, input));
+            }
             if (assumptions.Length > 0)
             {
                 diagnostic.Guide(string.Format(GuardedStepUse_Report_Guide, name, assumptions));
@@ -639,7 +675,7 @@ internal static partial class GuardedStepUse
         }
         else
         {
-            if (missing.All(static item => item.Input is null))
+            if (missing.TrueForAll(static item => item.IsScope))
             {
                 diagnostic
                     .What(string.Format(GuardedStepUse_Report_What, call, conditions))
@@ -647,11 +683,19 @@ internal static partial class GuardedStepUse
             }
             else
             {
+                var guide =
+                    onlyResult ? GuardedStepUse_Report_GuideResult
+                    : hasResult ? GuardedStepUse_Report_GuideConditionsAndResult
+                    : GuardedStepUse_Report_GuideInputConditions;
                 diagnostic
-                    .What(string.Format(GuardedStepUse_Report_WhatInputConditions, call, FormatRequirements(missing)))
-                    .Guide(string.Format(GuardedStepUse_Report_GuideInputConditions, name, conditions));
+                    .What(string.Format(GuardedStepUse_Report_WhatConditions, call, FormatRequirements(missing)))
+                    .Guide(string.Format(guide, name, conditions));
             }
-            diagnostic.Found(GuardedStepUse_Report_Found).Avoid(string.Format(GuardedStepUse_Report_Avoid, name));
+            diagnostic.Found(GuardedStepUse_Report_Found);
+            if (!hasResult)
+            {
+                diagnostic.Avoid(string.Format(GuardedStepUse_Report_Avoid, name));
+            }
         }
         context.ReportDiagnostic(diagnostic.BuildDiagnostic());
     }
@@ -674,16 +718,22 @@ internal static partial class GuardedStepUse
     private static string FormatConditions(IEnumerable<StepRequirement> requirements)
         => string.Join(", ", requirements.Select(static item => $"'{item.Condition}'").Distinct());
 
-    private static string FormatRequirements(List<StepRequirement> requirements)
+    internal static string FormatRequirements(List<StepRequirement> requirements)
         => string.Join(
             ", ",
             requirements
-                .GroupBy(static item => item.Input)
+                .GroupBy(static item => (item.Input, item.OnResult))
                 .Select(static group =>
                 {
                     var facts = FormatConditions(group);
-                    return group.Key is { } input
-                        ? string.Format(GuardedStepUse_FormatRequirements_RequirementInput, facts, input)
-                        : string.Format(GuardedStepUse_FormatRequirements_RequirementScope, facts);
+                    return group.Key switch
+                    {
+                        ({ } input, _) => string.Format(
+                            GuardedStepUse_FormatRequirements_RequirementInput,
+                            facts,
+                            input),
+                        (_, true) => string.Format(GuardedStepUse_FormatRequirements_RequirementResult, facts),
+                        _ => string.Format(GuardedStepUse_FormatRequirements_RequirementScope, facts)
+                    };
                 }));
 }

@@ -129,6 +129,13 @@ public sealed class ResolverTests
                 private IStep<Project> Execute() => CanWrite(Project).Then(_ => Rename(Project, Name));
             }
 
+            [Step]
+            public sealed partial record LoadForRead(int Id)
+            {
+                [return: Requires<Active>]
+                private Project Execute() => new(Id);
+            }
+
             [Step, Requires<ProjectScope>]
             public readonly partial record struct LoadScoped(int Id)
             {
@@ -275,6 +282,38 @@ public sealed class ResolverTests
         Assert.Equal(
             generated,
             run.Result.GeneratedSources.Any(static file => file.HintName == "Foam.HotChocolate.g.cs"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Analyze_Should_ReportFoam410_When_AResolverReturnsALookupThatRequiresACheck(bool reference)
+    {
+        // arrange
+        var run = Create(
+                """
+                [QueryType] public static partial class C
+                {
+                    public static LoadForRead Run(int id) => LoadForRead(id);
+                }
+                """,
+                withGuardedSteps: true,
+                reference: reference)
+            .Run();
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        run.AssertValid();
+        var issue = Assert.Single(issues);
+        Assert.Equal(("FOAM410", "LoadForRead"), (issue.Id, ReportedCode(issue)));
+        Assert.Equal(
+            "'C.Run' returns 'LoadForRead', which requires 'Projects.Active' on its result. "
+                + "Hot Chocolate runs the step without checking its result. "
+                + "Return a [Step] whose Execute calls 'LoadForRead' and checks the result."
+                + DiagnosticMessages.Docs("FOAM410"),
+            issue.GetMessage());
     }
 
     [Theory]

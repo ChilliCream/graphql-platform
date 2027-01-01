@@ -14,6 +14,8 @@ internal sealed record PlanDependencyInfo(
 
     public EquatableArray<string> EnsuresResult { get; init; }
 
+    public EquatableArray<string> RequiresResult { get; init; }
+
     public EquatableArray<PlanInputConditionInfo> InputConditions { get; init; }
 
     public static PlanDependencyInfo From(StepContract contract, bool hasOpenChild = false)
@@ -26,6 +28,7 @@ internal sealed record PlanDependencyInfo(
             ProvidesResources = contract.Supplies,
             RequiresScope = contract.Requires,
             EnsuresResult = contract.Ensures,
+            RequiresResult = contract.RequiresResult,
             InputConditions = new(
                 contract
                     .Inputs.Where(static input => input.Requires.Count != 0 || input.Ensures.Count != 0)

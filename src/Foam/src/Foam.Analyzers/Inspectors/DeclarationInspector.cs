@@ -134,6 +134,9 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             Ensures = method is null
                 ? default
                 : SymbolExtensions.GetAttributeTypes(method.GetReturnTypeAttributes(), symbols.EnsuringAttributes),
+            RequiresResult = method is null
+                ? default
+                : SymbolExtensions.GetAttributeTypes(method.GetReturnTypeAttributes(), symbols.RequiresAttribute),
             OpenEnsures = method is null
                 ? default
                 : OpenConditions
@@ -474,6 +477,7 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             ResultType = FlowTypeInspector.Read(model.Compilation, resultType),
             Ensures = context.ReadConditions(method.GetReturnTypeAttributes(), symbols.EnsuringAttributes, body),
             OpenEnsures = conditions.InspectResult(method),
+            RequiresResult = conditions.InspectResultRequirements(method, body),
             Requires = ReadScopeRequirements(context),
             // Read last: the lines above collect them.
             PrivateConditions = context.PrivateConditions,

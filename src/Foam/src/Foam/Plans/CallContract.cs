@@ -7,7 +7,7 @@ namespace Foam;
 /// <summary>
 /// The dependencies declared for a call. Resource and condition names in <see cref="RequiresResources"/>,
 /// <see cref="OptionalResources"/>, <see cref="ProvidesResources"/>, <see cref="RequiresScope"/>,
-/// and <see cref="EnsuresResult"/> use C# names.
+/// <see cref="EnsuresResult"/>, and <see cref="RequiresResult"/> use C# names.
 /// </summary>
 public sealed record CallContract
 {
@@ -76,6 +76,11 @@ public sealed record CallContract
     /// Conditions guaranteed on a successful result.
     /// </summary>
     public ImmutableArray<string> EnsuresResult { get; init; } = [];
+
+    /// <summary>
+    /// Conditions that the caller must establish on a successful result.
+    /// </summary>
+    public ImmutableArray<string> RequiresResult { get; init; } = [];
 
     /// <summary>
     /// Known input conditions, associated with the target parameter names.

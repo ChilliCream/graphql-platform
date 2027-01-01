@@ -202,9 +202,30 @@ public partial class GuideTests
         }
 
         // assert
-        Assert.Equal([1, 0, 1, 1, 0, 1, 0], issues.Select(static found => found.Length));
+        Assert.Equal([1, 0, 1, 1, 0, 1, 0, 1, 0], issues.Select(static found => found.Length));
         Assert.All(issues.SelectMany(static found => found), issue => Assert.Equal("FOAM410", issue.Id));
-        Assert.Equal(quoted, new[] { issues[0][0].GetMessage(), issues[5][0].GetMessage() });
+        Assert.Equal(quoted, new[] { issues[0][0].GetMessage(), issues[5][0].GetMessage(), issues[7][0].GetMessage() });
+    }
+
+    [Fact]
+    public async Task MessageConditionPage_Should_QuoteTheMessage_When_TheResultRequiresACheck()
+    {
+        // arrange
+        var page = ReadDiagnosticPage("FOAM603");
+        var section = page.Split("## The message result requires a fact\n", StringSplitOptions.None)[1]
+            .Split("\n# ", StringSplitOptions.None)[0];
+        var examples = ChapterBlock().Matches(section);
+        var quote = Assert.Single(OutputBlock().Matches(section)).Groups["text"].Value.TrimEnd();
+
+        // act
+        var rejected = new CompilationTest(examples[0].Groups["code"].Value, withMocha: true).Run();
+        var repaired = new CompilationTest(examples[1].Groups["code"].Value, withMocha: true).Run();
+
+        // assert
+        var issue = Assert.Single(await rejected.AnalyzeAsync());
+        Assert.Equal(("FOAM603", quote), (issue.Id, issue.GetMessage()));
+        repaired.AssertValid();
+        Assert.Empty(await repaired.AnalyzeAsync());
     }
 
     [Fact]

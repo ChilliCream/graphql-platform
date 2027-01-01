@@ -397,7 +397,20 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
     private FlowResult CleanupStep(PlanOperationInfo operation, FlowState state, Region region, FlowState work)
     {
         var childCalls = state.ChildCalls;
+        var entry = state.ResultCheckIdentities();
         var cleanup = walker.Analyze(operation, state, region);
+        if (cleanup.CanSucceed)
+        {
+            work.DropDischargedResultChecks(entry, state);
+            work.DropEstablishedResultChecks(state);
+            foreach (var check in state.ResultChecks)
+            {
+                if (entry?.Contains(check.Identity) != true)
+                {
+                    work.RequireResult(check);
+                }
+            }
+        }
         if (cleanup.HasOpenErrors || cleanup.Errors.Count > 0)
         {
             var contract = analysis.Plan.Owner.Contract;

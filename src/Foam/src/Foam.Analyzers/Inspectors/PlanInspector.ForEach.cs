@@ -64,6 +64,7 @@ internal sealed partial class PlanInspector
                 ? OperandInspector.ReadExpression(limit, _methodStart)
                 : null,
             LinkedSource = linkedSource,
+            SourceBinding = _values.FindReference(source),
             HasDeclaredItemType = !isUncertain,
             IsParallel = isParallel,
             Syntax = new()

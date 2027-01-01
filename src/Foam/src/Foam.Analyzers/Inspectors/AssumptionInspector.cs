@@ -100,7 +100,8 @@ internal static class AssumptionInspector
             ? StepRequirement.Read(step, compilation, symbols, cancellationToken) is not null
             : (step.HasAttribute(symbols.StepAttribute) || step.HasAttribute(symbols.StepContractAttribute))
                 && (
-                    StepScopeRequirements.Read(step, symbols).Any()
+                    StepRequirement.HasResultMetadata(step, symbols)
+                    || StepScopeRequirements.Read(step, symbols).Any()
                     || step.InstanceConstructors.Any(constructor =>
                         constructor.Parameters.Any(parameter =>
                             parameter.HasAttribute(symbols.RequiresAttribute)

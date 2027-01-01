@@ -4,7 +4,7 @@ metaTitle: "FOAM410: Guarded step outside of a composition - Foam"
 description: "Run a step that declares Requires in a composition that establishes its conditions."
 ---
 
-FOAM410 reports uses of a step with `Requires` outside a composition's `Execute` when Foam sees the concrete type at a direct run, a conversion to a runnable interface, a delegate binding, a route handler that returns the step, or a Hot Chocolate resolver return. Run the step in a composition that establishes its conditions, or name the assumptions when testing the step on its own.
+FOAM410 reports a step with `Requires` used outside a composition's `Execute`. This includes requirements on inputs, enclosing scopes, and results. Foam checks direct runs, conversions to runnable interfaces, delegate bindings, route handlers, and Hot Chocolate resolvers when it can see the concrete step type. Run the step in a composition that establishes its conditions, or name the assumptions when testing the step on its own.
 
 # What you saw
 
@@ -33,6 +33,13 @@ public interface IProjectStore
 
 public static partial class Projects
 {
+    [Step]
+    public sealed partial record GetById(int Id)
+    {
+        [return: Requires<Writable>]
+        private Project Execute(IProjectStore store) => store.Get(Id);
+    }
+
     [Step]
     public sealed partial record CanWrite([Ensures<Writable>] Project Project)
     {
@@ -197,6 +204,53 @@ internal static partial class ProjectMutations
         => new RenameAfterCheck(store.Get(id), name);
 }
 ```
+
+# A lookup requires a check on its result
+
+`[return: Requires<Writable>]` on `Projects.GetById.Execute` requires a check on the project the lookup returns. This call skips that check:
+
+```csharp
+using System.Threading.Tasks;
+using Foam;
+
+namespace ProjectTracker;
+
+public static class Example
+{
+    public static Task Run(IStepExecutor executor, int id)
+        => executor.ExecuteAsync(Projects.GetById(id)).AsTask();
+}
+```
+
+```text wrap
+'Projects.GetById(id)' requires 'ProjectTracker.Writable' on its result. Foam verifies this only in the Execute of a composition. Call 'GetById' in a [Step] that checks the result, and run that step. See https://chillicream.com/docs/foam/diagnostics/foam410 or docs/diagnostics/foam410.md in the Foam package.
+```
+
+Load and check the project in the same composition. Run that composition instead of the lookup:
+
+```csharp
+using System.Threading.Tasks;
+using Foam;
+
+namespace ProjectTracker;
+
+[Step]
+public sealed partial record ReadWritableProject(int Id)
+{
+    private IStep<Project> Execute()
+        => from project in Projects.GetById(Id)
+           where Projects.CanWrite(project)
+           select project;
+}
+
+public static class Example
+{
+    public static Task Run(IStepExecutor executor, int id)
+        => executor.ExecuteAsync(new ReadWritableProject(id)).AsTask();
+}
+```
+
+See [FOAM411](./foam411.md) for a missing result check inside a composition.
 
 # Run the original step in a replacement
 

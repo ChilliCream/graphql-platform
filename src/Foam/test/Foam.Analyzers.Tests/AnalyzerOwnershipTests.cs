@@ -25,6 +25,7 @@ public sealed class AnalyzerOwnershipTests
             owners["FOAM231"].Select(static owner => owner.Owner).OrderBy(static owner => owner.Name));
         Assert.DoesNotContain("FOAM101", owners.Select(static group => group.Key));
         Assert.DoesNotContain("FOAM201", owners.Select(static group => group.Key));
+        Assert.Empty(owners["FOAM411"]);
     }
 
     [Theory]

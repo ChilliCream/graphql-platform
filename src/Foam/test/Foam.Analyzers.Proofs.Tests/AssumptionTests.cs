@@ -769,6 +769,7 @@ public sealed class AssumptionTests
     [InlineData("from a in Local(P).Assume<Writable>() select a")]
     [InlineData("Pass(Local(P).Assume<Writable>())")]
     [InlineData("Named(P).Assume<Writable>()")]
+    [InlineData("Load(P).Assume<Writable>()")]
     [InlineData("Pass(Pass(Local(P).Assume<Writable>()))")]
     [InlineData("((IStep<Project>)Local(P).Assume<Writable>())")]
     public async Task Generate_Should_ReportOneError_When_ACompositionCallsAssume(string body)
@@ -851,6 +852,12 @@ public sealed class AssumptionTests
             public static partial class S
             {
                 [Step] public sealed partial record Local([Requires<Writable>] Project P) { private Project Execute() => P; }
+
+                [Step] public sealed partial record Load(Project P)
+                {
+                    [return: Requires<Writable>]
+                    private Project Execute() => P;
+                }
             }
             // Its method is an extension, because the name is taken.
             public static partial class S

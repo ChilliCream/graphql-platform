@@ -59,6 +59,7 @@ FOAM407 | Foam | Error | Open condition type
 FOAM408 | Foam | Error | Proof without a bool answer
 FOAM409 | Foam | Warning | Proof ignores the answer
 FOAM410 | Foam | Error | Guarded step outside of a composition
+FOAM411 | Foam | Error | Unchecked result
 FOAM501 | Foam | Error | Missing enclosing scope
 FOAM502 | Foam | Error | Missing scoped resource
 FOAM503 | Foam | Error | Fallible cleanup

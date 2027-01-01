@@ -64,6 +64,23 @@ internal static class MisplacedProof
                     .BuildDiagnostic());
             return;
         }
+        if (list.Target?.Identifier.IsKind(SyntaxKind.ReturnKeyword) == true
+            && type.IsDefinition(symbols.RequiresAttribute))
+        {
+            if (owner is not MethodDeclarationSyntax
+                || declaring is not IMethodSymbol { Name: "Execute", ContainingType.IsRecord: true } execute
+                || !execute.ContainingType.HasAttribute(symbols.StepAttribute))
+            {
+                var name = owner is LambdaExpressionSyntax ? "lambda" : declaring?.Name;
+                var fact = type.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+                context.ReportDiagnostic(
+                    FoamDiagnosticBuilder
+                        .Create(Errors.WrongConditionAttribute, attribute.GetLocation())
+                        .What(string.Format(MisplacedProof_Analyze_ReturnRequires, name, fact))
+                        .BuildDiagnostic());
+            }
+            return;
+        }
         if (!proves
             || declaring is null
             || IsPartOfStep(declaring, symbols)

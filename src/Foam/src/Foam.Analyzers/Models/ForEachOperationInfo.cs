@@ -22,6 +22,8 @@ internal sealed record ForEachOperationInfo(
 
     public TextSpan? LinkedSource { get; init; }
 
+    public ValueReference? SourceBinding { get; init; }
+
     /// <summary>
     /// The static type of the item follows from declared types alone.
     /// </summary>

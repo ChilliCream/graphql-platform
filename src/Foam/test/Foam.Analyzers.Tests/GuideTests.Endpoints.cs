@@ -42,6 +42,8 @@ public partial class GuideTests
     [InlineData(5, false)]
     [InlineData(6, true)]
     [InlineData(7, false)]
+    [InlineData(8, true)]
+    [InlineData(9, false)]
     public async Task GuardedStepGuide_Should_ReportFOAM410_When_TheExampleDoesNotEstablishTheCondition(
         int example,
         bool guarded)
@@ -51,8 +53,8 @@ public partial class GuideTests
             .Matches(ReadDiagnosticPage("FOAM410"))
             .Select(match => match.Groups["code"].Value)
             .ToArray();
-        Assert.Equal(8, snippets.Length);
-        var test = new CompilationTest(snippets[0], withTesting: example == 5, withHotChocolate: example >= 6);
+        Assert.Equal(10, snippets.Length);
+        var test = new CompilationTest(snippets[0], withTesting: example == 5, withHotChocolate: example is 6 or 7);
         test.Add(snippets[example], "Example.cs");
         var run = test.Run();
 

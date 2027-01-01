@@ -12,6 +12,9 @@ internal sealed class FlowValue(
     FlowValue? identity = null)
 {
     private readonly IReadOnlyList<AnswerProof>? _answerProofs;
+    private FlowValue? _resultElement;
+    private FlowValue[]? _resultTupleItems;
+    private FlowTypeInfo? _resultCheckType;
 
     public string? Type { get; } = type;
 
@@ -64,6 +67,24 @@ internal sealed class FlowValue(
         => AnswerProofs is not null || TupleItems?.Any(static item => item.HasAnswerProofs) == true;
 
     public FlowValue[]? TupleItems { get; init; }
+
+    public FlowValue? ResultElement
+    {
+        get => Identity._resultElement;
+        set => Identity._resultElement = value;
+    }
+
+    public FlowValue[]? ResultTupleItems
+    {
+        get => TupleItems ?? Identity.TupleItems ?? Identity._resultTupleItems;
+        set => Identity._resultTupleItems = value;
+    }
+
+    public FlowTypeInfo? ResultCheckType
+    {
+        get => StaticType ?? Identity._resultCheckType;
+        init => _resultCheckType = value;
+    }
 
     public FlowValue WithType(FlowTypeInfo view, bool preservesIdentity)
         => new(view.DisplayName, preservesIdentity && IsChild, view, preservesIdentity ? Identity : null)

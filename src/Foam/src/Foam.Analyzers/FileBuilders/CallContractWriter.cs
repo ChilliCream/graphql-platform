@@ -36,6 +36,7 @@ internal sealed class CallContractWriter(CodeWriter code)
         WriteValues("ProvidesResources", dependencies.ProvidesResources);
         WriteValues("RequiresScope", dependencies.RequiresScope);
         WriteValues("EnsuresResult", dependencies.EnsuresResult);
+        WriteValues("RequiresResult", dependencies.RequiresResult);
         if (dependencies.InputConditions.Count != 0)
         {
             BeginMember("InputConditions");

@@ -80,6 +80,11 @@ internal record StepContract(
 
     public EquatableArray<string> Ensures { get; init; }
 
+    public EquatableArray<string> RequiresResult { get; init; }
+
+    // A recovery may return a fallback, but a successful child still supplies the wrapper's result.
+    public bool ReturnsSuccessfulChildValue { get; init; }
+
     /// <summary>
     /// Conditions that can be named only inside the specified declaring types.
     /// </summary>
@@ -120,10 +125,11 @@ internal record StepContract(
     public EquatableArray<string> Requires { get; init; }
 
     /// <summary>
-    /// Gets whether a caller must establish a condition, on an input or as a scope around the step.
+    /// Gets whether a caller must establish a condition on an input, around the step, or on its result.
     /// </summary>
     public bool HasRequirements
         => Requires.Count != 0
+        || RequiresResult.Count != 0
         || Inputs.Any(static input => input.Requires.Count != 0 || input.OpenRequires.Count != 0);
 
     // A non-generic wrapper can be named directly by a step-level Requires<T>.

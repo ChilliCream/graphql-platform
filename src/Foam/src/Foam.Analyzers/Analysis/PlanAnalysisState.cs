@@ -21,6 +21,9 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
     public LocationInfo? PrivateCall { get; set; }
     public CancellationToken CancellationToken { get; } = cancellationToken;
     public List<DiagnosticInfo> Diagnostics { get; } = [];
+    public HashSet<object>? ReportedResultChecks { get; set; }
+    public HashSet<string>? UnnamedResultCheckFacts { get; set; }
+    public Dictionary<(LocationInfo Site, string Fact), HashSet<LocationInfo>>? ResultCheckCalls { get; set; }
 
     /// <summary>
     /// Every proof that an answer of this plan can give, for the advice in a diagnostic. It does not say that one

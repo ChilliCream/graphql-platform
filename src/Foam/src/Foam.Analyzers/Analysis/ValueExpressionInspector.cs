@@ -190,6 +190,35 @@ internal readonly struct ValueExpressionInspector(
                 type,
                 keepsOpenShape: mode == TypeRead.OpenShape && type is { IsTupleType: false });
         }
+        if (operand is TupleExpressionSyntax tuple
+            && (
+                symbol is null
+                || symbol is INamedTypeSymbol { IsTupleType: true } declared
+                    && declared.TupleElements.Length == tuple.Arguments.Count))
+        {
+            var items = new ValueExpressionInfo[tuple.Arguments.Count];
+            var tupleTarget = symbol as INamedTypeSymbol;
+            for (var i = 0; i < items.Length; i++)
+            {
+                var item = tuple.Arguments[i].Expression;
+                var info = Read(item, mode: TypeRead.OmitType);
+                if (info is null && FindReference(item) is { } reference)
+                {
+                    info = new(reference, null, true);
+                }
+                if (info is not null
+                    && tupleTarget is not null
+                    && (info.Binding is not null || info.TupleItems.Count > 0))
+                {
+                    var targetItem = tupleTarget.TupleElements[i].Type;
+                    var type = FlowTypeInspector.Read(model.Compilation, targetItem, owner);
+                    var keeps = info.PreservesIdentity == false ? false : ReadContextualConversion(item, targetItem);
+                    info = new(info.Binding, type, keeps);
+                }
+                items[i] = info ?? new(null, null, false);
+            }
+            return new(null, valueType, false) { TupleItems = new(items) };
+        }
         return valueType is null ? null : new(null, valueType, false);
     }
 

@@ -40,7 +40,8 @@ internal static class FlowTypeInspector
                 runtimeName: names.Format(type, runtime: true)) with
             {
                 AuthoredName = type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
-                Fact = OpenConditions.FindFact(type, compilation)
+                Fact = OpenConditions.FindFact(type, compilation),
+                CollectionIterationDepth = ForEachTypes.ReadCollectionIterationDepth(compilation, type)
             };
             if (names.WriteAlias(type, out _) is { } display)
             {

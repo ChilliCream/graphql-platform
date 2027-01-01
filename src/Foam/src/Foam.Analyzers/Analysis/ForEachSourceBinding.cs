@@ -50,6 +50,56 @@ internal sealed class ForEachSourceBinding(
         return (FlowTypeInspector.Read(model.Compilation, type, _owner), isDeclared);
     }
 
+    public bool IsNullComparison(TextSpan source, FlowState state)
+    {
+        if (FindSource(source) is not BinaryExpressionSyntax authored)
+        {
+            return false;
+        }
+
+        var (linked, value) =
+            BindLinked(authored, static value => value, state, static slot => slot.CertainType) ?? (model, authored);
+        return !UnboundValues.IsUncertain(linked, value, cancellationToken)
+            && OperationBinding.Read(linked, value, cancellationToken)
+                is IBinaryOperation
+            {
+                Type.SpecialType: SpecialType.System_Boolean,
+                OperatorMethod: null or { IsImplicitlyDeclared: true, ContainingType.IsRecord: true }
+            } comparison
+            && IsStandardOperand(comparison.LeftOperand)
+            && IsStandardOperand(comparison.RightOperand);
+
+        static bool IsStandardOperand(IOperation operand)
+            => operand.Type?.TypeKind != TypeKind.Dynamic
+            && (
+                operand is not IConversionOperation conversion
+                || conversion.Conversion is { Exists: true, IsUserDefined: false }
+                    && IsStandardOperand(conversion.Operand));
+    }
+
+    public bool CoversNonNullValues(TextSpan subject, TextSpan type, FlowState state)
+    {
+        // A type-shaped name in a pattern can bind to a constant instead of a type.
+        if (model.Compilation is not CSharpCompilation compilation
+            || FindSource(type) is not TypeSyntax syntax
+            || model.GetSymbolInfo(syntax, cancellationToken).Symbol is not ITypeSymbol target
+            || target.TypeKind == TypeKind.Dynamic
+            || ValueExpressionInspector.IsUnbound(target)
+            || ValueExpressionInspector.HasUnboundPart(target)
+            || ReadCertainType(FindSource(subject), state).Type is not { TypeKind: not TypeKind.Dynamic } source)
+        {
+            return false;
+        }
+
+        if (source is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+        {
+            source = nullable.TypeArguments[0];
+        }
+
+        return compilation.ClassifyConversion(source, target) is { IsImplicit: true } conversion
+            && (conversion.IsIdentity || conversion.IsReference || conversion.IsBoxing);
+    }
+
     /// <summary>
     /// Reads what the answer <c>true</c> of a method proves about the variables that the call passes. It proves nothing
     /// when C# can still select another method.

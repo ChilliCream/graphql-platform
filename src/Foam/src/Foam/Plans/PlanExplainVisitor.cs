@@ -373,6 +373,13 @@ internal sealed class PlanExplainVisitor : PlanVisitor
             AppendNames("establishes", input.Ensures, $" on {input.Input}");
         }
 
+        AppendNames(
+            contract.RequiresResult,
+            static names =>
+                string.Format(
+                    CultureInfo.CurrentCulture,
+                    FoamResources.PlanExplainVisitor_WriteContract_RequiresResult,
+                    names));
         AppendNames("establishes", contract.EnsuresResult, " on the result");
         AppendNames("needs in scope", contract.RequiresScope.AddRange(contract.RequiresResources));
         AppendNames("can use from scope", contract.OptionalResources);
@@ -638,6 +645,9 @@ internal sealed class PlanExplainVisitor : PlanVisitor
     private string FormatInput(ParameterInfo parameter) => $"{_names.Format(parameter.ParameterType)} {parameter.Name}";
 
     private void AppendNames(string label, ImmutableArray<string> names, string suffix = "")
+        => AppendNames(names, text => $"{label}: {text}{suffix}");
+
+    private void AppendNames(ImmutableArray<string> names, Func<string, string> format)
     {
         if (!names.IsDefaultOrEmpty)
         {
@@ -646,7 +656,7 @@ internal sealed class PlanExplainVisitor : PlanVisitor
                 _names.Add(name);
             }
 
-            Append(() => $"{label}: {string.Join(", ", names.Select(_names.Format))}{suffix}");
+            Append(() => format(string.Join(", ", names.Select(_names.Format))));
         }
     }
 

@@ -160,10 +160,12 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
             Writer.StartLine();
             Writer.Write("[global::Foam.StepContractAttribute");
             if (model.Errors.Count != 0
+                || model.RequiresResult.Count != 0
                 || model.RuntimeTagBounds.Count != 0
                 || model.HasOpenErrorContract
                 || model.HandledChildErrors.Count != 0
                 || model.RecoversChild
+                || model.ReturnsChildValue
                 || model.IsSynchronousLeaf
                 || model.CanReplace)
             {
@@ -197,7 +199,9 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
                         : ", EnsuresTypeParameters = new string[] { "
                             + string.Join(", ", model.OpenEnsures.Select(static name => $"\"{name}\""))
                             + " }")
+                + (model.RequiresResult.Count == 0 ? "" : ", " + TypesArgument("RequiresResult", model.RequiresResult))
                 + (model.RecoversChild ? ", RecoversChild = true" : "")
+                + (model.ReturnsChildValue ? ", ReturnsChildValue = true" : "")
                 + (model.IsSynchronousLeaf ? ", IsSynchronous = true" : "")
                 + ")]");
         Writer.DecreaseIndent();
@@ -208,6 +212,10 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
         foreach (var error in model.Errors)
         {
             yield return $"typeof({error})";
+        }
+        if (model.RequiresResult.Count != 0)
+        {
+            yield return TypesArgument("RequiresResult", model.RequiresResult);
         }
         if (model.RuntimeTagBounds.Count != 0)
         {
@@ -224,6 +232,10 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
         if (model.RecoversChild)
         {
             yield return "RecoversChild = true";
+        }
+        if (model.ReturnsChildValue)
+        {
+            yield return "ReturnsChildValue = true";
         }
         if (model.IsSynchronousLeaf)
         {

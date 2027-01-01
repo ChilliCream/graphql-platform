@@ -85,6 +85,7 @@ public static partial class Projects
         "providesResources": [],
         "requiresScope": [],
         "ensuresResult": [],
+        "requiresResult": [],
         "inputConditions": []
       },
       "declaredErrors": [],
@@ -152,6 +153,7 @@ public static partial class Projects
                         "providesResources": [],
                         "requiresScope": [],
                         "ensuresResult": [],
+                        "requiresResult": [],
                         "inputConditions": []
                       },
                       "declaredErrors": [
@@ -408,6 +410,7 @@ public static partial class Projects
                     "providesResources": [],
                     "requiresScope": [],
                     "ensuresResult": [],
+                    "requiresResult": [],
                     "inputConditions": []
                   },
                   "declaredErrors": [],
@@ -477,6 +480,7 @@ public static partial class Projects
                                     "providesResources": [],
                                     "requiresScope": [],
                                     "ensuresResult": [],
+                                    "requiresResult": [],
                                     "inputConditions": []
                                   },
                                   "declaredErrors": [
@@ -710,6 +714,7 @@ public static partial class Projects
                         "providesResources": [],
                         "requiresScope": [],
                         "ensuresResult": [],
+                        "requiresResult": [],
                         "inputConditions": []
                       },
                       "declaredErrors": [

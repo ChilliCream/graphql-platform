@@ -102,6 +102,7 @@ internal sealed class CallAnalysis(
         {
             result.Value = result.Value.WithLinkedType(type);
         }
+        var declaredResultType = result.Value.StaticType;
         if (contract.HasOpenErrorContract
             || (contract.MessageErrorSource & (MessageErrorSource.UnknownCall | MessageErrorSource.ObjectArm)) != 0)
         {
@@ -163,9 +164,16 @@ internal sealed class CallAnalysis(
         // A postcondition cannot satisfy another argument's precondition on the same call.
         if (arguments.Ensures is { } ensures)
         {
-            foreach (var (value, facts) in ensures)
+            foreach (var (value, facts, resultOnly) in ensures)
             {
-                state.Establish(value, facts);
+                if (resultOnly)
+                {
+                    state.EstablishResultCheck(value, facts);
+                }
+                else
+                {
+                    state.Establish(value, facts);
+                }
             }
         }
         // Only the answer itself proves the fact, so the proof belongs to that value and not to the path.
@@ -173,9 +181,41 @@ internal sealed class CallAnalysis(
             && contract is { HasChild: false, Value: "global::System.Boolean" })
         {
             result.Value = result.Value.WithAnswerProofs(proofs);
-            analysis.AnswerProofs.AddRange(proofs);
+            analysis.AnswerProofs.AddRange(proofs.Where(static proof => !proof.ResultOnly));
         }
         state.Establish(result.Value, contract.Ensures);
+        if (result.CanSucceed
+            && !analysis.IsUnreachableContinuation
+            && !analysis.IsUnreachableRecovery)
+        {
+            foreach (var fact in contract.RequiresResult)
+            {
+                if (analysis.PrivateCall is { } privateCall)
+                {
+                    var calls = analysis.ResultCheckCalls ??= [];
+                    var site = (operation.Location, fact);
+                    if (!calls.TryGetValue(site, out var locations))
+                    {
+                        calls.Add(site, locations = []);
+                    }
+                    locations.Add(privateCall);
+                }
+                if (!state.Has(result.Value, fact))
+                {
+                    state.RequireResult(
+                        new(
+                            fact,
+                            [result.Value.Identity],
+                            operation.Location,
+                            call,
+                            contract.DisplayName,
+                            analysis.PrivateCall)
+                        {
+                            CollectionIterationDepth = declaredResultType?.CollectionIterationDepth ?? 0
+                        });
+                }
+            }
+        }
         return result;
     }
 
@@ -186,6 +226,10 @@ internal sealed class CallAnalysis(
         ConditionAnalysis.ArgumentResult arguments)
     {
         var call = operation.Source ?? operation.Name ?? contract.Name;
+        if (arguments.ReportedResults is { } reported)
+        {
+            (analysis.ReportedResultChecks ??= []).UnionWith(reported);
+        }
         return
         [
             .. unknownConditions.Select(condition =>
@@ -396,10 +440,6 @@ internal sealed class CallAnalysis(
                 || part.HasOpenErrors
                 || part.HasUnknownCalleeErrors
                 || part.HasOpenErrorContract);
-        if (recovers)
-        {
-            recovery.RecoverChild(operation, contract, part, (state.Fork(), path), state, diagnosticStart);
-        }
         // A handwritten wrapper may handle child errors without saying so. Only trust an imported one that promises
         // to return the child's value.
         if (analysis is RecursivePlanAnalysisState recursion
@@ -418,8 +458,6 @@ internal sealed class CallAnalysis(
                 }
             }
         }
-        result.Include(part);
-        result.Node = FlowOperationInfo.Create(PlanOperationKind.Call, contract.DisplayName, new([part.Node]));
         if (contract.PreservesChildValue)
         {
             // The type of the child can be unknown, and a tuple of the child can have other element names. A generic
@@ -447,6 +485,16 @@ internal sealed class CallAnalysis(
                     : part.Value.CertainType
             };
         }
+        if (part.CanSucceed && contract.ReturnsSuccessfulChildValue)
+        {
+            path.AliasResultChecks(part.Value, result.Value);
+        }
+        if (recovers)
+        {
+            recovery.RecoverChild(operation, contract, part, path, state, diagnosticStart);
+        }
+        result.Include(part);
+        result.Node = FlowOperationInfo.Create(PlanOperationKind.Call, contract.DisplayName, new([part.Node]));
         return part.Value.HasDeclaredType ? part.Value.StaticType : null;
     }
 
@@ -475,6 +523,12 @@ internal sealed class CallAnalysis(
         next.HasOpenErrors = true;
         next.HasOpenChildErrors = true;
         next.CanSucceed = analysis is not RecursivePlanAnalysisState { ChildCannotSucceed: true };
+        if (next.CanSucceed
+            && !analysis.IsUnreachableContinuation
+            && !analysis.IsUnreachableRecovery)
+        {
+            state.RequireResult(new(null, [next.Value.Identity], operation.Location, "", "", null));
+        }
         return next;
     }
 

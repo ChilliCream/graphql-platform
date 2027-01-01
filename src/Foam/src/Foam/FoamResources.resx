@@ -12,6 +12,9 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="PlanExplainVisitor_WriteContract_RequiresResult" xml:space="preserve">
+    <value>needs a check of {0} on the result</value>
+  </data>
   <data name="ThrowHelper_CannotCheckStartupSteps_What" xml:space="preserve">
     <value>Cannot check the application's steps at startup.</value>
   </data>

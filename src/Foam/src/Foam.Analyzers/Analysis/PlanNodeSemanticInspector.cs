@@ -278,6 +278,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     ReadAliases(deps.ProvidesResources);
                     ReadAliases(deps.RequiresScope);
                     ReadAliases(deps.EnsuresResult);
+                    ReadAliases(deps.RequiresResult);
                     foreach (var condition in deps.InputConditions)
                     {
                         ReadAliases(condition.Requires);

@@ -1260,22 +1260,34 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             owner,
             out _);
 
-    public (string? Conditions, bool CanName) ReadComposedRequirements(
+    public (string? Conditions, bool ReportMissingInput, bool OnResult) ReadComposedRequirements(
         INamedTypeSymbol step,
         INamedTypeSymbol owner,
         CancellationToken cancellationToken)
     {
-        if (SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, compilation.Assembly)
-            || !step.HasAttribute(_symbols.StepContractAttribute)
+        if (!StepRequirement.HasContract(step, compilation, _symbols)
             || StepRequirement.Read(step, compilation, _symbols, cancellationToken) is not { } requirements)
         {
             return default;
         }
 
+        if (requirements.Exists(static requirement => requirement.OnResult))
+        {
+            return (GuardedStepUse.FormatRequirements(requirements), ReportMissingInput: false, OnResult: true);
+        }
+
+        if (SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, compilation.Assembly)
+            || !step.HasAttribute(_symbols.StepContractAttribute))
+        {
+            return default;
+        }
+
+        var conditions = PlanAnalysisState.DisplayTypes(
+            requirements.Select(static requirement => requirement.Condition.ToDisplayString()).Distinct());
         return (
-            PlanAnalysisState.DisplayTypes(
-                requirements.Select(static requirement => requirement.Condition.ToDisplayString()).Distinct()),
-            requirements.All(requirement => CanNameType(requirement.Condition, NameKind.Type, owner)));
+            $"'{conditions}'",
+            requirements.All(requirement => CanNameType(requirement.Condition, NameKind.Type, owner)),
+            OnResult: false);
     }
 
     private StepContract? ReadContract(
@@ -1312,6 +1324,9 @@ internal sealed class ImportedStepContracts(Compilation compilation)
 
         var args = data.ConstructorArguments;
         var full = args.Length == 5;
+        var requiredResult = data
+            .NamedArguments.FirstOrDefault(static argument => argument.Key == "RequiresResult")
+            .Value;
         var declared = type.HasAttribute(_symbols.StepAttribute);
         var grouped = declared && type.ContainingType is not null;
         var stepNamespace = grouped ? type.GetStepIdentity().Namespace : type.NamespaceName();
@@ -1357,6 +1372,10 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             {
                 CheckDefinition(condition);
             }
+        }
+        foreach (var condition in ReadTypes(requiredResult))
+        {
+            CheckDefinition(condition);
         }
         foreach (var item in StepScopeRequirements.Read(definition, _symbols))
         {
@@ -1501,6 +1520,10 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 Track(condition, GeneratedTypeNames.For(compilation).Format(condition));
             }
         }
+        foreach (var condition in ReadTypes(requiredResult))
+        {
+            Track(condition, GeneratedTypeNames.For(compilation).Format(condition));
+        }
         string? ambiguousSupply = null;
         var supplies = full
             ? new EquatableArray<string>(ReadTypes(args[3]).Where(CanReadSupply).Select(ReadSupply))
@@ -1550,6 +1573,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 && !ForwardsPrimaryConstructorInputs(type, factory),
             ResultType = FlowTypeInspector.Read(compilation, step.TypeArguments[0]),
             Ensures = new((full ? Types(args[1]) : default).Concat(named.Facts)),
+            RequiresResult = Types(requiredResult),
             OpenEnsures = named.Open,
             Requires = requires,
             PrivateConditions = privateConditions is null
@@ -1569,6 +1593,9 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             Supplies = supplies,
             AmbiguousSupply = ambiguousSupply,
             PreservesChildValue = full && args[4].Value is true,
+            ReturnsSuccessfulChildValue = data.NamedArguments.Any(static argument =>
+                argument.Key == "ReturnsChildValue" && argument.Value.Value is true
+            ),
             HandledChildErrors = data
                 .NamedArguments.FirstOrDefault(static argument => argument.Key == "HandledChildErrors")
                 .Value

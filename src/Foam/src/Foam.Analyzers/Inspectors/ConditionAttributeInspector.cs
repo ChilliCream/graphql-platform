@@ -61,6 +61,31 @@ internal sealed class ConditionAttributeInspector(InspectionContext context, boo
                     .Open);
     }
 
+    public EquatableArray<string> InspectResultRequirements(IMethodSymbol execute, SyntaxNode site)
+    {
+        var attributes = execute.GetReturnTypeAttributes();
+        var requires = context.Symbols.RequiresAttribute;
+        if (!value.IsDefinition(context.Symbols.Unit))
+        {
+            return context.ReadConditions(attributes, requires, site);
+        }
+
+        foreach (var attribute in attributes)
+        {
+            if (attribute.AttributeClass.IsDefinition(requires))
+            {
+                Report(
+                    Create(Errors.WrongConditionAttribute, attribute)
+                        .What(
+                            string.Format(
+                                ConditionAttributeInspector_InspectResultRequirements_NoValue,
+                                context.Type.Name,
+                                ReadFact(attribute.AttributeClass!))));
+            }
+        }
+        return default;
+    }
+
     private void Inspect(ImmutableArray<AttributeData> attributes, string? target)
     {
         var symbols = context.Symbols;

@@ -46,10 +46,17 @@ internal sealed partial class PlanAnalysis
 
         if (result.CanSucceed)
         {
+            var pending = state.ResultCheckIdentities();
             foreach (var branch in branches)
             {
                 state.IncludeIndependentBranch(branch, entry);
+                state.IncludeResultChecks(branch, branch.PathStart);
             }
+            foreach (var branch in branches)
+            {
+                state.DropDischargedResultChecks(pending, branch);
+            }
+            state.DropEstablishedResultChecks();
         }
         result.Value = new(type ?? TupleItems.Format(types)) { TupleItems = values };
         result.Node = FlowOperationInfo.Create(group.Kind, null, new(nodes));
@@ -61,24 +68,30 @@ internal sealed partial class PlanAnalysis
         var names = syntax.Locals;
         var discard = names.Count(static local => local.Name == "_") > 1;
         var values = tuple.TupleItems is { } items && items.Length == names.Count ? items : null;
+        var pending = tuple.ResultTupleItems is { } checks && checks.Length == names.Count ? checks : null;
         var types = values is null && tuple.Type is { } type ? TupleItems.Types(type, names.Count) : null;
         var certain =
-            values is null && tuple.CertainType is { } certainType
-                ? TupleItems.Types(certainType, names.Count)
-                : null;
+            values is null && tuple.CertainType is { } certainType ? TupleItems.Types(certainType, names.Count) : null;
         for (var i = 0; i < names.Count; i++)
         {
             if (!discard || names[i].Name != "_")
             {
-                state.Bind(
-                    names[i],
-                    values is not null
-                        ? values[i]
-                        : new FlowValue(types?[i])
-                        {
-                            HasDeclaredType = tuple.HasDeclaredType,
-                            CertainType = certain?[i]
-                        });
+                var value = values is not null
+                    ? values[i]
+                    : new FlowValue(types?[i])
+                    {
+                        HasDeclaredType = tuple.HasDeclaredType,
+                        CertainType = certain?[i],
+                        ResultCheckType =
+                            pending?[i].ResultCheckType is { } itemType && itemType.DisplayName == types?[i]
+                                ? itemType
+                                : null
+                    };
+                if (pending is not null)
+                {
+                    state.AliasResultChecks(pending[i], value);
+                }
+                state.Bind(names[i], value);
             }
         }
     }

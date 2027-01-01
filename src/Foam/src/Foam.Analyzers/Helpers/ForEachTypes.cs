@@ -1,3 +1,4 @@
+using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
@@ -23,6 +24,64 @@ internal static class ForEachTypes
     public static string? Result(string? body, bool collect)
         => body is null ? null
         : !collect && body == Unit ? Unit : $"{ArrayPrefix}{body}>";
+
+    public static int ReadCollectionIterationDepth(Compilation compilation, ITypeSymbol? type)
+    {
+        var depth = 0;
+        HashSet<ITypeSymbol>? visited = null;
+        while (type is IArrayTypeSymbol || type is INamedTypeSymbol named && IsFrameworkEnumerable(named))
+        {
+            if (!(visited ??= [with(SymbolEqualityComparer.Default)]).Add(type))
+            {
+                break;
+            }
+            depth++;
+            type = type is IArrayTypeSymbol array ? array.ElementType : ElementType(compilation, type);
+        }
+        return depth;
+    }
+
+    private static bool IsFrameworkEnumerable(INamedTypeSymbol type)
+    {
+        if (!IsFrameworkAssembly(type.ContainingAssembly?.Identity))
+        {
+            return false;
+        }
+
+        var ns = type.ContainingNamespace.ToDisplayString();
+        return (ns == "System.Collections" || ns.StartsWith("System.Collections.", StringComparison.Ordinal))
+            && (
+                type.SpecialType == SpecialType.System_Collections_IEnumerable
+                || type.AllInterfaces.Any(static item =>
+                    item.SpecialType == SpecialType.System_Collections_IEnumerable
+                ));
+    }
+
+    private static bool IsFrameworkCollection(FlowTypeInfo? type)
+        => type is { IsArray: true }
+        || type is not null
+            && IsFrameworkAssembly(type.Assembly)
+            && type.Name.StartsWith("global::System.Collections.", StringComparison.Ordinal);
+
+    private static bool IsFrameworkAssembly(AssemblyIdentity? identity)
+        => identity is { IsStrongName: true, Name: var assembly }
+        && (
+            assembly is "System.Private.CoreLib" or "System.Runtime" or "System.ObjectModel" or "System.Collections"
+            || assembly.StartsWith("System.Collections.", StringComparison.Ordinal));
+
+    public static bool KeepsCollectedItems(string? source, FlowTypeInfo? target)
+        => source?.StartsWith(ArrayPrefix, StringComparison.Ordinal) == true
+        && target is { Arguments.Count: 1 }
+        && IsFrameworkCollection(target)
+        && (
+            source == target.DisplayName
+            || (
+                target.IsInvariantArrayInterface
+                || target.Name
+                    is "global::System.Collections.Generic.IEnumerable<T>"
+                        or "global::System.Collections.Generic.IReadOnlyCollection<T>"
+                        or "global::System.Collections.Generic.IReadOnlyList<T>")
+                && source == Result(target.Arguments[0].DisplayName, collect: true));
 
     public static ITypeSymbol? CollectionElementType(Compilation compilation, ICollectionExpressionOperation collection)
     {
