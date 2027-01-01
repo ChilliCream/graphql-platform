@@ -56,6 +56,80 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
     }
 
     [Theory]
+    [InlineData(StoreKind.Postgres, false)]
+    [InlineData(StoreKind.Postgres, true)]
+    [InlineData(StoreKind.DbContext, false)]
+    [InlineData(StoreKind.DbContext, true)]
+    public async Task Saga_Should_PublishTheFinalEventOnce_When_TwoOverlappingStepsEndIt(
+        StoreKind store,
+        bool useTransaction)
+    {
+        // arrange
+        var replies = new Overlap();
+        var firstReply = new AttemptEnd(typeof(FirstDone));
+        await using var provider = await StartAsync(
+            store,
+            useTransaction,
+            configure: bus => bus
+                .AddDiagnosticEventListener(firstReply)
+                .AddSaga(() => new RacingSaga(replies, firstReply)));
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new StartRacing(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        var states = await CountSagaStatesAsync(provider);
+        Assert.Equal(
+            (1, 0, 0, 0),
+            (
+                harness.Published<RaceEnded>().Count,
+                harness.Failed().Count,
+                harness.DeadLettered().Count,
+                states
+            ));
+        harness.Verify();
+    }
+
+    [Theory]
+    [InlineData(StoreKind.Postgres, false)]
+    [InlineData(StoreKind.Postgres, true)]
+    [InlineData(StoreKind.DbContext, false)]
+    [InlineData(StoreKind.DbContext, true)]
+    public async Task Saga_Should_EndOnTheNewState_When_TheOtherReplyChangedItUnderTheEndingStep(
+        StoreKind store,
+        bool useTransaction)
+    {
+        // arrange
+        var replies = new Overlap();
+        var secondReply = new AttemptEnd(typeof(SecondDone));
+        await using var provider = await StartAsync(
+            store,
+            useTransaction,
+            configure: bus => bus
+                .AddDiagnosticEventListener(secondReply)
+                .AddSaga(() => new OvertakenSaga(replies, secondReply)));
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new StartOvertaken(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        var states = await CountSagaStatesAsync(provider);
+        Assert.Equal(
+            (0, 1, 0, 0),
+            (
+                harness.Published<EndedAlone>().Count,
+                harness.Published<EndedAfterBoth>().Count,
+                harness.Failed().Count,
+                states
+            ));
+        harness.Verify();
+    }
+
+    [Theory]
     [InlineData(StoreKind.Postgres)]
     [InlineData(StoreKind.DbContext)]
     public async Task Saga_Should_RepeatTheSameAttempt_When_ItsStepConflicts(StoreKind store)
@@ -360,7 +434,7 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
     {
         // arrange
         var runs = new Runs();
-        var firstReply = new FirstReplyEnd();
+        var firstReply = new AttemptEnd(typeof(FirstDone));
         var replies = new Overlap();
         await using var provider = await StartAsync(
             store,
@@ -643,6 +717,16 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
 
     public sealed record StartClosing(Guid SagaId);
 
+    public sealed record StartRacing(Guid SagaId);
+
+    public sealed record RaceEnded;
+
+    public sealed record StartOvertaken(Guid SagaId);
+
+    public sealed record EndedAlone;
+
+    public sealed record EndedAfterBoth;
+
     public sealed class FirstHandler : IEventRequestHandler<First, FirstDone>
     {
         public ValueTask<FirstDone> HandleAsync(First request, CancellationToken cancellationToken)
@@ -719,7 +803,7 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
     }
 
     // The first reply ends the saga while the step of the second one is between load and save.
-    private sealed class ClosingSaga(Overlap replies, FirstReplyEnd firstReply)
+    private sealed class ClosingSaga(Overlap replies, AttemptEnd firstReply)
         : Saga<ParallelState>
     {
         protected override void Configure(ISagaDescriptor<ParallelState> descriptor)
@@ -755,8 +839,90 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         }
     }
 
-    // Opens when the attempt of the first reply has committed.
-    private sealed class FirstReplyEnd : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    // Either reply ends the saga, and the step of the second one is between load and delete while
+    // the first one ends it.
+    private sealed class RacingSaga(Overlap replies, AttemptEnd firstReply) : Saga<ParallelState>
+    {
+        protected override void Configure(ISagaDescriptor<ParallelState> descriptor)
+        {
+            descriptor
+                .Initially()
+                .OnEvent<StartRacing>()
+                .StateFactory(e => new ParallelState { Id = e.SagaId })
+                .Send((_, _) => new First())
+                .Send((_, _) => new Second())
+                .TransitionTo("AwaitingEither");
+
+            descriptor
+                .During("AwaitingEither")
+                .OnReply<FirstDone>()
+                .Then((_, _) => replies.Wait())
+                .Publish((_, _) => new RaceEnded())
+                .TransitionTo("Done");
+
+            descriptor
+                .During("AwaitingEither")
+                .OnReply<SecondDone>()
+                .Then(
+                    (_, _) =>
+                    {
+                        replies.Wait();
+                        firstReply.Wait();
+                    })
+                .Publish((_, _) => new RaceEnded())
+                .TransitionTo("Done");
+
+            descriptor.Finally("Done");
+        }
+    }
+
+    // The second reply changes the state while the step of the first one, which ends the saga, is
+    // between load and delete.
+    private sealed class OvertakenSaga(Overlap replies, AttemptEnd secondReply)
+        : Saga<ParallelState>
+    {
+        protected override void Configure(ISagaDescriptor<ParallelState> descriptor)
+        {
+            descriptor
+                .Initially()
+                .OnEvent<StartOvertaken>()
+                .StateFactory(e => new ParallelState { Id = e.SagaId })
+                .Send((_, _) => new First())
+                .Send((_, _) => new Second())
+                .TransitionTo("AwaitingBoth");
+
+            descriptor
+                .During("AwaitingBoth")
+                .OnReply<FirstDone>()
+                .Then(
+                    (_, _) =>
+                    {
+                        replies.Wait();
+                        secondReply.Wait();
+                    })
+                .Publish((_, _) => new EndedAlone())
+                .TransitionTo("Done");
+
+            descriptor
+                .During("AwaitingBoth")
+                .OnReply<SecondDone>()
+                .Then((_, _) => replies.Wait())
+                .TransitionTo("AwaitingFirst");
+
+            descriptor
+                .During("AwaitingFirst")
+                .OnReply<FirstDone>()
+                .Publish((_, _) => new EndedAfterBoth())
+                .TransitionTo("Done");
+
+            descriptor.Finally("Done");
+        }
+    }
+
+    // Opens when an attempt of a message of the type has committed, and also when it has failed,
+    // so that the test fails instead of waiting for it.
+    private sealed class AttemptEnd(Type message)
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
     {
         private readonly ManualResetEventSlim _ended = new();
 
@@ -764,9 +930,9 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
 
         public void OnDelivery(in MessageDeliveryEvent delivery)
         {
-            if (delivery.Kind == AttemptSucceeded
+            if (delivery.Kind is AttemptSucceeded or AttemptFailed
                 && delivery.Context is IConsumeContext context
-                && context.MessageType?.RuntimeType == typeof(FirstDone))
+                && context.MessageType?.RuntimeType == message)
             {
                 _ended.Set();
             }

@@ -17,7 +17,7 @@ internal static class ThrowHelper
     public static DbUpdateConcurrencyException SagaStateDeleted(string sagaName, Guid id)
         => new(
             string.Format(
-                EntityFrameworkResources.DbContextSagaStore_SaveAsync_StateDeleted,
+                EntityFrameworkResources.DbContextSagaStore_StateDeleted,
                 id,
                 sagaName));
 

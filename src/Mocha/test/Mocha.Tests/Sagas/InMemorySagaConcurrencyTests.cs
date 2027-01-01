@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Sagas;
+using Mocha.Testing;
 using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
@@ -358,6 +359,42 @@ public sealed class InMemorySagaConcurrencyTests
         Assert.IsType<SagaConcurrencyException>(Assert.Single(probe.Errors));
     }
 
+    [Fact]
+    public async Task Saga_Should_PublishTheFinalEventOnce_When_TwoOverlappingStepsEndIt()
+    {
+        // arrange
+        var probe = new Probe();
+        var services = new ServiceCollection();
+        services.AddInMemorySagas();
+        var builder = services
+            .AddMessageBusTestHarness()
+            .AddMessageBus()
+            .AddSaga(() => new RacingSaga(probe))
+            .AddRequestHandler<FirstHandler>()
+            .AddRequestHandler<SecondHandler>();
+        builder.AddInMemory();
+        await using var provider = services.BuildServiceProvider();
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await harness.StartAsync(TestContext.Current.CancellationToken);
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(new StartParallel(), TestContext.Current.CancellationToken);
+        await harness.WaitUntilIdleAsync(TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(
+            (1, 0, 0, 0),
+            (
+                harness.Published<ParallelDone>().Count,
+                harness.Failed().Count,
+                harness.DeadLettered().Count,
+                provider.GetRequiredService<InMemorySagaStateStorage>().Count
+            ));
+        harness.Verify();
+    }
+
     private static Guid Seed(InMemorySagaStateStorage storage, CounterSaga saga)
     {
         var state = new CounterState();
@@ -510,6 +547,37 @@ public sealed class InMemorySagaConcurrencyTests
         }
     }
 
+    // Either reply ends the saga, each on a step that started before the other one ended it.
+    private sealed class RacingSaga(Probe probe) : Saga<CounterState>
+    {
+        protected override void Configure(ISagaDescriptor<CounterState> descriptor)
+        {
+            descriptor
+                .Initially()
+                .OnEvent<StartParallel>()
+                .StateFactory(_ => new CounterState())
+                .Send((_, _) => new First())
+                .Send((_, _) => new Second())
+                .TransitionTo("AwaitingEither");
+
+            descriptor
+                .During("AwaitingEither")
+                .OnReply<FirstDone>()
+                .Then((_, _) => probe.OverlapOnce())
+                .Publish((_, _) => new ParallelDone())
+                .TransitionTo("Done");
+
+            descriptor
+                .During("AwaitingEither")
+                .OnReply<SecondDone>()
+                .Then((_, _) => probe.OverlapOnce())
+                .Publish((_, _) => new ParallelDone())
+                .TransitionTo("Done");
+
+            descriptor.Finally("Done");
+        }
+    }
+
     public sealed class Probe
     {
         private readonly Barrier _barrier = new(2);
@@ -530,6 +598,15 @@ public sealed class InMemorySagaConcurrencyTests
         {
             Interlocked.Increment(ref _arrived);
             _barrier.SignalAndWait(TestContext.Current.CancellationToken);
+        }
+
+        // A repeated step meets no other one.
+        public void OverlapOnce()
+        {
+            if (Interlocked.Increment(ref _arrived) <= 2)
+            {
+                _barrier.SignalAndWait(TestContext.Current.CancellationToken);
+            }
         }
 
         public void RecordPublished()

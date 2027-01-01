@@ -120,6 +120,9 @@ internal sealed class DbContextSagaStore(DbContext context, TimeProvider timePro
     /// <param name="saga">The saga definition identifying which saga type to delete.</param>
     /// <param name="id">The unique identifier of the saga instance to remove.</param>
     /// <param name="cancellationToken">A token to observe for cancellation.</param>
+    /// <exception cref="DbUpdateConcurrencyException">
+    /// Thrown when the saga state was changed or deleted by another writer since it was loaded.
+    /// </exception>
     public async Task DeleteAsync(Saga saga, Guid id, CancellationToken cancellationToken)
     {
         var set = context.Set<SagaState>();
@@ -134,6 +137,11 @@ internal sealed class DbContextSagaStore(DbContext context, TimeProvider timePro
         if (sagaState is not null)
         {
             set.Remove(sagaState);
+        }
+        else if (set.Local.Any(x => x.SagaName == saga.Name && x.Id == id))
+        {
+            // A tracked state without a row was deleted by another writer since it was loaded.
+            throw EntityFrameworkCore.ThrowHelper.SagaStateDeleted(saga.Name, id);
         }
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

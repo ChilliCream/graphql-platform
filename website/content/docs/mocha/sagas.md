@@ -608,8 +608,6 @@ Your saga code can run more than once for one message, so it must not have side 
 
 If you use the [transactional inbox](./reliability.md#deduplicate-messages-with-the-transactional-inbox), the automatic repeat needs `UseTransaction()`, registered before `UsePostgresInbox()`. The repeat claims the message again, so the claim of the run that conflicted must be rolled back with it. With `UsePostgresInbox()` alone, or registered before `UseTransaction()`, that claim is committed on its own. The repeat then fails with the conflict, which goes to your exception policies. As after any failed attempt without that transaction, the inbox skips a retry or redelivery of the message.
 
-With the Postgres store and the Entity Framework Core store, two overlapping steps that both end the saga are not detected as a conflict. Both can commit, and each sends its messages.
-
 When the repeat finds no instance because the other message completed the saga, it is handled like any [event for a missing saga instance](#events-for-a-missing-saga-instance).
 
 The step that creates a saga instance is not repeated. When two messages create the same instance at once, the second one fails and goes to your exception policies.

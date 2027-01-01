@@ -29,6 +29,11 @@ internal sealed class PostgresSagaStoreQueries
     public string DeleteState { get; set; } = null!;
 
     /// <summary>
+    /// Gets or sets the SQL statement to delete a saga state record with optimistic concurrency.
+    /// </summary>
+    public string DeleteStateOfVersion { get; set; } = null!;
+
+    /// <summary>
     /// Creates a new <see cref="PostgresSagaStoreQueries"/> instance with SQL queries built from the provided table metadata.
     /// </summary>
     /// <param name="t">The saga state table info containing column and table names.</param>
@@ -63,6 +68,13 @@ internal sealed class PostgresSagaStoreQueries
             DeleteState = $"""
                 DELETE FROM {t.QualifiedTableName}
                 WHERE "{t.Id}" = @id AND "{t.SagaName}" = @sagaName;
+                """,
+
+            DeleteStateOfVersion = $"""
+                DELETE FROM {t.QualifiedTableName}
+                WHERE "{t.Id}" = @id
+                  AND "{t.SagaName}" = @sagaName
+                  AND "{t.Version}" = @oldVersion;
                 """
         };
     }
