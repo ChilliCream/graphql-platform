@@ -147,6 +147,33 @@ public sealed class PostgresOutboxRelayClockTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task ProcessAsync_Should_RetryAtTheDueTime_When_ClockMovesBeforeTimerIsArmed()
+    {
+        // arrange
+        await using var relay = await CreateRelayAsync(StartOf(2050));
+        var id = await relay.InsertAsync("A");
+        await relay.SetRetryAsync(id, StartOf(2050) + s_retryDelay);
+        var moved = TimeSpan.FromSeconds(3);
+        relay.Clock.OnArm = delay =>
+        {
+            relay.Clock.OnArm = null;
+            relay.Clock.Advance(moved);
+            return delay;
+        };
+        await relay.StartAsync();
+        var first = await relay.NextArmedDelayAsync();
+        var second = await relay.NextArmedDelayAsync();
+
+        // act
+        relay.Clock.Advance(s_retryDelay - moved);
+        var outcome = await relay.NextOutcomeAsync();
+
+        // assert
+        Assert.Equal(moved, first - second);
+        Assert.Equal(MessageDeliveryKind.OutboxRelayed, outcome.Kind);
+    }
+
+    [Fact]
     public async Task ProcessAsync_Should_ArmThePollAgain_When_TimerFiresEarly()
     {
         // arrange

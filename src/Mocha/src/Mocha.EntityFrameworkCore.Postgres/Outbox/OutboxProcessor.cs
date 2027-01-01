@@ -656,8 +656,16 @@ public sealed class PostgresOutboxProcessor
                     _timer.Change(delay, _pollingInterval);
 
                     // The clock can have moved before the timer was armed, which then fires late.
-                    if (_timeProvider.GetUtcNow() < time)
+                    var remaining = time - _timeProvider.GetUtcNow();
+
+                    if (remaining > TimeSpan.Zero)
                     {
+                        // The second arming counts from the moved clock.
+                        if (remaining < delay)
+                        {
+                            _timer.Change(remaining, _pollingInterval);
+                        }
+
                         return;
                     }
 
