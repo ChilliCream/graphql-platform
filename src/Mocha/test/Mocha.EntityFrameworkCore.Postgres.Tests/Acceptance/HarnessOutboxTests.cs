@@ -357,14 +357,16 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
             });
         FailDispatches(host, attempts: 1);
         await PublishInTransactionAsync(host, new OrderPlaced(1));
-        await host.Events.SeenAsync(MessageDeliveryKind.OutboxRelayFailed, TestToken);
+        await relay.Moved.Task.WaitAsync(TestToken);
 
         // act
         await host.Harness.AdvanceAsync(TimeSpan.FromSeconds(10 - seconds), TestToken);
 
         // assert
-        Assert.Equal(relay.Due, relay.RelayedAt);
-        Assert.Single(host.Harness.Consumed<OrderPlaced>());
+        // Read first: it throws when the host still has work.
+        var consumed = host.Harness.Consumed<OrderPlaced>();
+        Assert.Equal(relay.Due, await relay.RelayedAt.Task.WaitAsync(TestToken));
+        Assert.Single(consumed);
     }
 
     [Theory]
@@ -730,7 +732,11 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
     {
         public DateTimeOffset? Due { get; private set; }
 
-        public DateTimeOffset? RelayedAt { get; private set; }
+        public TaskCompletionSource Moved { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource<DateTimeOffset> RelayedAt { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public void OnDelivery(in MessageDeliveryEvent delivery)
         {
@@ -738,10 +744,11 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
             {
                 Due = delivery.DueTime;
                 clock.Advance(amount);
+                Moved.TrySetResult();
             }
             else if (delivery.Kind == MessageDeliveryKind.OutboxRelayed)
             {
-                RelayedAt = clock.GetUtcNow();
+                RelayedAt.TrySetResult(clock.GetUtcNow());
             }
         }
     }
