@@ -8,7 +8,9 @@ using Mocha.Inbox;
 using Mocha.Middlewares;
 using Mocha.Outbox;
 using Mocha.Sagas;
+using Mocha.Scheduling;
 using Mocha.Testing;
+using Mocha.Transport.InMemory;
 using Mocha.Transport.Postgres;
 using static Mocha.MessageDeliveryKind;
 
@@ -22,6 +24,10 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
     : IClassFixture<PostgresFixture>
 {
     private static readonly Guid s_sagaId = new("0199c000-0000-7000-8000-000000000002");
+
+    // The stored scheduler picks a due message by the clock of the database, which a fake clock
+    // does not move. A clock far ahead keeps its messages from being due there.
+    private static readonly DateTimeOffset s_farFuture = new(2100, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
@@ -300,6 +306,76 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         Assert.Single(harness.DeadLettered<Finish>());
         Assert.Single(harness.Published<Expired>());
         Assert.Equal(0, await CountSagaStatesAsync(provider));
+    }
+
+    [Theory]
+    [InlineData(StoreKind.Postgres)]
+    [InlineData(StoreKind.DbContext)]
+    public async Task Saga_Should_KeepItsStoredTimeout_When_ALaterFailureRollsTheEndingStepBack(
+        StoreKind store)
+    {
+        // arrange
+        await using var provider = await StartAsync(
+            store,
+            useTransaction: true,
+            storedScheduler: true,
+            configure: bus =>
+            {
+                bus.Services.AddSingleton<TimeProvider>(new FakeTimeProvider(s_farFuture));
+                bus.AddSaga(() => new WaitingSaga());
+                // Runs in the transaction of the attempt, around the saga step.
+                bus.ConfigureMessageBus(h => h.UseConsume(FailAfter<Finish>()));
+            });
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await PublishAsync(provider, new StartWaiting(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // act
+        await PublishAsync(provider, new Finish(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+        var kept = (
+            await CountSagaStatesAsync(provider),
+            await CountScheduledMessagesAsync(provider));
+        await MakeScheduledMessagesDueAsync(provider);
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), TestToken);
+
+        // assert
+        Assert.Equal((1, 1), kept);
+        Assert.Single(harness.Failed<Finish>());
+        Assert.Single(harness.Published<Expired>());
+        Assert.Equal(0, await CountSagaStatesAsync(provider));
+    }
+
+    [Theory]
+    [InlineData(StoreKind.Postgres)]
+    [InlineData(StoreKind.DbContext)]
+    public async Task Saga_Should_LeaveNoScheduledMessage_When_TheEndingStepIsCommitted(
+        StoreKind store)
+    {
+        // arrange
+        await using var provider = await StartAsync(
+            store,
+            useTransaction: true,
+            storedScheduler: true,
+            configure: bus =>
+            {
+                bus.Services.AddSingleton<TimeProvider>(new FakeTimeProvider(s_farFuture));
+                bus.AddSaga(() => new WaitingSaga());
+            });
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await PublishAsync(provider, new StartWaiting(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+        var scheduled = await CountScheduledMessagesAsync(provider);
+
+        // act
+        await PublishAsync(provider, new Finish(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Equal(1, scheduled);
+        Assert.Equal(0, await CountScheduledMessagesAsync(provider));
+        Assert.Equal(0, await CountSagaStatesAsync(provider));
+        harness.Verify();
     }
 
     [Theory]
@@ -1003,6 +1079,7 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         StoreKind store,
         bool useTransaction,
         bool useOutbox = false,
+        bool storedScheduler = false,
         ISagaStore? sagaStore = null,
         Overlap? inserts = null,
         Action<IEntityFrameworkCoreBuilder>? persistence = null,
@@ -1050,6 +1127,11 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
 
                 persistence?.Invoke(ef);
 
+                if (storedScheduler)
+                {
+                    ef.UsePostgresScheduling();
+                }
+
                 if (store == StoreKind.Postgres)
                 {
                     ef.AddPostgresSagas();
@@ -1060,7 +1142,17 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
                 }
             });
         configure?.Invoke(bus);
-        bus.AddPostgres(t => t.ConnectionString(connectionString));
+        if (storedScheduler)
+        {
+            // A transport with a scheduling store of its own does not use the one of the
+            // DbContext, and this one is added without.
+            bus.ConfigureMessageBus(
+                b => b.AddTransport(new InMemoryMessagingTransport(static _ => { })));
+        }
+        else
+        {
+            bus.AddPostgres(t => t.ConnectionString(connectionString));
+        }
 
         var provider = services.BuildServiceProvider(validateScopes: true);
         await using (var scope = provider.CreateAsyncScope())
@@ -1122,6 +1214,27 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         await using var scope = provider.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
         return await db.Set<Mocha.Sagas.EfCore.SagaState>().CountAsync(TestToken);
+    }
+
+    private static async Task<int> CountScheduledMessagesAsync(ServiceProvider provider)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
+        return await db.Set<ScheduledMessage>().CountAsync(TestToken);
+    }
+
+    // Moves the due time in the database, and wakes the stored scheduler to look again.
+    private static async Task MakeScheduledMessagesDueAsync(ServiceProvider provider)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
+        await db.Set<ScheduledMessage>()
+            .ExecuteUpdateAsync(
+                x => x.SetProperty(m => m.ScheduledTime, DateTime.UnixEpoch),
+                TestToken);
+
+        var clock = provider.GetRequiredService<TimeProvider>();
+        provider.GetRequiredService<ISchedulerSignal>().Notify(clock.GetUtcNow());
     }
 
     public enum StoreKind
