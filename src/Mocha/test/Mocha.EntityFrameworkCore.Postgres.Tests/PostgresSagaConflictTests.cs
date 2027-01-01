@@ -347,6 +347,40 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         Assert.IsType<DbUpdateConcurrencyException>(dead.Exception);
     }
 
+    [Theory]
+    [InlineData(StoreKind.Postgres, false)]
+    [InlineData(StoreKind.Postgres, true)]
+    [InlineData(StoreKind.DbContext, false)]
+    [InlineData(StoreKind.DbContext, true)]
+    public async Task Saga_Should_IgnoreTheReply_When_TheOtherReplyEndedTheSagaUnderItsStep(
+        StoreKind store,
+        bool useTransaction)
+    {
+        // arrange
+        var runs = new Runs();
+        var firstReply = new FirstReplyEnd();
+        var replies = new Overlap();
+        await using var provider = await StartAsync(
+            store,
+            useTransaction,
+            configure: bus => bus
+                .AddDiagnosticEventListener(runs)
+                .AddDiagnosticEventListener(firstReply)
+                .AddSaga(() => new ClosingSaga(replies, firstReply)));
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new StartClosing(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        var conflict = Assert.Single(runs.All, r => r.Kind == SagaConflict);
+        Assert.Equal(typeof(SecondDone), conflict.Message);
+        Assert.Empty(harness.Failed());
+        Assert.Equal(0, await CountSagaStatesAsync(provider));
+        harness.Verify();
+    }
+
     private async Task<ServiceProvider> StartAsync(
         StoreKind store,
         bool useTransaction,
@@ -459,6 +493,8 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
 
     public sealed record Recount;
 
+    public sealed record StartClosing(Guid SagaId);
+
     public sealed class FirstHandler : IEventRequestHandler<First, FirstDone>
     {
         public ValueTask<FirstDone> HandleAsync(First request, CancellationToken cancellationToken)
@@ -531,6 +567,61 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
                 .TransitionTo("Done");
 
             descriptor.Finally("Done");
+        }
+    }
+
+    // The first reply ends the saga while the step of the second one is between load and save.
+    private sealed class ClosingSaga(Overlap replies, FirstReplyEnd firstReply)
+        : Saga<ParallelState>
+    {
+        protected override void Configure(ISagaDescriptor<ParallelState> descriptor)
+        {
+            descriptor
+                .Initially()
+                .OnEvent<StartClosing>()
+                .StateFactory(e => new ParallelState { Id = e.SagaId })
+                .Send((_, _) => new First())
+                .Send((_, _) => new Second())
+                .TransitionTo("AwaitingBoth");
+
+            descriptor
+                .During("AwaitingBoth")
+                .OnReply<FirstDone>()
+                .Then((_, _) => replies.Wait())
+                .TransitionTo("Done");
+
+            descriptor
+                .During("AwaitingBoth")
+                .OnReply<SecondDone>()
+                .Then(
+                    (_, _) =>
+                    {
+                        replies.Wait();
+                        firstReply.Wait();
+                    })
+                .TransitionTo("AwaitingFirst");
+
+            descriptor.During("AwaitingFirst").OnReply<FirstDone>().TransitionTo("Done");
+
+            descriptor.Finally("Done");
+        }
+    }
+
+    // Opens when the attempt of the first reply has committed.
+    private sealed class FirstReplyEnd : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        private readonly ManualResetEventSlim _ended = new();
+
+        public void Wait() => _ended.Wait(TestContext.Current.CancellationToken);
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == AttemptSucceeded
+                && delivery.Context is IConsumeContext context
+                && context.MessageType?.RuntimeType == typeof(FirstDone))
+            {
+                _ended.Set();
+            }
         }
     }
 

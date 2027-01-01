@@ -606,6 +606,8 @@ This retry is automatic and transparent. It needs no exception policy and no cod
 
 Your saga code can run more than once for one message, so it must not have side effects outside the saga state and the messages that the saga publishes, sends, or replies with. A run that conflicts sends none of these messages. With `UseTransaction()`, its transaction is rolled back and the repeat gets a new one.
 
+When the repeat finds no instance because the other message completed the saga, it is handled like any [event for a missing saga instance](#events-for-a-missing-saga-instance).
+
 The step that creates a saga instance is not repeated. When two messages create the same instance at once, the second one fails and goes to your exception policies.
 
 However, if a saga endpoint processes a very high volume of concurrent messages for the same instance, retry contention can add latency. In that case, consider hosting high-concurrency sagas on dedicated endpoints with constrained parallelism.
