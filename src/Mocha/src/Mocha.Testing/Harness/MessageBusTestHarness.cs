@@ -246,8 +246,9 @@ public sealed class MessageBusTestHarness
 
     /// <summary>
     /// Everything the harness recorded: each message with how it left and its JSON content, the
-    /// attempts of its handlers and below them what those handlers sent. It holds no times,
-    /// durations, stack traces or ids of the bus, and the same scenario gives the same text.
+    /// attempts of its handlers with the saga steps they took, and below them what those handlers
+    /// sent. It holds no times, durations, stack traces or ids of the bus, and the same scenario
+    /// gives the same text.
     /// </summary>
     /// <remarks>
     /// It does not wait and reads no failure. While the host is busy, it shows what was recorded
@@ -268,7 +269,8 @@ public sealed class MessageBusTestHarness
         => ReadPublished<T>($"harness.Published<{MessageTypeName.Format(typeof(T))}>");
 
     /// <summary>
-    /// The messages that the application sent and that left the host.
+    /// The messages that the application sent and that left the host. A request that was sent with
+    /// a reply address is in <see cref="Requested{T}"/> instead.
     /// </summary>
     /// <typeparam name="T">A type that the messages are assignable to.</typeparam>
     /// <returns>A new list, in the order things happened.</returns>
