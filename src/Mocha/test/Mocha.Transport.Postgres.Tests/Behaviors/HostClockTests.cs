@@ -71,18 +71,19 @@ public sealed class HostClockTests(PostgresFixture fixture)
     {
         // arrange
         await using var db = await CreateDatabaseAsync();
-        var clock = new ArmingClock(StartOf(2050).AddTicks(4_567));
+        var start = StartOf(2050).AddTicks(4_567);
+        var clock = new ArmingClock(start);
         var probe = new Probe { Failures = 1 };
         var redelivery = new RedeliveryObserver();
         await using var bus = await CreateBusAsync(
             db,
             clock,
             probe,
-            builder => builder
-                .AddDiagnosticEventListener(redelivery)
-                .AddResilience(policy => policy
-                    .On<InvalidOperationException>()
-                    .Redeliver([TimeSpan.FromHours(1)])));
+            builder =>
+            {
+                builder.AddDiagnosticEventListener(redelivery);
+                builder.ConfigureMessageBus(x => x.ConfigureFeature(AddRedeliveryWithoutJitter));
+            });
         await PublishAsync(bus, "redelivered");
         await probe.NextAsync();
         var due = await redelivery.DueTimeAsync();
@@ -93,7 +94,7 @@ public sealed class HostClockTests(PostgresFixture fixture)
 
         // assert
         Assert.Equal("redelivered", await probe.NextAsync());
-        Assert.NotEqual(0, due.Ticks % TimeSpan.TicksPerMicrosecond);
+        Assert.Equal(start.AddHours(1), due);
     }
 
     [Fact]
@@ -277,6 +278,23 @@ public sealed class HostClockTests(PostgresFixture fixture)
     }
 
     private static DateTimeOffset StartOf(int year) => new(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    // A configured redelivery has jitter, which leaves the fraction of a microsecond of the due time
+    // to chance.
+    private static void AddRedeliveryWithoutJitter(IFeatureCollection features)
+    {
+        var feature = features.GetOrSet<ExceptionPolicyFeature>();
+        feature.Configure(policy => policy
+            .On<InvalidOperationException>()
+            .Redeliver([TimeSpan.FromHours(1)]));
+        var rule = Assert.Single(feature.Rules);
+        rule.Redelivery = new RedeliveryPolicyConfig
+        {
+            Intervals = [TimeSpan.FromHours(1)],
+            Attempts = 1,
+            UseJitter = false
+        };
+    }
 
     private Task<DatabaseContext> CreateDatabaseAsync()
         => fixture.CreateDatabaseAsync($"clock_{Guid.NewGuid():N}");
