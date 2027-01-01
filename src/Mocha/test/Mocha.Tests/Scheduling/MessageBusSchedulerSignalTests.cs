@@ -59,6 +59,34 @@ public sealed class MessageBusSchedulerSignalTests
     }
 
     [Fact]
+    public async Task WaitUntilAsync_Should_ContinueOutsideNotify_When_NotifyEndsTheWait()
+    {
+        // arrange
+        var timeProvider = new FakeTimeProvider(s_baseTime);
+        using var signal = new MessageBusSchedulerSignal(timeProvider);
+        var resumedOn = WaitAndGetThreadAsync();
+        var notifier = new Thread(() => signal.Notify(s_baseTime));
+
+        // act
+        notifier.Start();
+        notifier.Join();
+
+        // assert
+        Assert.NotEqual(
+            notifier.ManagedThreadId,
+            await resumedOn.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+
+        async Task<int> WaitAndGetThreadAsync()
+        {
+            await signal
+                .WaitUntilAsync(s_baseTime.AddMinutes(3), CancellationToken.None)
+                .ConfigureAwait(false);
+
+            return Environment.CurrentManagedThreadId;
+        }
+    }
+
+    [Fact]
     public async Task WaitUntilAsync_Should_Return_When_ClockPassesWakeTimeBeforeTimerIsArmed()
     {
         // arrange

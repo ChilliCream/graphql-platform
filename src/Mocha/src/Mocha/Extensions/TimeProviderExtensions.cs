@@ -32,7 +32,7 @@ internal static class TimeProviderExtensions
             .CreateElapsedTimer(elapsed, delay)
             .ConfigureAwait(false);
 
-        await elapsed.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await elapsed.WaitOrCancelAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -71,7 +71,22 @@ internal static class TimeProviderExtensions
             timer.Change(remaining, Timeout.InfiniteTimeSpan);
         }
 
-        await elapsed.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await elapsed.WaitOrCancelAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // Cancels the source itself, so that the caller resumes on the thread pool and not inside the
+    // cancellation, as Task.WaitAsync would let it.
+    private static async Task WaitOrCancelAsync(
+        this TaskCompletionSource elapsed,
+        CancellationToken cancellationToken)
+    {
+        await using var registration = cancellationToken
+            .UnsafeRegister(
+                static (state, token) => ((TaskCompletionSource)state!).TrySetCanceled(token),
+                elapsed)
+            .ConfigureAwait(false);
+
+        await elapsed.Task.ConfigureAwait(false);
     }
 
     private static ITimer CreateElapsedTimer(
