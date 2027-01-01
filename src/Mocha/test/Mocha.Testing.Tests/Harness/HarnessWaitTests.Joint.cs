@@ -502,6 +502,45 @@ public sealed partial class HarnessWaitTests
             error.Message);
     }
 
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_Fail_When_TheOtherHostSkipsARequestOfASaga()
+    {
+        // arrange
+        await using var host = await HarnessTestHost.StartAsync(CT);
+        var (orders, payments) = (new HarnessRecorder(), new HarnessRecorder());
+        payments.Record(Event(MessageDeliveryKind.ReceiverStarted, address: ChargeQueue));
+        // A saga sends its request, so only the host of the sender knows that it is one.
+        var envelope = new MessageEnvelope { MessageId = "m1", Headers = new Headers() };
+        envelope.Headers.SetMessageKind(MessageKind.Send);
+        var origin = new MessageOrigin(new ShipOrder("o1"), MessageKind.Request, false, false);
+        orders.Record(Event(MessageDeliveryKind.Enqueued, "m1", ChargeQueue, "d1", origin));
+        orders.Record(
+            Event(MessageDeliveryKind.TransportSent, "m1") with
+            {
+                Envelope = envelope,
+                Host = host.Runtime.Host
+            });
+        var wait = HarnessRecorder.WaitUntilIdleAsync([orders, payments], s_names, CT);
+
+        // act
+        payments.Record(
+            Event(MessageDeliveryKind.Skipped, "m1") with
+            {
+                Envelope = envelope,
+                Host = host.Runtime.Host
+            });
+
+        // assert
+        // The wait has ended with the event, so a missing verdict does not leave the test waiting.
+        Assert.Equal((0, 0), (orders.WaiterCount, payments.WaiterCount));
+        var error = await Assert.ThrowsAsync<MessageBusTestHarnessException>(() => wait);
+        Assert.Equal(
+            "HarnessWaitTests.ShipOrder was sent outside a handler, but nothing answers it:\n"
+            + "no handler in 'orders' or 'payments', and no "
+            + "harness.On<HarnessWaitTests.ShipOrder>() in this test.",
+            error.Message);
+    }
+
     /// <summary>
     /// Records a sent message whose copy went to the queue of the broker.
     /// </summary>

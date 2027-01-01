@@ -289,10 +289,11 @@ internal sealed partial class HarnessRecorder
 
         foreach (var host in hosts)
         {
-            // Another of the hosts can consume the queue that the request waits in.
+            // Another of the hosts can consume the queue of the request, and can skip it there.
             foreach (var (messageId, request) in host._candidates)
             {
-                if (!WorkLedger.HasConsumedCopy(ledgers, messageId))
+                if (!WorkLedger.HasConsumedCopy(ledgers, messageId)
+                    || hosts.Any(h => h._skipped.Contains(messageId)))
                 {
                     return host._unanswered = request;
                 }

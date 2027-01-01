@@ -17,6 +17,9 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
     private readonly AttemptLog _attempts = new();
     private readonly List<Waiter> _waiters = [];
     private readonly List<(string? MessageId, UnansweredRequest Request)> _candidates = [];
+
+    // The messages that the host had no handler for, by their id.
+    private readonly HashSet<string?> _skipped = [];
     private UnansweredRequest? _unanswered;
 
     // The redeliveries that failed with an exception that no wait has thrown yet.
@@ -175,6 +178,7 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
             _outgoing.Clear();
             _attempts.Clear();
             _candidates.Clear();
+            _skipped.Clear();
             _unanswered = null;
             DiscardRedeliveries();
             joint = CheckWaits();
@@ -318,6 +322,12 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
 
     private void JudgeRequest(HarnessEvent item)
     {
+        // A host does not know that every message it skips is a request, but the sender does.
+        if (item.Delivery == MessageDeliveryKind.Skipped)
+        {
+            _skipped.Add(item.MessageId);
+        }
+
         // A sent request has the kind of a send in its envelope, which the tree knows better.
         if (item.Envelope?.Headers?.GetMessageKind() != MessageKind.Request
             && !_tree.MessageOf(item).IsRequest)

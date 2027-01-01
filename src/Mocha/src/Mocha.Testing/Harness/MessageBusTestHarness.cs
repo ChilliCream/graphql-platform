@@ -116,10 +116,9 @@ public sealed class MessageBusTestHarness
     /// between them. A message in a queue that any of the hosts consumes counts.
     /// </summary>
     /// <remarks>
-    /// The hosts must use the same clock and name their database server the same way. No call
-    /// advances or resets several hosts: the advance calls of a harness wait for its own host
-    /// only, and on a shared <see cref="FakeTimeProvider"/> they also move the clock of the other
-    /// hosts without stopping at their due times.
+    /// The hosts must use the same clock, because the clock of the host that sent a message says
+    /// whether it is due, and must name their database server the same way. No call advances or
+    /// resets several hosts.
     /// </remarks>
     /// <param name="harnesses">
     /// The harnesses of the hosts. A harness that is given twice counts once.
@@ -174,6 +173,10 @@ public sealed class MessageBusTestHarness
     /// The clock is the <see cref="TimeProvider"/> of the host, which must be a
     /// <see cref="FakeTimeProvider"/>. Moving that clock directly also runs due work, but does not
     /// stop at the due times in between.
+    /// </para>
+    /// <para>
+    /// The advance calls wait for this host only. On a clock that several hosts share, they also
+    /// move the clock of the others, without stopping at their due times.
     /// </para>
     /// <para>
     /// A message that was committed to the outbox on the <c>DbTransaction</c> of the application
