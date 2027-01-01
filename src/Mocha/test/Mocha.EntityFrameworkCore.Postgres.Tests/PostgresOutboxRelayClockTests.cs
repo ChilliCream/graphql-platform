@@ -1,6 +1,6 @@
-using System.Collections.Concurrent;
 using System.Data;
 using System.Text.Json;
+using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -8,260 +8,474 @@ using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Middlewares;
 using Mocha.Outbox;
 using Mocha.Transport.InMemory;
+using Npgsql;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests;
 
-public sealed class PostgresOutboxRelayClockTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
+/// <summary>
+/// The relay on a host clock that is years away from the clock of the database.
+/// </summary>
+public sealed class PostgresOutboxRelayClockTests(PostgresFixture fixture)
+    : IClassFixture<PostgresFixture>
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
-    private static readonly DateTimeOffset s_now = new(2050, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly TimeSpan s_pollingInterval = TimeSpan.FromHours(1);
+    private static readonly TimeSpan s_retryDelay = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_heldInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan s_millisecond = TimeSpan.FromMilliseconds(1);
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task ProcessAsync_Should_ReportPhysicalSend_When_PollingClockAdvances()
+    [Theory]
+    [InlineData(1990)]
+    [InlineData(2050)]
+    public async Task ProcessAsync_Should_SendCommittedMessage_When_ClockStandsStill(int year)
     {
         // arrange
-        var connectionString = await fixture.CreateDatabaseAsync();
-        var clock = new FakeTimeProvider();
-        var recorder = new DeliveryRecorder();
-        var observer = new RelayObserver();
-        await using var provider = await CreateProviderAsync(
-            connectionString,
-            TimeSpan.FromHours(1),
-            recorder,
-            clock,
-            observer);
-        var firstPollEnded = ObserveFirstPoll(provider);
-        await using var host = await MessagingTestHost.StartAsync(provider, TestToken);
-        await firstPollEnded.WaitAsync(s_timeout, TestToken);
-        var pending = CreateEnvelope(provider);
-        await MessageRows.InsertOutboxAsync(connectionString, pending, TestToken);
+        await using var relay = await CreateRelayAsync(StartOf(year));
+        await relay.StartAsync();
+        await using var scope = relay.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        clock.Advance(TimeSpan.FromHours(1));
-        await observer.Sent.Task.WaitAsync(s_timeout, TestToken);
-        var delivered = await recorder.Delivered.Task.WaitAsync(s_timeout, TestToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        await bus.PublishAsync(new ClockEvent("pending"), TestToken);
+        await transaction.CommitAsync(TestToken);
+        var outcome = await relay.NextOutcomeAsync();
 
         // assert
-        Assert.Equal("pending", delivered.Value);
-        Assert.Equal(
-            [
-                (MessageDeliveryKind.TransportSending, pending.MessageId),
-                (MessageDeliveryKind.TransportSent, pending.MessageId)
-            ],
-            observer.Sends);
+        Assert.Equal(MessageDeliveryKind.OutboxRelayed, outcome.Kind);
+        Assert.Equal(StartOf(year), relay.Clock.GetUtcNow());
+    }
+
+    [Theory]
+    [InlineData(1990)]
+    [InlineData(2050)]
+    public async Task ProcessAsync_Should_RetryAtTheDueTime_When_SendFails(int year)
+    {
+        // arrange
+        // The due time has a fraction of a microsecond, which the database cannot store.
+        await using var relay = await CreateRelayAsync(StartOf(year), failFirstSend: true);
+        await relay.InsertAsync("A");
+        await relay.StartAsync();
+        await relay.NextOutcomeAsync();
+        await relay.PassesEndedAsync(2);
+        relay.Clock.Advance(s_retryDelay - s_millisecond);
+        relay.Signal.Set();
+        await relay.PassesEndedAsync(1);
+        var attemptsBeforeDueTime = relay.Dispatch.AttemptsOf("A");
+
+        // act
+        relay.Clock.Advance(s_millisecond);
+        var outcome = await relay.NextOutcomeAsync();
+
+        // assert
+        Assert.Equal(1, attemptsBeforeDueTime);
+        Assert.Equal(MessageDeliveryKind.OutboxRelayed, outcome.Kind);
+        Assert.Equal(StartOf(year) + s_retryDelay, relay.Clock.GetUtcNow());
     }
 
     [Fact]
-    public async Task ProcessAsync_Should_RetryFailedSend_When_RegisteredClockDoesNotAdvance()
+    public async Task ProcessAsync_Should_SendUnsignaledMessage_When_ClockMovesByPollingInterval()
     {
         // arrange
-        var connectionString = await fixture.CreateDatabaseAsync();
-        var recorder = new DeliveryRecorder { FailFirstAttempt = true };
-        var observer = new RelayObserver();
-        await using var provider = await CreateProviderAsync(
-            connectionString,
-            TimeSpan.FromHours(1),
-            recorder,
-            observer: observer);
-        var pending = CreateEnvelope(provider);
-        await MessageRows.InsertOutboxAsync(connectionString, pending, TestToken);
+        await using var relay = await CreateRelayAsync(StartOf(2050));
+        await relay.StartAsync();
+        // The first pass saw an empty outbox, so only a later poll can find the next row.
+        await relay.PassesEndedAsync(1);
+        await relay.InsertAsync("A");
+        var attemptsBeforePoll = relay.Dispatch.AttemptsOf("A");
 
         // act
-        await using var host = await MessagingTestHost.StartAsync(provider, TestToken);
-        var delivered = await recorder.Delivered.Task.WaitAsync(s_timeout, TestToken);
-        await observer.Sent.Task.WaitAsync(s_timeout, TestToken);
+        relay.Clock.Advance(s_pollingInterval);
+        var outcome = await relay.NextOutcomeAsync();
 
         // assert
-        Assert.Equal(
-            [
-                (MessageDeliveryKind.TransportSending, pending.MessageId),
-                (MessageDeliveryKind.TransportFailed, pending.MessageId),
-                (MessageDeliveryKind.TransportSending, pending.MessageId),
-                (MessageDeliveryKind.TransportSent, pending.MessageId)
-            ],
-            observer.Sends);
-        Assert.Equal(2, recorder.Attempts);
-        Assert.Equal("pending", delivered.Value);
+        Assert.Equal(0, attemptsBeforePoll);
+        Assert.Equal(MessageDeliveryKind.OutboxRelayed, outcome.Kind);
+        Assert.Equal(["A"], relay.Dispatch.Accepted);
     }
 
     [Fact]
-    public async Task ProcessAsync_Should_DeliverUnsignaledMessage_When_RegisteredClockDoesNotAdvance()
+    public async Task ProcessAsync_Should_RetryAtOnce_When_DueTimeComesBeforeTimerIsArmed()
     {
         // arrange
-        var connectionString = await fixture.CreateDatabaseAsync();
-        var recorder = new DeliveryRecorder();
-        await using var provider = await CreateProviderAsync(
-            connectionString, TimeSpan.FromMilliseconds(100), recorder);
-        var firstPollEnded = ObserveFirstPoll(provider);
-        await using var host = await MessagingTestHost.StartAsync(provider, TestToken);
-        // the first poll ended with an empty outbox, so only a later poll can find the next row
-        await firstPollEnded.WaitAsync(s_timeout, TestToken);
-
-        // act
-        await MessageRows.InsertOutboxAsync(connectionString, CreateEnvelope(provider), TestToken);
-        var delivered = await recorder.Delivered.Task.WaitAsync(s_timeout, TestToken);
-
-        // assert
-        Assert.Equal(1, recorder.Attempts);
-        Assert.Equal("pending", delivered.Value);
-    }
-
-    private static Task ObserveFirstPoll(ServiceProvider provider)
-    {
-        var firstPollEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var options = provider.GetRequiredService<IOptionsMonitor<PostgresMessageOutboxOptions>>()
-            .Get(typeof(TestDbContext).FullName);
-        var createConnection = options.CreateConnection;
-        options.CreateConnection = services =>
+        await using var relay = await CreateRelayAsync(StartOf(2050));
+        var id = await relay.InsertAsync("A");
+        // Another instance stored the retry, so the first pass claims nothing and arms the timer.
+        await relay.SetRetryAsync(id, StartOf(2050) + s_retryDelay);
+        relay.Clock.OnArm = delay =>
         {
-            var connection = createConnection(services);
-            connection.StateChange += (_, args) =>
-            {
-                if (args.CurrentState == ConnectionState.Closed)
-                {
-                    firstPollEnded.TrySetResult();
-                }
-            };
-            return connection;
+            relay.Clock.OnArm = null;
+            relay.Clock.Advance(delay);
+            return delay;
         };
 
-        return firstPollEnded.Task;
+        // act
+        await relay.StartAsync();
+        var outcome = await relay.NextOutcomeAsync();
+
+        // assert
+        Assert.Equal(MessageDeliveryKind.OutboxRelayed, outcome.Kind);
     }
 
-    private static MessageEnvelope CreateEnvelope(IServiceProvider provider)
+    [Fact]
+    public async Task ProcessAsync_Should_ArmThePollAgain_When_TimerFiresEarly()
     {
-        var runtime = provider.GetRequiredService<IMessagingRuntime>();
-        var type = runtime.GetMessageType(typeof(ClockEvent));
-        return new MessageEnvelope
+        // arrange
+        await using var relay = await CreateRelayAsync(StartOf(2050), failFirstSend: true);
+        await relay.InsertAsync("A");
+        // The system clock can fire a timer a little before its time.
+        relay.Clock.OnArm = delay =>
         {
-            MessageId = Guid.NewGuid().ToString(),
-            MessageType = type.Identity,
-            ContentType = MessageContentType.Json.Value,
-            DestinationAddress = runtime.GetPublishEndpoint(type).Address.ToString(),
-            Body = JsonSerializer.SerializeToUtf8Bytes(new ClockEvent { Value = "pending" })
+            relay.Clock.OnArm = null;
+            return delay - s_millisecond;
         };
+        await relay.StartAsync();
+        await relay.NextArmedDelayAsync();
+        relay.Clock.Advance(s_retryDelay - s_millisecond);
+        var armedAgain = await relay.NextArmedDelayAsync();
+
+        // act
+        relay.Clock.Advance(s_millisecond);
+        var failed = await relay.NextOutcomeAsync();
+        var retried = await relay.NextOutcomeAsync();
+
+        // assert
+        // The armed time is cut to whole microseconds.
+        Assert.InRange(armedAgain, TimeSpan.Zero, s_millisecond);
+        Assert.Equal(
+            (MessageDeliveryKind.OutboxRelayFailed, MessageDeliveryKind.OutboxRelayed),
+            (failed.Kind, retried.Kind));
     }
 
-    private static async Task<ServiceProvider> CreateProviderAsync(
-        string connectionString,
-        TimeSpan pollingInterval,
-        DeliveryRecorder recorder,
-        TimeProvider? pollingClock = null,
-        RelayObserver? observer = null)
+    [Fact]
+    public async Task ProcessAsync_Should_PollAfterHeldInterval_When_DueRowIsHeld()
     {
+        // arrange
+        await using var relay = await CreateRelayAsync(StartOf(2050));
+        var id = await relay.InsertAsync("A");
+        await using var holder = await relay.HoldAsync(id);
+        await relay.StartAsync();
+        var first = await relay.NextArmedDelayAsync();
+
+        // act
+        relay.Clock.Advance(s_heldInterval);
+        var second = await relay.NextArmedDelayAsync();
+
+        // assert
+        Assert.Equal((s_heldInterval, s_heldInterval), (first, second));
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_KeepTheEarlierPoll_When_ALaterPollTimeFollows()
+    {
+        // arrange
+        await using var relay = await CreateRelayAsync(StartOf(2050), failFirstSend: true);
+        await relay.InsertAsync("A");
+        await relay.StartAsync();
+        await relay.NextOutcomeAsync();
+        await relay.PassesEndedAsync(2);
+        // A held row that is due makes the next pass ask for a poll after the due time of A.
+        relay.Clock.Advance(s_retryDelay - s_heldInterval / 2);
+        var id = await relay.InsertAsync("B");
+        await using var holder = await relay.HoldAsync(id);
+        // The second pass ends after the first one has asked for its poll.
+        relay.Signal.Set();
+        await relay.PassesEndedAsync(1);
+        relay.Signal.Set();
+        await relay.PassesEndedAsync(1);
+
+        // act
+        relay.Clock.Advance(s_heldInterval / 2);
+        var outcome = await relay.NextOutcomeAsync();
+
+        // assert
+        Assert.Equal(MessageDeliveryKind.OutboxRelayed, outcome.Kind);
+        Assert.Equal(["A"], relay.Dispatch.Accepted);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_RetryRow_When_ClockPassesItsDueTimeDuringThePass()
+    {
+        // arrange
+        await using var relay = await CreateRelayAsync(StartOf(2050));
+        await relay.StartAsync();
+        await relay.PassesEndedAsync(1);
+        // Another instance stored the retry, so no timer of this one is armed for it.
+        var id = await relay.InsertAsync("A");
+        await relay.SetRetryAsync(id, StartOf(2050) + s_heldInterval);
+        // The clock moves right after the pass has read the time of its claim.
+        relay.Clock.OnNextRead(() => relay.Clock.Advance(s_retryDelay));
+
+        // act
+        relay.Signal.Set();
+        var outcome = await relay.NextOutcomeAsync();
+
+        // assert
+        Assert.Equal(MessageDeliveryKind.OutboxRelayed, outcome.Kind);
+    }
+
+    private static DateTimeOffset StartOf(int year)
+        => new DateTimeOffset(year, 1, 1, 12, 0, 0, TimeSpan.Zero).AddTicks(1_234_565);
+
+    private async Task<Relay> CreateRelayAsync(DateTimeOffset start, bool failFirstSend = false)
+    {
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var clock = new ProbeClock(start, s_pollingInterval);
+        var signal = new ManualSignal();
+        var reports = new Reports();
         var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(new FakeTimeProvider(s_now));
-        services.AddKeyedSingleton<IOutboxSignal, StubOutboxSignal>(typeof(TestDbContext));
-        services.AddSingleton(recorder);
-        services.AddDbContext<TestDbContext>(options => options.UseTestNpgsql(connectionString));
+        services.AddSingleton<TimeProvider>(clock);
+        services.AddKeyedSingleton<IOutboxSignal>(typeof(TestDbContext), signal);
+        services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(connectionString));
         var builder = services.AddMessageBus();
         builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox(options =>
         {
-            options.PollingInterval = pollingInterval;
-            if (pollingClock is not null)
-            {
-                options.PollingTimeProvider = pollingClock;
-            }
+            options.PollingInterval = s_pollingInterval;
+            // One worker, so a pass that ends tells that the passes before it are done.
+            options.MaxConcurrency = 1;
         }));
-        if (observer is not null)
+        builder.AddDiagnosticEventListener(reports);
+        builder.AddInMemory(t =>
         {
-            builder.AddDiagnosticEventListener(observer);
-        }
-
-        builder.AddEventHandler<ClockEventHandler>();
-        builder.AddInMemory();
+            t.DeclareQueue("clock");
+            t.DispatchEndpoint("clock").ToQueue("clock").Publish<ClockEvent>();
+        });
 
         var provider = services.BuildServiceProvider();
         var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
         await runtime.StartAsync(TestToken);
-        var endpoint = runtime.GetPublishEndpoint(runtime.GetMessageType(typeof(ClockEvent)));
-        var recordingEndpoint = new RecordingDispatchEndpoint(endpoint, recorder);
-        recordingEndpoint.Initialize(runtime, new DispatchEndpointConfiguration { Name = endpoint.Name });
-        recordingEndpoint.Complete(runtime);
-        runtime.Endpoints.Remove(endpoint);
+        var dispatch = new ScriptedDispatch(attempt => failFirstSend && attempt.Number == 1
+            ? throw new InvalidOperationException("The broker is unreachable.")
+            : attempt.SendAsync());
+        dispatch.InterceptPublishEndpoint<ClockEvent>(runtime);
         await using var scope = provider.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<TestDbContext>().Database.EnsureCreatedAsync(TestToken);
-        return provider;
+        await scope.ServiceProvider.GetRequiredService<TestDbContext>()
+            .Database.EnsureCreatedAsync(TestToken);
+
+        return new Relay(connectionString, provider, clock, signal, dispatch, reports);
     }
 
-    public sealed class ClockEvent
-    {
-        public required string Value { get; init; }
-    }
+    public sealed record ClockEvent(string Name);
 
-    public sealed class ClockEventHandler(DeliveryRecorder recorder) : IEventHandler<ClockEvent>
+    private sealed class Relay : IAsyncDisposable
     {
-        public ValueTask HandleAsync(ClockEvent message, CancellationToken cancellationToken)
+        private readonly string _connectionString;
+        private readonly ServiceProvider _provider;
+        private readonly Reports _reports;
+        private readonly Channel<bool> _passes = Channel.CreateUnbounded<bool>();
+        private MessagingTestHost? _host;
+
+        public Relay(
+            string connectionString,
+            ServiceProvider provider,
+            ProbeClock clock,
+            ManualSignal signal,
+            ScriptedDispatch dispatch,
+            Reports reports)
         {
-            recorder.Delivered.TrySetResult(message);
-            return default;
-        }
-    }
+            _connectionString = connectionString;
+            _provider = provider;
+            _reports = reports;
+            Clock = clock;
+            Signal = signal;
+            Dispatch = dispatch;
 
-    public sealed class DeliveryRecorder
-    {
-        private int _attempts;
-
-        public bool FailFirstAttempt { get; init; }
-
-        public int Attempts => Volatile.Read(ref _attempts);
-
-        public TaskCompletionSource<ClockEvent> Delivered { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public void RecordAttempt()
-        {
-            if (Interlocked.Increment(ref _attempts) == 1 && FailFirstAttempt)
+            // A pass of the relay ends when it closes its connection.
+            var options = provider
+                .GetRequiredService<IOptionsMonitor<PostgresMessageOutboxOptions>>()
+                .Get(typeof(TestDbContext).FullName);
+            var createConnection = options.CreateConnection;
+            options.CreateConnection = services =>
             {
-                throw new InvalidOperationException("The first send failed deliberately.");
+                var connection = createConnection(services);
+                connection.StateChange += (_, args) =>
+                {
+                    if (args.CurrentState == ConnectionState.Closed)
+                    {
+                        _passes.Writer.TryWrite(true);
+                    }
+                };
+                return connection;
+            };
+        }
+
+        public ProbeClock Clock { get; }
+
+        public ManualSignal Signal { get; }
+
+        public ScriptedDispatch Dispatch { get; }
+
+        public IServiceProvider Services => _provider;
+
+        public async Task StartAsync()
+            => _host = await MessagingTestHost.StartAsync(_provider, TestToken);
+
+        public async Task PassesEndedAsync(int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                await _passes.Reader.ReadAsync(TestToken).AsTask().WaitAsync(s_timeout, TestToken);
             }
         }
+
+        public Task<MessageDeliveryEvent> NextOutcomeAsync()
+            => _reports.Outcomes.Reader.ReadAsync(TestToken).AsTask()
+                .WaitAsync(s_timeout, TestToken);
+
+        public Task<TimeSpan> NextArmedDelayAsync()
+            => Clock.Armed.Reader.ReadAsync(TestToken).AsTask().WaitAsync(s_timeout, TestToken);
+
+        /// <summary>
+        /// Writes a row that was never sent, without a signal.
+        /// </summary>
+        public Task<Guid> InsertAsync(string messageId)
+        {
+            var runtime = _provider.GetRequiredService<IMessagingRuntime>();
+            var type = runtime.GetMessageType(typeof(ClockEvent));
+            var envelope = new MessageEnvelope
+            {
+                MessageId = messageId,
+                MessageType = type.Identity,
+                ContentType = MessageContentType.Json.Value,
+                DestinationAddress = runtime.GetPublishEndpoint(type).Address.ToString(),
+                Body = JsonSerializer.SerializeToUtf8Bytes(new ClockEvent(messageId))
+            };
+
+            return MessageRows.InsertOutboxAsync(_connectionString, envelope, TestToken);
+        }
+
+        /// <summary>
+        /// Turns the row into one that failed and is due at <paramref name="dueTime"/>.
+        /// </summary>
+        public async Task SetRetryAsync(Guid id, DateTimeOffset dueTime)
+        {
+            await using var connection = await OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                UPDATE "outbox_messages" SET "times_sent" = 1, "created_at" = @dueTime
+                WHERE "id" = @id;
+                """;
+            command.Parameters.AddTimestamp("@dueTime", dueTime);
+            command.Parameters.AddWithValue("@id", id);
+            await command.ExecuteNonQueryAsync(TestToken);
+        }
+
+        /// <summary>
+        /// Locks the row like an instance that sends it, until the connection is disposed.
+        /// </summary>
+        public async Task<NpgsqlConnection> HoldAsync(Guid id)
+        {
+            var connection = await OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText =
+                """BEGIN; SELECT 1 FROM "outbox_messages" WHERE "id" = @id FOR UPDATE;""";
+            command.Parameters.AddWithValue("@id", id);
+            await command.ExecuteNonQueryAsync(TestToken);
+
+            return connection;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (_host is null)
+            {
+                await _provider.DisposeAsync();
+            }
+            else
+            {
+                await _host.DisposeAsync();
+            }
+        }
+
+        private async Task<NpgsqlConnection> OpenAsync()
+        {
+            var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync(TestToken);
+            return connection;
+        }
     }
 
-    private sealed class RelayObserver : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    private sealed class Reports : MessagingDiagnosticEventListener, IMessageDeliveryObserver
     {
-        public ConcurrentQueue<(MessageDeliveryKind Kind, string? Id)> Sends { get; } = new();
-
-        public TaskCompletionSource Sent { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Channel<MessageDeliveryEvent> Outcomes { get; } =
+            Channel.CreateUnbounded<MessageDeliveryEvent>();
 
         public void OnDelivery(in MessageDeliveryEvent delivery)
         {
-            if (delivery.Kind is MessageDeliveryKind.TransportSending
-                or MessageDeliveryKind.TransportFailed
-                or MessageDeliveryKind.TransportSent)
+            if (delivery.Kind
+                is MessageDeliveryKind.OutboxRelayed or MessageDeliveryKind.OutboxRelayFailed)
             {
-                Sends.Enqueue((delivery.Kind, delivery.Envelope?.MessageId));
-                if (delivery.Kind == MessageDeliveryKind.TransportSent)
-                {
-                    Sent.TrySetResult();
-                }
+                Outcomes.Writer.TryWrite(delivery);
             }
         }
     }
 
-    private sealed class RecordingDispatchEndpoint(DispatchEndpoint endpoint, DeliveryRecorder recorder)
-        : DispatchEndpoint(endpoint.Transport)
+    // Only a test and a commit set it, so the passes of the relay can be counted.
+    private sealed class ManualSignal : IOutboxSignal
     {
-        protected override void OnInitialize(
-            IMessagingConfigurationContext context,
-            DispatchEndpointConfiguration configuration)
+        private readonly SemaphoreSlim _signals = new(0);
+
+        public void Set() => _signals.Release();
+
+        public Task WaitAsync(CancellationToken cancellationToken)
+            => _signals.WaitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// A fake clock that tells how the poll timer of the relay is armed and that lets a test act
+    /// around it.
+    /// </summary>
+    private sealed class ProbeClock(DateTimeOffset start, TimeSpan pollingInterval)
+        : FakeTimeProvider(start)
+    {
+        private Action? _onRead;
+
+        public Channel<TimeSpan> Armed { get; } = Channel.CreateUnbounded<TimeSpan>();
+
+        /// <summary>
+        /// Runs before the poll timer is armed and returns the delay to arm it with.
+        /// </summary>
+        public Func<TimeSpan, TimeSpan>? OnArm { get; set; }
+
+        /// <summary>
+        /// Runs <paramref name="action"/> once, after the next read of the time.
+        /// </summary>
+        public void OnNextRead(Action action) => _onRead = action;
+
+        public override DateTimeOffset GetUtcNow()
         {
-            Address = endpoint.Address;
-            Destination = endpoint.Destination;
+            var now = base.GetUtcNow();
+            Interlocked.Exchange(ref _onRead, null)?.Invoke();
+            return now;
         }
 
-        protected override void OnComplete(
-            IMessagingConfigurationContext context,
-            DispatchEndpointConfiguration configuration)
-        { }
-
-        protected override ValueTask DispatchAsync(IDispatchContext context)
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period)
         {
-            recorder.RecordAttempt();
-            return endpoint.DispatchInternalAsync(context);
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+
+            return period == pollingInterval ? new ProbeTimer(this, timer) : timer;
+        }
+
+        private sealed class ProbeTimer(ProbeClock clock, ITimer timer) : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                var changed = timer.Change(clock.OnArm?.Invoke(dueTime) ?? dueTime, period);
+                clock.Armed.Writer.TryWrite(dueTime);
+                return changed;
+            }
+
+            public void Dispose() => timer.Dispose();
+
+            public ValueTask DisposeAsync() => timer.DisposeAsync();
         }
     }
 }

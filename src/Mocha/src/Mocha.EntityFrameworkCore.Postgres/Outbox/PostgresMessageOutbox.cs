@@ -26,6 +26,7 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
 {
     private readonly DbContext _originalDbContext;
     private readonly IOutboxSignal _signal;
+    private readonly TimeProvider _timeProvider;
     private readonly bool _requireTransaction;
     private readonly SemaphoreSlim _semaphore = new(1, 1);
     private PooledArrayWriter? _arrayWriter;
@@ -34,20 +35,23 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
 
     /// <summary>
     /// Creates a new <see cref="PostgresMessageOutbox"/> using the provided DbContext connection,
-    /// outbox signal, and pre-built insert SQL.
+    /// outbox signal, clock, and pre-built insert SQL.
     /// </summary>
     /// <param name="originalDbContext">The DbContext whose underlying Npgsql connection is used for outbox inserts.</param>
     /// <param name="signal">The signal used to wake the outbox processor after a message is persisted.</param>
+    /// <param name="timeProvider">The clock that gives the time of an inserted row.</param>
     /// <param name="insertSql">The parameterized SQL insert statement for the outbox table.</param>
     /// <param name="requireTransaction">Whether a publish or send without an active transaction throws.</param>
     public PostgresMessageOutbox(
         DbContext originalDbContext,
         IOutboxSignal signal,
+        TimeProvider timeProvider,
         string insertSql,
         bool requireTransaction)
     {
         _originalDbContext = originalDbContext;
         _signal = signal;
+        _timeProvider = timeProvider;
         _insertSql = insertSql;
         _requireTransaction = requireTransaction;
     }
@@ -69,7 +73,12 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
         var insertSql = outboxOptions.Queries.InsertEnvelope;
         var options = services.GetRequiredService<IOptionsMonitor<PostgresOutboxOptions>>().Get(optionsName);
 
-        return new PostgresMessageOutbox(dbContext, signal, insertSql, options.RequireTransaction);
+        return new PostgresMessageOutbox(
+            dbContext,
+            signal,
+            services.GetTimeProvider(),
+            insertSql,
+            options.RequireTransaction);
     }
 
     /// <summary>
@@ -137,6 +146,7 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
                 command.Parameters.Add(
                     new NpgsqlParameter("@envelope", NpgsqlDbType.Json) { Value = _arrayWriter.WrittenMemory });
                 command.Parameters.AddWithValue("@transactionId", transactionId);
+                command.Parameters.AddTimestamp("@now", _timeProvider.GetUtcNow());
                 command.Parameters.Add(
                     new NpgsqlParameter("@orderingKey", NpgsqlDbType.Text)
                     {

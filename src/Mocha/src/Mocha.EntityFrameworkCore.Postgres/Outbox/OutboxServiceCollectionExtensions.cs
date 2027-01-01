@@ -87,7 +87,6 @@ public static class OutboxServiceCollectionExtensions
             .Configure<IOptionsMonitor<PostgresOutboxOptions>>((options, outboxOptions) =>
             {
                 var outbox = outboxOptions.Get(builder.Name);
-                options.PollingTimeProvider = outbox.PollingTimeProvider;
                 options.PollingInterval = outbox.PollingInterval;
                 options.MaxConcurrency = outbox.MaxConcurrency;
             });

@@ -180,47 +180,35 @@ public sealed class PostgresOutboxRetryTests(PostgresFixture fixture) : IClassFi
     }
 
     [Fact]
-    public async Task NextPollingInterval_Should_ReturnNull_When_OutboxIsEmpty()
+    public async Task NextDueTime_Should_ReturnNull_When_OutboxIsEmpty()
     {
         // arrange
         var connectionString = await fixture.CreateDatabaseAsync();
         await EnsureCreatedAsync(connectionString);
 
         // act
-        var result = await ExecuteNextPollingIntervalAsync(connectionString);
+        var result = await ExecuteNextDueTimeAsync(connectionString);
 
         // assert
         Assert.Null(result);
     }
 
     [Fact]
-    public async Task NextPollingInterval_Should_ReturnSecondsUntilEarliestRow_When_RowsAreNotDue()
+    public async Task NextDueTime_Should_ReturnEarliestDueTime_When_SeveralRowsArePending()
     {
         // arrange
         var connectionString = await fixture.CreateDatabaseAsync();
         await EnsureCreatedAsync(connectionString);
-        await InsertRowsAsync(connectionString, "NOW() + INTERVAL '60 seconds'", "NOW() + INTERVAL '30 seconds'");
+        await InsertRowsAsync(
+            connectionString,
+            "'2050-01-01 12:01:00+00'",
+            "'1990-01-01 12:00:30+00'");
 
         // act
-        var result = await ExecuteNextPollingIntervalAsync(connectionString);
+        var result = await ExecuteNextDueTimeAsync(connectionString);
 
         // assert
-        Assert.InRange(Assert.IsType<double>(result), 25, 30);
-    }
-
-    [Fact]
-    public async Task NextPollingInterval_Should_ReturnNegativeSeconds_When_RowIsDue()
-    {
-        // arrange
-        var connectionString = await fixture.CreateDatabaseAsync();
-        await EnsureCreatedAsync(connectionString);
-        await InsertRowsAsync(connectionString, "NOW() + INTERVAL '60 seconds'", "NOW() - INTERVAL '30 seconds'");
-
-        // act
-        var result = await ExecuteNextPollingIntervalAsync(connectionString);
-
-        // assert
-        Assert.InRange(Assert.IsType<double>(result), -35, -25);
+        Assert.Equal(new DateTime(1990, 1, 1, 12, 0, 30, DateTimeKind.Utc), result);
     }
 
     private static MessageEnvelope CreateEnvelope(IServiceProvider provider, string messageId)
@@ -265,14 +253,14 @@ public sealed class PostgresOutboxRetryTests(PostgresFixture fixture) : IClassFi
         }
     }
 
-    private static async Task<object?> ExecuteNextPollingIntervalAsync(string connectionString)
+    private static async Task<object?> ExecuteNextDueTimeAsync(string connectionString)
     {
         var queries = PostgresMessageOutboxQueries.From(new OutboxTableInfo());
 
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(TestToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = queries.NextPollingInterval;
+        command.CommandText = queries.NextDueTime;
 
         var result = await command.ExecuteScalarAsync(TestToken);
 

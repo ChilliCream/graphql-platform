@@ -1,10 +1,13 @@
 using Mocha.EntityFrameworkCore.Postgres;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace Mocha.Outbox;
 
 /// <summary>
 /// Holds pre-built SQL query strings for Postgres outbox operations, generated from
 /// <see cref="OutboxTableInfo"/> column and table metadata.
+/// The parameter <c>@now</c> is the current time of the host.
 /// </summary>
 internal sealed class PostgresMessageOutboxQueries
 {
@@ -24,11 +27,11 @@ internal sealed class PostgresMessageOutboxQueries
     public string InsertEnvelope { get; set; } = null!;
 
     /// <summary>
-    /// Gets or sets the SQL query that returns the seconds until the first message of the earliest pending
-    /// transaction is due. A first message that waits for its ordering key is not considered. The result is not
-    /// positive when a message is due, and null when no message is pending.
+    /// Gets or sets the SQL query that returns the earliest due time of the first messages of the
+    /// pending transactions. A first message that waits for its ordering key is not considered.
+    /// The result is null when no message is pending.
     /// </summary>
-    public string NextPollingInterval { get; set; } = null!;
+    public string NextDueTime { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the SQL statement that locks the first message of one due transaction, counts an attempt
@@ -63,7 +66,7 @@ internal sealed class PostgresMessageOutboxQueries
 
     /// <summary>
     /// Gets or sets the SQL statement that stores the attempt count of a failed message and makes the message
-    /// due after the retry delay, counted from the time the statement runs.
+    /// due at <c>@DueTime</c>.
     /// </summary>
     public string RescheduleEvent { get; set; } = null!;
 
@@ -87,7 +90,7 @@ internal sealed class PostgresMessageOutboxQueries
 
         var recordAttempt = $"""
             "{t.TimesSent}" = "{t.TimesSent}" + 1,
-            "{t.CreatedAt}" = NOW() + INTERVAL '{RetryDelaySeconds} seconds'
+            "{t.CreatedAt}" = @now + INTERVAL '{RetryDelaySeconds} seconds'
             """;
 
         // A row is the first of its transaction when no row with the same transaction ID has a smaller ID.
@@ -123,12 +126,11 @@ internal sealed class PostgresMessageOutboxQueries
             InsertEnvelope = $"""
                 INSERT INTO {table} (
                     "{t.Id}", "{t.Envelope}", "{t.TimesSent}", "{t.CreatedAt}", "{t.TransactionId}", "{t.OrderingKey}")
-                VALUES (@id, @envelope, 0, NOW(), @transactionId, @orderingKey);
+                VALUES (@id, @envelope, 0, @now, @transactionId, @orderingKey);
                 """,
 
-            NextPollingInterval = $"""
-                SELECT (EXTRACT(EPOCH FROM MIN(m."{t.CreatedAt}")) - EXTRACT(EPOCH FROM NOW()))::double precision
-                    AS "SecondsUntilDue"
+            NextDueTime = $"""
+                SELECT MIN(m."{t.CreatedAt}")
                 FROM {table} m
                 WHERE {isFirstOfTransaction} AND {IsNextOfOrderingKey("m")};
                 """,
@@ -139,7 +141,7 @@ internal sealed class PostgresMessageOutboxQueries
                     SET {recordAttempt}
                     WHERE "{t.Id}" = (
                         SELECT m."{t.Id}" FROM {table} m
-                        WHERE (m."{t.TimesSent}" = 0 OR m."{t.CreatedAt}" <= NOW()) AND {isFirstOfTransaction}
+                        WHERE (m."{t.TimesSent}" = 0 OR m."{t.CreatedAt}" <= @now) AND {isFirstOfTransaction}
                             AND {IsNextOfOrderingKey("m")}
                         ORDER BY m."{t.CreatedAt}", m."{t.Id}"
                         FOR UPDATE OF m SKIP LOCKED
@@ -186,7 +188,7 @@ internal sealed class PostgresMessageOutboxQueries
             RescheduleEvent = $"""
                 UPDATE {table}
                 SET "{t.TimesSent}" = @TimesSent,
-                    "{t.CreatedAt}" = clock_timestamp() + INTERVAL '{RetryDelaySeconds} seconds'
+                    "{t.CreatedAt}" = @DueTime
                 WHERE "{t.Id}" = @EventId;
                 """,
 
@@ -219,5 +221,30 @@ internal sealed class PostgresMessageOutboxQueries
                             AND l."{t.Id}" > {row}."{t.Id}"
                             AND l."{t.SequenceNumber}" < o."{t.SequenceNumber}")))
             """;
+    }
+}
+
+/// <summary>
+/// Adds the time parameters of the outbox statements.
+/// </summary>
+internal static class PostgresOutboxParameterExtensions
+{
+    /// <summary>
+    /// Adds a <c>timestamp with time zone</c> parameter that holds <paramref name="time"/> in UTC,
+    /// cut to whole microseconds.
+    /// </summary>
+    public static void AddTimestamp(
+        this NpgsqlParameterCollection parameters,
+        string name,
+        DateTimeOffset time)
+    {
+        // PostgreSQL stores whole microseconds. A due time rounded up is not due at that time.
+        var ticks = time.UtcTicks - (time.UtcTicks % TimeSpan.TicksPerMicrosecond);
+
+        parameters.Add(
+            new NpgsqlParameter(name, NpgsqlDbType.TimestampTz)
+            {
+                Value = new DateTimeOffset(ticks, TimeSpan.Zero)
+            });
     }
 }
