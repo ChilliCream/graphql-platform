@@ -158,10 +158,14 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
         }
         catch (Exception ex) when (sagaFeature.Result is null)
         {
-            // Only a step on a loaded state can conflict and be repeated. A repeat of the step
-            // that creates an instance would create it again.
-            if (sagaFeature.PreviousState is not null && sagaFeature.Store.IsConflict(ex))
+            if (sagaFeature.State is { } state && sagaFeature.Store.IsConflict(ex))
             {
+                // The repeat of a creating step runs on the instance that exists.
+                if (sagaFeature.PreviousState is null)
+                {
+                    context.Features.GetOrSet<RetryFeature>().CreatedSagaId = state.Id;
+                }
+
                 sagaFeature.Conflict = ex;
             }
 

@@ -308,6 +308,14 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
                 return true;
             }
         }
+        else if (await LoadConflictedInstanceAsync(context, ct).ConfigureAwait(false)
+            is { } existing)
+        {
+            state = existing;
+            feature.SagaId = state.Id;
+            feature.PreviousState = state.State;
+            _logger!.LoadedSagaStateForCorrelationId(Name, state.Id);
+        }
         else
         {
             state = CreateState(@event, context);
@@ -546,6 +554,14 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
             }
 
             var feature = context.GetSagaFeature();
+
+            // A new instance is saved before its delete, so that the store reports one that
+            // exists already.
+            if (feature.PreviousState is null)
+            {
+                await feature.Store.SaveAsync(this, state, ct).ConfigureAwait(false);
+            }
+
             await feature.Store.DeleteAsync(this, state.Id, ct).ConfigureAwait(false);
             feature.Outcome = SagaOutcome.Removed;
 
@@ -591,6 +607,16 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
         var store = context.GetSagaFeature().Store;
         return await store.LoadAsync<TState>(this, correlationId, ct).ConfigureAwait(false);
     }
+
+    // The instance that an earlier run of this delivery tried to create, when the step is repeated
+    // after a conflict. Null when it is gone, or when there was no such run.
+    private async Task<TState?> LoadConflictedInstanceAsync(
+        IConsumeContext context,
+        CancellationToken ct)
+        => context.Features.Get<RetryFeature>()
+            is { RepeatedConflict: not null, CreatedSagaId: { } id }
+                ? await LoadStateAsync(id, context, ct).ConfigureAwait(false)
+                : null;
 
     private bool HandleMissingInstance(object @event, Guid correlationId)
     {

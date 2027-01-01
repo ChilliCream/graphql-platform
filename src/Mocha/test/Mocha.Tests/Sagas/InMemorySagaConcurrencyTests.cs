@@ -452,11 +452,45 @@ public sealed class InMemorySagaConcurrencyTests
     }
 
     [Fact]
+    public async Task Saga_Should_CancelItsTimeout_When_ALaterDispatchOfTheEndingStepFails()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var provider = await CreateHarnessAsync(
+            bus =>
+            {
+                bus.AddSaga(() => new WaitingSaga());
+                bus.ConfigureMessageBus(
+                    h => h.UseDispatch(
+                        new DispatchMiddlewareConfiguration(
+                            (_, next) => context => context.Message is ParallelDone
+                                ? throw new InvalidOperationException()
+                                : next(context),
+                            "FailTheFinalEvent")));
+            });
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        await bus.PublishAsync(new StartParallel(), ct);
+        await harness.WaitUntilIdleAsync(ct);
+        var sagaId = harness.Published<Started>()[0].Message.SagaId;
+
+        // act
+        await bus.PublishAsync(new Stop(sagaId), ct);
+        await harness.WaitUntilIdleAsync(ct);
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), ct);
+
+        // assert
+        Assert.Single(harness.Failed<Stop>());
+        Assert.Empty(harness.Consumed<SagaTimedOutEvent>());
+    }
+
+    [Fact]
     public async Task Saga_Should_Complete_When_TheCancelOfItsTimeoutFails()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var store = new UncancellableStore();
+        var store = new FailingCancelStore();
         await using var provider = await CreateHarnessAsync(
             bus =>
             {
@@ -465,7 +499,7 @@ public sealed class InMemorySagaConcurrencyTests
                     new ScheduledMessageStoreRegistration(
                         transportType: null,
                         "in-memory-transport:",
-                        typeof(UncancellableStore),
+                        typeof(FailingCancelStore),
                         isFallback: true));
                 bus.Services.AddSingleton(store);
                 bus.AddSaga(() => new WaitingSaga());
@@ -486,6 +520,134 @@ public sealed class InMemorySagaConcurrencyTests
         Assert.Single(harness.Published<ParallelDone>());
         Assert.Empty(harness.Failed());
         Assert.Equal(0, provider.GetRequiredService<InMemorySagaStateStorage>().Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Saga_Should_FailTheSecondStart_When_TheRunningStateHasNoTransitionForIt(
+        bool atOnce)
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var creation = atOnce ? new Probe() : null;
+        await using var provider = await CreateHarnessAsync(
+            bus => bus.AddSaga(() => new SingleSaga(creation, restartable: false)));
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var id = Guid.NewGuid();
+
+        // act
+        await bus.PublishAsync(new StartSingle(id), ct);
+        if (!atOnce)
+        {
+            await harness.WaitUntilIdleAsync(ct);
+            await harness.AdvanceAsync(TimeSpan.FromMinutes(30), ct);
+        }
+
+        await bus.PublishAsync(new StartSingle(id), ct);
+        await harness.WaitUntilIdleAsync(ct);
+        // The timeout of the first instance is due an hour after its start.
+        await harness.AdvanceAsync(TimeSpan.FromMinutes(atOnce ? 60 : 30), ct);
+        var expired = harness.Published<Expired>().Count;
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), ct);
+
+        // assert
+        var failed = Assert.Single(harness.Failed<StartSingle>());
+        Assert.Equal(
+            "No transition defined for event 'StartSingle' in state 'Waiting'.",
+            failed.Exception.Message);
+        Assert.Equal(
+            [(StateNames.Initial, "Waiting"), ("Waiting", StateNames.TimedOut)],
+            harness.Transitioned<CounterState>().Select(t => (t.From, t.To)));
+        Assert.Equal((1, 1), (expired, harness.Consumed<SagaTimedOutEvent>().Count));
+        Assert.Equal(0, provider.GetRequiredService<InMemorySagaStateStorage>().Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Saga_Should_HandleBothStarts_When_TheRunningStateHasATransitionForTheStart(
+        bool atOnce)
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var creation = atOnce ? new Probe() : null;
+        await using var provider = await CreateHarnessAsync(
+            bus => bus.AddSaga(() => new SingleSaga(creation, restartable: true)));
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var id = Guid.NewGuid();
+
+        // act
+        await bus.PublishAsync(new StartSingle(id), ct);
+        if (!atOnce)
+        {
+            await harness.WaitUntilIdleAsync(ct);
+        }
+
+        await bus.PublishAsync(new StartSingle(id), ct);
+        await harness.WaitUntilIdleAsync(ct);
+
+        // assert
+        Assert.Equal(
+            [(StateNames.Initial, "Waiting"), ("Waiting", "Restarted")],
+            harness.Transitioned<CounterState>().Select(t => (t.From, t.To)));
+        Assert.Empty(harness.Failed());
+        Assert.Equal(1, provider.GetRequiredService<InMemorySagaStateStorage>().Count);
+        harness.Verify();
+    }
+
+    [Fact]
+    public async Task Saga_Should_KeepTheRunningInstance_When_ANewOneWouldEndAtOnce()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var provider = await CreateHarnessAsync(
+            bus => bus.AddSaga(() => new SingleSaga(creation: null, restartable: false)));
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var id = Guid.NewGuid();
+        await bus.PublishAsync(new StartSingle(id), ct);
+        await harness.WaitUntilIdleAsync(ct);
+
+        // act
+        await bus.PublishAsync(new CloseSingle(id), ct);
+        await harness.WaitUntilIdleAsync(ct);
+
+        // assert
+        var failed = Assert.Single(harness.Failed<CloseSingle>());
+        Assert.Equal(
+            "No transition defined for event 'CloseSingle' in state 'Waiting'.",
+            failed.Exception.Message);
+        Assert.Empty(harness.Published<Closed>());
+        Assert.Equal(1, provider.GetRequiredService<InMemorySagaStateStorage>().Count);
+    }
+
+    [Fact]
+    public async Task Saga_Should_LeaveNoState_When_ANewInstanceEndsAtOnce()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var provider = await CreateHarnessAsync(
+            bus => bus.AddSaga(() => new SingleSaga(creation: null, restartable: false)));
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(new CloseSingle(Guid.NewGuid()), ct);
+        await harness.WaitUntilIdleAsync(ct);
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), ct);
+
+        // assert
+        Assert.Single(harness.Published<Closed>());
+        Assert.Empty(harness.Consumed<SagaTimedOutEvent>());
+        Assert.Equal(0, provider.GetRequiredService<InMemorySagaStateStorage>().Count);
+        harness.Verify();
     }
 
     private static async Task<ServiceProvider> CreateHarnessAsync(
@@ -696,6 +858,12 @@ public sealed class InMemorySagaConcurrencyTests
 
     public sealed record Approve;
 
+    public sealed record StartSingle(Guid SagaId);
+
+    public sealed record CloseSingle(Guid SagaId);
+
+    public sealed record Closed;
+
     public sealed record Started(Guid SagaId);
 
     public sealed record Stop(Guid SagaId) : ICorrelatable
@@ -748,6 +916,49 @@ public sealed class InMemorySagaConcurrencyTests
                 .TransitionTo("AwaitingApproval");
 
             descriptor.During("AwaitingApproval").OnEvent<Approve>().TransitionTo("Done");
+
+            descriptor.Finally("Done");
+        }
+    }
+
+    // One instance per ID with a timeout. CloseSingle ends a new instance in the step that
+    // creates it.
+    private sealed class SingleSaga(Probe? creation, bool restartable) : Saga<CounterState>
+    {
+        protected override void Configure(ISagaDescriptor<CounterState> descriptor)
+        {
+            descriptor.Timeout(TimeSpan.FromHours(1));
+            descriptor
+                .DuringAny()
+                .OnTimeout()
+                .Publish((_, _) => new Expired())
+                .TransitionTo(StateNames.TimedOut);
+
+            descriptor
+                .Initially()
+                .OnEvent<StartSingle>()
+                .StateFactory(
+                    e =>
+                    {
+                        creation?.OverlapOnce();
+                        return new CounterState { Id = e.SagaId };
+                    })
+                .TransitionTo("Waiting");
+
+            descriptor
+                .Initially()
+                .OnEvent<CloseSingle>()
+                .StateFactory(e => new CounterState { Id = e.SagaId })
+                .Publish((_, _) => new Closed())
+                .TransitionTo("Done");
+
+            descriptor.During("Waiting").OnEvent<Approve>().TransitionTo("Done");
+
+            if (restartable)
+            {
+                descriptor.During("Waiting").OnEvent<StartSingle>().TransitionTo("Restarted");
+                descriptor.During("Restarted").OnEvent<Approve>().TransitionTo("Done");
+            }
 
             descriptor.Finally("Done");
         }
@@ -821,7 +1032,7 @@ public sealed class InMemorySagaConcurrencyTests
         }
     }
 
-    private sealed class UncancellableStore : IScheduledMessageStore
+    private sealed class FailingCancelStore : IScheduledMessageStore
     {
         private int _cancels;
 

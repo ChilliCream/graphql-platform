@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
@@ -105,6 +106,61 @@ public sealed class DbContextSagaStoreConcurrencyTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task SaveAsync_Should_Conflict_When_AStateThatWasNotLoadedExists()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var (saga, id, connectionString) = await SeedAsync("Initial", data: "kept");
+        var (_, store) = await CreateStoreAsync(connectionString);
+        var created = new TestSagaState(id, "Initial") { Data = "new" };
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => store.SaveAsync(saga, created, ct));
+
+        // act
+        var error = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => store.SaveAsync(saga, created, ct));
+
+        // assert
+        Assert.Equal($"The state '{id}' of the saga '{saga.Name}' already exists.", error.Message);
+        var (_, verify) = await CreateStoreAsync(connectionString);
+        Assert.Equal("kept", (await verify.LoadAsync<TestSagaState>(saga, id, ct))!.Data);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_Should_RemoveState_When_TheInsertOfTheStoreConflicted()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var saga = new TestSaga();
+        var id = Guid.NewGuid();
+        var (_, other) = await CreateStoreAsync(connectionString, ensureCreated: true);
+        var options = new DbContextOptionsBuilder<TestDbContext>()
+            .UseTestNpgsql(connectionString)
+            .AddInterceptors(
+                new InsertBeforeSave(
+                    () => other.SaveAsync(saga, new TestSagaState(id, "Winner"), ct)))
+            .Options;
+        var context = new TestDbContext(options);
+        _disposables.Add(context);
+        var store = new DbContextSagaStore(context, TimeProvider.System);
+        var error = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => store.SaveAsync(saga, new TestSagaState(id, "Loser"), ct));
+
+        // act
+        await store.DeleteAsync(saga, id, ct);
+
+        // assert
+        Assert.Equal(
+            $"The state '{id}' of the saga '{saga.Name}' could not be inserted. "
+            + "Another writer may have inserted it.",
+            error.Message);
+        Assert.IsType<DbUpdateException>(error.InnerException);
+        var (_, verify) = await CreateStoreAsync(connectionString);
+        Assert.Null(await verify.LoadAsync<TestSagaState>(saga, id, ct));
+    }
+
+    [Fact]
     public async Task SaveAsync_Should_WriteTheTimesOfTheHost_When_StateIsAddedAndUpdated()
     {
         // arrange
@@ -181,6 +237,26 @@ public sealed class DbContextSagaStoreConcurrencyTests(PostgresFixture fixture)
         foreach (var disposable in _disposables)
         {
             await disposable.DisposeAsync();
+        }
+    }
+
+    // Lets another writer insert between the lookup of a save and its insert.
+    private sealed class InsertBeforeSave(Func<Task> insert) : SaveChangesInterceptor
+    {
+        private bool _inserted;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!_inserted)
+            {
+                _inserted = true;
+                await insert();
+            }
+
+            return result;
         }
     }
 }

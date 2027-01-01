@@ -33,6 +33,11 @@ public sealed class RetryFeature
     internal Exception? RepeatedConflict { get; set; }
 
     /// <summary>
+    /// The ID of the saga instance that a run tried to create when it conflicted, or null.
+    /// </summary>
+    internal Guid? CreatedSagaId { get; set; }
+
+    /// <summary>
     /// Whether this delivery has made an inbox claim, or tried to and did not learn the outcome.
     /// </summary>
     internal bool HasInboxClaim { get; set; }

@@ -83,6 +83,7 @@ internal sealed class ConsumerRetryMiddleware(
     {
         var repeats = 0;
         retryState.RepeatedConflict = null;
+        retryState.CreatedSagaId = null;
         retryState.HasInboxClaim = false;
 
         while (await ExecuteAttemptAsync(

@@ -13,7 +13,8 @@ public interface ISagaStore
     Task<ISagaTransaction> StartTransactionAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Saves the saga state to persistent storage.
+    /// Saves the saga state to persistent storage. A state that this store neither loaded nor saved
+    /// and that exists is not overwritten: the save fails with a conflict.
     /// </summary>
     /// <typeparam name="T">The saga state type.</typeparam>
     /// <param name="saga">The saga definition.</param>
@@ -40,8 +41,9 @@ public interface ISagaStore
     Task<T?> LoadAsync<T>(Saga saga, Guid id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Whether the exception means that another writer changed the saga state since it was loaded.
-    /// A saga step that fails with such an exception is repeated.
+    /// Whether the exception means that another writer changed the saga state since it was loaded,
+    /// or created one that was not loaded. A saga step that fails with such an exception is
+    /// repeated.
     /// </summary>
     /// <param name="exception">The exception that a saga step failed with.</param>
     bool IsConflict(Exception exception) => exception is SagaConcurrencyException;

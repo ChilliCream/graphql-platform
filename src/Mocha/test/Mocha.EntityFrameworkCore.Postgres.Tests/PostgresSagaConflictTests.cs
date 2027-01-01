@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
@@ -526,31 +527,229 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         Assert.IsType<DbUpdateConcurrencyException>(failed.Exception);
     }
 
-    [Fact]
-    public async Task Saga_Should_NotRepeatTheStep_When_TwoMessagesCreateTheInstanceAtOnce()
+    [Theory]
+    [InlineData(StoreKind.Postgres, false, false)]
+    [InlineData(StoreKind.Postgres, false, true)]
+    [InlineData(StoreKind.Postgres, true, false)]
+    [InlineData(StoreKind.Postgres, true, true)]
+    [InlineData(StoreKind.DbContext, false, false)]
+    [InlineData(StoreKind.DbContext, false, true)]
+    [InlineData(StoreKind.DbContext, true, false)]
+    [InlineData(StoreKind.DbContext, true, true)]
+    public async Task Saga_Should_FailTheSecondStart_When_TheRunningStateHasNoTransitionForIt(
+        StoreKind store,
+        bool useTransaction,
+        bool atOnce)
     {
         // arrange
-        var runs = new Runs();
-        var creation = new Overlap();
-        await using var provider = await StartAsync(
-            StoreKind.Postgres,
-            useTransaction: false,
-            creation: creation,
-            configure: bus => bus.AddDiagnosticEventListener(runs));
+        await using var provider = await StartSingleAsync(
+            store,
+            useTransaction,
+            atOnce,
+            restartable: false);
         var harness = provider.GetRequiredService<MessageBusTestHarness>();
 
         // act
-        await PublishAsync(provider, new StartParallel(s_sagaId));
-        await PublishAsync(provider, new StartParallel(s_sagaId));
+        await PublishAsync(provider, new StartSingle(s_sagaId));
+        if (!atOnce)
+        {
+            await harness.WaitUntilIdleAsync(TestToken);
+            await harness.AdvanceAsync(TimeSpan.FromMinutes(30), TestToken);
+        }
+
+        await PublishAsync(provider, new StartSingle(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+        // The timeout of the first instance is due an hour after its start.
+        await harness.AdvanceAsync(TimeSpan.FromMinutes(atOnce ? 60 : 30), TestToken);
+        var expired = harness.Published<Expired>().Count;
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), TestToken);
+
+        // assert
+        var dead = Assert.Single(harness.DeadLettered<StartSingle>());
+        Assert.Equal(
+            "No transition defined for event 'StartSingle' in state 'Waiting'.",
+            dead.Exception?.Message);
+        Assert.Equal(
+            [(StateNames.Initial, "Waiting"), ("Waiting", StateNames.TimedOut)],
+            harness.Transitioned<ParallelState>().Select(t => (t.From, t.To)));
+        Assert.Equal((1, 1), (expired, harness.Consumed<SagaTimedOutEvent>().Count));
+        Assert.Equal(0, await CountSagaStatesAsync(provider));
+    }
+
+    [Theory]
+    [InlineData(StoreKind.Postgres, false, false)]
+    [InlineData(StoreKind.Postgres, false, true)]
+    [InlineData(StoreKind.Postgres, true, false)]
+    [InlineData(StoreKind.Postgres, true, true)]
+    [InlineData(StoreKind.DbContext, false, false)]
+    [InlineData(StoreKind.DbContext, false, true)]
+    [InlineData(StoreKind.DbContext, true, false)]
+    [InlineData(StoreKind.DbContext, true, true)]
+    public async Task Saga_Should_HandleBothStarts_When_TheRunningStateHasATransitionForTheStart(
+        StoreKind store,
+        bool useTransaction,
+        bool atOnce)
+    {
+        // arrange
+        await using var provider = await StartSingleAsync(
+            store,
+            useTransaction,
+            atOnce,
+            restartable: true);
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new StartSingle(s_sagaId));
+        if (!atOnce)
+        {
+            await harness.WaitUntilIdleAsync(TestToken);
+        }
+
+        await PublishAsync(provider, new StartSingle(s_sagaId));
         await harness.WaitUntilIdleAsync(TestToken);
 
         // assert
-        var starts = runs.All.Where(r => r.Message == typeof(StartParallel)).ToArray();
         Assert.Equal(
-            [AttemptStarted, AttemptStarted, AttemptSucceeded, AttemptFailed],
-            starts.Select(r => r.Kind).Order());
-        var dead = Assert.Single(harness.DeadLettered<StartParallel>());
-        Assert.IsType<DbUpdateConcurrencyException>(dead.Exception);
+            [(StateNames.Initial, "Waiting"), ("Waiting", "Restarted")],
+            harness.Transitioned<ParallelState>().Select(t => (t.From, t.To)));
+        Assert.Empty(harness.Failed());
+        Assert.Equal(1, await CountSagaStatesAsync(provider));
+        harness.Verify();
+    }
+
+    [Theory]
+    [InlineData(StoreKind.Postgres, false)]
+    [InlineData(StoreKind.Postgres, true)]
+    [InlineData(StoreKind.DbContext, false)]
+    [InlineData(StoreKind.DbContext, true)]
+    public async Task Saga_Should_KeepTheRunningInstance_When_ANewOneWouldEndAtOnce(
+        StoreKind store,
+        bool useTransaction)
+    {
+        // arrange
+        await using var provider = await StartSingleAsync(
+            store,
+            useTransaction,
+            atOnce: false,
+            restartable: false);
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await PublishAsync(provider, new StartSingle(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // act
+        await PublishAsync(provider, new CloseSingle(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        var dead = Assert.Single(harness.DeadLettered<CloseSingle>());
+        Assert.Equal(
+            "No transition defined for event 'CloseSingle' in state 'Waiting'.",
+            dead.Exception?.Message);
+        Assert.Empty(harness.Published<Closed>());
+        Assert.Equal(1, await CountSagaStatesAsync(provider));
+    }
+
+    [Theory]
+    [InlineData(StoreKind.Postgres, false)]
+    [InlineData(StoreKind.Postgres, true)]
+    [InlineData(StoreKind.DbContext, false)]
+    [InlineData(StoreKind.DbContext, true)]
+    public async Task Saga_Should_LeaveNoState_When_ANewInstanceEndsAtOnce(
+        StoreKind store,
+        bool useTransaction)
+    {
+        // arrange
+        await using var provider = await StartSingleAsync(
+            store,
+            useTransaction,
+            atOnce: false,
+            restartable: false);
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new CloseSingle(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+        await harness.AdvanceAsync(TimeSpan.FromHours(1), TestToken);
+
+        // assert
+        Assert.Single(harness.Published<Closed>());
+        Assert.Empty(harness.Consumed<SagaTimedOutEvent>());
+        Assert.Equal(0, await CountSagaStatesAsync(provider));
+        harness.Verify();
+    }
+
+    [Theory]
+    [InlineData(InboxSetup.AfterTransaction, typeof(SagaExecutionException))]
+    [InlineData(InboxSetup.Alone, typeof(DbUpdateConcurrencyException))]
+    [InlineData(InboxSetup.BeforeTransaction, typeof(DbUpdateConcurrencyException))]
+    public async Task Saga_Should_RepeatTheSameAttempt_When_ItsCreationConflictsWithAnInbox(
+        InboxSetup setup,
+        Type expectedError)
+    {
+        // arrange
+        var runs = new Runs();
+        await using var provider = await StartAsync(
+            StoreKind.Postgres,
+            useTransaction: false,
+            persistence: ef =>
+            {
+                if (setup == InboxSetup.AfterTransaction)
+                {
+                    ef.UseTransaction();
+                }
+
+                ef.UsePostgresInbox();
+                if (setup == InboxSetup.BeforeTransaction)
+                {
+                    ef.UseTransaction();
+                }
+            },
+            configure: bus => bus
+                .AddDiagnosticEventListener(runs)
+                .AddSaga(() => new SingleSaga(creation: null, restartable: false)));
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await PublishAsync(provider, new StartSingle(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // act
+        await PublishAsync(provider, new StartSingle(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Equal(
+            [(AttemptStarted, 1), (SagaConflict, 1), (AttemptStarted, 1), (AttemptFailed, 1)],
+            runs.OfTheConflictedMessage().Select(r => (r.Kind, r.Attempt!.Value)));
+        var dead = Assert.Single(harness.DeadLettered<StartSingle>());
+        Assert.IsType(expectedError, dead.Exception);
+    }
+
+    [Theory]
+    [InlineData(1, 2, 0)]
+    [InlineData(int.MaxValue, 11, 1)]
+    public async Task Saga_Should_CreateAgain_When_TheInstanceIsGoneAtTheRepeat(
+        int failures,
+        int expectedSaves,
+        int expectedDeadLetters)
+    {
+        // arrange
+        var conflicting = new FailingStore(
+            save => save <= failures ? new StaleStateException() : null,
+            hasState: false);
+        await using var provider = await StartAsync(
+            StoreKind.Postgres,
+            useTransaction: false,
+            sagaStore: conflicting,
+            configure: bus => bus
+                .AddSaga(() => new SingleSaga(creation: null, restartable: false)));
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+
+        // act
+        await PublishAsync(provider, new StartSingle(s_sagaId));
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Equal(expectedSaves, conflicting.Saves);
+        Assert.Equal(expectedDeadLetters, harness.DeadLettered<StartSingle>().Count);
     }
 
     [Theory]
@@ -729,14 +928,22 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         bool useTransaction,
         bool useOutbox = false,
         ISagaStore? sagaStore = null,
-        Overlap? creation = null,
+        Overlap? inserts = null,
         Action<IEntityFrameworkCoreBuilder>? persistence = null,
         Action<IMessageBusHostBuilder>? configure = null)
     {
         var connectionString = await fixture.CreateDatabaseAsync();
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(connectionString));
+        services.AddDbContext<TestDbContext>(
+            o =>
+            {
+                o.UseTestNpgsql(connectionString);
+                if (inserts is not null)
+                {
+                    o.AddInterceptors(new OverlapInserts(inserts));
+                }
+            });
         if (sagaStore is not null)
         {
             // Registered first, so the store of the provider is not added.
@@ -747,7 +954,7 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         var bus = services
             .AddMessageBusTestHarness()
             .AddMessageBus()
-            .AddSaga(() => new ParallelSaga(replies, creation))
+            .AddSaga(() => new ParallelSaga(replies))
             .AddRequestHandler<FirstHandler>()
             .AddRequestHandler<SecondHandler>()
             .AddEventHandler<ParallelDoneHandler>()
@@ -790,6 +997,26 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         return provider;
     }
 
+    // A saga that is started by one message. With atOnce, the two first creating runs are both
+    // before their insert when either of them makes it.
+    private Task<ServiceProvider> StartSingleAsync(
+        StoreKind store,
+        bool useTransaction,
+        bool atOnce,
+        bool restartable)
+    {
+        var creation = atOnce ? new Overlap() : null;
+        return StartAsync(
+            store,
+            useTransaction,
+            inserts: atOnce ? new Overlap() : null,
+            configure: bus =>
+            {
+                bus.Services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+                bus.AddSaga(() => new SingleSaga(creation, restartable));
+            });
+    }
+
     private static ConsumerMiddlewareConfiguration FailAfter<TMessage>()
         => new(
             (_, next) => async context =>
@@ -830,7 +1057,8 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
     public enum InboxSetup
     {
         Alone,
-        BeforeTransaction
+        BeforeTransaction,
+        AfterTransaction
     }
 
     public sealed class ParallelState : SagaStateBase;
@@ -878,6 +1106,12 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
 
     public sealed record Approve;
 
+    public sealed record StartSingle(Guid SagaId);
+
+    public sealed record CloseSingle(Guid SagaId);
+
+    public sealed record Closed;
+
     public sealed record StartWaiting(Guid SagaId);
 
     public sealed class FirstHandler : IEventRequestHandler<First, FirstDone>
@@ -906,19 +1140,14 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
             => throw new DbUpdateConcurrencyException();
     }
 
-    private sealed class ParallelSaga(Overlap replies, Overlap? creation) : Saga<ParallelState>
+    private sealed class ParallelSaga(Overlap replies) : Saga<ParallelState>
     {
         protected override void Configure(ISagaDescriptor<ParallelState> descriptor)
         {
             descriptor
                 .Initially()
                 .OnEvent<StartParallel>()
-                .StateFactory(
-                    e =>
-                    {
-                        creation?.Wait();
-                        return new ParallelState { Id = e.SagaId };
-                    })
+                .StateFactory(e => new ParallelState { Id = e.SagaId })
                 .Send((_, _) => new First())
                 .Send((_, _) => new Second())
                 .TransitionTo("AwaitingBoth");
@@ -1122,6 +1351,49 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         }
     }
 
+    // One instance per ID with a timeout. CloseSingle ends a new instance in the step that
+    // creates it.
+    private sealed class SingleSaga(Overlap? creation, bool restartable) : Saga<ParallelState>
+    {
+        protected override void Configure(ISagaDescriptor<ParallelState> descriptor)
+        {
+            descriptor.Timeout(TimeSpan.FromHours(1));
+            descriptor
+                .DuringAny()
+                .OnTimeout()
+                .Publish((_, _) => new Expired())
+                .TransitionTo(StateNames.TimedOut);
+
+            descriptor
+                .Initially()
+                .OnEvent<StartSingle>()
+                .StateFactory(
+                    e =>
+                    {
+                        creation?.Wait();
+                        return new ParallelState { Id = e.SagaId };
+                    })
+                .TransitionTo("Waiting");
+
+            descriptor
+                .Initially()
+                .OnEvent<CloseSingle>()
+                .StateFactory(e => new ParallelState { Id = e.SagaId })
+                .Publish((_, _) => new Closed())
+                .TransitionTo("Done");
+
+            descriptor.During("Waiting").OnEvent<Approve>().TransitionTo("Done");
+
+            if (restartable)
+            {
+                descriptor.During("Waiting").OnEvent<StartSingle>().TransitionTo("Restarted");
+                descriptor.During("Restarted").OnEvent<Approve>().TransitionTo("Done");
+            }
+
+            descriptor.Finally("Done");
+        }
+    }
+
     // A saga with a timeout that waits from its start on and sends nothing.
     private sealed class WaitingSaga : Saga<ParallelState>
     {
@@ -1199,6 +1471,26 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
             {
                 _barrier.SignalAndWait(TestContext.Current.CancellationToken);
             }
+        }
+    }
+
+    // Holds the first two inserts of a saga state through the DbContext until both are due.
+    private sealed class OverlapInserts(Overlap inserts) : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            var isInsert = eventData
+                .Context!.ChangeTracker.Entries<Mocha.Sagas.EfCore.SagaState>()
+                .Any(e => e.State == EntityState.Added);
+            if (isInsert)
+            {
+                inserts.Wait();
+            }
+
+            return new(result);
         }
     }
 
@@ -1293,8 +1585,9 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
 
     private sealed class StaleStateException : Exception;
 
-    // A store of the application whose save of a loaded instance always fails.
-    private sealed class FailingStore(Func<int, Exception> failure) : ISagaStore
+    // A store of the application whose saves fail as long as the failure says so.
+    private sealed class FailingStore(Func<int, Exception?> failure, bool hasState = true)
+        : ISagaStore
     {
         private int _saves;
 
@@ -1305,13 +1598,18 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
 
         public Task SaveAsync<T>(Saga saga, T state, CancellationToken cancellationToken)
             where T : SagaStateBase
-            => throw failure(Interlocked.Increment(ref _saves));
+            => failure(Interlocked.Increment(ref _saves)) is { } error
+                ? throw error
+                : Task.CompletedTask;
 
         public Task DeleteAsync(Saga saga, Guid id, CancellationToken cancellationToken)
             => Task.CompletedTask;
 
         public Task<T?> LoadAsync<T>(Saga saga, Guid id, CancellationToken cancellationToken)
-            => Task.FromResult((T?)(object)new ParallelState { Id = id, State = "AwaitingBoth" });
+            => Task.FromResult(
+                hasState
+                    ? (T?)(object)new ParallelState { Id = id, State = "AwaitingBoth" }
+                    : default);
 
         public bool IsConflict(Exception exception) => exception is StaleStateException;
 

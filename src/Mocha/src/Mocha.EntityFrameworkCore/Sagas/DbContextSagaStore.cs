@@ -68,9 +68,15 @@ internal sealed class DbContextSagaStore(DbContext context, TimeProvider timePro
     /// <param name="saga">The saga definition providing name and serialization metadata.</param>
     /// <param name="state">The saga state instance to persist.</param>
     /// <param name="cancellationToken">A token to observe for cancellation.</param>
+    /// <exception cref="DbUpdateConcurrencyException">
+    /// Thrown when the saga state was changed or deleted by another writer since it was loaded,
+    /// when a state that was not loaded exists, or when its insert fails.
+    /// </exception>
     public async Task SaveAsync<T>(Saga saga, T state, CancellationToken cancellationToken) where T : SagaStateBase
     {
         var set = context.Set<SagaState>();
+        // A tracked state is one that this store loaded or saved.
+        var isTracked = set.Local.Any(x => x.SagaName == saga.Name && x.Id == state.Id);
         var sagaState = await set
             .AsTracking()
             .Where(x => x.SagaName == saga.Name && x.Id == state.Id)
@@ -78,9 +84,17 @@ internal sealed class DbContextSagaStore(DbContext context, TimeProvider timePro
             .ConfigureAwait(false);
 
         // A tracked state without a row was deleted by another writer since this store loaded it.
-        if (sagaState is null && set.Local.Any(x => x.SagaName == saga.Name && x.Id == state.Id))
+        if (sagaState is null && isTracked)
         {
             throw EntityFrameworkCore.ThrowHelper.SagaStateDeleted(saga.Name, state.Id);
+        }
+
+        if (sagaState is not null && !isTracked)
+        {
+            // Kept tracked, the next save of this store would take it for a loaded state.
+            context.Entry(sagaState).State = EntityState.Detached;
+            sagaState.State.Dispose();
+            throw EntityFrameworkCore.ThrowHelper.SagaStateExists(saga.Name, state.Id);
         }
 
         var document = ToJsonDocument(saga, state);
@@ -111,7 +125,17 @@ internal sealed class DbContextSagaStore(DbContext context, TimeProvider timePro
             previous.Dispose();
         }
 
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException ex) when (IsFailedInsert(ex))
+        {
+            // Another writer can insert the state after the lookup. The providers report that in
+            // their own ways, so every failed insert counts as a conflict.
+            context.Entry(sagaState).State = EntityState.Detached;
+            throw EntityFrameworkCore.ThrowHelper.SagaStateInsertFailed(saga.Name, state.Id, ex);
+        }
     }
 
     /// <summary>
@@ -178,6 +202,10 @@ internal sealed class DbContextSagaStore(DbContext context, TimeProvider timePro
 
     /// <inheritdoc />
     public bool IsConflict(Exception exception) => exception is DbUpdateConcurrencyException;
+
+    private static bool IsFailedInsert(DbUpdateException exception)
+        => exception is not DbUpdateConcurrencyException
+            && exception.Entries.Any(x => x is { Entity: SagaState, State: EntityState.Added });
 
     private JsonDocument ToJsonDocument(Saga saga, SagaStateBase state)
     {
