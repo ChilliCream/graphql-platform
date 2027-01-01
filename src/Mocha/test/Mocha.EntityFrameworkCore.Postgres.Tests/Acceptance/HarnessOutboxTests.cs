@@ -104,6 +104,77 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
     [Theory]
     [InlineData(Transport.InMemory)]
     [InlineData(Transport.Postgres)]
+    public async Task Consumed_Should_KeepTheHeaders_When_TheMessagesGoThroughTheOutbox(
+        Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(
+            transport,
+            bus =>
+            {
+                HandleOrders(bus);
+                bus.AddRequestHandler<ShipOrderHandler>();
+            });
+        await using var scope = host.Services.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        var published = new PublishOptions { Headers = new() { ["tenant"] = "north" } };
+        var sent = new SendOptions { Headers = new() { ["priority"] = "high" } };
+
+        // act
+        await bus.PublishAsync(new OrderPlaced(1), published, TestToken);
+        await bus.SendAsync(new ShipOrder(1), sent, TestToken);
+        await transaction.CommitAsync(TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        var placed = Assert.Single(host.Harness.Consumed<OrderPlaced>());
+        var shipped = Assert.Single(host.Harness.Consumed<ShipOrder>());
+        Assert.Equal("north", placed.Envelope.Headers!.GetValue("tenant"));
+        Assert.Equal("high", shipped.Envelope.Headers!.GetValue("priority"));
+    }
+
+    [Fact]
+    public async Task Consumed_Should_HoldTheMessage_When_TheModelRenamesTheOutboxTableAndColumns()
+    {
+        // arrange
+        var connectionString = await fixture.CreateDatabaseAsync();
+        await using var host = await AcceptanceHost.StartAsync(
+            (services, bus) =>
+            {
+                services.AddMessageBusTestHarness();
+                services.AddSingleton(new Gate());
+                services.AddDbContext<RenamedOutboxDbContext>(
+                    o => o.UseTestNpgsql(connectionString));
+                bus.AddEntityFramework<RenamedOutboxDbContext>(ef => ef.UsePostgresOutbox())
+                    .AddEventHandler<OrderPlacedHandler>()
+                    .AddInMemory();
+            },
+            prepare: async provider =>
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<RenamedOutboxDbContext>();
+                await db.Database.EnsureCreatedAsync(TestToken);
+            });
+        var harness = host.Services.GetRequiredService<MessageBusTestHarness>();
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<RenamedOutboxDbContext>();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+
+        // act
+        await bus.PublishAsync(new OrderPlaced(1), TestToken);
+        await transaction.CommitAsync(TestToken);
+        await harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.True(Assert.Single(harness.Published<OrderPlaced>()).ViaOutbox);
+        Assert.Single(harness.Consumed<OrderPlaced>());
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
     public async Task Published_Should_BeEmpty_When_TheTransactionRollsBack(Transport transport)
     {
         // arrange
@@ -903,6 +974,20 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
             ChargeCard request,
             CancellationToken cancellationToken)
             => new(new CardCharged(request.Id));
+    }
+
+    public sealed class RenamedOutboxDbContext(DbContextOptions<RenamedOutboxDbContext> options)
+        : DbContext(options)
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            modelBuilder.AddPostgresOutbox();
+            var outbox = modelBuilder.Entity<OutboxMessage>().ToTable("relay_queue", "messaging");
+            outbox.Property(m => m.Id).HasColumnName("message_id");
+            outbox.Property(m => m.Envelope).HasColumnName("payload");
+            outbox.Property(m => m.TimesSent).HasColumnName("attempts");
+            outbox.Property(m => m.TransactionId).HasColumnName("unit_of_work");
+        }
     }
 
     private sealed class SeenEvents : MessagingDiagnosticEventListener, IMessageDeliveryObserver
