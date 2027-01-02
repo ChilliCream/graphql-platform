@@ -336,7 +336,7 @@ public abstract partial class HarnessContractTests
     }
 
     [Fact]
-    public async Task Consumed_Should_HoldOneEntryPerMessageAndHandler_When_TheyShareAQueue()
+    public async Task Consumed_Should_HoldOneEntryPerMessageAndHandler_When_BatchHandlersShareAQueue()
     {
         // arrange
         var clock = new FakeTimeProvider();
