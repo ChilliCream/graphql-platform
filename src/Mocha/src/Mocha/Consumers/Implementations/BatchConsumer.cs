@@ -28,6 +28,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
     private IServiceProvider _applicationServices = null!;
     private ILogger _logger = null!;
     private MessageType? _itemMessageType;
+    private MessageDeliveryObservers? _observers;
     private bool _disposed;
 
     protected override void Configure(IConsumerDescriptor descriptor)
@@ -49,6 +50,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
         _logger = context.Services.GetRequiredService<ILogger<BatchConsumer<THandler, TEvent>>>();
         _timeProvider = context.Services.GetRequiredService<TimeProvider>();
         _itemMessageType = context.Messages.GetMessageType(typeof(TEvent));
+        _observers = context.Services.GetService<MessageDeliveryObservers>();
     }
 
     protected override async ValueTask ConsumeAsync(IConsumeContext context)
@@ -108,7 +110,11 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 
             if (!_endpoints.TryGetValue(endpoint, out batches))
             {
-                batches = new EndpointBatches(_options, _timeProvider, ProcessBatchAsync);
+                batches = new EndpointBatches(
+                    _options,
+                    _timeProvider,
+                    _observers,
+                    ProcessBatchAsync);
                 _endpoints[endpoint] = batches;
             }
 
@@ -224,6 +230,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
         public EndpointBatches(
             BatchOptions options,
             TimeProvider timeProvider,
+            MessageDeliveryObservers? observers,
             Func<MessageBatch<TEvent>, CancellationToken, Task> processBatch)
         {
             _channel = Channel.CreateBounded<MessageBatch<TEvent>>(
@@ -242,7 +249,11 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
                     options.MaxConcurrentBatches);
             }
 
-            Collector = new BatchCollector<TEvent>(options, batch => _channel.Writer.WriteAsync(batch), timeProvider);
+            Collector = new BatchCollector<TEvent>(
+                options,
+                batch => _channel.Writer.WriteAsync(batch),
+                timeProvider,
+                observers);
         }
 
         public BatchCollector<TEvent> Collector { get; }

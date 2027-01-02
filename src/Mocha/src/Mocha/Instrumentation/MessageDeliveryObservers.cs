@@ -17,7 +17,11 @@ internal sealed partial class MessageDeliveryObservers(
     {
         if (delivery.Context is not IBatchConsumeContext batch)
         {
-            var attempt = delivery.Context?.Features.Get<RetryFeature>()?.CurrentAttempt;
+            // A message that waits for its batch has no attempt. A number in its context is that
+            // of a consumer that ran before.
+            var attempt = delivery.Kind is MessageDeliveryKind.BatchWaiting
+                ? null
+                : delivery.Context?.Features.Get<RetryFeature>()?.CurrentAttempt;
             Notify(delivery, delivery.Attempt ?? ToAttempt(attempt));
             return;
         }

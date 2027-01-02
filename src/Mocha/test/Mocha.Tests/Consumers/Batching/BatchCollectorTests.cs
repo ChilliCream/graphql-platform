@@ -1,6 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.Features;
 using Mocha.Middlewares;
+using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests.Consumers.Batching;
 
@@ -311,6 +313,71 @@ public sealed class BatchCollectorTests
         }
     }
 
+    [Fact]
+    public async Task Add_Should_GiveNewBufferItsOwnDueTime_When_FirstBufferWasDispatched()
+    {
+        // arrange
+        var clock = new FakeTimeProvider();
+        var start = clock.GetUtcNow();
+        var waiting = new WaitingRecorder();
+        await using var provider = CreateObservedBus(waiting);
+        await using var collector = CreateWaitingCollector(provider, clock, maxBatchSize: 2);
+
+        // act
+        await collector.Add(CreateContext("first"));
+        clock.Advance(TimeSpan.FromSeconds(3));
+        await collector.Add(CreateContext("full"));
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await collector.Add(CreateContext("next"));
+
+        // assert
+        Assert.Equal(
+            [("first", start.AddSeconds(10)), ("next", start.AddSeconds(14))],
+            waiting.Events);
+    }
+
+    [Fact]
+    public async Task Add_Should_KeepDueTimeOfBuffer_When_FirstEntryWasRemoved()
+    {
+        // arrange
+        var clock = new FakeTimeProvider();
+        var due = clock.GetUtcNow().AddSeconds(10);
+        var waiting = new WaitingRecorder();
+        await using var provider = CreateObservedBus(waiting);
+        await using var collector = CreateWaitingCollector(provider, clock, maxBatchSize: 3);
+        var first = await collector.Add(CreateContext("first"));
+        await collector.Add(CreateContext("second"));
+        clock.Advance(TimeSpan.FromSeconds(3));
+
+        // act
+        collector.TryRemove(first);
+        await collector.Add(CreateContext("third"));
+
+        // assert
+        Assert.Equal([("first", due), ("second", due), ("third", due)], waiting.Events);
+    }
+
+    private static ServiceProvider CreateObservedBus(WaitingRecorder recorder)
+        => new ServiceCollection()
+            .AddMessageBus()
+            .AddDiagnosticEventListener(recorder)
+            .AddInMemory()
+            .Services.BuildServiceProvider();
+
+    private static BatchCollector<TestEvent> CreateWaitingCollector(
+        IServiceProvider provider,
+        TimeProvider timeProvider,
+        int maxBatchSize)
+        => new(
+            new BatchOptions
+            {
+                MaxBatchSize = maxBatchSize,
+                BatchTimeout = TimeSpan.FromSeconds(10)
+            },
+            static _ => ValueTask.CompletedTask,
+            timeProvider,
+            provider.GetRequiredService<IMessagingRuntime>().GetDeliveryObservers());
+
     private static BatchCollector<TestEvent> CreateCollector(
         BatchRecorder<TestEvent> recorder,
         Action<BatchOptions>? configure = null,
@@ -334,7 +401,11 @@ public sealed class BatchCollectorTests
         var options = new BatchOptions();
         configure?.Invoke(options);
 
-        return new BatchCollector<TestEvent>(options, onBatch, timeProvider ?? TimeProvider.System);
+        return new BatchCollector<TestEvent>(
+            options,
+            onBatch,
+            timeProvider ?? TimeProvider.System,
+            observers: null);
     }
 
     private static async Task AddEntries(BatchCollector<TestEvent> collector, int count)
@@ -386,6 +457,22 @@ public sealed class BatchCollectorTests
 
         public IConsumeContext Clone(IServiceProvider services)
             => new StubConsumeContext(message, MessageId) { Services = services };
+    }
+
+    private sealed class WaitingRecorder
+        : MessagingDiagnosticEventListener
+        , IMessageDeliveryObserver
+    {
+        public List<(string?, DateTimeOffset)> Events { get; } = [];
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind is MessageDeliveryKind.BatchWaiting)
+            {
+                var message = (IMessageContext)delivery.Context!;
+                Events.Add((message.MessageId, delivery.DueTime!.Value));
+            }
+        }
     }
 
     /// <summary>

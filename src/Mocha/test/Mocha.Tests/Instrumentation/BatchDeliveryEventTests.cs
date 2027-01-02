@@ -23,6 +23,8 @@ public sealed class BatchDeliveryEventTests
         },
         "AuditFirst");
 
+    private static readonly TimeSpan s_batchTimeout = TimeSpan.FromMinutes(10);
+
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -34,6 +36,7 @@ public sealed class BatchDeliveryEventTests
 
         // act
         await PublishAsync(provider);
+        await observer.WaitAsync(BatchWaiting);
         await PublishAsync(provider);
         await observer.WaitAsync(AttemptSucceeded, count: 2);
 
@@ -56,6 +59,9 @@ public sealed class BatchDeliveryEventTests
                         copy.DeliveryId,
                         (Type?)typeof(OrderPlacedHandler))))
             .ToArray();
+        Assert.Equal(
+            observer.Of(Enqueued).Take(1).Select(c => c.DeliveryId),
+            observer.Of(BatchWaiting).Select(e => e.DeliveryId));
         Assert.Equal(8, events.Length);
         Assert.Equal(
             expected,
@@ -63,6 +69,119 @@ public sealed class BatchDeliveryEventTests
                 .Of(Enqueued)
                 .SelectMany(copy => events.Where(e => e.DeliveryId == copy.DeliveryId))
                 .Select(e => (e.Kind, e.MessageId, e.ContextMessageId, e.DeliveryId, e.Consumer)));
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_RunBatch_When_ClockReachesDueTimeOfWaitingMessage()
+    {
+        // arrange
+        var clock = new FakeTimeProvider();
+        var observer = new Observer();
+        await using var provider = await StartAsync(observer, new FailingRuns(0), clock: clock);
+        var due = clock.GetUtcNow() + s_batchTimeout;
+        await PublishAsync(provider);
+        await observer.WaitAsync(BatchWaiting);
+
+        // act
+        clock.SetUtcNow(due - TimeSpan.FromMilliseconds(1));
+        var before = observer.Of(BatchWaiting, AttemptStarted);
+        clock.SetUtcNow(due);
+        await observer.WaitAsync(AttemptStarted);
+
+        // assert
+        var copy = Assert.Single(observer.Of(Enqueued));
+        var waiting = Assert.Single(before);
+        Assert.Equal(
+            (copy.MessageId, copy.DeliveryId, typeof(OrderPlacedHandler), null),
+            (waiting.ContextMessageId, waiting.DeliveryId, waiting.Consumer!, waiting.Attempt));
+        Assert.Equal((ParkedDeliveryKind.Batch, due), (waiting.Parked, waiting.DueTime));
+        Assert.Equal(
+            [BatchWaiting, AttemptStarted],
+            observer.Of(BatchWaiting, AttemptStarted).Select(e => e.Kind));
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_ReportNoAttempt_When_MessageWaitsAfterAnotherConsumer()
+    {
+        // arrange
+        var observer = new Observer();
+        await using var provider = await StartAsync(observer, new FailingRuns(0), withAudit: true);
+
+        // act
+        await PublishAsync(provider);
+        await observer.WaitAsync(BatchWaiting);
+
+        // assert
+        Assert.Equal(
+            [
+                (AttemptStarted, typeof(OrderAuditHandler), 1),
+                (BatchWaiting, typeof(OrderPlacedHandler), null)
+            ],
+            observer
+                .Of(AttemptStarted, BatchWaiting)
+                .Select(e => (e.Kind, e.Consumer!, e.Attempt)));
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_ReportOwnAttempts_When_RedeliveredMessageJoinsNewOne()
+    {
+        // arrange
+        var clock = new FakeTimeProvider();
+        var observer = new Observer();
+        await using var provider = await StartAsync(
+            observer,
+            new FailingRuns(1),
+            b => b.AddResilience(
+                p => p.On<Exception>().Redeliver([TimeSpan.FromMinutes(1)])),
+            clock: clock);
+        await PublishAsync(provider);
+        await observer.WaitAsync(BatchWaiting);
+        clock.Advance(s_batchTimeout);
+        await observer.WaitAsync(Redelivered);
+        var redelivered = Assert.Single(observer.Of(Redelivered));
+        await PublishAsync(provider);
+        await observer.WaitAsync(BatchWaiting);
+
+        // act
+        clock.SetUtcNow(redelivered.DueTime!.Value);
+        await observer.WaitAsync(AttemptSucceeded, count: 2);
+
+        // assert
+        var published = observer.Of(Enqueued).Select(c => c.MessageId).Distinct().ToArray();
+        Assert.Equal(
+            [(published[0], 1), (published[1], 1), (published[0], 2)],
+            observer.Of(AttemptStarted).Select(e => (e.MessageId, e.Attempt.GetValueOrDefault())));
+    }
+
+    [Fact]
+    public async Task StopAsync_Should_ReportNothingMore_When_BatchIsCollecting()
+    {
+        // arrange
+        var clock = new FakeTimeProvider();
+        var observer = new Observer();
+        var provider = await StartAsync(observer, new FailingRuns(0), clock: clock);
+        await PublishAsync(provider);
+        await observer.WaitAsync(BatchWaiting);
+
+        // act
+        foreach (var service in provider.GetMessagingHostedServices())
+        {
+            await service.StopAsync(TestToken);
+        }
+
+        // The stop does not wait for the receive of the message, which ends with this event.
+        await observer.WaitAsync(SettlementSkipped);
+        clock.Advance(s_batchTimeout);
+        await provider.DisposeAsync();
+
+        // assert
+        var copy = Assert.Single(observer.Of(Enqueued));
+        Assert.Equal(
+            [Enqueued, BatchWaiting, SettlementSkipped],
+            observer
+                .Of(Enum.GetValues<MessageDeliveryKind>())
+                .Where(e => e.DeliveryId == copy.DeliveryId)
+                .Select(e => e.Kind));
     }
 
     [Fact]
@@ -151,16 +270,18 @@ public sealed class BatchDeliveryEventTests
         var events = observer.Of(AttemptStarted, AttemptFailed, Redelivered, DeadLettered);
         var published = observer.Of(Enqueued).Take(2).Select(c => c.MessageId).ToArray();
         var handler = typeof(OrderPlacedHandler);
+        var failure = typeof(InvalidOperationException);
+        var wrapped = typeof(BatchProcessingException);
         var expected = published
             .SelectMany(
-                message => new (MessageDeliveryKind, string?, Type?, int?)[]
+                message => new (MessageDeliveryKind, string?, Type?, int?, Type?)[]
                 {
-                    (AttemptStarted, message, handler, 1),
-                    (AttemptFailed, message, handler, 1),
-                    (Redelivered, message, handler, 1),
-                    (AttemptStarted, message, handler, 2),
-                    (AttemptFailed, message, handler, 2),
-                    (DeadLettered, message, handler, 2)
+                    (AttemptStarted, message, handler, 1, null),
+                    (AttemptFailed, message, handler, 1, failure),
+                    (Redelivered, message, handler, 1, wrapped),
+                    (AttemptStarted, message, handler, 2, null),
+                    (AttemptFailed, message, handler, 2, failure),
+                    (DeadLettered, message, handler, 2, wrapped)
                 })
             .ToArray();
         Assert.Equal(12, events.Length);
@@ -168,7 +289,7 @@ public sealed class BatchDeliveryEventTests
             expected,
             published
                 .SelectMany(message => events.Where(e => e.MessageId == message))
-                .Select(e => (e.Kind, e.MessageId, e.Consumer, e.Attempt)));
+                .Select(e => (e.Kind, e.MessageId, e.Consumer, e.Attempt, e.Exception)));
     }
 
     [Fact]
@@ -285,7 +406,12 @@ public sealed class BatchDeliveryEventTests
             .AddMessageBus()
             .AddDiagnosticEventListener(observer);
 
-        builder.AddBatchHandler<OrderPlacedHandler>(o => o.MaxBatchSize = batchSize);
+        builder.AddBatchHandler<OrderPlacedHandler>(
+            o =>
+            {
+                o.MaxBatchSize = batchSize;
+                o.BatchTimeout = s_batchTimeout;
+            });
 
         if (withAudit)
         {
@@ -349,7 +475,10 @@ public sealed class BatchDeliveryEventTests
         string? ContextMessageId,
         string? DeliveryId,
         Type? Consumer,
-        int? Attempt);
+        int? Attempt,
+        Type? Exception,
+        ParkedDeliveryKind? Parked,
+        DateTimeOffset? DueTime);
 
     private sealed class Observer : MessagingDiagnosticEventListener, IMessageDeliveryObserver
     {
@@ -368,7 +497,10 @@ public sealed class BatchDeliveryEventTests
                     (delivery.Context as IReceiveContext)?.MessageId,
                     delivery.DeliveryId,
                     delivery.Consumer?.Identity,
-                    delivery.Attempt));
+                    delivery.Attempt,
+                    delivery.Exception?.GetType(),
+                    delivery.Parked,
+                    delivery.DueTime));
             Signal(delivery.Kind).Release();
         }
 

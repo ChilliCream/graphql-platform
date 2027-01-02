@@ -10,6 +10,7 @@ public interface IMessageDeliveryObserver
 {
     /// <summary>
     /// Observes a delivery event. Context and envelope data are valid only during the callback.
+    /// An event about a batch is observed once for each message of the batch.
     /// </summary>
     void OnDelivery(in MessageDeliveryEvent delivery);
 }
@@ -102,7 +103,13 @@ public enum ParkedDeliveryKind
     CircuitBreaker,
 
     /// <summary>The message stays in the outbox until the relay tries to send it again.</summary>
-    OutboxRelay
+    OutboxRelay,
+
+    /// <summary>
+    /// The message waits within the same delivery until its batch is full or the batch timeout
+    /// has passed.
+    /// </summary>
+    Batch
 }
 
 /// <summary>
@@ -295,5 +302,11 @@ public enum MessageDeliveryKind
     /// A scheduling worker could not send a message, which stays stored and is tried again after
     /// <see cref="MessageDeliveryEvent.Delay"/>.
     /// </summary>
-    ScheduleRelayFailed
+    ScheduleRelayFailed,
+
+    /// <summary>
+    /// A message waits in a batch that is still collecting. The batch runs when it is full, and at
+    /// <see cref="MessageDeliveryEvent.DueTime"/> at the latest.
+    /// </summary>
+    BatchWaiting
 }
