@@ -62,6 +62,8 @@ Each exception policy rule targets a specific exception type and defines an esca
 
 Exception matching respects inheritance. A policy on `NpgsqlException` also matches any subclass. When multiple rules could match, the most specific type wins - the same precedence as C# `catch` blocks.
 
+On a [Kafka stream endpoint](./transports/kafka.md#decide-what-happens-when-a-record-fails), retries run in place. If you configure delayed redelivery, Mocha warns at startup and ignores that step. `Discard()` advances without a copy. `DeadLetter()` waits for Kafka to confirm a copy in the group's error topic. Without a final action, `OnFailure` applies and blocks the partition by default.
+
 # Configure exception policies
 
 `AddResilience` is the single entry point for all exception handling configuration. There is no separate `AddRetry` or `AddRedelivery` call - retry and redelivery settings are configured per-exception within the policy.

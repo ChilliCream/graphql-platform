@@ -11,11 +11,11 @@ dotnet add package Mocha.Hosting
 
 # Health checks
 
-Mocha integrates with the [ASP.NET Core health checks](https://learn.microsoft.com/aspnet/core/host-and-monitor/health-checks) system. The health check sends a `HealthRequest` message through the bus and waits for a `HealthResponse`. This verifies the full pipeline - serialization, transport, routing, and handler execution - not just that the broker is reachable.
+Mocha integrates with [ASP.NET Core health checks](https://learn.microsoft.com/aspnet/core/host-and-monitor/health-checks). The check reads the local transport reports, then sends a `HealthRequest` through the bus and waits for a `HealthResponse`. This tests serialization, transport, routing and handler execution.
 
 ## Register the health check handler
 
-On the bus builder, call `.AddHealthCheck()` to register the built-in `HealthRequestHandler`. This handler responds to `HealthRequest` messages with an `"OK"` response.
+On a bus with a queue transport, call `.AddHealthCheck()` to register the built-in `HealthRequestHandler`. This handler responds to `HealthRequest` messages with an `"OK"` response.
 
 ```csharp
 using Mocha;
@@ -30,14 +30,16 @@ builder.Services
     .AddRabbitMQ();
 ```
 
+On a Kafka-only bus, skip the handler registration. A request handler cannot bind to a stream and would prevent startup. Register only the ASP.NET Core check below. When the bus has transports but none has a reply endpoint, the check uses the transport reports alone unless you set an explicit health request destination.
+
 ## Add the health check to ASP.NET Core
 
-Use the `AddMessageBus()` extension on `IHealthChecksBuilder` to register a health check that sends a request through the bus and verifies the response:
+Use the `AddMessageBus()` extension on `IHealthChecksBuilder` to register the bus check:
 
 ```csharp
 builder.Services
     .AddHealthChecks()
-    .AddMessageBus(); // Sends HealthRequest via RequestAsync and checks the reply
+    .AddMessageBus();
 ```
 
 Then map the health check endpoint:
@@ -50,9 +52,13 @@ app.MapHealthChecks("/health");
 app.Run();
 ```
 
-A `GET /health` request includes the message bus status. The check fails if any local transport is unhealthy or the bus does not answer the health request within the timeout. The `Data` of the health check entry lists each unhealthy transport by name with its reason. RabbitMQ transport health includes broker connectivity, a connection that the broker blocks during a memory or disk alarm, consumer attachment, and capacity occupied by canceled handlers that have not exited. Normally busy handlers do not make the transport unhealthy.
+A `GET /health` request includes the message bus status. The check fails if any local transport is unhealthy or a health request was sent and the bus did not answer within the timeout. The `Data` of the health check entry lists each unhealthy transport by name with its reason. RabbitMQ transport health includes broker connectivity, a connection that the broker blocks during a memory or disk alarm, consumer attachment, and capacity occupied by canceled handlers that have not exited. Normally busy handlers do not make the transport unhealthy.
 
 A RabbitMQ receive endpoint is unhealthy from the moment it loses its channel until it consumes again, which includes the short time of every reconnect. A readiness probe with a failure threshold of 1 fails during that time. Use a failure threshold of 2 or more.
+
+Kafka reports fatal producer failures, problems starting a consumer or joining a group, and failures to resolve a position, read a partition or write a dead-letter copy. It also reports a position beyond the end of a partition or a previous handler that still holds the partition after cancellation.
+
+The check allows 60 seconds for a blocked record, failing commits, stalled polling, an unknown partition end or a reader that makes no progress despite unread records. In the result's `Data`, look under `{transport}/{topic}/{group}` for commit, polling and group errors. Problems specific to a partition appear under `{transport}/{topic}/{group}/{partition}`. See [Kafka health checks and alerts](./transports/kafka.md#set-up-health-checks-and-alerts) before using this check for readiness.
 
 ## Configure the health check
 

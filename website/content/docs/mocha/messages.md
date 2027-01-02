@@ -40,6 +40,10 @@ public sealed record OrderPlaced
 
 The record holds business data only. No framework types, no base classes, no marker interfaces.
 
+## Choose a partition key
+
+When events for one order must stay in sequence, use `UsePartitionKey<OrderPlaced>(order => order.OrderId.ToString())` on the message descriptor in `AddMessage<OrderPlaced>()`. The [Kafka transport](./transports/kafka.md#publish-and-consume-order-events) sends the UTF-8 bytes of the resulting string as the record key. A `null` result leaves the partition open to the producer's choice. An empty string is a key.
+
 ## Publish with custom headers
 
 To attach custom metadata, pass `PublishOptions` with a `Headers` dictionary:

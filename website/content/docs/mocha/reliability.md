@@ -77,6 +77,8 @@ TransportCircuitBreaker
 
 Each middleware can intercept failures from downstream, transform them, or short-circuit the pipeline. The reliability middlewares - dead-letter, fault, circuit breaker, expiry, inbox, and concurrency limiter - are all enabled by default with sensible defaults. You tune them when the defaults do not match your workload.
 
+A [Kafka stream endpoint](./transports/kafka.md#decide-what-happens-when-a-record-fails) retries in place and ignores delayed redelivery. A failed record blocks its partition by default. A discard lets later records run without saving a copy. A dead letter lets them run only after Kafka confirms the copy in the group's error topic.
+
 # Handle faults
 
 When your handler throws an exception, Mocha's fault middleware catches it and takes one of two actions depending on the messaging pattern:
@@ -995,6 +997,8 @@ The transactional outbox guarantees at-least-once delivery. The transactional in
 When a transport redelivers a message - because of a broker retry, a network hiccup, or an outbox re-dispatch - the inbox detects the duplicate `MessageId` and silently skips it. A handler that fails before its transaction commits runs again on the redelivery, because its claim rolls back with its changes.
 
 Deduplication is scoped per consumer type: when a message is routed to multiple handlers, each handler independently claims and processes the message. The inbox uses a composite key of `(MessageId, ConsumerType)` so that handler A and handler B each process the same message exactly once, even though they share the same inbox table.
+
+For a stream endpoint, the consumer part of the key also includes the transport name, topic and consumer group. A new group can replay the same records. To prevent duplicate database changes after a rebalance, use the same transaction for the inbox and the handler's changes, and [keep inbox entries](#configure-inbox-retention) for as long as the records might run again.
 
 ```mermaid
 sequenceDiagram

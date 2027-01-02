@@ -1,20 +1,23 @@
 ---
 title: "Transports"
-description: "Understand how transports move messages in Mocha, how the transport abstraction works, and how to choose between InMemory, PostgreSQL, RabbitMQ, and Azure Service Bus."
+description: "Choose between InMemory, PostgreSQL, RabbitMQ, Azure Service Bus, and Kafka, and configure one or more transports on a Mocha message bus."
 ---
 
 A transport is the infrastructure layer that connects Mocha to a message broker. It manages connections, provisions topology (exchanges, queues, bindings), and handles the low-level details of dispatching and receiving messages. You write handlers and publish messages. The transport handles the rest.
 
-The transport abstraction means your handlers, patterns, and pipeline are identical regardless of which broker you use. Only the infrastructure changes. Swap `.AddInMemory()` for `.AddPostgres()`, `.AddRabbitMQ()`, or `.AddAzureServiceBus()` and your application code stays unchanged. This portability is the core value of the [Message Channel](https://www.enterpriseintegrationpatterns.com/patterns/messaging/MessageChannel.html) pattern: the sender and receiver are decoupled from the physical infrastructure that carries the message.
+On queue transports, you can swap `.AddInMemory()` for `.AddPostgres()`, `.AddRabbitMQ()`, or `.AddAzureServiceBus()` without changing your handlers. This is the [Message Channel](https://www.enterpriseintegrationpatterns.com/patterns/messaging/MessageChannel.html) pattern: senders and receivers use the same messaging API regardless of the underlying broker.
 
-Mocha ships with four transports:
+On a queue, a worker can acknowledge one message while another waits for a retry. [Kafka](./kafka.md) stores events in an ordered log instead. A stream endpoint tracks progress through each partition, so a failed record can hold up later records in the same partition.
 
-| Transport             | Package                           | Use case                                                     |
-| --------------------- | --------------------------------- | ------------------------------------------------------------ |
-| **InMemory**          | `Mocha.Transport.InMemory`        | Development, testing, single-process scenarios               |
-| **PostgreSQL**        | `Mocha.Transport.Postgres`        | Database-backed messaging when you already operate Postgres  |
-| **RabbitMQ**          | `Mocha.Transport.RabbitMQ`        | Production, distributed systems, multi-service architectures |
-| **Azure Service Bus** | `Mocha.Transport.AzureServiceBus` | Managed cloud messaging on Azure                             |
+Mocha ships with five transports:
+
+| Transport               | Package                           | Use case                                                               |
+| ----------------------- | --------------------------------- | ---------------------------------------------------------------------- |
+| **InMemory**            | `Mocha.Transport.InMemory`        | Development, testing, single-process scenarios                         |
+| **PostgreSQL**          | `Mocha.Transport.Postgres`        | Database-backed messaging when you already operate Postgres            |
+| **RabbitMQ**            | `Mocha.Transport.RabbitMQ`        | Production, distributed systems, multi-service architectures           |
+| **Azure Service Bus**   | `Mocha.Transport.AzureServiceBus` | Managed cloud messaging on Azure                                       |
+| **[Kafka](./kafka.md)** | `Mocha.Transport.Kafka`           | Ordered events per key and independent readers that can replay history |
 
 # Add a transport
 
@@ -52,21 +55,35 @@ builder.Services
     .AddAzureServiceBus(connectionString);
 ```
 
+```csharp
+// Kafka - read an ordered stream as part of the billing group
+builder.Services
+    .AddMessageBus()
+    .AddEventHandler<OrderPlacedEventHandler>()
+    .AddKafka(kafka =>
+    {
+        kafka.BootstrapServers("localhost:9092");
+        kafka.Stream("orders", "billing")
+            .Handler<OrderPlacedEventHandler>()
+            .StartFrom(StreamPosition.Earliest);
+    });
+```
+
 Each `Add{Transport}()` method registers a transport instance, applies default conventions, and wires up the middleware pipelines.
 
 # Choose a transport
 
 Use this decision matrix to pick the right transport. Each column includes trade-offs - choose the one whose trade-offs you can accept:
 
-| Criterion          | InMemory                                    | PostgreSQL                                  | RabbitMQ                                    | Azure Service Bus                     |
-| ------------------ | ------------------------------------------- | ------------------------------------------- | ------------------------------------------- | ------------------------------------- |
-| Setup effort       | None, zero dependencies                     | Requires a PostgreSQL database              | Requires a running broker                   | Azure subscription and namespace      |
-| Message durability | **Messages lost on process exit**           | Messages are stored in database tables      | Messages survive broker restarts            | Durable, broker-managed               |
-| Multi-process      | **Single process only**                     | Multiple services sharing the same database | Multiple services, multiple instances       | Multiple services, multiple instances |
-| Request/reply      | Supported                                   | Supported                                   | Supported                                   | Supported                             |
-| Native scheduling  | Yes, built-in and cancellable (non-durable) | Yes, built-in and cancellable               | None, requires `UsePostgresScheduling()`    | Yes, durable and cancellable          |
-| Operational cost   | None                                        | Database capacity, migrations, monitoring   | Broker infrastructure, monitoring, upgrades | Pay-per-use Azure resource            |
-| Network latency    | None, in-process                            | Database round trip                         | Broker round trip                           | Cloud network round trip              |
+| Criterion          | InMemory                                    | PostgreSQL                                  | RabbitMQ                                    | Azure Service Bus                     | Kafka                                          |
+| ------------------ | ------------------------------------------- | ------------------------------------------- | ------------------------------------------- | ------------------------------------- | ---------------------------------------------- |
+| Setup effort       | None, zero dependencies                     | Requires a PostgreSQL database              | Requires a running broker                   | Azure subscription and namespace      | Requires a Kafka cluster                       |
+| Message durability | **Messages lost on process exit**           | Messages are stored in database tables      | Messages survive broker restarts            | Durable, broker-managed               | Records retained by topic policy               |
+| Multi-process      | **Single process only**                     | Multiple services sharing the same database | Multiple services, multiple instances       | Multiple services, multiple instances | Instances in a group share partitions          |
+| Request/reply      | Supported                                   | Supported                                   | Supported                                   | Supported                             | Not supported                                  |
+| Native scheduling  | Yes, built-in and cancellable (non-durable) | Yes, built-in and cancellable               | None, requires `UsePostgresScheduling()`    | Yes, durable and cancellable          | None, requires `UsePostgresScheduling()`       |
+| Operational cost   | None                                        | Database capacity, migrations, monitoring   | Broker infrastructure, monitoring, upgrades | Pay-per-use Azure resource            | Cluster, retention and consumer lag monitoring |
+| Network latency    | None, in-process                            | Database round trip                         | Broker round trip                           | Cloud network round trip              | Broker round trip                              |
 
 **InMemory limitations:** Because all messages live in process memory, the InMemory transport cannot model multi-service fan-out, cannot survive process restarts, and does not exercise RabbitMQ-specific behavior like connection recovery, acknowledgement semantics, or topology conflicts.
 
@@ -75,6 +92,8 @@ Use this decision matrix to pick the right transport. Each column includes trade
 **RabbitMQ operational cost:** RabbitMQ requires expertise to operate in production - cluster management, disk and memory alarms, queue type selection, and monitoring. Use a managed broker (CloudAMQP, Amazon MQ) if you want to reduce operational burden.
 
 **Azure Service Bus trade-offs:** Azure Service Bus is fully managed and durable, with native scheduling and cancellation. It is a strong fit for Azure-hosted workloads, while cost and available throughput depend on the namespace SKU.
+
+**Kafka trade-offs:** Choose Kafka when readers need the history of an order in sequence or a new service needs to replay past events. Parallelism is limited by the partition count. A failed record blocks its partition by default, and retention can remove records before a slow reader catches up.
 
 # Scope and middleware
 
@@ -127,9 +146,11 @@ builder.Services
 
 Calling `Queue("name")` without a handler, consumer, or `Receives<T>()` declares only the queue. As soon as you add a handler, consumer, or received message type, Mocha materializes a receive endpoint for that queue.
 
+Kafka uses a stream instead of a queue. Bind its handlers explicitly with [`Stream(topic, group)`](./kafka.md#publish-and-consume-order-events).
+
 # Control implicit and explicit binding
 
-By default, transports bind handlers implicitly using naming conventions:
+By default, queue transports bind handlers implicitly using naming conventions:
 
 ```csharp
 builder.Services
@@ -189,7 +210,7 @@ transport.Consumer<OrderAuditConsumer>()
 
 # Use multiple transports
 
-You can register multiple transports and route specific handlers to specific transports. Mark one transport as the default with `.IsDefaultTransport()`. Any handler not explicitly claimed by another transport is bound to the default:
+You can register multiple transports and route specific handlers to specific transports. Mark one transport as the default with `.IsDefaultTransport()`. A default queue transport takes handlers that no other transport claims. Kafka never binds handlers implicitly:
 
 ```csharp
 builder.Services
@@ -230,5 +251,6 @@ Each transport manages its own connections, topology, and middleware pipeline in
 - [PostgreSQL Transport](./postgres.md) - Configure database-backed messaging with PostgreSQL.
 - [RabbitMQ Transport](./rabbitmq.md) - Configure the RabbitMQ transport for production deployments.
 - [Azure Service Bus Transport](./azure-service-bus.md) - Configure managed cloud messaging on Azure.
+- [Kafka Transport](./kafka.md) - Publish with a partition key and read events in order.
 
 > **Runnable example:** [MultiTransport](https://github.com/ChilliCream/graphql-platform/tree/main/src/Mocha/src/Examples/Transports/MultiTransport)

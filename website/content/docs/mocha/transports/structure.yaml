@@ -10,3 +10,5 @@ items:
     title: PostgreSQL
   - path: azure-service-bus
     title: Azure Service Bus
+  - path: kafka
+    title: Kafka

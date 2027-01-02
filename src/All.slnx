@@ -492,6 +492,7 @@
     <Project Path="Mocha/src/Examples/Sagas/ParallelSaga/ParallelSaga.csproj" />
   </Folder>
   <Folder Name="/Mocha/src/Examples/Transports/">
+    <Project Path="Mocha/src/Examples/Transports/Kafka/Kafka.csproj" />
     <Project Path="Mocha/src/Examples/Transports/MultiTransport/MultiTransport.csproj" />
     <Project Path="Mocha/src/Examples/Transports/RabbitMQ/RabbitMQ.csproj" />
   </Folder>

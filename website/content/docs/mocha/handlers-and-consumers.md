@@ -279,6 +279,8 @@ info: MyApp.Handlers.ReserveInventoryCommandHandler[0]
 
 A batch handler receives groups of messages at once instead of one at a time. Use batch handlers for high-throughput scenarios where processing messages in bulk is more efficient - bulk database writes, aggregations, or analytics pipelines.
 
+Batch handlers require a queue transport and cannot bind to a [Kafka stream](./transports/kafka.md).
+
 ## Implement the handler
 
 ```csharp filename="OrderPlacedBatchHandler.cs"
