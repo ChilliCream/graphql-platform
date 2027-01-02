@@ -53,12 +53,14 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
         Assert.Equal(("A", dueTime), (sent.Name, sent.Time));
     }
 
-    [Fact]
-    public async Task ProcessAsync_Should_QueryOnce_When_ClockStandsStillBeforeTheDueTime()
+    [Theory]
+    [InlineData(1990)]
+    [InlineData(2050)]
+    public async Task ProcessAsync_Should_QueryOnce_When_ClockStandsStillBeforeTheDueTime(int year)
     {
         // arrange
-        await using var scheduler = await CreateSchedulerAsync(StartOf(2050));
-        await scheduler.InsertAsync("A", StartOf(2050) + TimeSpan.FromHours(1));
+        await using var scheduler = await CreateSchedulerAsync(StartOf(year));
+        await scheduler.InsertAsync("A", StartOf(year) + TimeSpan.FromHours(1));
         scheduler.Start();
         var first = await scheduler.NextWaitAsync();
         var beforeClockMoved = (scheduler.Passes, first.Task.IsCompleted);
@@ -176,18 +178,20 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
         Assert.Equal("B", sent.Name);
     }
 
-    [Fact]
-    public async Task ProcessAsync_Should_NotSendHeldMessage_When_AnotherDispatcherSendsIt()
+    [Theory]
+    [InlineData(1990)]
+    [InlineData(2050)]
+    public async Task ProcessAsync_Should_NotSendHeldMessage_When_AnotherDispatcherSendsIt(int year)
     {
         // arrange
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var heldInterval = TimeSpan.FromMilliseconds(500);
-        await using var holder = await CreateSchedulerAsync(StartOf(2050), release: release.Task);
+        await using var holder = await CreateSchedulerAsync(StartOf(year), release: release.Task);
         await using var other = await CreateSchedulerAsync(
-            StartOf(2050),
+            StartOf(year),
             connectionString: holder.ConnectionString);
         other.Options.HeldMessagePollingInterval = heldInterval;
-        await holder.InsertAsync("A", StartOf(2050));
+        await holder.InsertAsync("A", StartOf(year));
         holder.Start();
         await holder.NextAttemptAsync();
 
@@ -267,14 +271,17 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
             await scheduler.ExecuteAsync("""SELECT "created_at" FROM "scheduled_messages";"""));
     }
 
-    [Fact]
-    public async Task ProcessAsync_Should_UseTheNamesOfTheModel_When_TableAndColumnsAreRenamed()
+    [Theory]
+    [InlineData(1990)]
+    [InlineData(2050)]
+    public async Task ProcessAsync_Should_UseTheNamesOfTheModel_When_TableAndColumnsAreRenamed(
+        int year)
     {
         // arrange
         await using var scheduler = await CreateSchedulerAsync<RenamedDbContext>(
-            StartOf(2050),
+            StartOf(year),
             failFirstSend: true);
-        await scheduler.PublishAsync("A", StartOf(2050));
+        await scheduler.PublishAsync("A", StartOf(year));
         scheduler.Start();
         await scheduler.NextAttemptAsync();
         // The first wait returns at once for the signal of the publish.
@@ -288,7 +295,7 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
         await scheduler.ExecuteAsync("""UPDATE "app"."deferred" SET "busy_until" = NOW();""");
 
         // act
-        scheduler.Signal.Notify(StartOf(2050));
+        scheduler.Signal.Notify(StartOf(year));
         await scheduler.NextAttemptAsync();
         await scheduler.NextWaitAsync();
 
