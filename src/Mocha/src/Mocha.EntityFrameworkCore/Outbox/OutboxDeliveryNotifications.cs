@@ -14,6 +14,10 @@ internal sealed class OutboxDeliveryNotifications
 {
     private static volatile bool s_anyCreated;
 
+    // The scheduled rows that ambient transactions stored or cancelled, by row id. All contexts of
+    // the process share it, because one transaction can span several of them.
+    private static readonly ConcurrentDictionary<Guid, Entry> s_ambientSchedules = new();
+
     private readonly DbContextOutboxState _state;
     private readonly Dictionary<object, Entry> _staged = [with(ReferenceEqualityComparer.Instance)];
     private readonly List<Entry> _saving = [];
@@ -21,9 +25,6 @@ internal sealed class OutboxDeliveryNotifications
     // The rows written in the current transaction, and the staged entries of a save that started in
     // it and did not succeed.
     private readonly List<Entry> _written = [];
-
-    // The scheduled rows that an ambient transaction stored or cancelled, by row id.
-    private ConcurrentDictionary<Guid, Entry>? _ambientSchedules;
 
     private Guid _transactionId;
     private bool _isExternalTransaction;
@@ -263,10 +264,9 @@ internal sealed class OutboxDeliveryNotifications
             if (context.Database.CurrentTransaction is null
                 && context.GetSystemTransaction() is { } ambient)
             {
-                var schedules = _ambientSchedules ??= new();
-                schedules[entry.RowId] = entry;
+                s_ambientSchedules[entry.RowId] = entry;
                 ambient.TransactionCompleted +=
-                    (_, _) => schedules.TryRemove(new(entry.RowId, entry));
+                    (_, _) => s_ambientSchedules.TryRemove(new(entry.RowId, entry));
                 AfterSave(entry, ambient);
             }
         }
@@ -716,7 +716,7 @@ internal sealed class OutboxDeliveryNotifications
 
     private Entry? FindSchedule(Guid rowId, Guid? transactionId)
         => _written.Find(entry => entry.RowId == rowId)
-            ?? (_ambientSchedules?.TryGetValue(rowId, out var ambient) == true
+            ?? (s_ambientSchedules.TryGetValue(rowId, out var ambient)
                 && ambient.TransactionId == transactionId
                     ? ambient
                     : null);

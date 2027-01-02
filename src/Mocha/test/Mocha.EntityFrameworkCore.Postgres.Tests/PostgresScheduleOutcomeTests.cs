@@ -491,6 +491,44 @@ public sealed class PostgresScheduleOutcomeTests(PostgresFixture fixture)
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TransactionScope_Should_LeaveOneRolledBack_When_CancelledByAnotherContext(
+        bool completes)
+    {
+        // arrange
+        await using var host = await StartAsync();
+        string token;
+
+        // act
+        using (var ambient = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+        {
+            await using (var scope = host.Provider.CreateAsyncScope())
+            {
+                var (_, bus) = Resolve(scope);
+                token = await ScheduleAsync(bus);
+            }
+
+            await using (var scope = host.Provider.CreateAsyncScope())
+            {
+                var (_, bus) = Resolve(scope);
+                await bus.CancelScheduledMessageAsync(token, TestToken);
+            }
+
+            if (completes)
+            {
+                ambient.Complete();
+            }
+        }
+
+        // assert
+        Assert.Equal(
+            [Scheduled, Cancelled, RolledBack],
+            host.Observer.Of(token).Select(e => e.Item1));
+        Assert.Equal([], await host.ReadTokensAsync());
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]
