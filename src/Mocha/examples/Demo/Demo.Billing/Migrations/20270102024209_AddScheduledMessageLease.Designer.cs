@@ -14,7 +14,7 @@ namespace HotChocolate.Demo.Billing.Migrations;
 
 [DbContext(typeof(BillingDbContext))]
 [Migration("20270102024209_AddScheduledMessageLease")]
-partial class _20270102024209_AddScheduledMessageLease
+partial class AddScheduledMessageLease
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -238,7 +238,7 @@ partial class _20270102024209_AddScheduledMessageLease
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
-                b.Property<string>("Envelope")
+                b.Property<JsonDocument>("Envelope")
                     .IsRequired()
                     .HasColumnType("json")
                     .HasColumnName("envelope");

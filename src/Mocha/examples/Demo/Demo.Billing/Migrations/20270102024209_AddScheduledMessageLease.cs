@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace HotChocolate.Demo.Billing.Migrations;
 
 /// <inheritdoc />
-public partial class _20270102024209_AddScheduledMessageLease : Migration
+public partial class AddScheduledMessageLease : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

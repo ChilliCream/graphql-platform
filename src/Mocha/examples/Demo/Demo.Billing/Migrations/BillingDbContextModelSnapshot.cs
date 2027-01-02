@@ -240,7 +240,7 @@ partial class BillingDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
-                b.Property<string>("Envelope")
+                b.Property<JsonDocument>("Envelope")
                     .IsRequired()
                     .HasColumnType("json")
                     .HasColumnName("envelope");
