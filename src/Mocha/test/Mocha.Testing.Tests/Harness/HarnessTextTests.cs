@@ -647,7 +647,6 @@ public sealed class HarnessTextTests
 
     private static async Task<ServiceProvider> StartAsync(
         Action<IMessageBusHostBuilder> configure)
-
     {
         var bus = new ServiceCollection().AddMessageBusTestHarness().AddMessageBus();
         configure(bus);
