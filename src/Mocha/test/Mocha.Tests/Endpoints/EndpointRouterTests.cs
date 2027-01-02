@@ -191,6 +191,63 @@ public sealed class EndpointRouterTests
         Assert.Same(endpoint, found);
     }
 
+    [Theory]
+    [InlineData("memory:q/orders#1")]
+    [InlineData("memory:q/new#1")]
+    public void GetOrCreate_Should_ReuseEndpoint_When_AddressHasFragment(string address)
+    {
+        // arrange
+        var runtime = CreateRuntime();
+        var endpoints = runtime.Endpoints;
+        var first = endpoints.GetOrCreate(runtime, new Uri(address));
+        var count = endpoints.Endpoints.Count;
+
+        // act
+        var second = endpoints.GetOrCreate(runtime, new Uri(address));
+        var third = endpoints.GetOrCreate(runtime, new Uri(address));
+
+        // assert
+        Assert.Same(first, second);
+        Assert.Same(first, third);
+        Assert.Equal(count, endpoints.Endpoints.Count);
+    }
+
+    [Fact]
+    public void AddOrUpdate_Should_PreserveAlias_When_AliasDiffersFromAddressOnlyByFragment()
+    {
+        // arrange
+        var runtime = CreateRuntime();
+        var endpoints = runtime.Endpoints;
+        var endpoint = endpoints.GetOrCreate(runtime, new Uri("queue:primary"));
+        var alias = new Uri(endpoint.Address.AbsoluteUri + "#1");
+        endpoints.AddAddress(endpoint, alias);
+
+        // act
+        endpoints.AddOrUpdate(endpoint);
+
+        // assert
+        Assert.True(endpoints.TryGet(alias, out var found));
+        Assert.Same(endpoint, found);
+    }
+
+    [Fact]
+    public void TryGet_Should_ReturnFalse_When_OnlyTheAddressWithoutTheFragmentIsKnown()
+    {
+        // arrange
+        var runtime = CreateRuntime();
+        var endpoints = runtime.Endpoints;
+        var endpoint = endpoints.GetOrCreate(runtime, new Uri("queue:primary"));
+
+        // act
+        var found = endpoints.TryGet(
+            new Uri(endpoint.Address.AbsoluteUri + "#1"),
+            out var resolved);
+
+        // assert
+        Assert.False(found);
+        Assert.Null(resolved);
+    }
+
     [Fact]
     public void TryGetDispatchEndpoint_Should_IgnoreIncompleteEndpoints_When_SearchingByDestination()
     {

@@ -177,7 +177,7 @@ public class HeadersJsonConverter : JsonConverter<IHeaders>
         throw new JsonException("Unexpected end of JSON in array");
     }
 
-    private static void WriteValue(Utf8JsonWriter writer, object? value, JsonSerializerOptions options, string key)
+    internal static void WriteValue(Utf8JsonWriter writer, object? value, JsonSerializerOptions options, string key)
     {
         switch (value)
         {

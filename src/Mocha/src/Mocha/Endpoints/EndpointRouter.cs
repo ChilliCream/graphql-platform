@@ -9,13 +9,17 @@ namespace Mocha;
 /// </summary>
 public sealed class EndpointRouter : IEndpointRouter
 {
+    private static readonly ImmutableHashSet<Uri> s_noAddresses =
+        ImmutableHashSet.Create<Uri>(AddressComparer.Instance);
+
     private readonly Lock _lock = new();
 
     // Primary storage - endpoint -> tracked addresses
     private readonly Dictionary<DispatchEndpoint, ImmutableHashSet<Uri>> _endpoints = [];
 
     // Single unified index - all addresses (endpoint address, resource address, aliases) map to endpoints
-    private readonly Dictionary<Uri, ImmutableHashSet<DispatchEndpoint>> _byAddress = [];
+    private readonly Dictionary<Uri, ImmutableHashSet<DispatchEndpoint>> _byAddress =
+        [with(AddressComparer.Instance)];
 
     private readonly ChangeTokenSource _changeTokens = new();
 
@@ -238,7 +242,7 @@ public sealed class EndpointRouter : IEndpointRouter
         if (_endpoints.TryGetValue(endpoint, out var oldAddresses))
         {
             // Build new set of addresses
-            var newAddresses = ImmutableHashSet<Uri>.Empty;
+            var newAddresses = s_noAddresses;
 
             // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
             if (endpointAddress is not null)
@@ -259,10 +263,7 @@ public sealed class EndpointRouter : IEndpointRouter
             // Preserve any additional addresses that were manually added
             foreach (var addr in oldAddresses)
             {
-                if (addr != endpointAddress && addr != resourceAddress)
-                {
-                    newAddresses = newAddresses.Add(addr);
-                }
+                newAddresses = newAddresses.Add(addr);
             }
 
             var addressesChanged = !oldAddresses.SetEquals(newAddresses);
@@ -284,7 +285,7 @@ public sealed class EndpointRouter : IEndpointRouter
         }
 
         // New endpoint
-        var addresses = ImmutableHashSet<Uri>.Empty;
+        var addresses = s_noAddresses;
 
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
         if (endpointAddress is not null)
@@ -340,6 +341,26 @@ public sealed class EndpointRouter : IEndpointRouter
             {
                 dict[key] = set;
             }
+        }
+    }
+
+    /// <summary>
+    /// Compares addresses like <see cref="Uri"/> does, and by their fragment as well.
+    /// </summary>
+    private sealed class AddressComparer : IEqualityComparer<Uri>
+    {
+        public static readonly AddressComparer Instance = new();
+
+        public bool Equals(Uri? x, Uri? y) => x == y && GetFragment(x) == GetFragment(y);
+
+        public int GetHashCode(Uri address) => HashCode.Combine(address, GetFragment(address));
+
+        private static string GetFragment(Uri? address)
+        {
+            // 'Fragment' is only read when there is one, so that the lookup does not allocate.
+            return address is { IsAbsoluteUri: true } && address.OriginalString.Contains('#')
+                ? address.Fragment
+                : string.Empty;
         }
     }
 }

@@ -171,7 +171,7 @@ public sealed class MessageRouter : IMessageRouter
                 route.Initialize(context, configuration);
             }
 
-            var selectedTransport = ResolveTransport(context.Transports, route);
+            var selectedTransport = ResolveTransport(context, route);
             var endpoint = selectedTransport.ConnectRoute(context, route);
 
             if (!endpoint.IsCompleted)
@@ -346,9 +346,11 @@ public sealed class MessageRouter : IMessageRouter
     }
 
     private static MessagingTransport ResolveTransport(
-        ImmutableArray<MessagingTransport> transports,
+        IMessagingConfigurationContext context,
         OutboundRoute route)
     {
+        var transports = context.Transports;
+
         if (transports.IsDefaultOrEmpty)
         {
             throw ThrowHelper.NoTransportForMessageType(route.MessageType);
@@ -365,14 +367,6 @@ public sealed class MessageRouter : IMessageRouter
             }
         }
 
-        foreach (var transport in transports)
-        {
-            if (transport.IsDefaultTransport)
-            {
-                return transport;
-            }
-        }
-
-        return transports[0];
+        return RoutingStrategy.SelectTransport(context, route);
     }
 }

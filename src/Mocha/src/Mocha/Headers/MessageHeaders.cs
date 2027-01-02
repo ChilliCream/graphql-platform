@@ -58,6 +58,11 @@ internal static class MessageHeaders
     public static readonly ContextDataKey<string?> OrderingKey = new("x-ordering-key");
 
     /// <summary>
+    /// The key that a log based transport, such as Kafka, uses to choose the partition of a message.
+    /// </summary>
+    public static readonly ContextDataKey<string> PartitionKey = new("partition-key");
+
+    /// <summary>
     /// Defines header keys used by the retry infrastructure.
     /// </summary>
     public static class Retry

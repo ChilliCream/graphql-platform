@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.Json;
 using Mocha.Events;
+using Mocha.Properties;
 using Mocha.Sagas;
 using Mocha.Scheduling;
 
@@ -25,6 +27,13 @@ internal static class ThrowHelper
                 + "written as JSON. Set the header to a supported value type, or register JSON type "
                 + "metadata for it.",
             innerException);
+
+    public static Exception RequestReplyNotSupported(string transportName)
+        => new InvalidOperationException(
+            string.Format(
+                CultureInfo.CurrentCulture,
+                MochaResources.ThrowHelper_RequestReplyNotSupported,
+                transportName));
 
     public static Exception BeforeAndAfterConflict()
         => new ArgumentException(

@@ -247,8 +247,10 @@ public sealed class OutboxIntegrationTests
             outbox.Headers.Select(h => h.Get(MessageHeaders.OrderingKey)));
     }
 
-    [Fact]
-    public async Task Reply_Should_NotInheritOrderingKey_When_RequestHasOrderingKeyHeader()
+    [Theory]
+    [InlineData("x-ordering-key")]
+    [InlineData("partition-key")]
+    public async Task Reply_Should_NotInheritKey_When_RequestHasKeyHeader(string keyHeader)
     {
         // arrange
         var outbox = new InMemoryMessageOutbox();
@@ -259,7 +261,7 @@ public sealed class OutboxIntegrationTests
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
         var options = new SendOptions
         {
-            Headers = new() { ["x-ordering-key"] = "request", ["x-tenant"] = "a" }
+            Headers = new() { [keyHeader] = "request", ["x-tenant"] = "a" }
         };
         using var cancellation = new CancellationTokenSource();
 
@@ -273,7 +275,7 @@ public sealed class OutboxIntegrationTests
         // assert
         var reply = Assert.Single(outbox.Headers);
         Assert.Equal("a", reply.GetValue("x-tenant"));
-        Assert.False(reply.ContainsKey("x-ordering-key"));
+        Assert.False(reply.ContainsKey(keyHeader));
     }
 
     private static ValueTask SendToTransportAsync(IDispatchContext context)
