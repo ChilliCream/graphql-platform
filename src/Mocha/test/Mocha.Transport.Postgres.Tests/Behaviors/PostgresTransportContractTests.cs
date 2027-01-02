@@ -259,6 +259,73 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
     }
 
     [Fact]
+    public async Task Receive_Should_ReportNoAcknowledged_When_TheRowWasDeletedByAnother()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        var gate = new LeaseGate();
+        var middleware = new PoisonMiddleware(gate: gate);
+        await using var bus = await StartAsync(db, recorder, middleware, ErrorQueueMode.Default);
+        await PublishAsync(bus, "held");
+        await gate.Entered.Task.WaitAsync(s_timeout, TestToken);
+        await ExecuteAsync(db, "DELETE FROM mocha_message");
+
+        // act
+        await SettleTheHeldMessageAsync(bus, recorder, gate);
+
+        // assert
+        var messageId = recorder.Of(TransportSending)[0].MessageId!;
+        Assert.Equal([$"Enqueued {Queue}"], QueueFacts(recorder, messageId));
+    }
+
+    [Fact]
+    public async Task Receive_Should_LeaveTheLeaseOfAnother_When_TheHandledMessageFailsAfterItsLease()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        var gate = new LeaseGate();
+        var middleware = new PoisonMiddleware(gate: gate);
+        await using var bus = await StartAsync(db, recorder, middleware, ErrorQueueMode.Default);
+        await PublishAsync(bus, "held poison");
+        await gate.Entered.Task.WaitAsync(s_timeout, TestToken);
+        var other = await GiveLeaseToAnotherConsumerAsync(db);
+
+        // act
+        await SettleTheHeldMessageAsync(bus, recorder, gate);
+
+        // assert
+        var messageId = recorder.Of(TransportSending)[0].MessageId!;
+        Assert.Equal([$"Enqueued {Queue}"], QueueFacts(recorder, messageId));
+        Assert.Equal([other], await ReadLeasesAsync(db));
+    }
+
+    [Fact]
+    public async Task Receive_Should_DeleteAndAcknowledge_When_AnotherConsumerTookTheLease()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        var gate = new LeaseGate();
+        var middleware = new PoisonMiddleware(gate: gate);
+        await using var bus = await StartAsync(db, recorder, middleware, ErrorQueueMode.Default);
+        await PublishAsync(bus, "held");
+        await gate.Entered.Task.WaitAsync(s_timeout, TestToken);
+        await GiveLeaseToAnotherConsumerAsync(db);
+
+        // act
+        await SettleTheHeldMessageAsync(bus, recorder, gate);
+
+        // assert
+        var messageId = recorder.Of(TransportSending)[0].MessageId!;
+        Assert.Equal(
+            [$"Acknowledged {Queue}", $"Enqueued {Queue}"],
+            QueueFacts(recorder, messageId));
+        Assert.Empty(await ReadLeasesAsync(db));
+    }
+
+    [Fact]
     public async Task StopAsync_Should_ReportNoSettlement_When_HandlerIsInterrupted()
     {
         // arrange
@@ -906,6 +973,44 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         }
     }
 
+    // Lets the held message end. The endpoint handles one message at a time, so the next one is
+    // only read once the held one is settled.
+    private static async Task SettleTheHeldMessageAsync(
+        ContractBus bus,
+        DeliveryRecorder recorder,
+        LeaseGate gate)
+    {
+        await PublishAsync(bus, "next");
+        var nextId = recorder.Of(TransportSending)[1].MessageId;
+        gate.Open.SetResult();
+        await recorder.WaitAsync(
+            facts => facts.Any(f => f.Kind == Acknowledged && f.MessageId == nextId),
+            TestToken);
+    }
+
+    private static async Task<Guid> GiveLeaseToAnotherConsumerAsync(DatabaseContext db)
+    {
+        var consumerId = Guid.NewGuid();
+        await ExecuteAsync(db, $"UPDATE mocha_message SET consumer_id = '{consumerId}'");
+        return consumerId;
+    }
+
+    private static async Task<Guid?[]> ReadLeasesAsync(DatabaseContext db)
+    {
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT consumer_id FROM mocha_message";
+        await using var reader = await command.ExecuteReaderAsync(TestToken);
+        var leases = new List<Guid?>();
+        while (await reader.ReadAsync(TestToken))
+        {
+            leases.Add(reader.IsDBNull(0) ? null : reader.GetGuid(0));
+        }
+
+        return [.. leases];
+    }
+
     private static Task RunAsync(PostgresBackgroundTask task)
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -1107,7 +1212,17 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         }
     }
 
-    private sealed class PoisonMiddleware(int failures = int.MaxValue)
+    private sealed class LeaseGate
+    {
+        public TaskCompletionSource Entered { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Open { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    // With a gate, a message whose body says "held" waits there before it goes on or fails.
+    private sealed class PoisonMiddleware(int failures = int.MaxValue, LeaseGate? gate = null)
     {
         private int _remaining = failures;
 
@@ -1119,6 +1234,13 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
                         ? next
                         : async context =>
                         {
+                            if (gate is not null
+                                && context.Envelope!.Body.Span.IndexOf("held"u8) >= 0)
+                            {
+                                gate.Entered.TrySetResult();
+                                await gate.Open.Task.WaitAsync(context.CancellationToken);
+                            }
+
                             if (context.Envelope is { } envelope
                                 && envelope.Body.Span.IndexOf("poison"u8) >= 0
                                 && Interlocked.Decrement(ref _remaining) >= 0)

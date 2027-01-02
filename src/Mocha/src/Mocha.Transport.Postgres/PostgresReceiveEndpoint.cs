@@ -341,13 +341,16 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         try
         {
             // The message was handled, so it is deleted even when the endpoint is stopping.
-            await transport.MessageStore
-                .DeleteMessageAsync(message.TransportMessageId, CancellationToken.None)
-                .ConfigureAwait(false);
-            ReportSettlement(
-                MessageDeliveryKind.Acknowledged,
-                message.TransportMessageId,
-                settlement?.Value);
+            if (await transport.MessageStore
+                    .TryDeleteMessageAsync(message.TransportMessageId, CancellationToken.None)
+                    .ConfigureAwait(false))
+            {
+                ReportSettlement(
+                    MessageDeliveryKind.Acknowledged,
+                    message.TransportMessageId,
+                    settlement?.Value);
+            }
+
             // The row is gone, so no read has to follow.
             _inPipeline.TryRemove(message.TransportMessageId, out _);
         }
@@ -407,9 +410,18 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 return;
             }
 
-            await transport.MessageStore
-                .ReleaseMessageAsync(message.TransportMessageId, errorInfo, CancellationToken.None)
-                .ConfigureAwait(false);
+            // The release changes nothing when this consumer has lost its lease.
+            if (!await transport.MessageStore
+                    .TryReleaseMessageAsync(
+                        message.TransportMessageId,
+                        _consumerId,
+                        errorInfo,
+                        CancellationToken.None)
+                    .ConfigureAwait(false))
+            {
+                return;
+            }
+
             ReportSettlement(
                 MessageDeliveryKind.Released,
                 message.TransportMessageId,

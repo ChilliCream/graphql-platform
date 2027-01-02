@@ -512,7 +512,15 @@ public sealed class PostgresMessageStore
     /// <summary>
     /// Deletes a message after successful processing.
     /// </summary>
-    public async Task DeleteMessageAsync(Guid transportMessageId, CancellationToken cancellationToken)
+    public Task DeleteMessageAsync(Guid transportMessageId, CancellationToken cancellationToken)
+        => TryDeleteMessageAsync(transportMessageId, cancellationToken);
+
+    /// <summary>
+    /// Deletes the message and returns whether this call removed it.
+    /// </summary>
+    internal async Task<bool> TryDeleteMessageAsync(
+        Guid transportMessageId,
+        CancellationToken cancellationToken)
     {
         var connection = await _connectionManager
             .OpenConnectionAsync(cancellationToken)
@@ -524,7 +532,7 @@ public sealed class PostgresMessageStore
         command.CommandText = $"DELETE FROM {_schemaOptions.MessageTable} WHERE transport_message_id = @id";
         command.Parameters.Add(new NpgsqlParameter("id", NpgsqlDbType.Uuid) { Value = transportMessageId });
 
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
     }
 
     /// <summary>
@@ -573,8 +581,23 @@ public sealed class PostgresMessageStore
     /// Releases a message back to the queue for redelivery after a processing failure.
     /// Optionally records error information from the failed attempt.
     /// </summary>
-    public async Task ReleaseMessageAsync(
+    public Task ReleaseMessageAsync(
         Guid transportMessageId,
+        ErrorInfo? errorInfo,
+        CancellationToken cancellationToken)
+        => TryReleaseMessageAsync(
+            transportMessageId,
+            consumerId: null,
+            errorInfo,
+            cancellationToken);
+
+    /// <summary>
+    /// Releases the message and returns whether this call changed it. With a
+    /// <paramref name="consumerId"/> the message is released only while that consumer holds it.
+    /// </summary>
+    internal async Task<bool> TryReleaseMessageAsync(
+        Guid transportMessageId,
+        Guid? consumerId,
         ErrorInfo? errorInfo,
         CancellationToken cancellationToken)
     {
@@ -591,14 +614,15 @@ public sealed class PostgresMessageStore
         var command = connection.CreateCommand();
         await using var commandDisposal = command.ConfigureAwait(false);
 
+        var holder = consumerId is null ? "" : "AND consumer_id = @consumer_id";
         command.CommandText = $"""
             WITH updated_message AS (
                 UPDATE {_schemaOptions.MessageTable}
                 SET consumer_id = NULL
-                WHERE transport_message_id = @id
+                WHERE transport_message_id = @id {holder}
                 RETURNING queue_id
             )
-            SELECT pg_notify(
+            SELECT q.id, pg_notify(
                 '{_schemaOptions.NotificationChannel}',
                 q.name::text
             )
@@ -607,7 +631,13 @@ public sealed class PostgresMessageStore
             """;
 
         command.Parameters.Add(new NpgsqlParameter("id", NpgsqlDbType.Uuid) { Value = transportMessageId });
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        if (consumerId is { } holderId)
+        {
+            command.Parameters.Add(new NpgsqlParameter("consumer_id", NpgsqlDbType.Uuid) { Value = holderId });
+        }
+
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
     }
 
     /// <summary>
