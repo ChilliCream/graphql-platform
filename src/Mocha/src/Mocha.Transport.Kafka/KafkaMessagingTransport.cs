@@ -1,16 +1,19 @@
 using System.Diagnostics.CodeAnalysis;
+using Confluent.Kafka;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Mocha.Transport.Kafka;
 
 /// <summary>
-/// Kafka implementation of <see cref="MessagingTransport"/> that provisions topics and publishes to them.
+/// Kafka implementation of <see cref="MessagingTransport"/> that provisions topics, publishes to
+/// them and consumes them as streams.
 /// </summary>
 public sealed class KafkaMessagingTransport : MessagingTransport
 {
     private readonly Action<IKafkaMessagingTransportDescriptor> _configure;
     private KafkaMessagingTopology _topology = null!;
+    private ConsumerConfig _consumerConfig = null!;
 
     /// <summary>
     /// Creates a new Kafka transport with the specified configuration delegate.
@@ -46,8 +49,8 @@ public sealed class KafkaMessagingTransport : MessagingTransport
 
         var producer = KafkaClientConfiguration.CreateProducer(configuration);
 
-        // Only validated here, so that a delegate that changes an owned setting fails at startup.
-        KafkaClientConfiguration.CreateConsumer(configuration);
+        // Created here, so that a delegate that changes an owned setting fails at startup.
+        _consumerConfig = KafkaClientConfiguration.CreateConsumer(configuration);
 
         if (string.IsNullOrWhiteSpace(producer.BootstrapServers))
         {
@@ -69,6 +72,12 @@ public sealed class KafkaMessagingTransport : MessagingTransport
             context.Services.GetRequiredService<ILogger<KafkaMessagingTransport>>(),
             context.Services.GetRequiredService<TimeProvider>());
     }
+
+    /// <summary>
+    /// Creates the configuration of a consumer of a group.
+    /// </summary>
+    internal ConsumerConfig CreateConsumerConfig(string group)
+        => new(new Dictionary<string, string>(_consumerConfig)) { GroupId = group };
 
     private static Uri CreateTopologyAddress(string schema, string bootstrapServers)
     {
@@ -160,7 +169,7 @@ public sealed class KafkaMessagingTransport : MessagingTransport
     }
 
     /// <inheritdoc />
-    protected override ReceiveEndpoint CreateReceiveEndpoint() => throw ThrowHelper.ReceiveNotSupported(Name);
+    protected override ReceiveEndpoint CreateReceiveEndpoint() => new KafkaStreamEndpoint(this);
 
     /// <inheritdoc />
     protected override DispatchEndpoint CreateDispatchEndpoint() => new KafkaDispatchEndpoint(this);

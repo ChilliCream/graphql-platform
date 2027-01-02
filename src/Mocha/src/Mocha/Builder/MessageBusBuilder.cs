@@ -513,6 +513,7 @@ public partial class MessageBusBuilder : IMessageBusBuilder
             }
         }
 
+        ValidateStreamEndpoints(setupContext);
         ValidateInboundRoutesAreBound(setupContext);
 
         foreach (var route in router.InboundRoutes)

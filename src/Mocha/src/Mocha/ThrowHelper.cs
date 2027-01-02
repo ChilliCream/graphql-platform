@@ -317,6 +317,69 @@ internal static class ThrowHelper
             index,
             "The index is outside the range of values in the log scope.");
 
+    public static UnreadableMessageException UnreadableMessage(Exception innerException)
+        => new(MochaResources.ThrowHelper_UnreadableMessage, innerException);
+
+    public static Exception HandlerNotBoundToStream(string consumerName)
+        => new InvalidOperationException(
+            Format(MochaResources.ThrowHelper_HandlerNotBoundToStream, consumerName));
+
+    public static Exception StreamConfiguredTwice(string stream, string group)
+        => new InvalidOperationException(
+            Format(MochaResources.ThrowHelper_StreamConfiguredTwice, stream, group));
+
+    public static Exception StreamStartPositionRequired(string stream, string group)
+        => new InvalidOperationException(
+            Format(MochaResources.ThrowHelper_StreamStartPositionRequired, stream, group));
+
+    public static Exception StreamHandlerRequired(string stream, string group)
+        => new InvalidOperationException(
+            Format(MochaResources.ThrowHelper_StreamHandlerRequired, stream, group));
+
+    public static Exception SagaNotSupportedOnStream(string consumerName)
+        => new InvalidOperationException(
+            Format(MochaResources.ThrowHelper_SagaNotSupportedOnStream, consumerName));
+
+    public static Exception RequestHandlerNotSupportedOnStream(
+        string consumerName,
+        string stream,
+        string group)
+        => new InvalidOperationException(
+            Format(
+                MochaResources.ThrowHelper_RequestHandlerNotSupportedOnStream,
+                consumerName,
+                stream,
+                group));
+
+    public static Exception BatchHandlerNotSupportedOnStream(
+        string consumerName,
+        string stream,
+        string group)
+        => new InvalidOperationException(
+            Format(
+                MochaResources.ThrowHelper_BatchHandlerNotSupportedOnStream,
+                consumerName,
+                stream,
+                group));
+
+    public static Exception StreamHandlersOverlap(
+        string consumerName,
+        string otherConsumerName,
+        Type messageType,
+        string stream,
+        string group)
+        => new InvalidOperationException(
+            Format(
+                MochaResources.ThrowHelper_StreamHandlersOverlap,
+                consumerName,
+                otherConsumerName,
+                messageType.FullName,
+                stream,
+                group));
+
+    private static string Format(string format, params ReadOnlySpan<object?> arguments)
+        => string.Format(CultureInfo.CurrentCulture, format, arguments);
+
     private static string QuoteMessageType(MessageType? messageType)
         => (messageType?.RuntimeType.FullName ?? messageType?.Identity) is { } name
             ? $"'{name}'"

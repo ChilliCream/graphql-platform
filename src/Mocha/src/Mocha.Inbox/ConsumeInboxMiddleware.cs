@@ -272,7 +272,11 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
     private static string GetConsumerType(IConsumeContext context)
     {
         var consumer = context.Features.Get<ReceiveConsumerFeature>()?.CurrentConsumer;
-        return consumer?.Identity.FullName ?? "unknown";
+        var consumerType = consumer?.Identity.FullName ?? "unknown";
+
+        return context.Endpoint is StreamEndpoint stream
+            ? stream.GetInboxConsumerKey(consumerType)
+            : consumerType;
     }
 
     /// <summary>

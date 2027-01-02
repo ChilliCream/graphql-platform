@@ -52,6 +52,13 @@ public sealed class ReceiveCircuitBreakerMiddleware(
         => new(
             static (context, next) =>
             {
+                // An open breaker would hold up every partition of a stream endpoint, where a failing record
+                // blocks only its own and runs again after growing pauses.
+                if (context.Endpoint is StreamEndpoint)
+                {
+                    return next;
+                }
+
                 // Feature values are resolved from endpoint -> transport -> bus to support overrides.
                 var enabled = context.GetConfiguration(f => f.Enabled) ?? true;
 

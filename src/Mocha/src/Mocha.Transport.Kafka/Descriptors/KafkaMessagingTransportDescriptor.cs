@@ -7,6 +7,7 @@ internal sealed class KafkaMessagingTransportDescriptor
     , IKafkaMessagingTransportDescriptor
 {
     private readonly List<KafkaTopicTopologyDescriptor> _topics = [];
+    private readonly List<KafkaStreamDescriptor> _streams = [];
 
     public KafkaMessagingTransportDescriptor(IMessagingSetupContext context) : base(context)
     {
@@ -123,9 +124,30 @@ internal sealed class KafkaMessagingTransportDescriptor
         return topic;
     }
 
+    public IKafkaStreamDescriptor Stream(string name, string group)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw ThrowHelper.StreamNameRequired();
+        }
+
+        if (string.IsNullOrWhiteSpace(group))
+        {
+            throw ThrowHelper.StreamGroupRequired(name);
+        }
+
+        KafkaTopicName.EnsureValid(name);
+
+        var stream = new KafkaStreamDescriptor(name, group);
+        _streams.Add(stream);
+
+        return stream;
+    }
+
     public KafkaTransportConfiguration CreateConfiguration()
     {
         Configuration.Topics = _topics.ConvertAll(t => t.CreateConfiguration());
+        Configuration.ReceiveEndpoints = [.. _streams.Select(s => s.CreateConfiguration())];
         return Configuration;
     }
 }

@@ -37,8 +37,20 @@ internal static class ThrowHelper
     public static InvalidOperationException OwnedSettingChanged(string configureMethod, string setting)
         => new(Format(KafkaResources.ThrowHelper_OwnedSettingChanged, configureMethod, setting));
 
-    public static NotSupportedException ReceiveNotSupported(string transportName)
-        => new(Format(KafkaResources.ThrowHelper_ReceiveNotSupported, transportName));
+    public static ObjectDisposedException ConsumerClosed()
+        => new(typeof(KafkaStreamClient).FullName);
+
+    public static InvalidOperationException StreamEndpointRestarted(string topic, string group)
+        => new(Format(KafkaResources.ThrowHelper_StreamEndpointRestarted, topic, group));
+
+    public static InvalidOperationException StreamGroupRequired(string topic)
+        => new(Format(KafkaResources.ThrowHelper_StreamGroupRequired, topic));
+
+    public static InvalidOperationException StreamNameRequired()
+        => new(KafkaResources.ThrowHelper_StreamNameRequired);
+
+    public static UnreadableMessageException UnreadableRecord(Exception innerException)
+        => new(KafkaResources.ThrowHelper_UnreadableRecord, innerException);
 
     public static InvalidOperationException TopicNameRequired(string? endpointName)
         => new(Format(KafkaResources.ThrowHelper_TopicNameRequired, endpointName));

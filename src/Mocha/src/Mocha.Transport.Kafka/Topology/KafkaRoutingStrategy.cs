@@ -62,15 +62,19 @@ internal sealed class KafkaRoutingStrategy : RoutingStrategy<KafkaMessagingTrans
             });
     }
 
+    internal override bool BindsHandlers => false;
+
     // A message type with a handler on another transport is published there, whichever transport was
-    // registered first.
+    // registered first. A handler on a stream only reads.
     internal override bool TakesRouteWithoutDestination(
         IMessagingConfigurationContext context,
         OutboundRoute route)
     {
         foreach (var inboundRoute in context.Router.InboundRoutes)
         {
-            if (Handles(inboundRoute, route) && inboundRoute.Endpoint?.Transport != Transport)
+            if (Handles(inboundRoute, route)
+                && inboundRoute.Endpoint is not StreamEndpoint
+                && inboundRoute.Endpoint?.Transport != Transport)
             {
                 return false;
             }

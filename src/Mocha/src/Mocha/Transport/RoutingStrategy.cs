@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using static Mocha.InboundRouteKind;
 
 namespace Mocha;
@@ -242,7 +243,7 @@ public abstract class RoutingStrategy
     {
         foreach (var inboundRoute in context.Router.InboundRoutes)
         {
-            if (Handles(inboundRoute, route) && inboundRoute.Endpoint is { Transport: { } owner })
+            if (Handles(inboundRoute, route) && DecidesDestination(inboundRoute, out var owner))
             {
                 return owner == Transport;
             }
@@ -250,6 +251,11 @@ public abstract class RoutingStrategy
 
         return context.Transports.Length == 0 || SelectTransport(context, route) == Transport;
     }
+
+    /// <summary>
+    /// Gets whether unbound handlers can be bound to this transport.
+    /// </summary>
+    internal virtual bool BindsHandlers => true;
 
     /// <summary>
     /// Gets whether the transport takes an outbound route that has no destination.
@@ -277,7 +283,7 @@ public abstract class RoutingStrategy
 
         foreach (var inboundRoute in context.Router.InboundRoutes)
         {
-            if (Handles(inboundRoute, route) && inboundRoute.Endpoint is { Transport: { } owner })
+            if (Handles(inboundRoute, route) && DecidesDestination(inboundRoute, out var owner))
             {
                 return owner;
             }
@@ -285,6 +291,16 @@ public abstract class RoutingStrategy
 
         return context.Transports.FirstOrDefault(t => t.Routing.TakesRouteWithoutDestination(context, route))
             ?? selected;
+    }
+
+    // A handler on a stream endpoint only reads, so it says nothing about where its message is published.
+    private static bool DecidesDestination(
+        InboundRoute inboundRoute,
+        [NotNullWhen(true)] out MessagingTransport? owner)
+    {
+        owner = inboundRoute.Endpoint is StreamEndpoint ? null : inboundRoute.Endpoint?.Transport;
+
+        return owner is not null;
     }
 
     /// <summary>

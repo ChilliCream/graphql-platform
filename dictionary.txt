@@ -94,6 +94,7 @@ cookiecrumble
 cookieless
 coverable
 cpuset
+crcs
 createdump
 Crockford
 csclient

@@ -32,6 +32,47 @@ public sealed class KafkaFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync() => await _resource.InitializeAsync();
 
+    /// <summary>
+    /// Freezes the broker, which then answers nothing. Only for a broker of a test's own.
+    /// </summary>
+    public Task PauseAsync() => _resource.PauseAsync();
+
+    /// <summary>
+    /// Wakes the broker and waits until it creates topics again, which takes a while after a pause.
+    /// </summary>
+    public async Task UnpauseAsync()
+    {
+        await _resource.UnpauseAsync();
+
+        using var timeout = new CancellationTokenSource(s_timeout);
+
+        while (true)
+        {
+            try
+            {
+                await Admin.CreateTopicsAsync(
+                    [new TopicSpecification { Name = CreateTopicName("probe"), NumPartitions = 1 }]);
+                return;
+            }
+            catch (KafkaException) when (!timeout.IsCancellationRequested)
+            {
+                await Task.Delay(200, timeout.Token);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Changes one byte in the second batch of the first partition of a topic, as a broken disk would.
+    /// </summary>
+    /// <param name="topic">A topic whose records were produced one by one, each in a batch of its own.</param>
+    /// <param name="position">The position of the byte, counted from the start of the batch.</param>
+    public Task DamageSecondBatchAsync(string topic, int position)
+        => _resource.ExecAsync(
+            $"f=$(ls /var/lib/kafka/data/{topic}-0/*.log); "
+            // A batch starts with its offset and its length, which counts what follows these 12 bytes.
+            + "l=$((0x$(od -An -tx1 -j8 -N4 $f | tr -d ' '))); "
+            + $"printf '\\011' | dd of=$f bs=1 seek=$((12 + l + {position})) conv=notrunc");
+
     public async ValueTask DisposeAsync()
     {
         if (_admin.IsValueCreated)
@@ -112,6 +153,10 @@ public sealed class KafkaFixture : IAsyncLifetime
 
     private sealed class BrokerResource : KafkaResource
     {
+        public Task PauseAsync() => Container.PauseAsync();
+
+        public Task UnpauseAsync() => Container.UnpauseAsync();
+
         public async Task ExecAsync(string script)
         {
             var result = await Container.ExecAsync(["sh", "-c", script], TestContext.Current.CancellationToken);
@@ -123,6 +168,12 @@ public sealed class KafkaFixture : IAsyncLifetime
         }
 
         protected override KafkaBuilder Configure(KafkaBuilder builder)
-            => builder.WithEnvironment("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+            => builder
+                .WithEnvironment("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
+                // For tests that take a permission away. Everything without an ACL stays allowed.
+                .WithEnvironment(
+                    "KAFKA_AUTHORIZER_CLASS_NAME",
+                    "kafka.security.authorizer.AclAuthorizer")
+                .WithEnvironment("KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND", "true");
     }
 }

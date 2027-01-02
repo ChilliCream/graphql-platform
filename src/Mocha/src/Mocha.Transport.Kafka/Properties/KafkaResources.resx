@@ -73,10 +73,19 @@
   <data name="ThrowHelper_ProducerFailedReason" xml:space="preserve">
     <value>The producer failed with the fatal error '{0}'.</value>
   </data>
-  <data name="ThrowHelper_ReceiveNotSupported" xml:space="preserve">
-    <value>The Kafka transport '{0}' cannot receive messages.</value>
+  <data name="ThrowHelper_StreamEndpointRestarted" xml:space="preserve">
+    <value>The stream '{0}' of the group '{1}' was stopped and cannot be started again.</value>
+  </data>
+  <data name="ThrowHelper_StreamGroupRequired" xml:space="preserve">
+    <value>The stream '{0}' has an empty group name.</value>
+  </data>
+  <data name="ThrowHelper_StreamNameRequired" xml:space="preserve">
+    <value>A stream has an empty name.</value>
   </data>
   <data name="ThrowHelper_TopicNameRequired" xml:space="preserve">
     <value>The dispatch endpoint '{0}' has no topic.</value>
+  </data>
+  <data name="ThrowHelper_UnreadableRecord" xml:space="preserve">
+    <value>The record cannot be mapped to a message.</value>
   </data>
 </root>
