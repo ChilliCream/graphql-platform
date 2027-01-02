@@ -191,7 +191,7 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 }
 ```
 
-This maps the `ScheduledMessage` entity to a `scheduled_messages` table with columns for the envelope, scheduled time, retry count, and error tracking.
+This maps the `ScheduledMessage` entity to a `scheduled_messages` table with columns for the envelope, scheduled time, lease (`leased_until`), retry count, and error tracking.
 
 **3. Register the scheduling services.**
 
@@ -212,6 +212,8 @@ builder.Services
 | `AddPostgresScheduledMessages()` | Adds the `ScheduledMessage` entity configuration to the EF Core model.                                                      |
 
 `UsePostgresScheduling()` sets up everything needed to persist scheduled messages in Postgres and dispatch them at the right time. Outgoing messages with a `ScheduledTime` are intercepted and written to the `scheduled_messages` table instead of being sent to the transport. A background worker continuously polls for due messages and sends them to the transport. EF Core interceptors signal the worker when `SaveChanges` or a transaction commit occurs, enabling low-latency wake-up.
+
+A stored message is due by the clock of your application: the `TimeProvider` registered in the services, or the system clock.
 
 When `UsePostgresScheduling()` is configured, `SchedulePublishAsync` and `ScheduleSendAsync` return cancellable results with tokens you can pass to `CancelScheduledMessageAsync`.
 
@@ -300,6 +302,8 @@ The PostgreSQL, InMemory, and Azure Service Bus transports each have a schedulin
 
 This section applies to the `UsePostgresScheduling()` fallback store. If a scheduled message fails to dispatch, the scheduler dispatches it again after 10 seconds, until the transport accepts it. The `times_sent` column counts the attempts and the `last_error` column holds the last failure. After a failed dispatch the scheduler also pauses for 10 seconds, so other due messages can be up to 10 seconds late while a message fails. When the attempt count of a message is a multiple of 10, the dispatcher logs a `Critical` entry. The `max_attempts` column is not applied.
 
+Each attempt leases the message. The `leased_until` column holds the time, by the database clock, before which the message is not dispatched again, and `scheduled_time` keeps the time the message was scheduled for. The lease and the pause run in real time, also when the registered `TimeProvider` does not advance.
+
 The InMemory transport's store does not retry failed dispatches. If a scheduled message fails to dispatch, it is dropped and the failure is logged.
 
 ## Multiple service instances
@@ -375,7 +379,7 @@ The Postgres-backed dispatcher logs at `Warning` level when it cannot read or ro
 The Postgres-backed dispatcher records each failure in the `last_error` column and retries every 10 seconds until the transport accepts the message. Query the `scheduled_messages` table and inspect the `last_error` column for diagnostics:
 
 ```sql
-SELECT id, scheduled_time, times_sent, last_error
+SELECT id, scheduled_time, leased_until, times_sent, last_error
 FROM scheduled_messages
 WHERE times_sent > 0;
 ```
