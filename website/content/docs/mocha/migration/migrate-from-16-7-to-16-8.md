@@ -198,6 +198,14 @@ What you will observe:
 
 See [Message handling after a connection loss](../transports/rabbitmq.md#message-handling-after-a-connection-loss).
 
+## Messages returned to RabbitMQ count against a delivery limit set in Mocha
+
+When an exception leaves the receive pipeline, Mocha returns the message to its queue. In 16.7, RabbitMQ 4 did not count this return against the delivery limit of a quorum queue, so a message that failed every time was delivered without end. In 16.8 the return counts when Mocha sets `x-delivery-limit` on the queue, through `MaxDeliveryLimit`, a queue argument, or `ConfigureDefaults`. Queues without such a limit behave as before.
+
+What you will observe: RabbitMQ stops delivering such a message once it exceeds the limit. It moves the message to the dead-letter exchange of the queue, or discards it when the queue has none.
+
+What to do: configure a dead-letter exchange on queues whose delivery limit you set in Mocha, if you need to keep these messages. See [Quorum delivery limits](../transports/rabbitmq.md#quorum-delivery-limits).
+
 ## The Postgres outbox no longer stops retrying a message
 
 In 16.7 the Postgres outbox stopped dispatching a message after 10 attempts and delayed each attempt twice as long as the one before. In 16.8 the outbox dispatches a message until the transport accepts it.
