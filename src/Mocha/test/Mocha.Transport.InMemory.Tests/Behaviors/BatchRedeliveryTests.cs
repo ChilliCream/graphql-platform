@@ -73,15 +73,21 @@ public sealed class BatchRedeliveryTests
         await harness.WaitUntilIdleAsync(TestToken);
 
         // assert
-        var redelivered = recorder.Of(MessageDeliveryKind.Redelivered);
         var deadLettered = harness.DeadLettered<OrderCreated>();
         Assert.Equal(2, runs.Count);
-        Assert.Equal(2, redelivered.Select(f => f.MessageId).Distinct().Count());
-        Assert.All(redelivered, f => Assert.IsType<BatchProcessingException>(f.Exception));
-        Assert.Equal(["1", "2"], deadLettered.Select(d => d.Message.OrderId).Order());
-        Assert.All(
-            deadLettered,
-            d => Assert.Equal(1, GetDelayedRetryCount(d.Envelope)));
+        Assert.Equal(
+            deadLettered
+                .Select(d => (d.Envelope.MessageId, typeof(BatchProcessingException)))
+                .Order(),
+            recorder
+                .Of(MessageDeliveryKind.Redelivered)
+                .Select(f => (f.MessageId, f.Exception!.GetType()))
+                .Order());
+        Assert.Equal(
+            [("1", 1), ("2", 1)],
+            deadLettered
+                .Select(d => (d.Message.OrderId, GetDelayedRetryCount(d.Envelope)))
+                .Order());
     }
 
     [Fact]

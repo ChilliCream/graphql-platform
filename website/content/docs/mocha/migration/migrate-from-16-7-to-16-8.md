@@ -420,7 +420,7 @@ In 16.7, the rules that apply after the retries matched an internal exception th
 
 What you will observe:
 
-- A message of a failed batch that a general rule such as `Default()` redelivered can now go to the error queue or be discarded, when a more specific rule says so.
+- A message of a failed batch that a general rule such as `Default()` redelivered can now go to the error queue, when a more specific rule says so.
 - A message of a failed batch that a general rule sent to the error queue or discarded can now be redelivered, when a more specific rule says so.
 
 What to do: check the [exception policies](../exception-policies.md) of applications that have batch handlers. A predicate that reads `InnerException` to get the exception of a batch handler now gets that exception itself.
