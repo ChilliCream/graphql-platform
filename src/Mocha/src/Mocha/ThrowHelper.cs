@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Mocha.Events;
+using Mocha.Properties;
 using Mocha.Sagas;
 using Mocha.Scheduling;
 
@@ -7,6 +8,12 @@ namespace Mocha;
 
 internal static class ThrowHelper
 {
+    public static InvalidOperationException InvalidSagaSnapshot(Type type)
+        => new(string.Format(MochaResources.Saga_CopyState_InvalidSnapshot, type.FullName));
+
+    public static SagaConcurrencyException SagaStateConcurrency(string sagaName, Guid id)
+        => new(string.Format(MochaResources.InMemorySagaStore_Apply_StateChanged, sagaName, id));
+
     public static Exception HeaderDictionaryKeyMustBeString(string headerKey, object? dictionaryKey)
     {
         var keyType = dictionaryKey?.GetType().FullName ?? "null";
@@ -38,6 +45,10 @@ internal static class ThrowHelper
             $"Message type '{messageType.FullName}' was not registered at startup. "
             + "Register it via the source generator or AddMessage<T>(). "
             + "Set IsAotCompatible = false to allow runtime type registration.");
+
+    public static Exception NestedMessageTypesRequireReflection()
+        => new InvalidOperationException(
+            MochaResources.MessageBusBuilder_Build_NestedMessageTypesRequireReflection);
 
     public static Exception DuplicateMessageIdentity(string identity, Type messageType, Type existingMessageType)
         => new InvalidOperationException(
@@ -107,6 +118,76 @@ internal static class ThrowHelper
 
     public static Exception TransportNotStarted()
         => new InvalidOperationException("Transport is not started");
+
+    public static Exception TransportCannotClearMessages(string transportName)
+        => new NotSupportedException(
+            string.Format(
+                MochaResources.MessagingTransport_ClearMessagesAsync_NotSupported,
+                transportName));
+
+    public static Exception TransportCannotAddReceiveEndpoint(string transportName)
+        => new NotSupportedException(
+            string.Format(
+                MochaResources.MessagingTransport_ProvisionEndpointAsync_NotSupported,
+                transportName));
+
+    public static Exception ConsumerAddedToStoppedRuntime()
+        => new InvalidOperationException(
+            MochaResources.MessagingRuntime_AddConsumerAsync_NotRunning);
+
+    public static Exception ConsumerRoutesNotOfOneKind(string consumerName)
+        => new InvalidOperationException(
+            string.Format(
+                MochaResources.MessagingRuntime_AddConsumerAsync_RoutesNotOfOneKind,
+                consumerName));
+
+    public static Exception ConsumerNeedsMultipleEndpoints(string consumerName)
+        => new InvalidOperationException(
+            string.Format(
+                MochaResources.MessagingRuntime_AddConsumerAsync_MultipleEndpoints,
+                consumerName));
+
+    public static Exception ReceiveEndpointAlreadyExists(string endpointName, string transportName)
+        => new InvalidOperationException(
+            string.Format(
+                MochaResources.MessagingRuntime_AddConsumerAsync_EndpointExists,
+                endpointName,
+                transportName));
+
+    public static Exception QueueAlreadyRead(
+        string queueName,
+        string endpointName,
+        string transportName)
+        => new InvalidOperationException(
+            string.Format(
+                MochaResources.MessagingRuntime_AddConsumerAsync_QueueAlreadyRead,
+                queueName,
+                endpointName,
+                transportName));
+
+    public static Exception TransportCannotRedeliver(string transportName)
+        => new NotSupportedException(
+            string.Format(MochaResources.ReceiveEndpoint_RedeliverAsync_NotSupported, transportName));
+
+    public static Exception ReceiveEndpointNotStarted(string endpointName)
+        => new InvalidOperationException(
+            string.Format(
+                MochaResources.ReceiveEndpoint_RedeliverAsync_EndpointNotStarted,
+                endpointName));
+
+    public static Exception ConsumerNotRoutedToEndpoint(
+        string consumerName,
+        string endpointName,
+        string paramName)
+        => new ArgumentException(
+            string.Format(
+                MochaResources.ReceiveEndpoint_RedeliverAsync_ConsumerNotRouted,
+                consumerName,
+                endpointName),
+            paramName);
+
+    public static Exception RedeliveryDiscarded()
+        => new OperationCanceledException(MochaResources.ReceiveEndpoint_RedeliverAsync_Discarded);
 
     public static Exception RuntimeStopped()
         => new InvalidOperationException("Messaging runtime is stopped and cannot be started again");

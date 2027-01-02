@@ -6,6 +6,9 @@ namespace Mocha.Sagas.EfCore;
 /// </summary>
 internal sealed class NoOpSagaTransaction : ISagaTransaction
 {
+    /// <inheritdoc />
+    public bool IsNested => true;
+
     /// <summary>
     /// Completes immediately without performing any commit operation.
     /// </summary>

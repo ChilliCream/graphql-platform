@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mocha.Events;
 using Mocha.Features;
+using Mocha.Utils;
 
 namespace Mocha.Sagas;
 
@@ -39,6 +40,28 @@ public abstract partial class Saga : IFeatureProvider
     /// Gets the serializer used to persist and restore saga state.
     /// </summary>
     public ISagaStateSerializer StateSerializer { get; protected internal set; } = null!;
+
+    /// <summary>
+    /// Returns a detached copy of the state using this saga's configured serializer.
+    /// </summary>
+    internal TState CopyState<TState>(TState state) where TState : SagaStateBase
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var serializer = StateSerializer ?? throw ThrowHelper.SagaNotInitialized();
+        using var writer = new PooledArrayWriter();
+        serializer.Serialize(state, writer);
+        return serializer.Deserialize<TState>(writer.WrittenMemory)
+            ?? throw ThrowHelper.InvalidSagaSnapshot(typeof(TState));
+    }
+
+    // Reads the copy back as the state type of the saga, which is how a store reads a state.
+    internal virtual SagaStateBase CopyStateAsStored(SagaStateBase state) => CopyState(state);
+
+    // Cancels the timeout of a new instance, unless the stored instance holds its token.
+    internal virtual ValueTask CancelUncommittedTimeoutAsync(
+        IServiceProvider services,
+        string token,
+        Guid sagaId) => default;
 
     /// <summary>
     /// Gets the logical name of this saga, used for logging, diagnostics, and state store identification.
@@ -233,6 +256,9 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
     /// <inheritdoc />
     public override Type StateType => typeof(TState);
 
+    internal override SagaStateBase CopyStateAsStored(SagaStateBase state)
+        => CopyState((TState)state);
+
     /// <summary>
     /// Defines the saga state machine by configuring states, transitions, and side-effects on the provided descriptor.
     /// </summary>
@@ -253,15 +279,23 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
         using var _ = OpenTelemetry.Source.StartActivity($"{Name} process {@event!.GetType().Name}");
 
+        var feature = context.GetSagaFeature();
+        feature.State = null;
+        feature.Outcome = SagaOutcome.Ignored;
+        feature.PreviousState = null;
+        feature.SagaId = null;
+
         TState? state;
         if (context.TryGetSagaId(@event, out var correlationId))
         {
+            feature.SagaId = correlationId;
             state = await LoadStateAsync(correlationId, context, ct).ConfigureAwait(false);
             if (state is null)
             {
                 return HandleMissingInstance(@event, correlationId);
             }
 
+            feature.PreviousState = state.State;
             _logger!.LoadedSagaStateForCorrelationId(Name, correlationId);
 
             // Only a state with OnAnyReply or OnReply<AcknowledgedEvent> handles the acknowledgement of a
@@ -274,9 +308,18 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
                 return true;
             }
         }
+        else if (await LoadConflictedInstanceAsync(context, ct).ConfigureAwait(false)
+            is { } existing)
+        {
+            state = existing;
+            feature.SagaId = state.Id;
+            feature.PreviousState = state.State;
+            _logger!.LoadedSagaStateForCorrelationId(Name, state.Id);
+        }
         else
         {
             state = CreateState(@event, context);
+            feature.SagaId = state.Id;
 
             _logger!.CreatedSagaState(Name, state.Id);
 
@@ -298,10 +341,12 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
                 if (result.Token is not null)
                 {
                     state.TimeoutToken = result.Token;
+                    feature.NewTimeoutToken = result.Token;
                 }
             }
         }
 
+        feature.State = state;
         await OnHandleTransitionAsync(state, @event, context).ConfigureAwait(false);
 
         if (_states.TryGetValue(state.State, out var nextState))
@@ -310,14 +355,14 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
             if (nextState.IsFinal)
             {
-                // we need to save the state after the initial state is entered
                 return true;
             }
         }
 
         using var __ = OpenTelemetry.Source.StartActivity($"{Name} persist");
 
-        await context.GetSagaFeature().Store.SaveAsync(this, state, ct).ConfigureAwait(false);
+        await feature.Store.SaveAsync(this, state, ct).ConfigureAwait(false);
+        feature.Outcome = SagaOutcome.Saved;
 
         return true;
     }
@@ -361,6 +406,8 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
         // completed.
         state.Metadata.Set(SagaContextData.ReplyAddress, context.ResponseAddress?.ToString());
         state.Metadata.Set(SagaContextData.CorrelationId, context.CorrelationId);
+        state.Metadata.Set(SagaContextData.ReplyConversationId, context.ConversationId);
+        state.Metadata.Set(SagaContextData.ReplyCausationId, context.MessageId);
 
         return state;
     }
@@ -447,7 +494,8 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
     /// </summary>
     /// <remarks>
     /// When entering a final state, this method sends the configured response back to the originator
-    /// (if a reply address was captured) and deletes the persisted saga state from the store.
+    /// (if a reply address was captured) and deletes the persisted saga state from the store. The
+    /// timeout of the saga is cancelled after the saga transaction, and an outer one, is committed.
     /// </remarks>
     /// <param name="state">The current saga state instance.</param>
     /// <param name="nextState">The state definition being entered.</param>
@@ -470,17 +518,8 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
         {
             if (state.TimeoutToken is { } timeoutToken)
             {
-                try
-                {
-                    await context
-                        .GetBus()
-                        .CancelScheduledMessageAsync(timeoutToken, ct)
-                        .ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    _logger?.FailedToCancelScheduledMessage(ex, timeoutToken, Name!, state.Id);
-                }
+                context.GetSagaFeature().TimeoutCancellation =
+                    (bus, ct) => CancelTimeoutAsync(bus, timeoutToken, state.Id, ct);
             }
 
             if (nextState.Response is not null
@@ -492,11 +531,16 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
                 var response = nextState.Response.Factory(state);
 
+                state.Metadata.TryGet(SagaContextData.ReplyConversationId, out var conversationId);
+                state.Metadata.TryGet(SagaContextData.ReplyCausationId, out var causationId);
+
                 var options = new ReplyOptions
                 {
                     Headers = [],
                     ReplyAddress = replyAddress,
-                    CorrelationId = correlationId
+                    CorrelationId = correlationId,
+                    ConversationId = conversationId,
+                    CausationId = causationId
                 };
 
                 _logger!.ReplyingToSaga(Name, correlationId, replyTo, response.GetType().Name);
@@ -506,8 +550,17 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
                 context.GetSagaFeature().PendingDispatches.Add((bus, ct) => bus.ReplyAsync(response, options, ct));
             }
 
-            var store = context.GetSagaFeature().Store;
-            await store.DeleteAsync(this, state.Id, ct).ConfigureAwait(false);
+            var feature = context.GetSagaFeature();
+
+            // A new instance is saved before its delete, so that the store reports one that
+            // exists already.
+            if (feature.PreviousState is null)
+            {
+                await feature.Store.SaveAsync(this, state, ct).ConfigureAwait(false);
+            }
+
+            await feature.Store.DeleteAsync(this, state.Id, ct).ConfigureAwait(false);
+            feature.Outcome = SagaOutcome.Removed;
 
             // TODO this needs to be done differently
             // var cleanup = context.Services.GetRequiredService<ISagaCleanup>();
@@ -552,6 +605,16 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
         return await store.LoadAsync<TState>(this, correlationId, ct).ConfigureAwait(false);
     }
 
+    // The instance that an earlier run of this delivery tried to create, when the step is repeated
+    // after a conflict. Null when it is gone, or when there was no such run.
+    private async Task<TState?> LoadConflictedInstanceAsync(
+        IConsumeContext context,
+        CancellationToken ct)
+        => context.Features.Get<RetryFeature>()
+            is { RepeatedConflict: not null, CreatedSagaId: { } id }
+                ? await LoadStateAsync(id, context, ct).ConfigureAwait(false)
+                : null;
+
     private bool HandleMissingInstance(object @event, Guid correlationId)
     {
         // a timeout can race its cancellation when the saga completes
@@ -585,6 +648,50 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
         _logger!.SagaInstanceNotFound(Name, correlationId, eventType.Name);
         throw ThrowHelper.SagaInstanceNotFound(this, eventType, correlationId);
+    }
+
+    internal override async ValueTask CancelUncommittedTimeoutAsync(
+        IServiceProvider services,
+        string token,
+        Guid sagaId)
+    {
+        try
+        {
+            var scope = services.CreateAsyncScope();
+            await using var scopeDisposal = scope.ConfigureAwait(false);
+            var store = scope.ServiceProvider.GetRequiredService<ISagaStore>();
+            var stored = await store
+                .LoadAsync<TState>(this, sagaId, CancellationToken.None)
+                .ConfigureAwait(false);
+
+            // An attempt can also fail after its creating step is committed.
+            if (stored?.TimeoutToken != token)
+            {
+                var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+                await CancelTimeoutAsync(bus, token, sagaId, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.FailedToCancelScheduledMessage(ex, token, Name, sagaId);
+        }
+    }
+
+    private async ValueTask CancelTimeoutAsync(
+        IMessageBus bus,
+        string token,
+        Guid sagaId,
+        CancellationToken ct)
+    {
+        try
+        {
+            await bus.CancelScheduledMessageAsync(token, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger?.FailedToCancelScheduledMessage(ex, token, Name, sagaId);
+        }
     }
 
     private void PublishEvents(IConsumeContext context, ImmutableArray<SagaEventPublish> publish, TState state)

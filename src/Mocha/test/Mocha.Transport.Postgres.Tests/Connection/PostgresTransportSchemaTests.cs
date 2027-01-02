@@ -35,7 +35,12 @@ public sealed class PostgresTransportSchemaTests(PostgresFixture fixture)
         var migrationHistory = await ReadMigrationHistoryAsync(connection);
 
         Assert.Equal(
-            ["2026-03-06_AddConsumerManagement", "2026-03-06_AddTransportIndex", "2026-03-06_InitialSchema"],
+            [
+                "2026-03-06_AddConsumerManagement",
+                "2026-03-06_AddTransportIndex",
+                "2026-03-06_InitialSchema",
+                "2026-12-18_SetSentTimeDefault"
+            ],
             migrationHistory);
     }
 
@@ -103,7 +108,12 @@ public sealed class PostgresTransportSchemaTests(PostgresFixture fixture)
         var sequences = await ReadSequenceNamesAsync(connection);
 
         Assert.Equal(
-            ["2026-03-06_AddConsumerManagement", "2026-03-06_AddTransportIndex", "2026-03-06_InitialSchema"],
+            [
+                "2026-03-06_AddConsumerManagement",
+                "2026-03-06_AddTransportIndex",
+                "2026-03-06_InitialSchema",
+                "2026-12-18_SetSentTimeDefault"
+            ],
             migrationHistory);
         Assert.Equal(
             [
@@ -158,6 +168,7 @@ public sealed class PostgresTransportSchemaTests(PostgresFixture fixture)
             INSERT INTO messaging.mocha_migrations (migration_id) VALUES ('2026-03-06_InitialSchema');
             """);
         var tables = await ReadTableNamesAsync(connection);
+        var sentTimeDefault = await ReadSentTimeDefaultAsync(connection);
 
         // act
         await ApplyMigrationsAsync(connection, useMigrationScript);
@@ -167,9 +178,15 @@ public sealed class PostgresTransportSchemaTests(PostgresFixture fixture)
         var migratedTables = await ReadTableNamesAsync(connection);
         var messageIndexes = await ReadMessageIndexNamesAsync(connection);
         var queueColumns = await ReadQueueColumnNamesAsync(connection);
+        var migratedSentTimeDefault = await ReadSentTimeDefaultAsync(connection);
 
         Assert.Equal(
-            ["2026-03-06_AddConsumerManagement", "2026-03-06_AddTransportIndex", "2026-03-06_InitialSchema"],
+            [
+                "2026-03-06_AddConsumerManagement",
+                "2026-03-06_AddTransportIndex",
+                "2026-03-06_InitialSchema",
+                "2026-12-18_SetSentTimeDefault"
+            ],
             migrationHistory);
         Assert.Equal(["mocha_consumers"], migratedTables.Except(tables));
         Assert.Equal(
@@ -189,6 +206,8 @@ public sealed class PostgresTransportSchemaTests(PostgresFixture fixture)
                 "consumer_id"
             ],
             queueColumns);
+        Assert.Equal("(now() AT TIME ZONE 'utc'::text)", sentTimeDefault);
+        Assert.Equal("now()", migratedSentTimeDefault);
     }
 
     [Fact]
@@ -338,6 +357,14 @@ public sealed class PostgresTransportSchemaTests(PostgresFixture fixture)
             SELECT array_agg(column_name ORDER BY ordinal_position)
             FROM information_schema.columns
             WHERE table_schema = 'messaging' AND table_name = 'mocha_queue';
+            """);
+
+    private static Task<string> ReadSentTimeDefaultAsync(NpgsqlConnection connection)
+        => ExecuteScalarAsync<string>(connection,
+            """
+            SELECT column_default
+            FROM information_schema.columns
+            WHERE table_schema = 'messaging' AND table_name = 'mocha_message' AND column_name = 'sent_time';
             """);
 
     private static Task<string[]> ReadRelationNamesAsync(NpgsqlConnection connection)

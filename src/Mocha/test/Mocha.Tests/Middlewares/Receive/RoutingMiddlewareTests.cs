@@ -252,6 +252,47 @@ public sealed class RoutingMiddlewareTests : ReceiveMiddlewareTestBase
         Assert.Contains(consumer, feature.Consumers);
     }
 
+    [Fact]
+    public async Task InvokeAsync_Should_AddOnlyTheTargetConsumer_When_TargetConsumerIsSet()
+    {
+        // arrange
+        var messageType = CreateTestMessageType();
+        var target = new StubConsumer();
+        var router = new MockMessageRouter();
+        router.SetRoutes(
+        [
+            CreateInboundRoute(messageType, new StubConsumer()),
+            CreateInboundRoute(messageType, target)
+        ]);
+
+        var middleware = new RoutingMiddleware(router);
+        var context = new StubReceiveContext { MessageType = messageType };
+        context.Features.GetOrSet<ReceiveConsumerFeature>().TargetConsumer = target;
+
+        // act
+        await middleware.InvokeAsync(context, CreatePassthroughDelegate());
+
+        // assert
+        var feature = context.Features.GetOrSet<ReceiveConsumerFeature>();
+        Assert.Equal([target], feature.Consumers);
+    }
+
+    [Fact]
+    public void TargetConsumer_Should_BeCleared_When_ThePooledFeatureIsUsedAgain()
+    {
+        // arrange
+        var reset = new ReceiveConsumerFeature { TargetConsumer = new StubConsumer() };
+        var initialized = new ReceiveConsumerFeature { TargetConsumer = new StubConsumer() };
+
+        // act
+        reset.Reset();
+        initialized.Initialize(new object());
+
+        // assert
+        Assert.Null(reset.TargetConsumer);
+        Assert.Null(initialized.TargetConsumer);
+    }
+
     private static MessageType CreateTestMessageType(ImmutableArray<MessageType>? enclosedTypes = null)
     {
         var mt = new MessageType();
@@ -312,6 +353,8 @@ public sealed class RoutingMiddlewareTests : ReceiveMiddlewareTestBase
         public void AddOrUpdate(InboundRoute route) { }
 
         public void AddOrUpdate(OutboundRoute route) { }
+
+        public void Remove(InboundRoute route) { }
     }
 
     private sealed class StubConsumer : Consumer

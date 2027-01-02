@@ -24,6 +24,8 @@ items:
     title: Observability
   - path: sagas
     title: Sagas
+  - path: testing
+    title: Testing
   - path: transports
     title: Transports
   - path: hosting

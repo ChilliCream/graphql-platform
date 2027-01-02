@@ -1,7 +1,11 @@
 using Demo.Catalog.Sagas;
 using Demo.Contracts.Commands;
 using Demo.Contracts.Saga;
-using Mocha.Sagas.Tests;
+using Microsoft.Extensions.DependencyInjection;
+using Mocha;
+using Mocha.Sagas;
+using Mocha.Testing;
+using Mocha.Transport.InMemory;
 
 namespace Demo.Catalog.Tests.Sagas;
 
@@ -44,95 +48,110 @@ public sealed class QuickRefundSagaTests
         };
 
     [Fact]
-    public async Task Should_TransitionToAwaitingRefund_And_SendProcessRefund_When_RequestReceived()
+    public async Task RequestAsync_Should_ReturnTheRefund_When_TheRefundSucceeds()
     {
-        var tester = SagaTester.Create(new QuickRefundSaga());
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var provider = await StartAsync(ct);
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        harness.On<ProcessRefundCommand>().Reply(CreateSuccessResponse());
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
-        await tester
-            .Plan()
-            .On(CreateRequest())
-            .ExpectState("AwaitingRefund")
-            .ExpectSendMessage<ProcessRefundCommand>(
-                (_, cmd) =>
-                {
-                    Assert.Equal(s_orderId, cmd.OrderId);
-                    Assert.Equal(Amount, cmd.Amount);
-                    Assert.Equal(Reason, cmd.Reason);
-                    Assert.Equal(CustomerId, cmd.CustomerId);
-                })
-            .RunAll();
+        // act
+        var response = await bus.RequestAsync(CreateRequest(), ct);
+        await harness.WaitUntilIdleAsync(ct);
+
+        // assert
+        Assert.Equivalent(
+            new QuickRefundResponse
+            {
+                OrderId = s_orderId,
+                Success = true,
+                RefundId = s_refundId,
+                RefundedAmount = Amount,
+                CompletedAt = response.CompletedAt
+            },
+            response,
+            strict: true);
+        var command = Assert.Single(harness.Requested<ProcessRefundCommand>()).Message;
+        Assert.Equivalent(
+            new ProcessRefundCommand
+            {
+                OrderId = s_orderId,
+                Amount = Amount,
+                Reason = Reason,
+                CustomerId = CustomerId
+            },
+            command,
+            strict: true);
+        var steps = harness.Transitioned<RefundSagaState>();
+        Assert.Equal(["AwaitingRefund", "Completed"], steps.Select(x => x.To));
+        var state = steps[0].State;
+        Assert.Equivalent(
+            new RefundSagaState
+            {
+                // The ID and the metadata are the saga's own bookkeeping.
+                Id = state.Id,
+                Metadata = state.Metadata,
+                State = "AwaitingRefund",
+                OrderId = s_orderId,
+                Amount = Amount,
+                CustomerId = CustomerId,
+                Reason = Reason
+            },
+            state,
+            strict: true);
+        harness.Verify();
     }
 
     [Fact]
-    public async Task Should_SetRefundId_And_Respond_When_RefundSucceeds()
+    public async Task RequestAsync_Should_ReturnTheFailure_When_TheRefundFails()
     {
-        var tester = SagaTester.Create(new QuickRefundSaga());
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var provider = await StartAsync(ct);
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        harness.On<ProcessRefundCommand>().Reply(CreateFailureResponse());
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
-        await tester
-            .Plan()
-            .On(CreateRequest())
-            .ExpectState("AwaitingRefund")
-            .ThenOn(CreateSuccessResponse())
-            .ExpectState("Completed")
-            .ExpectReplyMessage<QuickRefundResponse>(
-                (_, resp) =>
-                {
-                    Assert.True(resp.Success);
-                    Assert.Equal(s_refundId, resp.RefundId);
-                    Assert.Equal(Amount, resp.RefundedAmount);
-                    Assert.Equal(s_orderId, resp.OrderId);
-                })
-            .ExpectCompletion()
-            .RunAll();
+        // act
+        var response = await bus.RequestAsync(CreateRequest(), ct);
+        await harness.WaitUntilIdleAsync(ct);
+
+        // assert
+        Assert.Equivalent(
+            new QuickRefundResponse
+            {
+                OrderId = s_orderId,
+                Success = false,
+                FailureReason = "Insufficient funds",
+                CompletedAt = response.CompletedAt
+            },
+            response,
+            strict: true);
+        Assert.Single(harness.Requested<ProcessRefundCommand>());
+        Assert.Equal(
+            ["AwaitingRefund", "Completed"],
+            harness.Transitioned<RefundSagaState>().Select(x => x.To));
+        Assert.Equal(0, provider.GetRequiredService<InMemorySagaStateStorage>().Count);
+        harness.Verify();
     }
 
-    [Fact]
-    public async Task Should_SetFailureReason_And_Respond_When_RefundFails()
+    private static async Task<ServiceProvider> StartAsync(CancellationToken cancellationToken)
     {
-        var tester = SagaTester.Create(new QuickRefundSaga());
+        var services = new ServiceCollection();
+        services
+            .AddMessageBus()
+            .AddSaga<QuickRefundSaga>()
+            .AddInMemory();
+        services.AddInMemorySagas();
+        services.AddMessageBusTestHarness();
 
-        await tester
-            .Plan()
-            .On(CreateRequest())
-            .ExpectState("AwaitingRefund")
-            .ThenOn(CreateFailureResponse())
-            .ExpectState("Completed")
-            .ExpectReplyMessage<QuickRefundResponse>(
-                (_, resp) =>
-                {
-                    Assert.False(resp.Success);
-                    Assert.Equal("Insufficient funds", resp.FailureReason);
-                    Assert.Null(resp.RefundId);
-                    Assert.Equal(s_orderId, resp.OrderId);
-                })
-            .ExpectCompletion()
-            .RunAll();
-    }
-
-    [Fact]
-    public async Task Should_PopulateStateFromRequest_When_StateFactoryCreates()
-    {
-        var tester = SagaTester.Create(new QuickRefundSaga());
-
-        await tester.Plan().On(CreateRequest()).RunAll();
-
-        var state = tester.State!;
-        Assert.Equal(s_orderId, state.OrderId);
-        Assert.Equal(Amount, state.Amount);
-        Assert.Equal(CustomerId, state.CustomerId);
-        Assert.Equal(Reason, state.Reason);
-    }
-
-    [Fact]
-    public async Task Should_SetSagaHeaders_InSendOptions_When_SendingCommand()
-    {
-        var tester = SagaTester.Create(new QuickRefundSaga());
-
-        await tester
-            .Plan()
-            .On(CreateRequest())
-            .ExpectSendMessage<ProcessRefundCommand>()
-            .ExpectSendOptions(opts => Assert.NotNull(opts.Headers))
-            .RunAll();
+        var provider = services.BuildServiceProvider(validateScopes: true);
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await harness.StartAsync(cancellationToken);
+        return provider;
     }
 }

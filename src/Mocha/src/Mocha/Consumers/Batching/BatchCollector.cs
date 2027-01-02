@@ -9,18 +9,26 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
 {
     private readonly Func<MessageBatch<TEvent>, ValueTask> _onBatchReady;
     private readonly int _maxBatchSize;
+    private readonly TimeSpan _batchTimeout;
+    private readonly TimeProvider _timeProvider;
+    private readonly MessageDeliveryObservers? _observers;
     private readonly Lock _sync = new();
     private readonly DelayedAction _delay;
     private List<BufferedEntry<TEvent>> _buffer = [];
+    private DateTimeOffset _dueTime;
     private bool _disposed;
 
     public BatchCollector(
         BatchOptions options,
         Func<MessageBatch<TEvent>, ValueTask> onBatchReady,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        MessageDeliveryObservers? observers)
     {
         _onBatchReady = onBatchReady;
         _maxBatchSize = options.MaxBatchSize;
+        _batchTimeout = options.BatchTimeout;
+        _timeProvider = timeProvider;
+        _observers = observers;
         _delay = new DelayedAction(options.BatchTimeout, timeProvider, OnDelayElapsed);
     }
 
@@ -52,6 +60,18 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
             else if (_buffer.Count == 1 && _buffer[0].Task == entry.Task)
             {
                 _delay.Start();
+
+                // Read after the timer is armed, so a clock that reaches the due time fires it.
+                if (_observers is not null)
+                {
+                    _dueTime = _timeProvider.GetUtcNow() + _batchTimeout;
+                }
+            }
+
+            // Reported under the lock, so the batch cannot run before the report.
+            if (_observers is not null && _buffer.Count > 0 && _buffer[^1].Task == entry.Task)
+            {
+                ReportWaiting(_observers, context);
             }
         }
 
@@ -61,6 +81,19 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
         }
 
         return entry;
+    }
+
+    private void ReportWaiting(MessageDeliveryObservers observers, IConsumeContext context)
+    {
+        // Observers get the context of the delivery and not the view that a handler gets of it.
+        var message = context is IConsumeContextWrapper wrapper ? wrapper.Inner : context;
+
+        observers.Report(
+            new MessageDeliveryEvent(MessageDeliveryKind.BatchWaiting, message, message.Envelope)
+            {
+                Parked = ParkedDeliveryKind.Batch,
+                DueTime = _dueTime
+            });
     }
 
     /// <summary>

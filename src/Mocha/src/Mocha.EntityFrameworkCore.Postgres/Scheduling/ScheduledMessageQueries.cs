@@ -19,14 +19,14 @@ internal sealed class ScheduledMessageQueries
     public string InsertMessage { get; set; } = null!;
 
     /// <summary>
-    /// Gets or sets the SQL query that returns the seconds until the earliest pending message is due. The
-    /// result is not positive when a message is due, and null when no message is pending.
+    /// Gets or sets the SQL query that returns the earliest due time after <c>@now</c>, and the
+    /// seconds until the earliest lease of a due message ends. Each is null when there is none.
     /// </summary>
-    public string NextWakeInterval { get; set; } = null!;
+    public string NextWakeUp { get; set; } = null!;
 
     /// <summary>
-    /// Gets or sets the SQL statement that locks a single scheduled message row for processing,
-    /// increments the times-sent counter, and returns the ID and envelope.
+    /// Gets or sets the SQL statement that leases and returns a single message that is due at
+    /// <c>@now</c>: one never tried, by due time, else the one whose lease ended first.
     /// </summary>
     public string ProcessMessage { get; set; } = null!;
 
@@ -46,6 +46,12 @@ internal sealed class ScheduledMessageQueries
     public string CancelMessage { get; set; } = null!;
 
     /// <summary>
+    /// Gets or sets the SQL statement that deletes every scheduled message. It locks the messages
+    /// in identifier order before it deletes, and waits for a message that is being dispatched.
+    /// </summary>
+    public string DeleteAllMessages { get; set; } = null!;
+
+    /// <summary>
     /// Creates a new <see cref="ScheduledMessageQueries"/> instance with SQL queries built from the provided table metadata.
     /// </summary>
     /// <param name="t">The scheduled message table info containing column and table names.</param>
@@ -55,31 +61,50 @@ internal sealed class ScheduledMessageQueries
         return new ScheduledMessageQueries
         {
             InsertMessage = $"""
-                INSERT INTO {t.QualifiedTableName} ("{t.Id}", "{t.Envelope}", "{t.ScheduledTime}", "{t.TimesSent}", "{t.MaxAttempts}", "{t.CreatedAt}")
-                VALUES (@id, @envelope, @scheduled_time, 0, 10, NOW());
+                INSERT INTO {t.QualifiedTableName} (
+                    "{t.Id}",
+                    "{t.Envelope}",
+                    "{t.EndpointAddress}",
+                    "{t.ScheduledTime}",
+                    "{t.TimesSent}",
+                    "{t.MaxAttempts}",
+                    "{t.CreatedAt}")
+                VALUES (@id, @envelope, @endpoint_address, @scheduled_time, 0, 10, @created_at);
                 """,
 
-            NextWakeInterval = $"""
-                SELECT (EXTRACT(EPOCH FROM MIN("{t.ScheduledTime}")) - EXTRACT(EPOCH FROM NOW()))::double precision
-                    AS "SecondsUntilDue"
-                FROM {t.QualifiedTableName};
+            // A message is due by the clock of the host and leased by the clock of the database.
+            // GREATEST skips a null, so a due message without a lease gives zero. Each value has its
+            // own WHERE, so that the index on the due time serves it.
+            NextWakeUp = $"""
+                SELECT
+                    (SELECT MIN("{t.ScheduledTime}") FROM {t.QualifiedTableName}
+                    WHERE "{t.ScheduledTime}" > @now),
+                    (SELECT MIN(GREATEST(EXTRACT(EPOCH FROM "{t.LeasedUntil}" - NOW()), 0))::double precision
+                    FROM {t.QualifiedTableName}
+                    WHERE "{t.ScheduledTime}" <= @now);
                 """,
 
             ProcessMessage = $"""
                 UPDATE {t.QualifiedTableName}
                 SET "{t.TimesSent}" = "{t.TimesSent}" + 1,
-                    "{t.ScheduledTime}" = NOW() + INTERVAL '{RetryDelaySeconds} seconds'
-                WHERE "{t.Id}" = (
-                    SELECT "{t.Id}" FROM {t.QualifiedTableName}
-                    WHERE "{t.ScheduledTime}" <= NOW()
+                    "{t.LeasedUntil}" = NOW() + INTERVAL '{RetryDelaySeconds} seconds'
+                WHERE "{t.Id}" = COALESCE(
+                    (SELECT "{t.Id}" FROM {t.QualifiedTableName}
+                    WHERE "{t.ScheduledTime}" <= @now AND "{t.LeasedUntil}" IS NULL
                     ORDER BY "{t.ScheduledTime}"
                     FOR UPDATE SKIP LOCKED
-                    LIMIT 1
+                    LIMIT 1),
+                    (SELECT "{t.Id}" FROM {t.QualifiedTableName}
+                    WHERE "{t.ScheduledTime}" <= @now AND "{t.LeasedUntil}" <= NOW()
+                    ORDER BY "{t.LeasedUntil}", "{t.ScheduledTime}"
+                    FOR UPDATE SKIP LOCKED
+                    LIMIT 1)
                 )
                 RETURNING
                     "{t.Id}",
                     "{t.Envelope}",
-                    "{t.TimesSent}";
+                    "{t.TimesSent}",
+                    "{t.EndpointAddress}";
                 """,
 
             DeleteMessage = $"""
@@ -97,6 +122,12 @@ internal sealed class ScheduledMessageQueries
                 DELETE FROM {t.QualifiedTableName}
                 WHERE "{t.Id}" = @id
                 RETURNING "{t.Id}";
+                """,
+
+            DeleteAllMessages = $"""
+                DELETE FROM {t.QualifiedTableName}
+                WHERE "{t.Id}" IN (
+                    SELECT "{t.Id}" FROM {t.QualifiedTableName} ORDER BY "{t.Id}" FOR UPDATE);
                 """
         };
     }

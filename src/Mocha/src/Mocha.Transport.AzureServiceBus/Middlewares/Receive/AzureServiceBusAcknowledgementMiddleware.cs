@@ -37,7 +37,8 @@ internal sealed class AzureServiceBusAcknowledgementMiddleware
                     context.Services,
                     feature.Message,
                     entityPath,
-                    CancellationToken.None)
+                    CancellationToken.None,
+                    context)
                 .ConfigureAwait(false);
         }
         catch
@@ -49,7 +50,8 @@ internal sealed class AzureServiceBusAcknowledgementMiddleware
                         context.Services,
                         feature.Message,
                         entityPath,
-                        CancellationToken.None)
+                        CancellationToken.None,
+                        context)
                     .ConfigureAwait(false);
             }
             catch
@@ -66,14 +68,17 @@ internal sealed class AzureServiceBusAcknowledgementMiddleware
         IServiceProvider services,
         ServiceBusReceivedMessage message,
         string entityPath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReceiveContext? context = null)
     {
         try
         {
             await actions.CompleteAsync(cancellationToken).ConfigureAwait(false);
+            context?.ReportDelivery(MessageDeliveryKind.Acknowledged);
         }
         catch (ServiceBusException ex) when (IsLockLost(ex))
         {
+            context?.ReportDelivery(MessageDeliveryKind.SettlementSkipped);
             services
                 .GetRequiredService<ILogger<AzureServiceBusAcknowledgementMiddleware>>()
                 .AcknowledgementLockLost("Complete", entityPath, message.MessageId, message.SessionId, ex.Reason, ex);
@@ -89,6 +94,11 @@ internal sealed class AzureServiceBusAcknowledgementMiddleware
             //      handler invocation.
             // Both cases are compatible with the at-least-once contract, so swallow.
         }
+        catch (Exception ex)
+        {
+            context?.ReportDelivery(MessageDeliveryKind.SettlementFailed, ex);
+            throw;
+        }
     }
 
     internal static async Task AbandonAsync(
@@ -96,14 +106,17 @@ internal sealed class AzureServiceBusAcknowledgementMiddleware
         IServiceProvider services,
         ServiceBusReceivedMessage message,
         string entityPath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReceiveContext? context = null)
     {
         try
         {
             await actions.AbandonAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+            context?.ReportDelivery(MessageDeliveryKind.Released);
         }
         catch (ServiceBusException ex) when (IsLockLost(ex))
         {
+            context?.ReportDelivery(MessageDeliveryKind.SettlementSkipped);
             services
                 .GetRequiredService<ILogger<AzureServiceBusAcknowledgementMiddleware>>()
                 .AcknowledgementLockLost("Abandon", entityPath, message.MessageId, message.SessionId, ex.Reason, ex);
@@ -112,6 +125,11 @@ internal sealed class AzureServiceBusAcknowledgementMiddleware
             // throwing, or the lock expired while the handler was running. In the lock-expired
             // case the broker has already requeued the message for redelivery, which is exactly
             // what abandoning would have done, so there is no recovery action to take.
+        }
+        catch (Exception ex)
+        {
+            context?.ReportDelivery(MessageDeliveryKind.SettlementFailed, ex);
+            throw;
         }
     }
 

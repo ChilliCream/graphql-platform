@@ -19,6 +19,7 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
     private readonly Lock _lock = new();
     private readonly SortedSet<ScheduledEntry> _ordered = [with(ScheduledEntryComparer.Instance)];
     private readonly Dictionary<Guid, ScheduledEntry> _byId = [];
+    private readonly InFlightMessages _taken = new();
     private readonly MessageBusSchedulerSignal _signal = new(timeProvider);
 
     /// <summary>
@@ -40,7 +41,11 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
                 "The dispatch context does not carry a scheduled time.");
         }
 
-        var token = Add(envelope, scheduledTime);
+        // A reply endpoint takes its target from the destination address of the envelope.
+        var endpointAddress = context.Endpoint.Kind == DispatchEndpointKind.Reply
+            ? null
+            : context.Endpoint.Address;
+        var token = Add(envelope, scheduledTime, endpointAddress);
 
         return new ValueTask<string>(token);
     }
@@ -48,12 +53,13 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
     /// <summary>
     /// Deep-copies the envelope and stores it under a new token. The stored copy is independent of
     /// the caller's envelope, so mutating the original body or headers afterward does not affect it.
+    /// A <c>null</c> endpoint address releases the message as a reply.
     /// </summary>
-    public string Add(MessageEnvelope envelope, DateTimeOffset scheduledTime)
+    public string Add(MessageEnvelope envelope, DateTimeOffset scheduledTime, Uri? endpointAddress)
     {
         var id = Guid.NewGuid();
         var copy = MessageEnvelope.CopyWithOwnedBody(envelope);
-        var entry = new ScheduledEntry(id, copy, scheduledTime);
+        var entry = new ScheduledEntry(id, copy, scheduledTime, endpointAddress);
 
         lock (_lock)
         {
@@ -89,7 +95,8 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
 
     /// <summary>
     /// Atomically removes and returns the earliest entry whose scheduled time is at or before
-    /// <paramref name="now"/>, if any.
+    /// <paramref name="now"/>, if any. The caller releases <see cref="ScheduledEntry.Taken"/> once
+    /// it has sent or given up the entry.
     /// </summary>
     public bool TryTakeDue(DateTimeOffset now, [NotNullWhen(true)] out ScheduledEntry? entry)
     {
@@ -103,6 +110,7 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
                 {
                     _ordered.Remove(min);
                     _byId.Remove(min.Id);
+                    min.Taken = _taken.Add();
                     entry = min;
 
                     return true;
@@ -113,6 +121,23 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
         entry = null;
 
         return false;
+    }
+
+    /// <summary>
+    /// Removes every entry.
+    /// </summary>
+    /// <returns>
+    /// A task that completes when the entries that were already taken are released.
+    /// </returns>
+    public Task ClearAsync()
+    {
+        lock (_lock)
+        {
+            _ordered.Clear();
+            _byId.Clear();
+
+            return _taken.WaitForCurrentAsync();
+        }
     }
 
     /// <summary>
@@ -135,13 +160,28 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
 /// <summary>
 /// A scheduled envelope held by the in-memory store.
 /// </summary>
-internal sealed class ScheduledEntry(Guid id, MessageEnvelope envelope, DateTimeOffset scheduledTime)
+internal sealed class ScheduledEntry(
+    Guid id,
+    MessageEnvelope envelope,
+    DateTimeOffset scheduledTime,
+    Uri? endpointAddress)
 {
     public Guid Id { get; } = id;
 
     public MessageEnvelope Envelope { get; } = envelope;
 
     public DateTimeOffset ScheduledTime { get; } = scheduledTime;
+
+    /// <summary>
+    /// Gets the address of the dispatch endpoint that sends the message, or <c>null</c> for a reply.
+    /// </summary>
+    public Uri? EndpointAddress { get; } = endpointAddress;
+
+    /// <summary>
+    /// Gets or sets the count that holds the entry while it is taken from the store and not yet
+    /// sent.
+    /// </summary>
+    public InFlightMessages.Generation? Taken { get; set; }
 }
 
 /// <summary>

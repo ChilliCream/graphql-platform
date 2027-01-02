@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace Mocha.Transport.Postgres;
 
@@ -39,14 +41,27 @@ public sealed class PostgresQueue : TopologyResource<PostgresQueueConfiguration>
 
     protected override void OnComplete(PostgresQueueConfiguration configuration)
     {
-        var builder = new UriBuilder(Topology.Address);
-        builder.Path = Topology.Address.AbsolutePath.TrimEnd('/') + "/q/" + Name;
-        Address = builder.Uri;
+        Address = CreateAddress(Topology.Address, Name);
+    }
+
+    internal static Uri CreateAddress(Uri topologyAddress, string name)
+    {
+        var builder = new UriBuilder(topologyAddress);
+        builder.Path = topologyAddress.AbsolutePath.TrimEnd('/') + "/q/" + name;
+        return builder.Uri;
     }
 
     internal void AddSubscription(PostgresSubscription subscription)
     {
         ImmutableInterlocked.Update(ref _subscriptions, static (s, sub) => s.Add(sub), subscription);
+    }
+
+    internal void RemoveSubscription(PostgresSubscription subscription)
+    {
+        ImmutableInterlocked.Update(
+            ref _subscriptions,
+            static (s, sub) => s.Remove(sub),
+            subscription);
     }
 
     /// <summary>
@@ -114,5 +129,54 @@ public sealed class PostgresQueue : TopologyResource<PostgresQueueConfiguration>
         }
 
         await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Inserts the row of this queue, owned by the given consumer, and returns its id, or
+    /// <c>null</c> when the row already exists. An existing row is not changed.
+    /// </summary>
+    internal async Task<long?> TryInsertAsync(
+        NpgsqlConnection connection,
+        IReadOnlyPostgresSchemaOptions schemaOptions,
+        Guid? consumerId,
+        CancellationToken cancellationToken)
+    {
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
+
+        command.CommandText =
+            $"""
+            INSERT INTO {schemaOptions.QueueTable} (name, consumer_id)
+            VALUES (@name, @consumerId)
+            ON CONFLICT (name) DO NOTHING
+            RETURNING id
+            """;
+
+        command.Parameters.AddWithValue("name", Name);
+        command.Parameters.Add(
+            new NpgsqlParameter("consumerId", NpgsqlDbType.Uuid)
+            {
+                Value = (object?)consumerId ?? DBNull.Value
+            });
+
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as long?;
+    }
+
+    /// <summary>
+    /// Deletes the queue rows with these ids, with their subscriptions and messages.
+    /// </summary>
+    internal static async Task DeleteRowsAsync(
+        NpgsqlConnection connection,
+        IReadOnlyPostgresSchemaOptions schemaOptions,
+        long[] ids,
+        CancellationToken cancellationToken)
+    {
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
+
+        command.CommandText = $"DELETE FROM {schemaOptions.QueueTable} WHERE id = ANY(@ids)";
+        command.Parameters.AddWithValue("ids", ids);
+
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 }

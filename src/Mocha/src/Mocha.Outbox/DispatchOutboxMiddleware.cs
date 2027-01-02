@@ -49,7 +49,7 @@ public sealed class DispatchOutboxMiddleware
             envelope.Headers?.Set(MessageHeaders.OrderingKey, orderingKey);
         }
 
-        return outbox.PersistAsync(envelope, context.CancellationToken);
+        return outbox.PersistAsync(envelope, context);
     }
 
     private static string? GetOrderingKey(IDispatchContext context)

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using CookieCrumble;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Features;
+using Mocha.Testing;
 using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests.Behaviors;
@@ -52,11 +53,15 @@ public sealed class RedeliveryTests
     public async Task Redelivery_Should_SkipRedelivery_When_ExceptionIsIgnored()
     {
         // arrange
+        var ct = TestContext.Current.CancellationToken;
         var counter = new InvocationCounter();
+        var recorder = new DeliveryRecorder();
 
         await using var provider = await new ServiceCollection()
             .AddSingleton(counter)
+            .AddMessageBusTestHarness()
             .AddMessageBus()
+            .AddDiagnosticEventListener(recorder)
             .AddResilience(p =>
             {
                 p.On<Exception>().Redeliver([TimeSpan.FromMilliseconds(1)]);
@@ -66,39 +71,49 @@ public sealed class RedeliveryTests
             .AddInMemory()
             .BuildServiceProvider();
 
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
         using var scope = provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-IGNORED" }, CancellationToken.None);
+        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-IGNORED" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert - only 1 invocation, exception propagates without redelivery
-        await Task.Delay(500, TestContext.Current.CancellationToken);
         Assert.Equal(1, counter.Count);
+        Assert.Single(harness.Failed<OrderCreated>());
+        Assert.Empty(recorder.Of(MessageDeliveryKind.Redelivered));
     }
 
     [Fact]
     public async Task Redelivery_Should_PassThrough_When_Disabled()
     {
         // arrange — no exception policy configured, so retry and redelivery are both no-ops
+        var ct = TestContext.Current.CancellationToken;
         var counter = new InvocationCounter();
+        var recorder = new DeliveryRecorder();
 
         await using var provider = await new ServiceCollection()
             .AddSingleton(counter)
+            .AddMessageBusTestHarness()
             .AddMessageBus()
+            .AddDiagnosticEventListener(recorder)
             .AddEventHandler<AlwaysThrowingHandler>()
             .AddInMemory()
             .BuildServiceProvider();
 
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
         using var scope = provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-DISABLED" }, CancellationToken.None);
+        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-DISABLED" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert - no exception policy: only 1 invocation, no retry or redelivery
-        await Task.Delay(500, TestContext.Current.CancellationToken);
         Assert.Equal(1, counter.Count);
+        Assert.Single(harness.Failed<OrderCreated>());
+        Assert.Empty(recorder.Of(MessageDeliveryKind.Redelivered));
     }
 
     [Fact]
@@ -191,11 +206,15 @@ public sealed class RedeliveryTests
     public async Task Redelivery_Should_UseEndpointOverride_When_EndpointConfigured()
     {
         // arrange - bus-level: redeliver once, but the transport overrides to discard
+        var ct = TestContext.Current.CancellationToken;
         var counter = new InvocationCounter();
+        var recorder = new DeliveryRecorder();
         var builder = new ServiceCollection()
             .AddSingleton(counter)
             .AddScoped<AlwaysThrowingHandler>()
+            .AddMessageBusTestHarness()
             .AddMessageBus()
+            .AddDiagnosticEventListener(recorder)
             .AddResilience(p =>
                 p.On<Exception>().Redeliver([TimeSpan.FromMilliseconds(1)]));
 
@@ -207,15 +226,18 @@ public sealed class RedeliveryTests
                 p.On<Exception>().DeadLetter()))
             .BuildServiceProvider();
 
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
         using var scope = provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-OVERRIDE" }, CancellationToken.None);
+        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-OVERRIDE" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert - redelivery disabled at transport level via DeadLetter: only 1 invocation
-        await Task.Delay(500, TestContext.Current.CancellationToken);
         Assert.Equal(1, counter.Count);
+        Assert.Single(harness.Failed<OrderCreated>());
+        Assert.Empty(recorder.Of(MessageDeliveryKind.Redelivered));
     }
 
     [Fact]

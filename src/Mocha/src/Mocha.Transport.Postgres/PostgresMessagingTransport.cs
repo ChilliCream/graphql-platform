@@ -1,7 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Mocha.Middlewares;
 using Mocha.Transport.Postgres.Tasks;
+using Npgsql;
 
 namespace Mocha.Transport.Postgres;
 
@@ -18,6 +20,10 @@ public sealed class PostgresMessagingTransport : MessagingTransport
     private IReadOnlyPostgresSchemaOptions _schemaOptions = null!;
     private bool _autoMigrate;
 
+    // Held while rows of added endpoints are written or deleted, and during a recovery, so that
+    // a recovery does not create a row again that is being removed.
+    private readonly SemaphoreSlim _provisioningLock = new(1, 1);
+
     /// <summary>
     /// Creates a new PostgreSQL transport with the specified configuration delegate.
     /// </summary>
@@ -31,6 +37,20 @@ public sealed class PostgresMessagingTransport : MessagingTransport
 
     /// <inheritdoc />
     public override MessagingTopology Topology => _topology;
+
+    public override bool ReportsQueueDeliveries => true;
+
+    /// <inheritdoc />
+    public override bool CanClearMessages => true;
+
+    /// <inheritdoc />
+    public override bool CanAddReceiveEndpoints => true;
+
+    internal MessageDeliveryObservers? Observers { get; private set; }
+
+    internal string Broker { get; private set; } = null!;
+
+    internal TimeProvider TimeProvider { get; private set; } = null!;
 
     /// <summary>
     /// Gets the connection manager responsible for providing PostgreSQL connections.
@@ -68,6 +88,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
 
         _schemaOptions = configuration.SchemaOptions;
         _autoMigrate = configuration.AutoMigrate;
+        Observers = context.Services.GetService<MessageDeliveryObservers>();
 
         var connectionManagerLogger = context.Services.GetRequiredService<ILogger<PostgresConnectionManager>>();
         ConnectionManager = new PostgresConnectionManager(
@@ -81,7 +102,9 @@ public sealed class PostgresMessagingTransport : MessagingTransport
             configuration.SchemaOptions,
             listenerLogger);
 
-        MessageStore = new PostgresMessageStore(ConnectionManager, configuration.SchemaOptions);
+        Broker = CreateBroker(configuration.ConnectionString, configuration.SchemaOptions);
+        TimeProvider = context.Services.GetTimeProvider();
+        MessageStore = new PostgresMessageStore(ConnectionManager, configuration.SchemaOptions, TimeProvider);
         ConsumerManager = new PostgresConsumerManager(
             configuration.Name ?? PostgresTransportConfiguration.DefaultName,
             ConnectionManager,
@@ -114,6 +137,17 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         {
             _topology.AddSubscription(subscription);
         }
+    }
+
+    private static string CreateBroker(
+        string connectionString,
+        IReadOnlyPostgresSchemaOptions schemaOptions)
+    {
+        // Only these parts of the connection string are read, so no credential gets into the value.
+        var connection = new NpgsqlConnectionStringBuilder(connectionString);
+
+        return $"postgres://{connection.Host}:{connection.Port}/{connection.Database}"
+            + $"?schema={schemaOptions.Schema}&prefix={schemaOptions.TablePrefix}";
     }
 
     /// <summary>
@@ -371,6 +405,43 @@ public sealed class PostgresMessagingTransport : MessagingTransport
     }
 
     /// <summary>
+    /// Removes every message from every queue of the topology of this transport, including the
+    /// queues that it only sends to. The call also waits for the messages that the receive
+    /// endpoints of this transport had already read.
+    /// </summary>
+    /// <inheritdoc />
+    public override async ValueTask ClearMessagesAsync(CancellationToken cancellationToken)
+    {
+        var endpoints = ReceiveEndpoints.OfType<PostgresReceiveEndpoint>().ToArray();
+        var held = 0;
+
+        try
+        {
+            // A message that was read is also in memory, so no endpoint may have one.
+            foreach (var endpoint in endpoints)
+            {
+                await endpoint.QueueGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                held++;
+                await endpoint.WaitForRunningMessagesAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            var queueNames = _topology.Queues.Select(static queue => queue.Name).ToArray();
+            var deleted = await MessageStore
+                .DeleteQueueMessagesAsync(queueNames, cancellationToken)
+                .ConfigureAwait(false);
+
+            ReportDiscarded(deleted);
+        }
+        finally
+        {
+            for (var i = 0; i < held; i++)
+            {
+                endpoints[i].QueueGate.Release();
+            }
+        }
+    }
+
+    /// <summary>
     /// Builds the PostgreSQL-specific transport configuration by invoking the user-supplied
     /// configuration delegate on a <see cref="PostgresMessagingTransportDescriptor"/>.
     /// </summary>
@@ -404,37 +475,295 @@ public sealed class PostgresMessagingTransport : MessagingTransport
     }
 
     /// <summary>
-    /// Recovers from consumer eviction by re-registering the consumer, re-provisioning
-    /// all queues (idempotent via ON CONFLICT DO UPDATE), and re-provisioning all
-    /// subscriptions (CASCADE-deleted temp queue subs need to be restored).
+    /// Inserts the rows that an endpoint added to the running bus needs, also when the transport
+    /// does not auto-provision. An existing row is not changed.
     /// </summary>
-    private async Task RecoverFromEvictionAsync(CancellationToken cancellationToken)
+    /// <inheritdoc />
+    protected override async ValueTask ProvisionEndpointAsync(
+        ReceiveEndpoint endpoint,
+        CancellationToken cancellationToken)
     {
-        await ConsumerManager.RegisterAsync(cancellationToken).ConfigureAwait(false);
-        var autoProvision = _topology.AutoProvision;
+        await _provisioningLock.WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        foreach (var queue in _topology.Queues)
+        try
         {
-            if (queue.AutoProvision ?? autoProvision)
+            await InsertRowsAsync(_topology.GetRuntimeResources(endpoint), cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            _provisioningLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Deletes the rows that were inserted for the added endpoint and, when it runs, the messages
+    /// of its queue. A row that existed before stays, and so do the topics.
+    /// </summary>
+    /// <inheritdoc />
+    protected override async ValueTask DeprovisionEndpointAsync(
+        ReceiveEndpoint endpoint,
+        CancellationToken cancellationToken)
+    {
+        await _provisioningLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            await DeleteRowsAsync(endpoint, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Also on failure, so that a recovery does not create the rows again.
+            _topology.RemoveRuntimeEndpoint(endpoint);
+            _provisioningLock.Release();
+        }
+    }
+
+    internal override string? UseDestinationQueue(
+        OutboundRoute route,
+        ReceiveEndpointConfiguration configuration)
+    {
+        var postgresConfiguration = (PostgresReceiveEndpointConfiguration)configuration;
+
+        if (route.Endpoint is PostgresDispatchEndpoint { Queue: { } queue })
+        {
+            postgresConfiguration.QueueName = queue.Name;
+        }
+
+        return postgresConfiguration.QueueName;
+    }
+
+    internal override (ReceiveEndpoint Endpoint, string QueueName)? FindQueueReader(
+        ReceiveEndpointConfiguration configuration)
+    {
+        // The queue has the name of the endpoint unless the configuration names one.
+        var queueName =
+            (configuration as PostgresReceiveEndpointConfiguration)?.QueueName
+            ?? configuration.Name;
+        var reader = ReceiveEndpoints
+            .OfType<PostgresReceiveEndpoint>()
+            .FirstOrDefault(e => e.Queue.Name == queueName);
+
+        return reader is null ? null : (reader, reader.Queue.Name);
+    }
+
+    private async Task InsertRowsAsync(
+        PostgresRuntimeResource[] resources,
+        CancellationToken cancellationToken)
+    {
+        if (resources.Length == 0)
+        {
+            return;
+        }
+
+        // The order is the same on every host, so that two hosts cannot deadlock.
+        var queues = resources
+            .Where(static r => r.Entry is PostgresQueue)
+            .OrderBy(static r => ((PostgresQueue)r.Entry).Name, StringComparer.Ordinal)
+            .ToArray();
+        var subscriptions = resources
+            .Where(static r => r.Entry is PostgresSubscription)
+            .OrderBy(
+                static r => ((PostgresSubscription)r.Entry).Source.Name,
+                StringComparer.Ordinal)
+            .ThenBy(
+                static r => ((PostgresSubscription)r.Entry).Destination.Name,
+                StringComparer.Ordinal)
+            .ToArray();
+        var topics = subscriptions
+            .Select(static r => ((PostgresSubscription)r.Entry).Source)
+            .Distinct();
+        var inserted = new List<(PostgresRuntimeResource Resource, long RowId)>();
+
+        var connection = await ConnectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var transaction = await connection
+            .BeginTransactionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var transactionDisposal = transaction.ConfigureAwait(false);
+
+        foreach (var topic in topics)
+        {
+            await topic
+                .TryInsertAsync(connection, _schemaOptions, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        foreach (var resource in queues)
+        {
+            var queue = (PostgresQueue)resource.Entry;
+            Guid? owner = queue.AutoDelete == true ? ConsumerManager.ConsumerId : null;
+
+            if (await queue
+                    .TryInsertAsync(connection, _schemaOptions, owner, cancellationToken)
+                    .ConfigureAwait(false) is { } rowId)
             {
-                await queue
-                    .ProvisionAsync(
-                        ConnectionManager,
-                        _schemaOptions,
-                        GetQueueOwner(queue),
-                        cancellationToken)
-                    .ConfigureAwait(false);
+                inserted.Add((resource, rowId));
             }
         }
 
-        foreach (var subscription in _topology.Subscriptions)
+        foreach (var resource in subscriptions)
         {
-            if (subscription.AutoProvision ?? autoProvision)
+            var subscription = (PostgresSubscription)resource.Entry;
+
+            if (await subscription
+                    .TryInsertAsync(connection, _schemaOptions, cancellationToken)
+                    .ConfigureAwait(false) is { } rowId)
             {
-                await subscription
-                    .ProvisionAsync(ConnectionManager, _schemaOptions, cancellationToken)
-                    .ConfigureAwait(false);
+                inserted.Add((resource, rowId));
             }
+        }
+
+        // A commit that is cancelled can have written the rows, which would then stay.
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+
+        foreach (var (resource, rowId) in inserted)
+        {
+            resource.RowId = rowId;
+        }
+    }
+
+    private async Task DeleteRowsAsync(
+        ReceiveEndpoint endpoint,
+        CancellationToken cancellationToken)
+    {
+        var unused = _topology
+            .GetRuntimeResources(endpoint)
+            .Where(static r => r.Endpoints.Count == 1 && r.RowId is not null)
+            .ToArray();
+        var subscriptionIds = unused
+            .Where(static r => r.Entry is PostgresSubscription)
+            .Select(static r => r.RowId!.Value)
+            .ToArray();
+        var queueIds = unused
+            .Where(static r => r.Entry is PostgresQueue)
+            .Select(static r => r.RowId!.Value)
+            .ToArray();
+
+        var connection = await ConnectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+
+        // The subscriptions go first, so that a later publish does not reach the queue.
+        await PostgresSubscription
+            .DeleteRowsAsync(connection, _schemaOptions, subscriptionIds, cancellationToken)
+            .ConfigureAwait(false);
+
+        // An endpoint that never started took nothing over, so what waits in its queue stays.
+        if (endpoint is PostgresReceiveEndpoint { IsStarted: true, Queue: { } queue })
+        {
+            // Deleting the row of the queue would remove the messages without reporting them.
+            var deleted = await MessageStore
+                .DeleteQueueMessagesAsync([queue.Name], cancellationToken)
+                .ConfigureAwait(false);
+
+            ReportDiscarded(deleted);
+        }
+
+        await PostgresQueue
+            .DeleteRowsAsync(connection, _schemaOptions, queueIds, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Recovers from consumer eviction by re-registering the consumer, re-provisioning
+    /// all queues (idempotent via ON CONFLICT DO UPDATE), and re-provisioning all
+    /// subscriptions (CASCADE-deleted temp queue subs need to be restored). What added endpoints
+    /// brought is inserted where it is missing.
+    /// </summary>
+    internal async Task RecoverFromEvictionAsync(CancellationToken cancellationToken)
+    {
+        await _provisioningLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            var queues = _topology.Queues;
+            var subscriptions = _topology.Subscriptions;
+            var added = _topology.GetResourcesOfAddedEndpoints();
+            var addedEntries = added.Select(static r => r.Entry).ToHashSet();
+            var autoProvision = _topology.AutoProvision;
+
+            await ConsumerManager.RegisterAsync(cancellationToken).ConfigureAwait(false);
+
+            foreach (var queue in queues)
+            {
+                if (!addedEntries.Contains(queue) && (queue.AutoProvision ?? autoProvision))
+                {
+                    await queue
+                        .ProvisionAsync(
+                            ConnectionManager,
+                            _schemaOptions,
+                            GetQueueOwner(queue),
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                }
+            }
+
+            foreach (var subscription in subscriptions)
+            {
+                if (!addedEntries.Contains(subscription)
+                    && (subscription.AutoProvision ?? autoProvision))
+                {
+                    await subscription
+                        .ProvisionAsync(ConnectionManager, _schemaOptions, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+            }
+
+            await InsertRowsAsync(added, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _provisioningLock.Release();
+        }
+    }
+
+    internal Uri GetQueueAddress(string queueName)
+        => PostgresQueue.CreateAddress(_topology.Address, queueName);
+
+    internal void ReportEnqueued(
+        IReadOnlyList<PostgresMessageCopy> copies,
+        MessageEnvelope envelope,
+        string? token)
+    {
+        if (Observers is not { } observers)
+        {
+            return;
+        }
+
+        foreach (var copy in copies)
+        {
+            observers.Report(
+                new(
+                    MessageDeliveryKind.Enqueued,
+                    Envelope: envelope,
+                    Token: token,
+                    Address: GetQueueAddress(copy.QueueName))
+                {
+                    DeliveryId = copy.TransportMessageId.ToString("D"),
+                    Broker = Broker
+                });
+        }
+    }
+
+    private void ReportDiscarded(IReadOnlyList<PostgresMessageCopy> copies)
+    {
+        if (Observers is not { } observers)
+        {
+            return;
+        }
+
+        foreach (var copy in copies)
+        {
+            observers.Report(
+                new(MessageDeliveryKind.Discarded, Address: GetQueueAddress(copy.QueueName))
+                {
+                    DeliveryId = copy.TransportMessageId.ToString("D"),
+                    Broker = Broker
+                });
         }
     }
 

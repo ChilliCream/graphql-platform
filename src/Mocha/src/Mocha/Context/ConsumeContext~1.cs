@@ -2,7 +2,8 @@ using Mocha.Middlewares;
 
 namespace Mocha;
 
-internal sealed class ConsumeContext<TMessage> : IConsumeContext<TMessage>, IDisposable
+internal sealed class ConsumeContext<TMessage>
+    : IConsumeContext<TMessage>, IConsumeContextWrapper, IDisposable
 {
     private IConsumeContext? _inner;
 
@@ -11,7 +12,8 @@ internal sealed class ConsumeContext<TMessage> : IConsumeContext<TMessage>, IDis
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
     }
 
-    private IConsumeContext Inner => _inner ?? throw new ObjectDisposedException(nameof(ConsumeContext<TMessage>));
+    public IConsumeContext Inner
+        => _inner ?? throw new ObjectDisposedException(nameof(ConsumeContext<TMessage>));
 
     public TMessage Message
         => field ??=

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Mocha.EntityFrameworkCore;
 using Mocha.EntityFrameworkCore.Postgres;
+using Mocha.Outbox;
 using Npgsql;
 
 namespace Mocha.Scheduling;
@@ -71,7 +73,23 @@ public static class SchedulingServiceCollectionExtensions
 
         builder.Services.AddSingleton<ScheduledMessageWorker>();
 
-        builder.Services.AddHostedService(sp => sp.GetRequiredService<ScheduledMessageWorker>());
+        builder.Services.AddMessagingHostedService<ScheduledMessageWorker>();
+
+        // Unlike a repeated dispatcher, a repeated store would be cleared once per registration.
+        if (!builder.Services.Any(descriptor =>
+            descriptor.ServiceType == typeof(PostgresScheduledPendingMessageStore)
+            && Equals(descriptor.ServiceKey, contextType)))
+        {
+            builder.Services.AddKeyedSingleton(contextType, (sp, _) =>
+            {
+                var optionsMonitor = sp
+                    .GetRequiredService<IOptionsMonitor<PostgresScheduledMessageOptions>>();
+                var options = optionsMonitor.Get(builder.Name);
+                return new PostgresScheduledPendingMessageStore(sp, options);
+            });
+            builder.Services.AddSingleton<IPendingMessageStore>(sp =>
+                sp.GetRequiredKeyedService<PostgresScheduledPendingMessageStore>(contextType));
+        }
 
         builder.Services.TryAddScoped(sp =>
             EfCoreScheduledMessageStore.Create(contextType, builder.Name, sp)
@@ -85,10 +103,16 @@ public static class SchedulingServiceCollectionExtensions
 
         builder.UseSchedulingCore();
 
+        builder.ConfigureEntityFrameworkServices(static services =>
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<IInterceptor, OutboxCommitProbeInterceptor>()));
+
         return builder;
     }
 
-    private static void ConfigureScheduledMessageTableInfo(ScheduledMessageTableInfo scheduledMessage, IModel model)
+    internal static void ConfigureScheduledMessageTableInfo(
+        ScheduledMessageTableInfo scheduledMessage,
+        IModel model)
     {
         var entity = model.FindEntityType(typeof(ScheduledMessage));
         if (entity is null)
@@ -135,6 +159,16 @@ public static class SchedulingServiceCollectionExtensions
             }
         }
 
+        var endpointAddressProperty = entity.FindProperty(nameof(ScheduledMessage.EndpointAddress));
+        if (endpointAddressProperty is not null)
+        {
+            var columnName = endpointAddressProperty.GetColumnName(storeObject.Value);
+            if (columnName is not null)
+            {
+                scheduledMessage.EndpointAddress = columnName;
+            }
+        }
+
         var scheduledTimeProperty = entity.FindProperty(nameof(ScheduledMessage.ScheduledTime));
         if (scheduledTimeProperty is not null)
         {
@@ -142,6 +176,16 @@ public static class SchedulingServiceCollectionExtensions
             if (columnName is not null)
             {
                 scheduledMessage.ScheduledTime = columnName;
+            }
+        }
+
+        var leasedUntilProperty = entity.FindProperty(nameof(ScheduledMessage.LeasedUntil));
+        if (leasedUntilProperty is not null)
+        {
+            var columnName = leasedUntilProperty.GetColumnName(storeObject.Value);
+            if (columnName is not null)
+            {
+                scheduledMessage.LeasedUntil = columnName;
             }
         }
 

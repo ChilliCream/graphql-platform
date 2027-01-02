@@ -41,6 +41,38 @@ public sealed class BatchOptionsTests
         );
     }
 
+    public static TheoryData<TimeSpan> TooLongBatchTimeouts
+        => [TimeSpan.FromMilliseconds(4_294_967_295), TimeSpan.MaxValue];
+
+    [Theory]
+    [MemberData(nameof(TooLongBatchTimeouts))]
+    public void AddBatchHandler_Should_ThrowArgumentOutOfRange_When_BatchTimeoutExceedsLimit(
+        TimeSpan timeout)
+    {
+        // arrange & act
+        void Register()
+            => CreateRuntime(
+                b => b.AddBatchHandler<TestBatchHandler>(opts => opts.BatchTimeout = timeout));
+
+        // assert
+        Assert.Throws<ArgumentOutOfRangeException>("BatchTimeout", Register);
+    }
+
+    [Fact]
+    public void AddBatchHandler_Should_Succeed_When_BatchTimeoutIsTheLimit()
+    {
+        // arrange
+        var timeout = TimeSpan.FromMilliseconds(4_294_967_294);
+
+        // act
+        var exception = Record.Exception(
+            () => CreateRuntime(
+                b => b.AddBatchHandler<TestBatchHandler>(opts => opts.BatchTimeout = timeout)));
+
+        // assert
+        Assert.Null(exception);
+    }
+
     [Fact]
     public void AddBatchHandler_Should_Succeed_When_MaxBatchSizeIsOne()
     {

@@ -9,6 +9,8 @@ internal sealed class NoOpSagaTransaction : ISagaTransaction
 
     private NoOpSagaTransaction() { }
 
+    public bool IsNested => true;
+
     public Task CommitAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task RollbackAsync(CancellationToken cancellationToken) => Task.CompletedTask;

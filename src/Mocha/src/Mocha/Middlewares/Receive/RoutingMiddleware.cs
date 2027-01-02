@@ -21,10 +21,12 @@ internal sealed class RoutingMiddleware(IMessageRouter router)
 
         foreach (var route in router.GetInboundByEndpoint(context.Endpoint))
         {
-            if (route.Consumer is not null && route.Condition.Matches(context))
+            if (route.Consumer is { } consumer
+                && (feature.TargetConsumer is null || feature.TargetConsumer == consumer)
+                && route.Condition.Matches(context))
             {
                 // Consumers are collected on the feature for later execution middleware.
-                feature.Consumers.Add(route.Consumer);
+                feature.Consumers.Add(consumer);
             }
         }
 

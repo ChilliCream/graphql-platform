@@ -15,6 +15,7 @@ namespace Mocha.Outbox;
 /// the messages of one transaction one at a time in the order they were written. Messages with the same ordering
 /// key are dispatched one at a time across transactions. A message that fails is dispatched again after a fixed
 /// delay and holds back the later messages of its transaction and of its ordering key.
+/// The polls and the retry delay run on the <see cref="TimeProvider"/> of the host.
 /// </summary>
 public sealed class PostgresOutboxProcessor
 {
@@ -76,7 +77,7 @@ public sealed class PostgresOutboxProcessor
     {
         using var stoppingCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var signals = Channel.CreateBounded<Signal>(s_signalChannelOptions);
-        var poll = new PollSchedule(signals.Writer, _options.PollingInterval);
+        var poll = new PollSchedule(signals.Writer, _options.PollingInterval, _timeProvider);
         await using var pollDisposal = poll.ConfigureAwait(false);
 
         var tasks = new Task[_options.MaxConcurrency + 1];
@@ -117,18 +118,18 @@ public sealed class PostgresOutboxProcessor
             .ReadAllAsync(cancellationToken)
             .ConfigureAwait(false))
         {
-            var nextPollingInterval = await ProcessPendingAsync(signals.Writer, cancellationToken)
+            var nextPollTime = await ProcessPendingAsync(signals.Writer, cancellationToken)
                 .ConfigureAwait(false);
 
             // The next poll comes when the next message is due.
-            if (nextPollingInterval is { } interval && interval < _options.PollingInterval)
+            if (nextPollTime is { } time)
             {
-                poll.NextIn(interval);
+                poll.At(time);
             }
         }
     }
 
-    private async ValueTask<TimeSpan?> ProcessPendingAsync(
+    private async ValueTask<DateTimeOffset?> ProcessPendingAsync(
         ChannelWriter<Signal> signals,
         CancellationToken cancellationToken)
     {
@@ -167,7 +168,7 @@ public sealed class PostgresOutboxProcessor
 
                 if (!result.WasProcessed)
                 {
-                    return result.NextPollingInterval;
+                    return result.NextPollTime;
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
@@ -179,26 +180,29 @@ public sealed class PostgresOutboxProcessor
         }
     }
 
-    private async Task<TimeSpan?> GetNextPollingIntervalAsync(
+    private async Task<DateTimeOffset?> GetNextPollTimeAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
+        DateTimeOffset claimedAt,
         CancellationToken cancellationToken)
     {
         var command = connection.CreateCommand();
         await using var commandDisposal = command.ConfigureAwait(false);
         command.Transaction = transaction;
-        command.CommandText = _options.Queries.NextPollingInterval;
+        command.CommandText = _options.Queries.NextDueTime;
         await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
         if (await command
             .ExecuteScalarAsync(cancellationToken)
-            .ConfigureAwait(false) is not double secondsUntilDue)
+            .ConfigureAwait(false) is not DateTime dueTime)
         {
             return null;
         }
 
         // The claim did not return the transaction that is due, so another instance holds it.
-        return secondsUntilDue <= 0 ? _options.HeldMessagePollingInterval : TimeSpan.FromSeconds(secondsUntilDue);
+        return dueTime <= claimedAt
+            ? _timeProvider.GetUtcNow() + _options.HeldMessagePollingInterval
+            : new DateTimeOffset(dueTime);
     }
 
     /// <summary>
@@ -283,13 +287,15 @@ public sealed class PostgresOutboxProcessor
 
         try
         {
+            // The claim and the query for the next poll judge the rows by the same time.
+            var now = _timeProvider.GetUtcNow();
             Guid? transactionId = null;
             var lastHandledId = Guid.Empty;
             var failedId = Guid.Empty;
             var failedAttempt = 0;
             var handled = 0;
             var rows = 0;
-            var failed = false;
+            DateTimeOffset? retryAt = null;
             var isWaiting = false;
             var handledOrderedMessage = false;
 
@@ -308,6 +314,8 @@ public sealed class PostgresOutboxProcessor
                 {
                     command.CommandText = _options.Queries.ProcessEvent;
                 }
+
+                command.Parameters.AddTimestamp("@now", now);
 
                 await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
@@ -343,10 +351,16 @@ public sealed class PostgresOutboxProcessor
                         var attempt = reader.GetInt32(3);
                         var envelope = Serializer.ReadMessageEnvelopeSafe(reader, 1, _logger);
 
-                        if (!await TryDispatchAsync(id, envelope, attempt, cancellationToken)
-                            .ConfigureAwait(false))
+                        retryAt = await TryDispatchAsync(
+                                id,
+                                envelope,
+                                transactionId,
+                                attempt,
+                                cancellationToken)
+                            .ConfigureAwait(false);
+
+                        if (retryAt is not null)
                         {
-                            failed = true;
                             failedId = id;
                             failedAttempt = attempt;
                             break;
@@ -363,7 +377,7 @@ public sealed class PostgresOutboxProcessor
                 }
             }
 
-            if (!failed && handled == 0 && cancellationToken.IsCancellationRequested)
+            if (retryAt is null && handled == 0 && cancellationToken.IsCancellationRequested)
             {
                 // The attempt counted for the first message is released.
                 await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
@@ -373,22 +387,22 @@ public sealed class PostgresOutboxProcessor
 
             if (rows == 0)
             {
-                // The claim of one transaction has no polling interval.
-                TimeSpan? nextPollingInterval = null;
+                // The claim of one transaction has no next poll.
+                DateTimeOffset? nextPollTime = null;
 
                 if (claimTransactionId is null)
                 {
-                    // The interval is read in the transaction of the claim, so that both see the same time.
-                    nextPollingInterval = await GetNextPollingIntervalAsync(
+                    nextPollTime = await GetNextPollTimeAsync(
                             connection,
                             transaction,
+                            now,
                             cancellationToken)
                         .ConfigureAwait(false);
                 }
 
                 await CommitAsync(transaction).ConfigureAwait(false);
 
-                return new EventResult(false, nextPollingInterval, 0, false, false, false);
+                return new EventResult(false, nextPollTime, 0, false, false, false);
             }
 
             // Progress is kept on shutdown, so the completion statements ignore the cancellation token.
@@ -415,12 +429,13 @@ public sealed class PostgresOutboxProcessor
                 }
             }
 
-            if (failed)
+            if (retryAt is { } dueTime)
             {
                 await RescheduleEventAsync(
                         connection,
                         failedId,
                         failedAttempt,
+                        dueTime,
                         transaction,
                         CancellationToken.None)
                     .ConfigureAwait(false);
@@ -430,7 +445,13 @@ public sealed class PostgresOutboxProcessor
             // new due time are stored and the loop continues with the next transaction.
             await CommitAsync(transaction).ConfigureAwait(false);
 
-            return new EventResult(true, null, rows, failed, isWaiting, handledOrderedMessage);
+            return new EventResult(
+                true,
+                null,
+                rows,
+                retryAt is not null,
+                isWaiting,
+                handledOrderedMessage);
         }
         catch (Exception ex)
         {
@@ -463,12 +484,14 @@ public sealed class PostgresOutboxProcessor
     }
 
     /// <summary>
-    /// Dispatches the message. Returns <c>true</c> when the message can be deleted because it was sent or has
-    /// expired, and <c>false</c> when it stays in the outbox and is retried after the retry delay.
+    /// Dispatches the message and reports what became of its row. Returns <c>null</c> when the
+    /// message can be deleted because it was sent, handed to the scheduled message store or has
+    /// expired, and otherwise the time at which the message that stays in the outbox is retried.
     /// </summary>
-    private async ValueTask<bool> TryDispatchAsync(
+    private async ValueTask<DateTimeOffset?> TryDispatchAsync(
         Guid id,
         MessageEnvelope? envelope,
+        Guid? transactionId,
         int attempt,
         CancellationToken cancellationToken)
     {
@@ -477,14 +500,21 @@ public sealed class PostgresOutboxProcessor
             _logger.CouldNotDeserializeMessageBody(id);
             LogIfRepeatedlyFailed(id, null, attempt);
 
-            return false;
+            return ReportRelayFailed(
+                id,
+                null,
+                transactionId,
+                ThrowHelper.OutboxEnvelopeUnreadable(id));
         }
 
         if (envelope.DeliverBy is { } deadline && deadline <= _timeProvider.GetUtcNow())
         {
+            _runtime.GetDeliveryObservers()?.Report(
+                new(MessageDeliveryKind.Expired, Envelope: envelope) { OutboxRowId = id });
             _logger.OutboxMessageExpired(id);
+            ReportRelayed(id, envelope, transactionId);
 
-            return true;
+            return null;
         }
 
         var endpoint = ResolveDispatchEndpoint(envelope);
@@ -494,14 +524,19 @@ public sealed class PostgresOutboxProcessor
             _logger.CouldNotDetermineDestination(id, envelope.DestinationAddress);
             LogIfRepeatedlyFailed(id, envelope, attempt);
 
-            return false;
+            return ReportRelayFailed(
+                id,
+                envelope,
+                transactionId,
+                ThrowHelper.OutboxDestinationUnresolved(id, envelope.DestinationAddress));
         }
 
         try
         {
-            await SendAsync(envelope, endpoint, cancellationToken).ConfigureAwait(false);
+            await SendAsync(id, envelope, endpoint, cancellationToken).ConfigureAwait(false);
+            ReportRelayed(id, envelope, transactionId);
 
-            return true;
+            return null;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
@@ -514,8 +549,41 @@ public sealed class PostgresOutboxProcessor
                 attempt);
             LogIfRepeatedlyFailed(id, envelope, attempt);
 
-            return false;
+            return ReportRelayFailed(id, envelope, transactionId, ex);
         }
+    }
+
+    private void ReportRelayed(Guid id, MessageEnvelope envelope, Guid? transactionId)
+        => _runtime.GetDeliveryObservers()?.Report(
+            new(MessageDeliveryKind.OutboxRelayed, Envelope: envelope, TransactionId: transactionId)
+            {
+                OutboxRowId = id
+            });
+
+    // Reports the failure and returns the time at which the message is retried.
+    private DateTimeOffset ReportRelayFailed(
+        Guid id,
+        MessageEnvelope? envelope,
+        Guid? transactionId,
+        Exception exception)
+    {
+        var delay = TimeSpan.FromSeconds(PostgresMessageOutboxQueries.RetryDelaySeconds);
+        var dueTime = _timeProvider.GetUtcNow() + delay;
+
+        _runtime.GetDeliveryObservers()?.Report(
+            new(
+                MessageDeliveryKind.OutboxRelayFailed,
+                Envelope: envelope,
+                Exception: exception,
+                TransactionId: transactionId,
+                Delay: delay)
+            {
+                OutboxRowId = id,
+                Parked = ParkedDeliveryKind.OutboxRelay,
+                DueTime = dueTime
+            });
+
+        return dueTime;
     }
 
     private void LogIfRepeatedlyFailed(Guid id, MessageEnvelope? envelope, int timesSent)
@@ -541,30 +609,90 @@ public sealed class PostgresOutboxProcessor
     /// </summary>
     private sealed class PollSchedule : IAsyncDisposable
     {
-        private readonly Timer _timer;
+        private readonly object _lock = new();
+        private readonly ChannelWriter<Signal> _signals;
         private readonly TimeSpan _pollingInterval;
+        private readonly TimeProvider _timeProvider;
+        private readonly ITimer _timer;
 
-        public PollSchedule(ChannelWriter<Signal> signals, TimeSpan pollingInterval)
+        // The time of the early poll that the timer is armed for, or the maximum when there is none.
+        private DateTimeOffset _pendingTime = DateTimeOffset.MaxValue;
+
+        public PollSchedule(
+            ChannelWriter<Signal> signals,
+            TimeSpan pollingInterval,
+            TimeProvider timeProvider)
         {
+            _signals = signals;
             _pollingInterval = pollingInterval;
-            _timer = new Timer(
-                static state => ((ChannelWriter<Signal>)state!).TryWrite(default),
-                signals,
+            _timeProvider = timeProvider;
+            _timer = timeProvider.CreateTimer(
+                static state => ((PollSchedule)state!).OnElapsed(),
+                this,
                 pollingInterval,
                 pollingInterval);
         }
 
         /// <summary>
-        /// Replaces the pending poll with one after <paramref name="delay"/>.
+        /// Signals a worker at <paramref name="time"/>, and at once when that time has come.
+        /// An earlier pending poll is kept, and a time that is not sooner than a polling interval
+        /// is left to the periodic poll.
         /// </summary>
-        public void NextIn(TimeSpan delay) => _timer.Change(delay, _pollingInterval);
+        public void At(DateTimeOffset time)
+        {
+            lock (_lock)
+            {
+                var delay = time - _timeProvider.GetUtcNow();
+
+                if (delay > TimeSpan.Zero)
+                {
+                    // Another worker can come with a later time from an older look at the table.
+                    if (delay >= _pollingInterval || time >= _pendingTime)
+                    {
+                        return;
+                    }
+
+                    _pendingTime = time;
+                    _timer.Change(delay, _pollingInterval);
+
+                    // The clock can have moved before the timer was armed, which then fires late.
+                    var remaining = time - _timeProvider.GetUtcNow();
+
+                    if (remaining > TimeSpan.Zero)
+                    {
+                        // The second arming counts from the moved clock.
+                        if (remaining < delay)
+                        {
+                            _timer.Change(remaining, _pollingInterval);
+                        }
+
+                        return;
+                    }
+
+                    _pendingTime = DateTimeOffset.MaxValue;
+                }
+
+                _signals.TryWrite(default);
+            }
+        }
 
         public ValueTask DisposeAsync() => _timer.DisposeAsync();
+
+        private void OnElapsed()
+        {
+            lock (_lock)
+            {
+                // A timer can fire shortly before its time. The poll that follows arms it again.
+                _pendingTime = DateTimeOffset.MaxValue;
+            }
+
+            _signals.TryWrite(default);
+        }
     }
 
     private readonly record struct EventResult(
         bool WasProcessed,
-        TimeSpan? NextPollingInterval,
+        DateTimeOffset? NextPollTime,
         int Rows,
         bool SendFailed,
         bool IsWaiting,
@@ -613,6 +741,7 @@ public sealed class PostgresOutboxProcessor
     }
 
     private async ValueTask SendAsync(
+        Guid id,
         MessageEnvelope envelope,
         DispatchEndpoint endpoint,
         CancellationToken cancellationToken)
@@ -657,10 +786,15 @@ public sealed class PostgresOutboxProcessor
                     && scheduledTime > _timeProvider.GetUtcNow())
                 {
                     context.ScheduledTime = scheduledTime;
-                    await context
+                    var token = await context
                         .GetScheduledMessageStore()
                         .PersistAsync(context, cancellationToken)
                         .ConfigureAwait(false);
+                    _runtime.ReportDelivery(
+                        new(MessageDeliveryKind.Scheduled, context, context.Envelope, Token: token)
+                        {
+                            OutboxRowId = id
+                        });
                 }
                 else
                 {
@@ -727,6 +861,7 @@ public sealed class PostgresOutboxProcessor
         NpgsqlConnection connection,
         Guid eventId,
         int attempt,
+        DateTimeOffset dueTime,
         NpgsqlTransaction transaction,
         CancellationToken cancellationToken)
     {
@@ -737,6 +872,7 @@ public sealed class PostgresOutboxProcessor
         command.Transaction = transaction;
         command.Parameters.AddWithValue("@EventId", eventId);
         command.Parameters.AddWithValue("@TimesSent", attempt);
+        command.Parameters.AddTimestamp("@DueTime", dueTime);
 
         await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
@@ -805,8 +941,7 @@ file static class Serializer
     {
         try
         {
-            var envelope = reader.GetFieldValue<ReadOnlyMemory<byte>>(ordinal);
-            return MessageEnvelopeReader.Parse(envelope);
+            return MessageEnvelopeReader.Parse(reader.GetFieldValue<ReadOnlyMemory<byte>>(ordinal));
         }
         catch (Exception ex)
         {

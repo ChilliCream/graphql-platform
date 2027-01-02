@@ -33,17 +33,27 @@ public sealed class ReceiveCircuitBreakerMiddleware(
             catch (BrokenCircuitException ex)
             {
                 // Honor Polly's retry hint when available, but clamp to sane delay bounds.
-                var totalMilliseconds = (long)(ex.RetryAfter?.TotalMilliseconds ?? breakDuration.TotalMilliseconds);
-                totalMilliseconds = totalMilliseconds is < 0 or > uint.MaxValue
-                    ? (long)breakDuration.TotalMilliseconds
-                    : totalMilliseconds;
+                var delay = ex.RetryAfter ?? breakDuration;
 
-                await Task
-                    .Delay(
-                        TimeSpan.FromMilliseconds(totalMilliseconds),
-                        timeProvider,
-                        context.CancellationToken)
-                    .ConfigureAwait(false);
+                if (delay.TotalMilliseconds is <= -1 or > uint.MaxValue)
+                {
+                    delay = breakDuration;
+                }
+                else if (delay <= TimeSpan.Zero)
+                {
+                    // Polly leaves no time when a probe still runs as its break ends. Trying again
+                    // at once would spin on a clock that stands still.
+                    delay = TimeSpan.FromMilliseconds(1);
+                }
+
+                // Arm the timer before reporting the wait. Observers can advance a virtual clock.
+                var wait = timeProvider.DelayExactlyAsync(delay, context.CancellationToken);
+                context.ReportDelivery(
+                    MessageDeliveryKind.CircuitOpen,
+                    delay: delay,
+                    parked: ParkedDeliveryKind.CircuitBreaker,
+                    dueTime: timeProvider.GetUtcNow() + delay);
+                await wait.ConfigureAwait(false);
             }
         }
     }
@@ -75,7 +85,8 @@ public sealed class ReceiveCircuitBreakerMiddleware(
                     context.GetConfiguration(f => f.BreakDuration) ?? CircuitBreakerOptions.Defaults.BreakDuration;
 
                 var logger = context.Services.GetRequiredService<ILogger<ReceiveCircuitBreakerMiddleware>>();
-                var pipeline = new ResiliencePipelineBuilder()
+                var timeProvider = context.Services.GetRequiredService<TimeProvider>();
+                var pipeline = new ResiliencePipelineBuilder { TimeProvider = timeProvider }
                     .AddCircuitBreaker(
                         new CircuitBreakerStrategyOptions
                         {
@@ -85,8 +96,6 @@ public sealed class ReceiveCircuitBreakerMiddleware(
                             BreakDuration = breakDuration
                         }.WithLogging(logger, context, "Consumer"))
                     .Build();
-
-                var timeProvider = context.Services.GetRequiredService<TimeProvider>();
 
                 var middleware = new ReceiveCircuitBreakerMiddleware(pipeline, breakDuration, timeProvider);
 

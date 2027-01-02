@@ -242,7 +242,7 @@ public sealed class ReconnectionResilienceTests
         var connectionManager = new PostgresConnectionManager(db.ConnectionString, schemaOptions, logger);
         await connectionManager.EnsureMigratedAsync(CancellationToken.None);
 
-        var messageStore = new PostgresMessageStore(connectionManager, schemaOptions);
+        var messageStore = new PostgresMessageStore(connectionManager, schemaOptions, TimeProvider.System);
 
         await using var conn = new NpgsqlConnection(db.ConnectionString);
         await conn.OpenAsync(TestContext.Current.CancellationToken);

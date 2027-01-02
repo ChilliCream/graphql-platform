@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Mocha.Middlewares;
 
@@ -11,8 +12,11 @@ namespace Mocha.Transport.InMemory;
 public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>, IInMemoryResource
 {
     private readonly Channel<InMemoryQueueItem> _channel = Channel.CreateUnbounded<InMemoryQueueItem>();
+    private readonly InFlightMessages _undisposed = new();
+    private readonly Lock _lock = new();
 
     private ImmutableArray<InMemoryBinding> _bindings = [];
+    private InMemoryMessagingTransport? _transport;
 
     /// <summary>
     /// Gets the name that uniquely identifies this queue within the topology.
@@ -27,6 +31,7 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
     protected override void OnInitialize(InMemoryQueueConfiguration configuration)
     {
         Name = configuration.Name!;
+        _transport = (Topology as InMemoryMessagingTopology)?.MessagingTransport;
     }
 
     protected override void OnComplete(InMemoryQueueConfiguration configuration)
@@ -41,6 +46,11 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
         ImmutableInterlocked.Update(ref _bindings, (current) => current.Add(binding));
     }
 
+    internal void RemoveBinding(InMemoryBinding binding)
+    {
+        ImmutableInterlocked.Update(ref _bindings, (current) => current.Remove(binding));
+    }
+
     /// <summary>
     /// Enqueues a message envelope into this queue for consumption by a receive endpoint.
     /// </summary>
@@ -49,8 +59,64 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
     /// <returns>A task that completes when the envelope has been written to the internal channel.</returns>
     public ValueTask SendAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return ValueTask.FromCanceled(cancellationToken);
+        }
+
         var item = InMemoryQueueItem.Create(envelope);
-        return _channel.Writer.WriteAsync(item, cancellationToken);
+
+        if (_transport is { Observers: { } observers } transport)
+        {
+            observers.Report(
+                new(MessageDeliveryKind.Enqueued, Envelope: item.Envelope, Address: Address)
+                {
+                    DeliveryId = item.DeliveryId,
+                    Broker = transport.Broker
+                });
+        }
+
+        // Counted and written as one step, so that a drop finds in the channel every item it waits
+        // for.
+        lock (_lock)
+        {
+            item.Undisposed = _undisposed.Add();
+            return _channel.Writer.WriteAsync(item, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Removes the queued items.
+    /// </summary>
+    /// <returns>
+    /// A task that completes when the items that a consumer had already taken are disposed.
+    /// </returns>
+    internal Task DropQueuedItems(MessageDeliveryObservers? observers)
+    {
+        Task disposed;
+
+        lock (_lock)
+        {
+            disposed = _undisposed.WaitForCurrentAsync();
+        }
+
+        while (_channel.Reader.TryRead(out var item))
+        {
+            using (item)
+            {
+                observers?.Report(
+                    new(
+                        MessageDeliveryKind.SettlementSkipped,
+                        Envelope: item.Envelope,
+                        Address: Address)
+                    {
+                        DeliveryId = item.DeliveryId,
+                        Broker = _transport?.Broker
+                    });
+            }
+        }
+
+        return disposed;
     }
 
     /// <summary>
@@ -58,9 +124,19 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
     /// </summary>
     /// <param name="cancellationToken">A token to stop consuming.</param>
     /// <returns>An async enumerable of <see cref="InMemoryQueueItem"/> instances that must be disposed after processing.</returns>
-    public IAsyncEnumerable<InMemoryQueueItem> ConsumeAsync(CancellationToken cancellationToken)
+    public async IAsyncEnumerable<InMemoryQueueItem> ConsumeAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        return _channel.Reader.ReadAllAsync(cancellationToken);
+        while (await _channel.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            // A cancelled reader takes no further item. Otherwise a stopped endpoint takes and
+            // drops messages that are meant for the next reader of the queue.
+            while (!cancellationToken.IsCancellationRequested
+                && _channel.Reader.TryRead(out var item))
+            {
+                yield return item;
+            }
+        }
     }
 }
 
@@ -92,12 +168,18 @@ public class InMemoryQueueItem : IDisposable
     /// </summary>
     public MessageEnvelope Envelope => _envelope;
 
+    internal string DeliveryId { get; } = Guid.NewGuid().ToString("D");
+
+    internal InFlightMessages.Generation? Undisposed { get; set; }
+
     /// <summary>
     /// Returns the rented buffer to the shared array pool.
     /// </summary>
     public void Dispose()
     {
         ArrayPool<byte>.Shared.Return(_buffer);
+        Undisposed?.Release();
+        Undisposed = null;
     }
 
     /// <summary>

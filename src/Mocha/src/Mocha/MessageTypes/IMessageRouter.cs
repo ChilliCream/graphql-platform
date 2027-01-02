@@ -69,6 +69,12 @@ public interface IMessageRouter
     /// </summary>
     /// <param name="route">The outbound route to add or update.</param>
     void AddOrUpdate(OutboundRoute route);
+
+    /// <summary>
+    /// Removes an inbound route from the routing table. Removing an unknown route does nothing.
+    /// </summary>
+    /// <param name="route">The inbound route to remove.</param>
+    void Remove(InboundRoute route);
 }
 
 /// <summary>
@@ -274,6 +280,31 @@ public sealed class MessageRouter : IMessageRouter
         }
     }
 
+    public void Remove(InboundRoute route)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+
+        lock (_lock)
+        {
+            if (!_inboundRoutes.Remove(route, out var state))
+            {
+                return;
+            }
+
+            if (state.MessageType is { } messageType)
+            {
+                RemoveFromIndex(_inboundByType, messageType, route);
+            }
+
+            RemoveFromIndex(_inboundByConsumer, state.Consumer, route);
+
+            if (state.Endpoint is { } endpoint)
+            {
+                RemoveFromIndex(_inboundByEndpoint, endpoint, route);
+            }
+        }
+    }
+
     private static void UpdateIndex<TKey, TValue>(
         Dictionary<TKey, ImmutableHashSet<TValue>> index,
         TKey? oldKey,
@@ -345,7 +376,7 @@ public sealed class MessageRouter : IMessageRouter
         public required MessageType MessageType { get; set; }
     }
 
-    private static MessagingTransport ResolveTransport(
+    internal static MessagingTransport ResolveTransport(
         ImmutableArray<MessagingTransport> transports,
         OutboundRoute route)
     {

@@ -243,8 +243,13 @@ public sealed class ReceiveDeadLetterMiddlewareTests : ReceiveMiddlewareTestBase
         // endpoint's pipeline runs, RoutingMiddleware finds no consumers, and the dead-letter MW
         // must forward the envelope to the skipped endpoint.
         var recorder = new MessageRecorder();
+        var deliveries = new DeliveryRecorder();
         await using var provider = await CreateBusWithUnmatchedRouteAsync(
-            b => b.Services.AddSingleton(recorder),
+            b =>
+            {
+                b.Services.AddSingleton(recorder);
+                b.AddDiagnosticEventListener(deliveries);
+            },
             registerSkippedConvention: true);
 
         using var scope = provider.CreateScope();
@@ -255,6 +260,10 @@ public sealed class ReceiveDeadLetterMiddlewareTests : ReceiveMiddlewareTestBase
             new UnmatchedDeadLetterEvent { Id = "skipped-1" },
             new SendOptions { Endpoint = new Uri($"{InMemorySchema}:q/{NoopEndpointQueue}") },
             CancellationToken.None);
+        await deliveries.WaitAsync(
+            MessageDeliveryKind.Skipped,
+            1,
+            TestContext.Current.CancellationToken);
 
         // assert - one message lands on the skipped queue with the original message type intact.
         var skippedQueue = GetSkippedQueue(provider);
@@ -266,6 +275,149 @@ public sealed class ReceiveDeadLetterMiddlewareTests : ReceiveMiddlewareTestBase
         // "urn:message:<kebab-namespace>:<kebab-typename>" so search for the kebab-cased name.
         Assert.Contains("unmatched-dead-letter-event", envelope.MessageType);
         Assert.Empty(recorder.Messages);
+        Assert.Equal(
+            [MessageDeliveryKind.NoConsumerMatched, MessageDeliveryKind.Skipped],
+            deliveries
+                .Of(MessageDeliveryKind.NoConsumerMatched, MessageDeliveryKind.Skipped)
+                .Select(f => f.Kind));
+    }
+
+    [Fact]
+    public async Task ReportDelivery_Should_ReportNoConsumerMatched_When_EndpointHasNoSideQueue()
+    {
+        // arrange
+        var trace = new ReceiveTrace();
+        await using var provider = await CreateBusWithUnmatchedRouteAsync(
+            b =>
+            {
+                b.Services.AddSingleton(new MessageRecorder());
+                b.AddDiagnosticEventListener(trace);
+            },
+            registerSkippedConvention: false);
+
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.SendAsync(
+            new UnmatchedDeadLetterEvent { Id = "no-side-queue-1" },
+            new SendOptions { Endpoint = new Uri($"{InMemorySchema}:q/{NoopEndpointQueue}") },
+            CancellationToken.None);
+        await trace.Acknowledged.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(["NoConsumerMatched", "ReceiveEnded", "Acknowledged"], trace.Entries);
+        var reported = Assert.Single(trace.Unmatched);
+        Assert.Equal(
+            (true, true, true),
+            (reported.Context is not null, reported.Host is not null, reported.DeliveryId is not null));
+        Assert.Equal(
+            (null, null, null),
+            (reported.Consumer, reported.Attempt, reported.Exception));
+    }
+
+    [Fact]
+    public async Task ReportDelivery_Should_ReportOnlySkipped_When_ErrorQueueCannotBeReached()
+    {
+        // arrange
+        var deliveries = new DeliveryRecorder();
+        var services = new ServiceCollection();
+        var builder = services.AddMessageBus();
+        builder.AddEventHandler<DeadLetterThrowingEventHandler>();
+        builder.AddDiagnosticEventListener(deliveries);
+        builder.ConfigureMessageBus(b => b.UseDispatch(CreateFailingErrorQueueMiddleware()));
+        builder.AddInMemory(d =>
+        {
+            d.AddConvention(new TestErrorEndpointConvention());
+            d.AddConvention(new TestSkippedEndpointConvention());
+        });
+        await using var provider = services.BuildServiceProvider();
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(CancellationToken.None);
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(new DeadLetterTestEvent { Id = "unreachable-1" }, CancellationToken.None);
+        await deliveries.WaitAsync(
+            MessageDeliveryKind.Acknowledged,
+            1,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(
+            [MessageDeliveryKind.Skipped, MessageDeliveryKind.Acknowledged],
+            ReceiveDecisions(deliveries));
+    }
+
+    [Fact]
+    public async Task ReportDelivery_Should_ReportOnlyExpired_When_UnmatchedMessageIsExpired()
+    {
+        // arrange
+        var deliveries = new DeliveryRecorder();
+        await using var provider = await CreateBusWithUnmatchedRouteAsync(
+            b =>
+            {
+                b.Services.AddSingleton(new MessageRecorder());
+                b.AddDiagnosticEventListener(deliveries);
+            },
+            registerSkippedConvention: true);
+
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.SendAsync(
+            new UnmatchedDeadLetterEvent { Id = "expired-1" },
+            new SendOptions
+            {
+                Endpoint = new Uri($"{InMemorySchema}:q/{NoopEndpointQueue}"),
+                ExpirationTime = DateTimeOffset.UtcNow.AddMinutes(-1)
+            },
+            CancellationToken.None);
+        await deliveries.WaitAsync(
+            MessageDeliveryKind.Acknowledged,
+            1,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(
+            [MessageDeliveryKind.Expired, MessageDeliveryKind.Acknowledged],
+            ReceiveDecisions(deliveries));
+    }
+
+    [Fact]
+    public async Task ReportDelivery_Should_NotReportNoConsumerMatched_When_ReplyHasNoPendingRequest()
+    {
+        // arrange
+        var deliveries = new DeliveryRecorder();
+        await using var provider = await CreateBusWithUnmatchedRouteAsync(
+            b =>
+            {
+                b.Services.AddSingleton(new MessageRecorder());
+                b.AddDiagnosticEventListener(deliveries);
+            },
+            registerSkippedConvention: false);
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        var replyEndpoint =
+            (InMemoryReceiveEndpoint)runtime.Transports.Single().ReplyReceiveEndpoint!;
+        var replyQueue = new Uri($"{InMemorySchema}:q/{replyEndpoint.Queue.Name}");
+
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.SendAsync(
+            new UnmatchedDeadLetterEvent { Id = "late-reply-1" },
+            new SendOptions { Endpoint = replyQueue },
+            CancellationToken.None);
+        await deliveries.WaitAsync(
+            MessageDeliveryKind.Acknowledged,
+            1,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal([MessageDeliveryKind.Acknowledged], ReceiveDecisions(deliveries));
     }
 
     private const string InMemorySchema = InMemoryTransportConfiguration.DefaultSchema;
@@ -627,6 +779,22 @@ public sealed class ReceiveDeadLetterMiddlewareTests : ReceiveMiddlewareTestBase
         return provider;
     }
 
+    private static IEnumerable<MessageDeliveryKind> ReceiveDecisions(DeliveryRecorder deliveries)
+        => deliveries
+            .Of(
+                MessageDeliveryKind.NoConsumerMatched,
+                MessageDeliveryKind.Expired,
+                MessageDeliveryKind.Skipped,
+                MessageDeliveryKind.Acknowledged)
+            .Select(f => f.Kind);
+
+    private static DispatchMiddlewareConfiguration CreateFailingErrorQueueMiddleware()
+        => new(
+            static (context, next) => context.Endpoint.Name.EndsWith("_error")
+                ? _ => throw new InvalidOperationException("The error queue cannot be reached.")
+                : next,
+            "failing-error-queue");
+
     private static InMemoryQueue GetErrorQueue(ServiceProvider provider)
     {
         var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
@@ -785,7 +953,7 @@ public sealed class ReceiveDeadLetterMiddlewareTests : ReceiveMiddlewareTestBase
         public IFeatureCollection Features => null!;
         public MessageBusDescription Description => null!;
 
-        public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
+        public IChangeToken GetChangeToken() => new CancellationChangeToken(CancellationToken.None);
 
         public DispatchEndpoint GetSendEndpoint(MessageType messageType) => null!;
 
@@ -798,6 +966,15 @@ public sealed class ReceiveDeadLetterMiddlewareTests : ReceiveMiddlewareTestBase
         public MessageType? GetMessageType(string? identity) => null;
 
         public MessagingTransport? GetTransport(Uri address) => null;
+
+        public ValueTask<RuntimeConsumer> AddConsumerAsync(
+            Consumer consumer,
+            Action<ReceiveEndpointConfiguration>? configure,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public ValueTask ClearMessagesAsync(CancellationToken cancellationToken)
+            => throw new NotSupportedException();
     }
 
     private sealed class StubTransport : MessagingTransport
@@ -899,6 +1076,44 @@ public sealed class ReceiveDeadLetterMiddlewareTests : ReceiveMiddlewareTestBase
         public override void Return(T obj)
         {
             Interlocked.Increment(ref tracker.ReturnCount);
+        }
+    }
+
+    /// <summary>
+    /// Records in order the unmatched report, the acknowledgement and the end of the receive scope.
+    /// </summary>
+    private sealed class ReceiveTrace : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        private readonly ConcurrentQueue<string> _entries = new();
+        private readonly ConcurrentQueue<MessageDeliveryEvent> _unmatched = new();
+        private readonly TaskCompletionSource _acknowledged =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public string[] Entries => [.. _entries];
+
+        public MessageDeliveryEvent[] Unmatched => [.. _unmatched];
+
+        public Task Acknowledged => _acknowledged.Task;
+
+        public override IDisposable Receive(IReceiveContext context) => new ReceiveScope(_entries);
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.NoConsumerMatched)
+            {
+                _unmatched.Enqueue(delivery);
+                _entries.Enqueue(nameof(MessageDeliveryKind.NoConsumerMatched));
+            }
+            else if (delivery.Kind == MessageDeliveryKind.Acknowledged)
+            {
+                _entries.Enqueue(nameof(MessageDeliveryKind.Acknowledged));
+                _acknowledged.TrySetResult();
+            }
+        }
+
+        private sealed class ReceiveScope(ConcurrentQueue<string> entries) : IDisposable
+        {
+            public void Dispose() => entries.Enqueue("ReceiveEnded");
         }
     }
 

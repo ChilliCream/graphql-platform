@@ -20,7 +20,7 @@ internal sealed class PostgresDbContextOutbox(ICurrentDbContext currentContext)
     private Utf8JsonWriter? _jsonWriter;
     private List<JsonDocument>? _documents;
 
-    public EntityEntry Stage(MessageEnvelope envelope)
+    public EntityEntry Stage(MessageEnvelope envelope, out Guid rowId)
     {
         var context = currentContext.Context;
         _timeProvider ??= context.GetMessagingServices().TimeProvider;
@@ -55,6 +55,7 @@ internal sealed class PostgresDbContextOutbox(ICurrentDbContext currentContext)
             var entry = Add(context, message);
             (_documents ??= []).Add(document);
             document = null;
+            rowId = message.Id;
 
             return entry;
         }

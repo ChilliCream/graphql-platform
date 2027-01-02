@@ -128,6 +128,38 @@ public sealed class ShutdownTests(PostgresFixture fixture)
         Assert.Equal([(false, null, 0, false), (false, null, 0, false)], await ReadMessagesAsync(db.ConnectionString));
     }
 
+    [Fact]
+    public async Task StopAsync_Should_UnregisterConsumer_When_HostIsStoppedTwiceAtOnce()
+    {
+        // arrange
+        await using var db = await fixture.CreateDatabaseAsync("shutdown_twice");
+        await using var provider = CreateProvider<NoOpHandler>(db.ConnectionString, new HandlerGate());
+        var services = provider.GetServices<IHostedService>().ToArray();
+        await StartAsync(services);
+
+        // act
+        await Task.WhenAll(StopAsync(services), StopAsync(services));
+
+        // assert
+        Assert.Equal(0, await CountConsumersAsync(db.ConnectionString));
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_UnregisterConsumer_When_HostIsStoppedAndDisposedAtOnce()
+    {
+        // arrange
+        await using var db = await fixture.CreateDatabaseAsync("shutdown_stop_dispose");
+        await using var provider = CreateProvider<NoOpHandler>(db.ConnectionString, new HandlerGate());
+        var services = provider.GetServices<IHostedService>().ToArray();
+        await StartAsync(services);
+
+        // act
+        await Task.WhenAll(StopAsync(services), DisposeAsync(provider));
+
+        // assert
+        Assert.Equal(0, await CountConsumersAsync(db.ConnectionString));
+    }
+
     private static ServiceProvider CreateProvider<THandler>(
         string connectionString,
         HandlerGate gate)

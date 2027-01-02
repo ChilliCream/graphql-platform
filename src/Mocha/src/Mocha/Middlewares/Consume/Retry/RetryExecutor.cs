@@ -26,7 +26,8 @@ internal static class RetryExecutor
         Action<TState, Exception, int, TimeSpan>? onRetry,
         Action<TState, Exception>? onDiscard,
         TimeProvider timeProvider,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<TState, Exception>? onExhausted = null)
     {
         var attempts = 0;
 
@@ -71,19 +72,19 @@ internal static class RetryExecutor
 
                 if (attempts > (retryConfig.Attempts ?? RetryPolicyDefaults.Attempts))
                 {
+                    onExhausted?.Invoke(state, ex);
                     throw;
                 }
 
                 // Calculate delay.
                 var delay = CalculateDelay(attempts, retryConfig);
 
-                // Notify caller of retry attempt.
+                // Arm the timer before reporting the retry. Observers can advance a virtual clock.
+                var wait = delay > TimeSpan.Zero
+                    ? Task.Delay(delay, timeProvider, cancellationToken)
+                    : Task.CompletedTask;
                 onRetry?.Invoke(state, ex, attempts, delay);
-
-                if (delay > TimeSpan.Zero)
-                {
-                    await Task.Delay(delay, timeProvider, cancellationToken).ConfigureAwait(false);
-                }
+                await wait.ConfigureAwait(false);
             }
         }
     }

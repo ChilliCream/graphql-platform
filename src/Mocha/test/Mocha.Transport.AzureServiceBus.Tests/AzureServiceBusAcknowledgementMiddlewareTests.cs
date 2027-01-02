@@ -1,10 +1,12 @@
 using Azure.Messaging.ServiceBus;
+using Azure.Messaging.ServiceBus.Administration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Mocha.Middlewares;
 using Mocha.Transport.AzureServiceBus.Features;
 using Mocha.Transport.AzureServiceBus.Middlewares;
+using Mocha.Transport.AzureServiceBus.Tests.Helpers;
 
 namespace Mocha.Transport.AzureServiceBus.Tests;
 
@@ -170,6 +172,36 @@ public sealed class AzureServiceBusAcknowledgementMiddlewareTests
         Assert.Empty(logger.Collector.GetSnapshot());
     }
 
+    [Theory]
+    [InlineData(false, MessageDeliveryKind.Acknowledged)]
+    [InlineData(true, MessageDeliveryKind.Released)]
+    public async Task InvokeAsync_Should_ReportSettlement_When_HandlerReturnsOrThrows(
+        bool fail,
+        MessageDeliveryKind expected)
+    {
+        // arrange
+        var listener = new SettlementObserver();
+        var (context, _) = CreateContext(false, "orders", Xunit.TestContext.Current.CancellationToken);
+        await using var provider = new ServiceCollection()
+            .AddSingleton<ServiceBusClient>(new FakeServiceBusClient(_ => null))
+            .AddSingleton<ServiceBusAdministrationClient>(new FakeServiceBusAdministrationClient())
+            .AddMessageBus()
+            .AddDiagnosticEventListener(listener)
+            .AddAzureServiceBus(t => t.AutoProvision(false))
+            .Services.BuildServiceProvider();
+        context.Runtime = provider.GetRequiredService<IMessagingRuntime>();
+        var middleware = new AzureServiceBusAcknowledgementMiddleware();
+
+        // act
+        var error = await Record.ExceptionAsync(() => middleware.InvokeAsync(
+            context,
+            _ => fail ? throw new InvalidOperationException() : ValueTask.CompletedTask).AsTask());
+
+        // assert
+        Assert.Equal(fail, error is InvalidOperationException);
+        Assert.Equal(expected, Assert.Single(listener.Events));
+    }
+
     private static (ReceiveContext Context, RecordingSettlement Settlement) CreateContext(
         bool isSession,
         string entityPath,
@@ -225,6 +257,14 @@ public sealed class AzureServiceBusAcknowledgementMiddlewareTests
     /// <see cref="RecordingServiceBusSessionReceiver"/> so tests can assert on call counts,
     /// the propagated cancellation token, and the entity path the middleware selected.
     /// </summary>
+    private sealed class SettlementObserver : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        public List<MessageDeliveryKind> Events { get; } = [];
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+            => Events.Add(delivery.Kind);
+    }
+
     private sealed class RecordingSettlement
     {
         public int CompleteCallCount { get; private set; }

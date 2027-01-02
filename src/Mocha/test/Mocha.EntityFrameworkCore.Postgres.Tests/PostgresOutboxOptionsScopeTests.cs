@@ -199,6 +199,7 @@ public sealed class PostgresOutboxOptionsScopeTests(PostgresFixture fixture) : I
         return new PostgresMessageOutbox(
             db,
             new StubOutboxSignal(),
+            TimeProvider.System,
             options.Queries.InsertEnvelope,
             requireTransaction: true);
     }

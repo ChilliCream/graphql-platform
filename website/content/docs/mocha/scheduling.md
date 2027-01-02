@@ -191,7 +191,7 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 }
 ```
 
-This maps the `ScheduledMessage` entity to a `scheduled_messages` table with columns for the envelope, scheduled time, retry count, and error tracking.
+This maps the `ScheduledMessage` entity to a `scheduled_messages` table with columns for the envelope, endpoint address (`endpoint_address`), scheduled time, lease (`leased_until`), retry count, and error tracking.
 
 **3. Register the scheduling services.**
 
@@ -212,6 +212,10 @@ builder.Services
 | `AddPostgresScheduledMessages()` | Adds the `ScheduledMessage` entity configuration to the EF Core model.                                                      |
 
 `UsePostgresScheduling()` sets up everything needed to persist scheduled messages in Postgres and dispatch them at the right time. Outgoing messages with a `ScheduledTime` are intercepted and written to the `scheduled_messages` table instead of being sent to the transport. A background worker continuously polls for due messages and sends them to the transport. EF Core interceptors signal the worker when `SaveChanges` or a transaction commit occurs, enabling low-latency wake-up.
+
+A stored message is due by the clock of your application: the `TimeProvider` registered in the services, or the system clock.
+
+The `endpoint_address` column holds the address of the queue or exchange that a stored message is sent to. A delayed redelivery goes to the queue whose handler failed, and the other subscribers of the message do not receive it again. A reply or a fault that is on its way to the requester has no endpoint address and goes to the destination in its stored envelope. The endpoint address names the host, port, and virtual host of the broker. After one of them has changed, or in an instance that names the broker differently, only a delayed redelivery cannot be sent. It stays in the table, because the destination in its envelope would reach every subscriber again. Any other message is then sent to the destination in its stored envelope, by an instance that has an endpoint for that destination.
 
 When `UsePostgresScheduling()` is configured, `SchedulePublishAsync` and `ScheduleSendAsync` return cancellable results with tokens you can pass to `CancelScheduledMessageAsync`.
 
@@ -298,7 +302,9 @@ The PostgreSQL, InMemory, and Azure Service Bus transports each have a schedulin
 
 ## Retry behavior
 
-This section applies to the `UsePostgresScheduling()` fallback store. If a scheduled message fails to dispatch, the scheduler dispatches it again after 10 seconds, until the transport accepts it. The `times_sent` column counts the attempts and the `last_error` column holds the last failure. After a failed dispatch the scheduler also pauses for 10 seconds, so other due messages can be up to 10 seconds late while a message fails. When the attempt count of a message is a multiple of 10, the dispatcher logs a `Critical` entry. The `max_attempts` column is not applied.
+This section applies to the `UsePostgresScheduling()` fallback store. If a scheduled message fails to dispatch, the scheduler dispatches it again after 10 seconds, until the transport accepts it. The `times_sent` column counts the attempts and the `last_error` column holds the last failure. After a failed dispatch the scheduler also pauses for 10 seconds, so another due message can be up to 10 seconds late for each failing message that the scheduler tries before it. It first tries the due messages that it has not tried yet, by their scheduled time, and then the failed ones, in the order in which their leases ended. When the attempt count of a message is a multiple of 10, the dispatcher logs a `Critical` entry. The `max_attempts` column is not applied.
+
+Each attempt leases the message. The `leased_until` column holds the time, by the database clock, before which the message is not dispatched again, and `scheduled_time` keeps the time the message was scheduled for. The lease and the pause run in real time, also when the registered `TimeProvider` does not advance.
 
 The InMemory transport's store does not retry failed dispatches. If a scheduled message fails to dispatch, it is dropped and the failure is logged.
 
@@ -369,13 +375,13 @@ Check that the background worker is running. Look for `Scheduler sleeping until 
 Messages scheduled for a time in the past are dispatched immediately. Verify that your `ScheduledTime` is in the future.
 
 **"The message will be retried" warnings in logs.**
-The Postgres-backed dispatcher logs at `Warning` level when it cannot read or route a scheduled message, and leaves the row in place for a later attempt by this or another instance. The log message names the cause: `Could not deserialize message body` means the stored envelope could not be parsed, and `Could not resolve a dispatch endpoint for the destination` means no transport in the dispatching instance can deliver to the stored destination address. A message whose type is not registered in the dispatching instance is delivered. The message is retried every 10 seconds. On every 10th attempt the dispatcher logs `failed on attempt ... The message is retried.` at `Critical` level.
+The Postgres-backed dispatcher logs at `Warning` level when it cannot read or route a scheduled message, and leaves the row in place for a later attempt by this or another instance. The log message names the cause: `Could not deserialize message body` means the stored envelope could not be parsed, and `Could not resolve a dispatch endpoint for the destination` means the dispatching instance can deliver neither to the endpoint address of the row nor, unless the message is a delayed redelivery, to the destination address of its envelope. The log message names the endpoint address when the row has one. A message whose type is not registered in the dispatching instance is delivered. The message is retried after 10 seconds at the earliest. On every 10th attempt the dispatcher logs `failed on attempt ... The message is retried.` at `Critical` level.
 
 **Scheduled messages fail repeatedly (Postgres-backed scheduling).**
-The Postgres-backed dispatcher records each failure in the `last_error` column and retries every 10 seconds until the transport accepts the message. Query the `scheduled_messages` table and inspect the `last_error` column for diagnostics:
+The Postgres-backed dispatcher records each failure in the `last_error` column and retries after 10 seconds at the earliest, until the transport accepts the message. Query the `scheduled_messages` table and inspect the `last_error` column for diagnostics:
 
 ```sql
-SELECT id, scheduled_time, times_sent, last_error
+SELECT id, endpoint_address, scheduled_time, leased_until, times_sent, last_error
 FROM scheduled_messages
 WHERE times_sent > 0;
 ```

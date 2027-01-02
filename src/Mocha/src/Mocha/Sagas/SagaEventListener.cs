@@ -19,6 +19,10 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
     {
         descriptor.Name(saga.Name);
 
+        // Right after the retry, so that it sees every failure of an attempt, also one of the
+        // commit of an outer transaction, and runs on after that commit.
+        descriptor.UseConsumer(CreateTimeoutMiddleware(), after: ConsumerMiddlewares.Retry.Key);
+
         var hasReplyTransition = false;
         var hasAcknowledgementTransition = false;
 
@@ -74,6 +78,31 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
         }
     }
 
+    private ConsumerMiddlewareConfiguration CreateTimeoutMiddleware()
+        => new(
+            (_, next) => async context =>
+            {
+                try
+                {
+                    await next(context).ConfigureAwait(false);
+                }
+                catch when (context.Features.Get<SagaFeature>()
+                    is { NewTimeoutToken: { } token, SagaId: { } sagaId })
+                {
+                    await saga
+                        .CancelUncommittedTimeoutAsync(context.Services, token, sagaId)
+                        .ConfigureAwait(false);
+                    throw;
+                }
+
+                // Still there when an outer transaction held it back. That one is committed now.
+                if (context.Features.Get<SagaFeature>() is { TimeoutCancellation: { } cancel })
+                {
+                    await cancel(context.GetBus(), context.CancellationToken).ConfigureAwait(false);
+                }
+            },
+            "SagaTimeout");
+
     private static RouteCondition CreateReplyCondition(Type eventType)
     {
         // The saga-id header is the discriminator: only replies to the saga's own requests carry it,
@@ -110,26 +139,73 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
     protected override async ValueTask ConsumeAsync(IConsumeContext context)
     {
         var sagaFeature = context.Features.GetOrSet<SagaFeature>();
-        sagaFeature.Store ??= context.Services.GetRequiredService<ISagaStore>();
-
         var ct = context.CancellationToken;
-
-        // a retried attempt starts without the messages of the failed attempt
+        sagaFeature.Begin();
         sagaFeature.PendingDispatches.Clear();
 
-        var transaction = await sagaFeature.Store.StartTransactionAsync(ct).ConfigureAwait(false);
-        await using var transactionDisposal = transaction.ConfigureAwait(false);
-
-        await saga.HandleEvent(context).ConfigureAwait(false);
-
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
-
-        // The messages leave after the state is committed, so a reply cannot arrive before the state
-        // that handles it exists.
-        var bus = context.GetBus();
-        foreach (var dispatch in sagaFeature.PendingDispatches)
+        try
         {
-            await dispatch(bus, ct).ConfigureAwait(false);
+            sagaFeature.Store ??= context.Services.GetRequiredService<ISagaStore>();
+            var transaction = await sagaFeature.Store.StartTransactionAsync(ct).ConfigureAwait(false);
+            await using var transactionDisposal = transaction.ConfigureAwait(false);
+            await saga.HandleEvent(context).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+            sagaFeature.Complete(saga, sagaFeature.Outcome);
+
+            // Reported before the dispatches, so a fast answer cannot run the next step first.
+            ReportStep(context, sagaFeature, isCommitted: !transaction.IsNested);
+
+            var bus = context.GetBus();
+
+            // Cancelled first, so that a failing dispatch does not keep the timeout. An outer
+            // transaction can still roll this step back, so then the cancel waits for its commit.
+            if (!transaction.IsNested && sagaFeature.TimeoutCancellation is { } cancel)
+            {
+                sagaFeature.TimeoutCancellation = null;
+                await cancel(bus, ct).ConfigureAwait(false);
+            }
+
+            // Replies must see the state that handles them.
+            foreach (var dispatch in sagaFeature.PendingDispatches)
+            {
+                await dispatch(bus, ct).ConfigureAwait(false);
+            }
         }
+        catch (Exception ex) when (sagaFeature.Result is null)
+        {
+            if (sagaFeature.State is { } state && sagaFeature.Store.IsConflict(ex))
+            {
+                // The repeat of a creating step runs on the instance that exists.
+                if (sagaFeature.PreviousState is null)
+                {
+                    context.Features.GetOrSet<RetryFeature>().CreatedSagaId = state.Id;
+                }
+
+                sagaFeature.Conflict = ex;
+            }
+
+            // A middleware can swallow the exception, and a failed step cancels nothing.
+            sagaFeature.TimeoutCancellation = null;
+            sagaFeature.Complete(saga, SagaOutcome.Faulted);
+            throw;
+        }
+    }
+
+    private void ReportStep(IConsumeContext context, SagaFeature feature, bool isCommitted)
+    {
+        if (context.Runtime.GetDeliveryObservers() is not { } observers
+            || feature.Result is not { Outcome: SagaOutcome.Saved or SagaOutcome.Removed } result)
+        {
+            return;
+        }
+
+        observers.Report(
+            new MessageDeliveryEvent(
+                MessageDeliveryKind.SagaTransitioned,
+                context,
+                context.Envelope)
+            {
+                SagaStep = new SagaStep(saga, feature.State!, result, isCommitted)
+            });
     }
 }

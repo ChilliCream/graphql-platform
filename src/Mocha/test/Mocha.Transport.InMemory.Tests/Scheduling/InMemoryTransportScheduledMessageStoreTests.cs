@@ -15,7 +15,7 @@ public sealed class InMemoryTransportScheduledMessageStoreTests
         using var store = CreateStore();
 
         // act
-        var token = store.Add(CreateEnvelope("a"), s_now.AddMinutes(5));
+        var token = store.Add(CreateEnvelope("a"), s_now.AddMinutes(5), endpointAddress: null);
 
         // assert
         Assert.StartsWith("in-memory-transport:", token);
@@ -26,7 +26,7 @@ public sealed class InMemoryTransportScheduledMessageStoreTests
     {
         // arrange
         using var store = CreateStore();
-        store.Add(CreateEnvelope("a"), s_now.AddMinutes(5));
+        store.Add(CreateEnvelope("a"), s_now.AddMinutes(5), endpointAddress: null);
 
         // act
         var taken = store.TryTakeDue(s_now, out var entry);
@@ -43,8 +43,8 @@ public sealed class InMemoryTransportScheduledMessageStoreTests
         // two entries share a due time; the (ScheduledTime, Id) comparer must keep both.
         using var store = CreateStore();
         var due = s_now.AddMinutes(1);
-        store.Add(CreateEnvelope("a"), due);
-        store.Add(CreateEnvelope("b"), due);
+        store.Add(CreateEnvelope("a"), due, endpointAddress: null);
+        store.Add(CreateEnvelope("b"), due, endpointAddress: null);
 
         // act
         var first = store.TryTakeDue(due, out _);
@@ -62,8 +62,8 @@ public sealed class InMemoryTransportScheduledMessageStoreTests
     {
         // arrange
         using var store = CreateStore();
-        store.Add(CreateEnvelope("late"), s_now.AddMinutes(10));
-        store.Add(CreateEnvelope("early"), s_now.AddMinutes(2));
+        store.Add(CreateEnvelope("late"), s_now.AddMinutes(10), endpointAddress: null);
+        store.Add(CreateEnvelope("early"), s_now.AddMinutes(2), endpointAddress: null);
 
         // act
         var next = store.NextDueTime();
@@ -77,7 +77,7 @@ public sealed class InMemoryTransportScheduledMessageStoreTests
     {
         // arrange
         using var store = CreateStore();
-        var token = store.Add(CreateEnvelope("a"), s_now.AddMinutes(5));
+        var token = store.Add(CreateEnvelope("a"), s_now.AddMinutes(5), endpointAddress: null);
 
         // act
         var cancelled = await store.CancelAsync(token, TestContext.Current.CancellationToken);
@@ -107,7 +107,7 @@ public sealed class InMemoryTransportScheduledMessageStoreTests
     {
         // arrange
         using var store = CreateStore();
-        store.Add(CreateEnvelope("a"), s_now.AddMinutes(5));
+        store.Add(CreateEnvelope("a"), s_now.AddMinutes(5), endpointAddress: null);
 
         // act
         var wrongPrefix = await store.CancelAsync(
@@ -132,7 +132,7 @@ public sealed class InMemoryTransportScheduledMessageStoreTests
         var envelope = new MessageEnvelope { MessageType = "T", Body = body };
 
         // act
-        store.Add(envelope, s_now);
+        store.Add(envelope, s_now, endpointAddress: null);
         body[0] = 9;
         var taken = store.TryTakeDue(s_now, out var entry);
 

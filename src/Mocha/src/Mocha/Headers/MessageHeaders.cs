@@ -66,6 +66,11 @@ internal static class MessageHeaders
         /// The header key for tracking the number of delayed redelivery attempts.
         /// </summary>
         public static readonly ContextDataKey<int> DelayedRetryCount = new("delayed-retry-count");
+
+        /// <summary>
+        /// The header key for the number of the last attempt before a redelivery.
+        /// </summary>
+        public static readonly ContextDataKey<int> AttemptCount = new("attempt-count");
     }
 
     /// <summary>

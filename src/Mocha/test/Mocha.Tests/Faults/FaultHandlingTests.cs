@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Events;
+using Mocha.Testing;
 using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
@@ -10,28 +11,30 @@ public sealed class FaultHandlingTests
     public async Task PublishEvent_Should_NotCrashRuntime_When_HandlerThrows()
     {
         // arrange
-        var recorder = new MessageRecorder();
-        await using var provider = await CreateBusAsync(b =>
-        {
-            b.Services.AddSingleton(recorder);
-            b.AddEventHandler<ThrowingEventHandler>();
-        });
-
+        var ct = TestContext.Current.CancellationToken;
+        var recorder = new DeliveryRecorder();
+        var services = new ServiceCollection().AddMessageBusTestHarness();
+        services
+            .AddMessageBus()
+            .AddDiagnosticEventListener(recorder)
+            .AddEventHandler<ThrowingEventHandler>()
+            .AddInMemory();
+        await using var provider = services.BuildServiceProvider();
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await harness.StartAsync(ct);
         using var scope = provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
-        // act - this should not crash
-        await bus.PublishAsync(new TestEvent { Data = "will-fail" }, CancellationToken.None);
+        // act
+        await bus.PublishAsync(new TestEvent { Data = "will-fail" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
-        // Task.Delay: allows async pipeline to complete; deterministic sync not possible for
-        // fire-and-forget publish
-        await Task.Delay(500, TestContext.Current.CancellationToken);
-
-        // assert - runtime should still be functional after swallowed fault.
-        // No observable side-effect beyond runtime stability; IsStarted is the
-        // strongest available signal that the runtime survived the fault.
-        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
-        Assert.True(runtime.IsStarted);
+        // assert
+        Assert.Equal(
+            ["Handler failed for: will-fail"],
+            harness.Failed<TestEvent>().Select(f => f.Exception.Message));
+        Assert.Single(recorder.Of(MessageDeliveryKind.Discarded));
+        Assert.True(IsStarted(provider));
     }
 
     [Fact]
@@ -83,25 +86,34 @@ public sealed class FaultHandlingTests
     public async Task PublishEvent_Should_KeepRuntimeStable_When_MultipleHandlersFail()
     {
         // arrange
-        await using var provider = await CreateBusAsync(b =>
-            b.AddEventHandler<ThrowingEventHandler>());
-
+        var ct = TestContext.Current.CancellationToken;
+        var recorder = new DeliveryRecorder();
+        var services = new ServiceCollection().AddMessageBusTestHarness();
+        services
+            .AddMessageBus()
+            .AddDiagnosticEventListener(recorder)
+            .AddEventHandler<ThrowingEventHandler>()
+            .AddInMemory();
+        await using var provider = services.BuildServiceProvider();
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await harness.StartAsync(ct);
         using var scope = provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
-        // act - publish multiple failing events
+        // act
         for (var i = 0; i < 10; i++)
         {
-            await bus.PublishAsync(new TestEvent { Data = $"fail-{i}" }, CancellationToken.None);
+            await bus.PublishAsync(new TestEvent { Data = $"fail-{i}" }, ct);
         }
 
-        // Task.Delay: allows async pipeline to complete; deterministic sync not possible for fire-and-forget publish
-        await Task.Delay(1000, TestContext.Current.CancellationToken);
+        await harness.WaitUntilIdleAsync(ct);
 
-        // assert - no observable side-effect beyond runtime stability after
-        // swallowed faults; IsStarted confirms the runtime survived.
-        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
-        Assert.True(runtime.IsStarted);
+        // assert
+        Assert.Equal(
+            Enumerable.Range(0, 10).Select(i => $"Handler failed for: fail-{i}").Order(),
+            harness.Failed<TestEvent>().Select(f => f.Exception.Message).Order());
+        Assert.Equal(10, recorder.Of(MessageDeliveryKind.Discarded).Count);
+        Assert.True(IsStarted(provider));
     }
 
     [Fact]
@@ -131,23 +143,30 @@ public sealed class FaultHandlingTests
     public async Task SendAsync_Should_NotCrashRuntime_When_HandlerThrows()
     {
         // arrange
-        await using var provider = await CreateBusAsync(b =>
-            b.AddRequestHandler<ThrowingSendHandler>());
-
+        var ct = TestContext.Current.CancellationToken;
+        var recorder = new DeliveryRecorder();
+        var services = new ServiceCollection().AddMessageBusTestHarness();
+        services
+            .AddMessageBus()
+            .AddDiagnosticEventListener(recorder)
+            .AddRequestHandler<ThrowingSendHandler>()
+            .AddInMemory();
+        await using var provider = services.BuildServiceProvider();
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await harness.StartAsync(ct);
         using var scope = provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
-        // act - this should not crash the runtime
-        // Use SendAsync for fire-and-forget (no response expected)
-        await bus.SendAsync(new TestSendRequest { Data = "will-fail" }, CancellationToken.None);
+        // act
+        await bus.SendAsync(new TestSendRequest { Data = "will-fail" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
-        // Task.Delay: allows async pipeline to complete; deterministic sync not possible for fire-and-forget send
-        await Task.Delay(500, TestContext.Current.CancellationToken);
-
-        // assert - no observable side-effect beyond runtime stability after
-        // swallowed fault; IsStarted confirms the runtime survived.
-        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
-        Assert.True(runtime.IsStarted);
+        // assert
+        Assert.Equal(
+            ["Send failed for: will-fail"],
+            harness.Failed<TestSendRequest>().Select(f => f.Exception.Message));
+        Assert.Single(recorder.Of(MessageDeliveryKind.Discarded));
+        Assert.True(IsStarted(provider));
     }
 
     [Fact]
@@ -191,6 +210,9 @@ public sealed class FaultHandlingTests
     }
 
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+
+    private static bool IsStarted(IServiceProvider provider)
+        => ((MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>()).IsStarted;
 
     private static async Task<ServiceProvider> CreateBusAsync(Action<IMessageBusHostBuilder> configure)
     {

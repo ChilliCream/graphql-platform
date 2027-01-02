@@ -1,11 +1,10 @@
-using Microsoft.Extensions.Hosting;
-
 namespace Mocha;
 
 /// <summary>
 /// Hosted service that starts and stops the messaging runtime with the host.
 /// </summary>
-internal sealed class MessagingRuntimeHostedService(IMessagingRuntime runtime) : IHostedService
+internal sealed class MessagingRuntimeHostedService(IMessagingRuntime runtime)
+    : IMessagingHostedService
 {
     private readonly MessagingRuntime _runtime = (MessagingRuntime)runtime;
 

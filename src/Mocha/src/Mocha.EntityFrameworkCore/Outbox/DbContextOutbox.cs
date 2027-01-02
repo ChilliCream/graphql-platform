@@ -128,14 +128,26 @@ public sealed class DbContextOutbox
     /// The outbox of a single publish or send. It stages the envelope in the context when the context is
     /// still the one that created the <see cref="DbContextOutbox"/>.
     /// </summary>
-    private sealed class StagingOperation(DbContextOutbox outbox) : IMessageOutbox
+    private sealed class StagingOperation(DbContextOutbox outbox) : IMessageOutbox, ITransactionalMessageOutbox
     {
         private EntityEntry? _entry;
+        private Guid _rowId;
+
+        public async ValueTask PersistAsync(
+            MessageEnvelope envelope,
+            IDispatchContext context,
+            MessageDeliveryObservers observers)
+        {
+            await PersistAsync(envelope, context.CancellationToken).ConfigureAwait(false);
+            outbox._state.ObserveEntry(_entry!, _rowId, observers, envelope);
+            observers.Report(
+                new(MessageDeliveryKind.OutboxStaged, context, envelope) { OutboxRowId = _rowId });
+        }
 
         public ValueTask PersistAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
         {
             outbox.EnsureContextIsCurrent();
-            _entry = outbox._sink.Stage(envelope);
+            _entry = outbox._sink.Stage(envelope, out _rowId);
             outbox._state.HasUncommittedMessages = true;
             outbox._state.HasStagedMessages = true;
 
@@ -149,6 +161,7 @@ public sealed class DbContextOutbox
         {
             if (outbox.IsContextCurrent && _entry is { State: EntityState.Added } entry)
             {
+                outbox._state.Notifications?.Forget(entry.Entity);
                 entry.State = EntityState.Detached;
             }
         }

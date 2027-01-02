@@ -12,6 +12,12 @@ namespace Mocha.Scheduling;
 public interface IScheduledMessageStore
 {
     /// <summary>
+    /// The id of the open transaction this store writes in, or <c>null</c> when a write takes effect
+    /// at once.
+    /// </summary>
+    Guid? TransactionId => null;
+
+    /// <summary>
     /// Persists the specified message envelope to the scheduled message store for future delivery.
     /// </summary>
     /// <param name="context">The dispatch context containing the envelope, transport, endpoint, and services.</param>

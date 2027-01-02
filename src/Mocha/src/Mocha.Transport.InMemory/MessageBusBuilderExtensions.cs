@@ -45,8 +45,7 @@ public static class InMemoryMessageBusBuilderExtensions
                 sp.GetTimeProvider(),
                 sp.GetRequiredService<ILogger<InMemoryScheduledMessageWorker>>()));
 
-        busBuilder.Services.AddHostedService(
-            static sp => sp.GetRequiredService<InMemoryScheduledMessageWorker>());
+        busBuilder.Services.AddMessagingHostedService<InMemoryScheduledMessageWorker>();
 
         return busBuilder;
     }

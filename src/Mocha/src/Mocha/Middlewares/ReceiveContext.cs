@@ -207,7 +207,7 @@ public sealed class ReceiveContext : IReceiveContext, IConsumeContext
         DestinationAddress = null!;
         ResponseAddress = null!;
         FaultAddress = null!;
-        SentAt = DateTimeOffset.UtcNow;
+        SentAt = null;
         DeliverBy = null;
         DeliveryCount = null;
         Body = Array.Empty<byte>();

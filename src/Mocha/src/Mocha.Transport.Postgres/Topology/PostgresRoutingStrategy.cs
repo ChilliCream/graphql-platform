@@ -188,10 +188,12 @@ public sealed class PostgresRoutingStrategy : RoutingStrategy<PostgresMessagingT
                 endpoint => skippedFeature.Address ??= endpoint);
         }
 
-        if (Transport.Configuration is PostgresTransportConfiguration postgresConfigurationTransport)
-        {
-            postgresConfigurationTransport.Defaults.Endpoint.ApplyTo(postgresConfiguration);
-        }
+        var defaults =
+            Transport.Configuration is PostgresTransportConfiguration transportConfiguration
+                ? transportConfiguration.Defaults
+                // The bus drops the configuration of the transport when it is built.
+                : _topology.Defaults;
+        defaults.Endpoint.ApplyTo(postgresConfiguration);
     }
 
     /// <inheritdoc />
@@ -211,6 +213,9 @@ public sealed class PostgresRoutingStrategy : RoutingStrategy<PostgresMessagingT
             throw new InvalidOperationException("Queue name is required");
         }
 
+        // The bus runs only when the endpoint is added to it, and what it needs is removed with it.
+        var runtimeEndpoint = postgresEndpoint.Transport.IsStarted ? postgresEndpoint : null;
+
         var queue = _topology.GetOrAddQueue(
             postgresConfiguration.QueueName,
             _ => new PostgresQueueConfiguration
@@ -218,7 +223,8 @@ public sealed class PostgresRoutingStrategy : RoutingStrategy<PostgresMessagingT
                 AutoDelete = postgresConfiguration.IsTemporary,
                 AutoProvision = postgresConfiguration.AutoProvision,
                 Origin = TopologyOrigin.Endpoint
-            });
+            },
+            runtimeEndpoint);
 
         if (postgresConfiguration.IsTemporary && queue.AutoDelete == false)
         {
@@ -227,15 +233,22 @@ public sealed class PostgresRoutingStrategy : RoutingStrategy<PostgresMessagingT
                     + $"'{postgresConfiguration.QueueName}' is explicitly configured with AutoDelete(false).");
         }
 
-        if (postgresConfiguration.IsTemporary && queue.AutoDelete is null)
+        // An added endpoint does not change a queue that already exists.
+        if (postgresConfiguration.IsTemporary
+            && queue.AutoDelete is null
+            && runtimeEndpoint is null)
         {
             queue.MarkTemporary();
         }
 
         if (postgresEndpoint.Kind == ReceiveEndpointKind.Default)
         {
-            EnsureFaultOrSkippedQueue(postgresConfiguration.Features.Get<ReceiveFaultEndpointFeature>()?.Address);
-            EnsureFaultOrSkippedQueue(postgresConfiguration.Features.Get<ReceiveSkippedEndpointFeature>()?.Address);
+            EnsureFaultOrSkippedQueue(
+                postgresConfiguration.Features.Get<ReceiveFaultEndpointFeature>()?.Address,
+                runtimeEndpoint);
+            EnsureFaultOrSkippedQueue(
+                postgresConfiguration.Features.Get<ReceiveSkippedEndpointFeature>()?.Address,
+                runtimeEndpoint);
         }
 
         if (postgresEndpoint.Kind
@@ -278,7 +291,10 @@ public sealed class PostgresRoutingStrategy : RoutingStrategy<PostgresMessagingT
                 EnsureTopic(_topology, destination.Name);
                 if (autoBind)
                 {
-                    EnsureSubscription(_topology, destination.Name, postgresConfiguration.QueueName);
+                    _topology.EnsureSubscription(
+                        destination.Name,
+                        postgresConfiguration.QueueName,
+                        runtimeEndpoint);
                 }
 
                 continue;
@@ -293,14 +309,25 @@ public sealed class PostgresRoutingStrategy : RoutingStrategy<PostgresMessagingT
                 EnsureTopic(_topology, sendTopicName);
                 if (autoBind)
                 {
-                    EnsureSubscription(_topology, publishTopicName, postgresConfiguration.QueueName);
+                    _topology.EnsureSubscription(
+                        publishTopicName,
+                        postgresConfiguration.QueueName,
+                        runtimeEndpoint);
                 }
             }
 
             if (autoBind)
             {
-                EnsureSubscription(_topology, sendTopicName, postgresConfiguration.QueueName);
+                _topology.EnsureSubscription(
+                    sendTopicName,
+                    postgresConfiguration.QueueName,
+                    runtimeEndpoint);
             }
+        }
+
+        if (runtimeEndpoint is not null)
+        {
+            _topology.UseSubscriptions(queue, runtimeEndpoint);
         }
     }
 
@@ -394,18 +421,6 @@ public sealed class PostgresRoutingStrategy : RoutingStrategy<PostgresMessagingT
         }
     }
 
-    private static void EnsureSubscription(PostgresMessagingTopology topology, string sourceTopicName, string queueName)
-    {
-        if (topology.Subscriptions.FirstOrDefault(s =>
-                s.Source.Name == sourceTopicName && s.Destination.Name == queueName
-            )
-            is null)
-        {
-            topology.AddSubscription(
-                new PostgresSubscriptionConfiguration { Source = sourceTopicName, Destination = queueName });
-        }
-    }
-
     private void ConfigureFaultOrSkippedEndpoint(
         IMessagingConfigurationContext context,
         string queueName,
@@ -444,7 +459,7 @@ public sealed class PostgresRoutingStrategy : RoutingStrategy<PostgresMessagingT
         }
     }
 
-    private void EnsureFaultOrSkippedQueue(Uri? address)
+    private void EnsureFaultOrSkippedQueue(Uri? address, ReceiveEndpoint? runtimeEndpoint)
     {
         if (address is null || !TryGetQueueName(address, out var queueName))
         {
@@ -453,7 +468,8 @@ public sealed class PostgresRoutingStrategy : RoutingStrategy<PostgresMessagingT
 
         _topology.GetOrAddQueue(
             queueName,
-            static _ => new PostgresQueueConfiguration { Origin = TopologyOrigin.Endpoint });
+            static _ => new PostgresQueueConfiguration { Origin = TopologyOrigin.Endpoint },
+            runtimeEndpoint);
     }
 
     private bool TryGetQueueName(Uri address, out string queueName)

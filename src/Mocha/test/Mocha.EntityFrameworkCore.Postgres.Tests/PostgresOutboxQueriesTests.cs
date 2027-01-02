@@ -41,25 +41,28 @@ public sealed class PostgresOutboxQueriesTests(PostgresFixture fixture) : IClass
         command.Parameters.AddWithValue("envelope", NpgsqlDbType.Json, "{}");
         command.Parameters.AddWithValue("transactionId", id);
         command.Parameters.AddWithValue("orderingKey", NpgsqlDbType.Text, DBNull.Value);
+        command.Parameters.AddTimestamp("now", DateTimeOffset.UtcNow);
         var inserted = await command.ExecuteNonQueryAsync(TestToken);
         command.Parameters.Clear();
-        command.CommandText = s_queries.NextPollingInterval;
-        var nextPoll = await command.ExecuteScalarAsync(TestToken);
+        command.CommandText = s_queries.NextDueTime;
+        var nextDueTime = await command.ExecuteScalarAsync(TestToken);
         command.CommandText = s_queries.ProcessEvent;
+        command.Parameters.AddTimestamp("now", DateTimeOffset.UtcNow);
         var processedId = await command.ExecuteScalarAsync(TestToken);
+        command.Parameters.Clear();
         command.CommandText = s_queries.DeleteEvent;
         command.Parameters.AddWithValue("EventId", id);
         var deleted = await command.ExecuteNonQueryAsync(TestToken);
         command.Parameters.Clear();
-        command.CommandText = s_queries.NextPollingInterval;
-        var nextPollAfterDelete = await command.ExecuteScalarAsync(TestToken);
+        command.CommandText = s_queries.NextDueTime;
+        var nextDueTimeAfterDelete = await command.ExecuteScalarAsync(TestToken);
 
         // assert
         Assert.Equal(1, inserted);
-        Assert.IsType<double>(nextPoll);
+        Assert.IsType<DateTime>(nextDueTime);
         Assert.Equal(id, processedId);
         Assert.Equal(1, deleted);
-        Assert.Equal(DBNull.Value, nextPollAfterDelete);
+        Assert.Equal(DBNull.Value, nextDueTimeAfterDelete);
     }
 
     [Fact]
@@ -174,7 +177,7 @@ public sealed class PostgresOutboxQueriesTests(PostgresFixture fixture) : IClass
     }
 
     [Fact]
-    public async Task NextPollingInterval_Should_ReturnDelayOfFirstRow_When_LaterRowsAreDue()
+    public async Task NextDueTime_Should_ReturnDueTimeOfFirstRow_When_LaterRowsAreDue()
     {
         // arrange
         var connectionString = await CreateDatabaseAsync();
@@ -182,20 +185,21 @@ public sealed class PostgresOutboxQueriesTests(PostgresFixture fixture) : IClass
         await using var connection = await OpenAsync(connectionString);
 
         // act
-        var seconds = await ScalarAsync(connection, s_queries.NextPollingInterval);
+        var dueTime = await ScalarAsync(connection, s_queries.NextDueTime);
 
         // assert
-        var value = Assert.IsType<double>(seconds);
-        Assert.InRange(value, 1, 60);
+        var value = Assert.IsType<DateTime>(dueTime);
+        Assert.InRange(value - DateTime.UtcNow, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));
     }
 
     [Fact]
-    public async Task RescheduleEvent_Should_StoreAttemptAndDelayRow_When_Executed()
+    public async Task RescheduleEvent_Should_StoreAttemptAndDueTime_When_Executed()
     {
         // arrange
         var connectionString = await CreateDatabaseAsync();
         var id = await MessageRows.InsertOutboxAsync(connectionString, CreateEnvelope(), TestToken);
         await using var connection = await OpenAsync(connectionString);
+        var dueTime = new DateTimeOffset(2050, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
         // act
         await using (var command = connection.CreateCommand())
@@ -203,43 +207,19 @@ public sealed class PostgresOutboxQueriesTests(PostgresFixture fixture) : IClass
             command.CommandText = s_queries.RescheduleEvent;
             command.Parameters.AddWithValue("@EventId", id);
             command.Parameters.AddWithValue("@TimesSent", 3);
+            command.Parameters.AddTimestamp("@DueTime", dueTime);
             await command.ExecuteNonQueryAsync(TestToken);
         }
 
         await using var transaction = await connection.BeginTransactionAsync(TestToken);
-        var claimed = await ClaimAsync(connection, transaction);
-
-        // assert
+        var before = await ClaimAsync(connection, transaction, dueTime.AddTicks(-10));
         var rows = await MessageRows.ReadOutboxAsync(connectionString, TestToken);
-        Assert.Equal([(id, null, 3)], rows);
-        Assert.Empty(claimed);
-    }
-
-    [Fact]
-    public async Task RescheduleEvent_Should_DelayFromStatementTime_When_TransactionStartedEarlier()
-    {
-        // arrange
-        var connectionString = await CreateDatabaseAsync();
-        var id = await MessageRows.InsertOutboxAsync(connectionString, CreateEnvelope(), TestToken);
-        await using var connection = await OpenAsync(connectionString);
-        await using var transaction = await connection.BeginTransactionAsync(TestToken);
-        await using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "SELECT pg_sleep(1);";
-        await command.ExecuteNonQueryAsync(TestToken);
-
-        // act
-        command.CommandText = s_queries.RescheduleEvent;
-        command.Parameters.AddWithValue("@EventId", id);
-        command.Parameters.AddWithValue("@TimesSent", 1);
-        await command.ExecuteNonQueryAsync(TestToken);
+        var atDueTime = await ClaimAsync(connection, transaction, dueTime);
 
         // assert
-        // NOW() is the start of the transaction, one second before the statement ran
-        command.CommandText =
-            """SELECT EXTRACT(EPOCH FROM ("created_at" - NOW()))::double precision FROM "outbox_messages";""";
-        var secondsUntilDue = (double)(await command.ExecuteScalarAsync(TestToken))!;
-        Assert.InRange(secondsUntilDue, PostgresMessageOutboxQueries.RetryDelaySeconds + 1, 60);
+        Assert.Equal([(id, null, 3)], rows);
+        Assert.Empty(before);
+        Assert.Equal([id], atDueTime);
     }
 
     [Fact]
@@ -308,13 +288,20 @@ public sealed class PostgresOutboxQueriesTests(PostgresFixture fixture) : IClass
         return connection;
     }
 
-    private static async Task<List<Guid>> ClaimAsync(NpgsqlConnection connection, NpgsqlTransaction transaction)
+    private static Task<List<Guid>> ClaimAsync(NpgsqlConnection connection, NpgsqlTransaction transaction)
+        => ClaimAsync(connection, transaction, DateTimeOffset.UtcNow);
+
+    private static async Task<List<Guid>> ClaimAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        DateTimeOffset now)
     {
         var ids = new List<Guid>();
 
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = s_queries.ProcessEvent;
+        command.Parameters.AddTimestamp("@now", now);
 
         await using var reader = await command.ExecuteReaderAsync(TestToken);
         while (await reader.ReadAsync(TestToken))

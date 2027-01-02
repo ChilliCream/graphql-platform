@@ -175,8 +175,11 @@ public partial class MessageBusBuilder : IMessageBusBuilder
 
     /// <inheritdoc />
     public IMessageBusBuilder AddSaga<TSaga>() where TSaga : Saga, new()
+        => AddSaga(static () => new TSaga());
+
+    internal IMessageBusBuilder AddSaga<TSaga>(Func<TSaga> createSaga) where TSaga : Saga
     {
-        _sagas.TryAdd(typeof(TSaga), static () => new TSaga());
+        _sagas.TryAdd(typeof(TSaga), createSaga);
 
         return this;
     }
@@ -288,6 +291,18 @@ public partial class MessageBusBuilder : IMessageBusBuilder
         };
 
         services.AddSingleton(diagnosticEvents);
+
+        var observers = listeners
+            .OfType<IMessageDeliveryObserver>()
+            .Distinct<IMessageDeliveryObserver>(ReferenceEqualityComparer.Instance)
+            .ToArray();
+        if (observers.Length > 0)
+        {
+            services.AddSingleton(sp => new MessageDeliveryObservers(
+                observers,
+                sp.GetRequiredService<IHostInfo>(),
+                sp.GetRequiredService<ILogger<MessageDeliveryObservers>>()));
+        }
 
         var naming = applicationServices.GetService<IBusNamingConventions>();
 
@@ -413,6 +428,11 @@ public partial class MessageBusBuilder : IMessageBusBuilder
         foreach (var configure in _configureFeatures)
         {
             configure(features);
+        }
+
+        if (_messagingOptions.IsAotCompatible && features.Get<NestedMessageTypeFeature>() is not null)
+        {
+            throw ThrowHelper.NestedMessageTypesRequireReflection();
         }
 
         var middlewareFeature = new MiddlewareFeature(

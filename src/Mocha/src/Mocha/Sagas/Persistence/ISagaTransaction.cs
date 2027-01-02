@@ -6,6 +6,12 @@ namespace Mocha.Sagas;
 public interface ISagaTransaction : IAsyncDisposable
 {
     /// <summary>
+    /// <c>true</c> when the store joined a transaction that was already open, so that
+    /// <see cref="CommitAsync"/> decides nothing.
+    /// </summary>
+    bool IsNested => false;
+
+    /// <summary>
     /// Commits the transaction, persisting all changes made during the transaction scope.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>

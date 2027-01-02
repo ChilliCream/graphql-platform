@@ -490,6 +490,8 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
             h.UseDispatch(new DispatchMiddlewareConfiguration(
                 (_, next) => context =>
                 {
+                    // A reply endpoint sends to the destination of the envelope.
+                    context.Endpoint = context.Transport.ReplyDispatchEndpoint!;
                     context.Headers.Set(MessageHeaders.MessageKind.Key, MessageKind.Reply);
                     context.Envelope = new MessageEnvelope(context.Envelope!)
                     {

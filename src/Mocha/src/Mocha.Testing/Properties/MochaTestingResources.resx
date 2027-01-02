@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="HarnessRecorder_NothingAnswers_LastOfHosts" xml:space="preserve">
+    <value>{0} or {1}</value>
+  </data>
+  <data name="HarnessRecorder_NothingAnswers_OutsideAHandler" xml:space="preserve">
+    <value>{0} was sent outside a handler, but nothing answers it:
+no handler in {1}, and no harness.On&lt;{0}&gt;() in this test.</value>
+  </data>
+  <data name="HarnessRecorder_NothingAnswers_SentBySender" xml:space="preserve">
+    <value>{0} was sent by {1}, but nothing answers it:
+no handler in {2}, and no harness.On&lt;{0}&gt;() in this test.</value>
+  </data>
+  <data name="HarnessRecorder_OutcomeUnknown" xml:space="preserve">
+    <value>{0} cannot tell whether the host is idle.
+{1}</value>
+  </data>
+  <data name="HarnessRecorder_OutcomeUnknown_Row" xml:space="preserve">
+    <value>The transaction that {0} {1} ended without a known outcome ({2}).</value>
+  </data>
+  <data name="HarnessRecorder_OutcomeUnknown_Row_TransactionStillOpen" xml:space="preserve">
+    <value>The transaction that {0} {1} ended without a known outcome (the transaction was still open when its DbContext was disposed).</value>
+  </data>
+  <data name="HarnessRecorder_ReadWhileBusy" xml:space="preserve">
+    <value>{0}() was read while the host was still busy.
+Await harness.WaitUntilIdleAsync first.
+
+{1}</value>
+  </data>
+  <data name="HarnessRecorder_RedeliveryFailed" xml:space="preserve">
+    <value>harness.RedeliverAsync of {0} to {1} failed. The inner exception says why.</value>
+  </data>
+  <data name="HarnessRecorder_Verify_EndedWhileBusy" xml:space="preserve">
+    <value>The test ended while the host was still busy.
+
+{0}</value>
+  </data>
+  <data name="HarnessRecorder_Verify_FailuresNotRead" xml:space="preserve">
+    <value>A handler failed and the test never read harness.Failed&lt;T&gt;() or harness.DeadLettered&lt;T&gt;().
+
+{0}</value>
+  </data>
+  <data name="HarnessRecorder_Verify_LostWithoutFailure" xml:space="preserve">
+    <value>A message was moved to an error queue or dropped, although no failed handler attempt was recorded.
+
+{0}</value>
+  </data>
+  <data name="HarnessRecorder_Verify_SkippedNotRead" xml:space="preserve">
+    <value>No handler matched a message and the test never read harness.Skipped&lt;T&gt;().
+
+{0}</value>
+  </data>
+  <data name="HarnessRecorder_WaitUntilIdleAsync_Cancelled" xml:space="preserve">
+    <value>The wait was cancelled while the host was still busy.
+
+{0}</value>
+  </data>
+  <data name="MessageBusTestHarness_AdvanceToNext_NothingParked" xml:space="preserve">
+    <value>{0}() found no parked {1} of {2}.
+{3}</value>
+  </data>
+  <data name="MessageBusTestHarness_QueueDeliveriesNotReported" xml:space="preserve">
+    <value>{0} is not supported on {1}: the transport does not report its queue deliveries.
+Run this test on a transport that does (in-memory, PostgreSQL).</value>
+  </data>
+  <data name="MessageBusTestHarness_RedeliverAsync_EntryNotRecorded" xml:space="preserve">
+    <value>harness.RedeliverAsync needs an entry from harness.Consumed&lt;{0}&gt;() of this host.</value>
+  </data>
+  <data name="MessageBusTestHarness_RedeliverAsync_NotSupported" xml:space="preserve">
+    <value>harness.RedeliverAsync is not supported on {0}: the transport cannot deliver a message to one handler again.
+Run this test on a transport that does (in-memory, PostgreSQL).</value>
+  </data>
+  <data name="MessageBusTestHarness_ResetAsync_Cancelled" xml:space="preserve">
+    <value>harness.ResetAsync was cancelled while work was still running. This host cannot be used any more.
+Build a new host.</value>
+  </data>
+  <data name="MessageBusTestHarness_ResetAsync_CancelledWhileBusy" xml:space="preserve">
+    <value>harness.ResetAsync was cancelled while work was still running. This host cannot be used any more.
+Build a new host.
+
+{0}</value>
+  </data>
+  <data name="MessageBusTestHarness_ResetAsync_NotSupported" xml:space="preserve">
+    <value>harness.ResetAsync is not supported on {0}: the transport cannot empty its queues.
+Run this test on a transport that does (in-memory, PostgreSQL).</value>
+  </data>
+  <data name="MessageBusTestHarness_StartAsync_AlreadyRunning" xml:space="preserve">
+    <value>The message bus of this host is already running. Call harness.StartAsync once, and only for a bare service container. A real host starts the bus itself.</value>
+  </data>
+  <data name="MessageBusTestHarness_TestClockRequired" xml:space="preserve">
+    <value>{0}() needs a test clock, but this host uses the system clock.
+Register one: services.AddSingleton&lt;TimeProvider&gt;(new FakeTimeProvider());</value>
+  </data>
+  <data name="MessageBusTestHarness_Unusable" xml:space="preserve">
+    <value>{0} cannot be used: an earlier harness.ResetAsync did not finish.
+Build a new host.</value>
+  </data>
+  <data name="MessageBusTestHarness_WaitUntilIdleAsync_NoHarnesses" xml:space="preserve">
+    <value>harness.WaitUntilIdleAsync needs at least one harness.</value>
+  </data>
+  <data name="OnExtensions_Acknowledge_RequestDeclaresResponse" xml:space="preserve">
+    <value>harness.On&lt;{0}&gt;().Acknowledge() cannot answer {0}, which declares the response type {1}.
+Answer it with harness.On&lt;{0}&gt;().Reply(...).</value>
+  </data>
+  <data name="PlayedConsumers_BusNotRunning" xml:space="preserve">
+    <value>harness.On&lt;{0}&gt;() needs a running message bus.
+Start the host before it, or await harness.StartAsync for a bare service container.</value>
+  </data>
+  <data name="PlayedConsumers_QueueRead" xml:space="preserve">
+    <value>harness.On&lt;{0}&gt;() cannot play {0}: the host handles it itself, because its receive endpoint '{1}' with {2} reads the queue that {0} is sent to.
+Assert on harness.Consumed&lt;{0}&gt;() instead, or send {0} to a queue that the host does not read.</value>
+  </data>
+  <data name="PlayedConsumers_TransportNotSupported" xml:space="preserve">
+    <value>harness.On&lt;{0}&gt;() is not supported on {1}: the transport cannot add a receive endpoint to a running bus.
+Run this test on a transport that does (in-memory, PostgreSQL).</value>
+  </data>
+  <data name="PlayedConsumers_TypeHandled" xml:space="preserve">
+    <value>harness.On&lt;{0}&gt;() cannot play {0}: the host handles it itself, with {1}.
+Assert on harness.Consumed&lt;{0}&gt;() instead, or leave the handler out of the host.</value>
+  </data>
+</root>

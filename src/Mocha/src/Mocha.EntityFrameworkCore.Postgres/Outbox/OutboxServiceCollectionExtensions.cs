@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Mocha.EntityFrameworkCore;
@@ -108,8 +107,16 @@ public static class OutboxServiceCollectionExtensions
         builder.Services.AddKeyedSingleton<IOutboxTransactionDispatcher>(contextType, (sp, _) =>
             new PostgresOutboxTransactionDispatcher(sp.GetRequiredKeyedService<PostgresOutboxProcessor>(contextType)));
 
-        builder.Services.AddSingleton<IHostedService>(sp =>
-            new PostgresMessageBusOutboxWorker(sp.GetRequiredKeyedService<PostgresOutboxProcessor>(contextType)));
+        builder.Services.AddKeyedSingleton(contextType, static (sp, key) =>
+            new PostgresMessageBusOutboxWorker(sp.GetRequiredKeyedService<PostgresOutboxProcessor>(key)));
+        builder.Services.AddMessagingHostedService<PostgresMessageBusOutboxWorker>(contextType);
+
+        builder.Services.AddSingleton<IPendingMessageStore>(sp =>
+        {
+            var optionsMonitor = sp
+                .GetRequiredService<IOptionsMonitor<PostgresMessageOutboxOptions>>();
+            return new PostgresOutboxPendingMessageStore(sp, optionsMonitor.Get(builder.Name));
+        });
 
         builder.Services.TryAddScoped<IMessageOutbox>(sp =>
             PostgresMessageOutbox.Create(contextType, builder.Name, sp)
@@ -121,12 +128,14 @@ public static class OutboxServiceCollectionExtensions
             services.AddScoped<IDbContextOutboxSink>(static sp => sp.GetRequiredService<PostgresDbContextOutbox>());
             services.AddScoped<IResettableService>(static sp => sp.GetRequiredService<PostgresDbContextOutbox>());
             services.AddSingleton<IInterceptor, OutboxAtomicSaveInterceptor>();
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<IInterceptor, OutboxCommitProbeInterceptor>());
         });
 
         return builder;
     }
 
-    private static void ConfigureOutboxTableInfo(OutboxTableInfo outbox, IModel model)
+    internal static void ConfigureOutboxTableInfo(OutboxTableInfo outbox, IModel model)
     {
         var outboxEntity = model.FindEntityType(typeof(OutboxMessage));
         if (outboxEntity is null)

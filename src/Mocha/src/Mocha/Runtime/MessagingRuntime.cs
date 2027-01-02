@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using System.Runtime.ExceptionServices;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using Mocha.Middlewares;
 
@@ -25,7 +27,7 @@ namespace Mocha;
 /// <param name="router">Router that resolves outbound message types to dispatch endpoints.</param>
 /// <param name="endpointRouter">Router that resolves or creates dispatch endpoints by URI address.</param>
 /// <param name="features">Feature collection shared across the runtime scope.</param>
-public sealed class MessagingRuntime(
+public sealed partial class MessagingRuntime(
     IServiceProvider services,
     IReadOnlyMessagingOptions options,
     IBusNamingConventions naming,
@@ -38,11 +40,20 @@ public sealed class MessagingRuntime(
     IEndpointRouter endpointRouter,
     IFeatureCollection features) : IMessagingRuntime, IAsyncDisposable
 {
-    private bool _stopped;
+    // Held while the messages are cleared and while a consumer is added or removed.
+    private readonly SemaphoreSlim _endpointsLock = new(1, 1);
+    // Guards _stop.
+    private readonly Lock _stopLock = new();
+    // The stop of the current call chain, when the chain is part of a running stop.
+    private readonly AsyncLocal<SharedStop?> _enclosingStop = new();
+    private SharedStop? _stop;
+    private volatile bool _stopped;
     private bool _disposed;
 
     /// <inheritdoc />
     public IServiceProvider Services => services;
+
+    internal MessageDeliveryObservers? DeliveryObservers { get; } = services.GetService<MessageDeliveryObservers>();
 
     /// <inheritdoc />
     public IBusNamingConventions Naming => naming;
@@ -118,6 +129,93 @@ public sealed class MessagingRuntime(
         return transports.FirstOrDefault(t => t.Schema == address.Scheme);
     }
 
+    /// <inheritdoc />
+    public async ValueTask ClearMessagesAsync(CancellationToken cancellationToken)
+    {
+        await _endpointsLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            foreach (var transport in transports)
+            {
+                if (transport is { IsStarted: true, CanClearMessages: false })
+                {
+                    throw ThrowHelper.TransportCannotClearMessages(transport.Name);
+                }
+            }
+
+            var endpoints = transports.SelectMany(static t => t.ReceiveEndpoints).ToArray();
+            var cancellation = Task.WhenAll(
+                Array.ConvertAll(endpoints, static e => e.BeginDiscardAsync()));
+
+            try
+            {
+                try
+                {
+                    await cancellation.WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception) when (cancellation.IsFaulted)
+                {
+                    // A callback of a handler threw. The handlers are cancelled all the same.
+                    services
+                        .GetRequiredService<ILogger<MessagingRuntime>>()
+                        .CancellationCallbackFailed(cancellation.Exception);
+                }
+
+                await WaitForDeliveriesAsync(endpoints, cancellationToken).ConfigureAwait(false);
+
+                // Each step only feeds the ones after it, so one pass removes everything.
+                foreach (var store in GetPendingMessageStores())
+                {
+                    await store.ClearAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                foreach (var transport in transports)
+                {
+                    if (transport.IsStarted)
+                    {
+                        await transport.ClearMessagesAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                await WaitForDeliveriesAsync(endpoints, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                foreach (var endpoint in endpoints)
+                {
+                    endpoint.EndDiscard();
+                }
+            }
+        }
+        finally
+        {
+            _endpointsLock.Release();
+        }
+    }
+
+    private static async ValueTask WaitForDeliveriesAsync(
+        ReceiveEndpoint[] endpoints,
+        CancellationToken cancellationToken)
+    {
+        foreach (var endpoint in endpoints)
+        {
+            await endpoint.WaitForDeliveriesAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private IEnumerable<IPendingMessageStore> GetPendingMessageStores()
+    {
+        var applicationServices = services
+            .GetRequiredService<IRootServiceProviderAccessor>()
+            .ServiceProvider;
+
+        return services
+            .GetServices<IPendingMessageStore>()
+            .Concat(applicationServices.GetServices<IPendingMessageStore>())
+            .OrderBy(static store => store.Order);
+    }
+
     /// <summary>
     /// Indicates whether all transports have been started and the runtime is accepting operations.
     /// </summary>
@@ -154,10 +252,75 @@ public sealed class MessagingRuntime(
     /// runtime cannot be started again, and a transport that fails to stop does not prevent the
     /// others from stopping; the first failure is rethrown.
     /// </summary>
-    /// <param name="cancellationToken">A token to cancel the shutdown operations.</param>
+    /// <remarks>
+    /// Calls that overlap share one stop and its result.
+    /// </remarks>
+    /// <param name="cancellationToken">
+    /// A token to cancel the shutdown operations. Canceling it cancels the stop for all callers that
+    /// share it.
+    /// </param>
     public async ValueTask StopAsync(CancellationToken cancellationToken)
     {
         _stopped = true;
+
+        // A call from within the running stop would wait for itself, so it does not join.
+        if (_enclosingStop.Value is { Completion.Task.IsCompleted: false } enclosingStop)
+        {
+            // The running stop waits for this call, so what cancels that stop cancels it too.
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                enclosingStop.Cancellation.Token);
+            await StopTransportsAsync(linked.Token).ConfigureAwait(false);
+            return;
+        }
+
+        SharedStop stop;
+        bool isFirst;
+
+        lock (_stopLock)
+        {
+            // A stop that has ended is not joined, so that a later call tries again.
+            isFirst = _stop is null or { Completion.Task.IsCompleted: true };
+
+            if (isFirst)
+            {
+                _stop = new SharedStop();
+            }
+
+            stop = _stop!;
+        }
+
+        // CancelAsync, so that the callbacks of the stop do not run on the caller that cancels.
+        var registration = cancellationToken.UnsafeRegister(
+            static state => _ = ((CancellationTokenSource)state!).CancelAsync(),
+            stop.Cancellation);
+        await using var registrationDisposal = registration.ConfigureAwait(false);
+
+        if (isFirst)
+        {
+            await RunStopAsync(stop).ConfigureAwait(false);
+        }
+
+        await stop.Completion.Task.ConfigureAwait(false);
+    }
+
+    private async Task RunStopAsync(SharedStop stop)
+    {
+        _enclosingStop.Value = stop;
+
+        try
+        {
+            await StopTransportsAsync(stop.Cancellation.Token).ConfigureAwait(false);
+            stop.Completion.SetResult();
+        }
+        catch (Exception ex)
+        {
+            stop.Completion.SetException(ex);
+        }
+    }
+
+    private async ValueTask StopTransportsAsync(CancellationToken cancellationToken)
+    {
         ExceptionDispatchInfo? failure = null;
 
         foreach (var transport in transports)
@@ -240,4 +403,20 @@ public sealed class MessagingRuntime(
         _changeTokenSource?.Dispose();
         failure?.Throw();
     }
+
+    private sealed class SharedStop
+    {
+        public TaskCompletionSource Completion { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public CancellationTokenSource Cancellation { get; } = new();
+    }
+}
+
+internal static partial class MessagingRuntimeLogs
+{
+    [LoggerMessage(
+        LogLevel.Error,
+        "A cancellation callback of a handler failed while the messages of the bus were cleared.")]
+    public static partial void CancellationCallbackFailed(this ILogger logger, Exception exception);
 }

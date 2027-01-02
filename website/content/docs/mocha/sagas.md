@@ -600,9 +600,19 @@ This produces the same state machine as the class-based approach. The fluent API
 
 # Concurrency
 
-If two messages for the same saga instance arrive simultaneously - for example, two parallel replies landing within milliseconds of each other - one succeeds and the other retries. The Postgres saga store uses optimistic concurrency with a version column. The second writer detects the version mismatch, reloads the latest state, and retries the transition.
+If two messages for the same saga instance arrive simultaneously - for example, two parallel replies landing within milliseconds of each other - one succeeds and the other retries. Saga stores use optimistic concurrency. The second writer detects that the state changed since it was loaded, and the saga step runs again on the latest state. This holds for every store: the Postgres store, the Entity Framework Core store, and the in-memory store, apart from the limits below. A custom `ISagaStore` reports its conflicts through `IsConflict`, and does not overwrite a state that it did not load.
 
-This retry is automatic and transparent. You do not need to handle it in your saga code. However, if a saga endpoint processes a very high volume of concurrent messages for the same instance, retry contention can add latency. In that case, consider hosting high-concurrency sagas on dedicated endpoints with constrained parallelism.
+This retry is automatic and transparent. It needs no exception policy and no code in your saga. The step runs again at once, at most 10 times. A repeat is not a new attempt, so `ImmediateRetryCount` does not change. When the step still conflicts after 10 repeats, the exception goes to your [exception policies](./exception-policies.md), and without one the message is handled like any other failed message, see [Handle faults](./reliability.md#handle-faults).
+
+Your saga code can run more than once for one message, so it must not have side effects outside the saga state and the messages that the saga publishes, sends, or replies with. A run that conflicts sends none of these messages. With `UseTransaction()`, its transaction is rolled back and the repeat gets a new one.
+
+If you use the [transactional inbox](./reliability.md#deduplicate-messages-with-the-transactional-inbox), the automatic repeat needs `UseTransaction()`, registered before `UsePostgresInbox()`. The repeat claims the message again, so the claim of the run that conflicted must be rolled back with it. With `UsePostgresInbox()` alone, or registered before `UseTransaction()`, that claim is committed on its own. The repeat then fails with the conflict, which goes to your exception policies. As after any failed attempt without that transaction, the inbox skips a retry or redelivery of the message.
+
+When the repeat finds no instance because the other message completed the saga, it is handled like any [event for a missing saga instance](#events-for-a-missing-saga-instance), and a message that starts the saga creates a new instance.
+
+A message that starts a saga whose instance exists does not reset it. It is a conflict, and the repeat handles the message in the current state of that instance, so add a transition for it to that state to accept it. Without one, the message fails with `No transition defined for event ...` and goes to your exception policies. This is also what happens to a redelivery of the start message while the instance exists, unless the transactional inbox skips it. After the instance has ended, a redelivery starts a new one.
+
+However, if a saga endpoint processes a very high volume of concurrent messages for the same instance, retry contention can add latency. In that case, consider hosting high-concurrency sagas on dedicated endpoints with constrained parallelism.
 
 # How saga correlation works
 
@@ -710,7 +720,7 @@ protected override void Configure(ISagaDescriptor<OrderState> descriptor)
 2. Returns an `ISagaFinalStateDescriptor<TState>` so you can chain `.Respond()` to send a response when the saga times out.
 3. Tells the saga framework to schedule a timeout event when a new saga instance is created.
 
-The timeout clock starts when the saga is created - that is, when the first event arrives and a new instance is provisioned. If the saga reaches any final state before the deadline, the pending timeout is automatically cancelled. If the timeout fires, a `SagaTimedOutEvent` is delivered to the saga instance.
+The timeout clock starts when the saga is created - that is, when the first event arrives and a new instance is provisioned. If the saga reaches any final state before the deadline, the pending timeout is automatically cancelled. The cancellation runs after the saga step is committed, so a step that fails or is repeated keeps the timeout. To run the step in a transaction, use `UseTransaction()`: with a transaction that your own middleware starts around the retries, the cancellation runs before that commit. When the step that creates an instance fails, its timeout is cancelled. If the timeout fires, a `SagaTimedOutEvent` is delivered to the saga instance.
 
 Use `OnTimeout()` on a state descriptor to define what happens when the timeout arrives. Handle it the same way you handle any other event - run `.Then()` actions, dispatch commands, or transition to a different state.
 
@@ -802,7 +812,7 @@ Check that the downstream service is running and sending replies. If the saga is
 The saga received an `ICorrelatable` event, but no instance exists for its correlation ID. Retry the event when it can overtake the saga start, or ignore late events after completion. If the event starts the saga, leave its `CorrelationId` `null`. See [Events for a missing saga instance](#events-for-a-missing-saga-instance).
 
 **Two messages arrive for the same saga instance simultaneously.**
-The Postgres saga store uses optimistic concurrency. The second writer detects the version mismatch, reloads state, and retries automatically. See [Concurrency](#concurrency).
+Saga stores use optimistic concurrency. The second writer detects that the state changed, and its saga step runs again automatically on the latest state. See [Concurrency](#concurrency).
 
 # Next steps
 

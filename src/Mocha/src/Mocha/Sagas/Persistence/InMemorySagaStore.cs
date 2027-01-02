@@ -4,10 +4,17 @@ namespace Mocha.Sagas;
 /// A scoped in-memory implementation of <see cref="ISagaStore"/> for development, testing,
 /// and scenarios where saga state persistence is not required across process restarts.
 /// </summary>
+/// <remarks>
+/// A change of a state that was changed, deleted or inserted since this store loaded it fails with
+/// a <see cref="SagaConcurrencyException"/>. A delete of a state that was not loaded is not checked.
+/// </remarks>
 public sealed class InMemorySagaStore : ISagaStore
 {
     private readonly InMemorySagaStateStorage _storage;
     private InMemorySagaTransaction? _transaction;
+
+    // The versions seen outside a transaction. A transaction tracks its own.
+    private readonly Dictionary<(string SagaName, Guid Id), long> _versions = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="InMemorySagaStore"/> class.
@@ -26,6 +33,8 @@ public sealed class InMemorySagaStore : ISagaStore
             return Task.FromResult<ISagaTransaction>(NoOpSagaTransaction.Instance);
         }
 
+        // The transaction can change the states seen before it, so their versions are outdated.
+        _versions.Clear();
         _transaction = new InMemorySagaTransaction(_storage);
 
         return Task.FromResult<ISagaTransaction>(_transaction);
@@ -36,11 +45,15 @@ public sealed class InMemorySagaStore : ISagaStore
     {
         if (_transaction is { IsActive: true })
         {
-            _transaction.StageSave(saga.Name, state.Id, state);
+            _transaction.StageSave(saga.Name, state.Id, new InMemorySagaState(saga, state));
         }
         else
         {
-            _storage.Save(saga.Name, state.Id, state);
+            var key = (saga.Name, state.Id);
+            var change = new InMemorySagaChange(
+                new InMemorySagaState(saga, state),
+                _versions.GetValueOrDefault(key, InMemorySagaStateStorage.NotStored));
+            _versions[key] = _storage.Apply(key, change);
         }
 
         return Task.CompletedTask;
@@ -55,7 +68,10 @@ public sealed class InMemorySagaStore : ISagaStore
         }
         else
         {
-            _storage.Delete(saga.Name, id);
+            var key = (saga.Name, id);
+            long? expectedVersion = _versions.TryGetValue(key, out var version) ? version : null;
+            _storage.Apply(key, new InMemorySagaChange(State: null, expectedVersion));
+            _versions.Remove(key);
         }
 
         return Task.CompletedTask;
@@ -70,6 +86,20 @@ public sealed class InMemorySagaStore : ISagaStore
             return Task.FromResult(staged);
         }
 
-        return Task.FromResult(_storage.Load<T>(saga.Name, id));
+        var state = _storage.Load<T>(saga, id, out var version);
+
+        if (state is not null)
+        {
+            if (_transaction is { IsActive: true })
+            {
+                _transaction.TrackLoaded(saga.Name, id, version);
+            }
+            else
+            {
+                _versions[(saga.Name, id)] = version;
+            }
+        }
+
+        return Task.FromResult<T?>(state);
     }
 }

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text;
 using System.Text.Json;
 using Npgsql;
 using NpgsqlTypes;
@@ -11,26 +12,45 @@ namespace Mocha.Transport.Postgres;
 /// </summary>
 public sealed class PostgresMessageStore
 {
+    private static readonly string s_messageIdHeader =
+        Encoding.UTF8.GetString(PostgresMessageHeaders.MessageId);
+
     private readonly PostgresConnectionManager _connectionManager;
     private readonly IReadOnlyPostgresSchemaOptions _schemaOptions;
+    private readonly TimeProvider _timeProvider;
 
+    /// <summary>
+    /// Creates a message store. The clock of <paramref name="timeProvider"/> decides when a
+    /// scheduled message is due and when a message has expired.
+    /// </summary>
     public PostgresMessageStore(
         PostgresConnectionManager connectionManager,
-        IReadOnlyPostgresSchemaOptions schemaOptions)
+        IReadOnlyPostgresSchemaOptions schemaOptions,
+        TimeProvider timeProvider)
     {
         _connectionManager = connectionManager;
         _schemaOptions = schemaOptions;
+        _timeProvider = timeProvider;
     }
 
     /// <summary>
     /// Publishes a message to all queues subscribed to the specified topic.
     /// Uses a single INSERT...SELECT to fan out the message and NOTIFY to signal receivers.
     /// </summary>
-    public async Task PublishAsync(
+    public Task PublishAsync(
         ReadOnlyMemory<byte> body,
         ReadOnlyMemory<byte> headers,
         string topicName,
         DateTimeOffset? scheduledTime,
+        CancellationToken cancellationToken)
+        => PublishAsync(body, headers, topicName, scheduledTime, copies: null, cancellationToken);
+
+    internal async Task PublishAsync(
+        ReadOnlyMemory<byte> body,
+        ReadOnlyMemory<byte> headers,
+        string topicName,
+        DateTimeOffset? scheduledTime,
+        List<PostgresMessageCopy>? copies,
         CancellationToken cancellationToken)
     {
         var connection = await _connectionManager
@@ -47,9 +67,9 @@ public sealed class PostgresMessageStore
                 FROM {_schemaOptions.QueueSubscriptionTable} qs
                 INNER JOIN {_schemaOptions.TopicTable} t ON qs.source_id = t.id
                 WHERE t.name = @topic_name
-                RETURNING queue_id
+                RETURNING transport_message_id, queue_id
             )
-            SELECT pg_notify(
+            SELECT inserted_messages.transport_message_id, {QueueNameColumn(copies)}pg_notify(
                 '{_schemaOptions.NotificationChannel}',
                 q.name::text
             )
@@ -61,23 +81,28 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(
             new NpgsqlParameter("headers", NpgsqlDbType.Jsonb) { Value = !headers.IsEmpty ? headers : DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("topic_name", NpgsqlDbType.Text) { Value = topicName });
-        command.Parameters.Add(
-            new NpgsqlParameter("scheduled_time", NpgsqlDbType.TimestampTz)
-            {
-                Value = scheduledTime.HasValue ? scheduledTime.Value.UtcDateTime : DBNull.Value
-            });
+        AddTimestamp(command, "scheduled_time", scheduledTime);
 
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        await ExecuteInsertAsync(command, copies, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Sends a message directly to a specific queue.
     /// </summary>
-    public async Task SendAsync(
+    public Task SendAsync(
         ReadOnlyMemory<byte> body,
         ReadOnlyMemory<byte> headers,
         string queueName,
         DateTimeOffset? scheduledTime,
+        CancellationToken cancellationToken)
+        => SendAsync(body, headers, queueName, scheduledTime, copies: null, cancellationToken);
+
+    internal async Task SendAsync(
+        ReadOnlyMemory<byte> body,
+        ReadOnlyMemory<byte> headers,
+        string queueName,
+        DateTimeOffset? scheduledTime,
+        List<PostgresMessageCopy>? copies,
         CancellationToken cancellationToken)
     {
         var connection = await _connectionManager
@@ -95,9 +120,9 @@ public sealed class PostgresMessageStore
                 INSERT INTO {_schemaOptions.MessageTable} (body, headers, scheduled_time, queue_id)
                 SELECT @body, @headers, @scheduled_time, queue_info.id
                 FROM queue_info
-                RETURNING queue_id
+                RETURNING transport_message_id, queue_id
             )
-            SELECT pg_notify(
+            SELECT inserted_message.transport_message_id, {QueueNameColumn(copies)}pg_notify(
                 '{_schemaOptions.NotificationChannel}',
                 q.name::text
             )
@@ -109,24 +134,78 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(
             new NpgsqlParameter("headers", NpgsqlDbType.Jsonb) { Value = !headers.IsEmpty ? headers : DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
-        command.Parameters.Add(
-            new NpgsqlParameter("scheduled_time", NpgsqlDbType.TimestampTz)
+        AddTimestamp(command, "scheduled_time", scheduledTime);
+
+        await ExecuteInsertAsync(command, copies, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void AddRunningIds(NpgsqlCommand command, Guid[] runningIds)
+        => command.Parameters.Add(
+            new NpgsqlParameter("running_ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
             {
-                Value = scheduledTime.HasValue ? scheduledTime.Value.UtcDateTime : DBNull.Value
+                Value = runningIds
             });
 
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    private static void AddTimestamp(NpgsqlCommand command, string name, DateTimeOffset? time)
+    {
+        object value = DBNull.Value;
+
+        if (time is { } instant)
+        {
+            // PostgreSQL stores whole microseconds. A due time rounded up is not due at that time.
+            var ticks = instant.UtcTicks - (instant.UtcTicks % TimeSpan.TicksPerMicrosecond);
+            value = new DateTimeOffset(ticks, TimeSpan.Zero);
+        }
+
+        command.Parameters.Add(new NpgsqlParameter(name, NpgsqlDbType.TimestampTz) { Value = value });
+    }
+
+    private static string QueueNameColumn(List<PostgresMessageCopy>? copies)
+        => copies is null ? "" : "q.name::text, ";
+
+    private static async Task ExecuteInsertAsync(
+        NpgsqlCommand command,
+        List<PostgresMessageCopy>? copies,
+        CancellationToken cancellationToken)
+    {
+        if (copies is null)
+        {
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            copies.Add(new PostgresMessageCopy(reader.GetGuid(0), reader.GetString(1)));
+        }
     }
 
     /// <summary>
     /// Publishes a scheduled message to all queues subscribed to the specified topic and returns
     /// the inserted transport message identifiers.
     /// </summary>
-    public async Task<IReadOnlyList<Guid>> PublishScheduledAsync(
+    public Task<IReadOnlyList<Guid>> PublishScheduledAsync(
         ReadOnlyMemory<byte> body,
         ReadOnlyMemory<byte> headers,
         string topicName,
         DateTimeOffset scheduledTime,
+        CancellationToken cancellationToken)
+        => PublishScheduledAsync(
+            body,
+            headers,
+            topicName,
+            scheduledTime,
+            copies: null,
+            cancellationToken);
+
+    internal async Task<IReadOnlyList<Guid>> PublishScheduledAsync(
+        ReadOnlyMemory<byte> body,
+        ReadOnlyMemory<byte> headers,
+        string topicName,
+        DateTimeOffset scheduledTime,
+        List<PostgresMessageCopy>? copies,
         CancellationToken cancellationToken)
     {
         var connection = await _connectionManager
@@ -146,7 +225,9 @@ public sealed class PostgresMessageStore
                 RETURNING transport_message_id, queue_id
             )
             SELECT inserted_messages.transport_message_id,
-                   pg_notify('{_schemaOptions.NotificationChannel}', q.name::text)
+                   {QueueNameColumn(copies)}pg_notify(
+                       '{_schemaOptions.NotificationChannel}',
+                       q.name::text)
             FROM inserted_messages
             JOIN {_schemaOptions.QueueTable} q ON inserted_messages.queue_id = q.id;
             """;
@@ -155,15 +236,16 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(
             new NpgsqlParameter("headers", NpgsqlDbType.Jsonb) { Value = !headers.IsEmpty ? headers : DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("topic_name", NpgsqlDbType.Text) { Value = topicName });
-        command.Parameters.Add(
-            new NpgsqlParameter("scheduled_time", NpgsqlDbType.TimestampTz) { Value = scheduledTime.UtcDateTime });
+        AddTimestamp(command, "scheduled_time", scheduledTime);
 
         var ids = new List<Guid>();
         var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         await using var readerDisposal = reader.ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            ids.Add(reader.GetGuid(0));
+            var id = reader.GetGuid(0);
+            ids.Add(id);
+            copies?.Add(new PostgresMessageCopy(id, reader.GetString(1)));
         }
 
         return ids;
@@ -173,11 +255,26 @@ public sealed class PostgresMessageStore
     /// Sends a scheduled message directly to a specific queue and returns the inserted transport
     /// message identifier.
     /// </summary>
-    public async Task<Guid> SendScheduledAsync(
+    public Task<Guid> SendScheduledAsync(
         ReadOnlyMemory<byte> body,
         ReadOnlyMemory<byte> headers,
         string queueName,
         DateTimeOffset scheduledTime,
+        CancellationToken cancellationToken)
+        => SendScheduledAsync(
+            body,
+            headers,
+            queueName,
+            scheduledTime,
+            copies: null,
+            cancellationToken);
+
+    internal async Task<Guid> SendScheduledAsync(
+        ReadOnlyMemory<byte> body,
+        ReadOnlyMemory<byte> headers,
+        string queueName,
+        DateTimeOffset scheduledTime,
+        List<PostgresMessageCopy>? copies,
         CancellationToken cancellationToken)
     {
         var connection = await _connectionManager
@@ -207,12 +304,12 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(
             new NpgsqlParameter("headers", NpgsqlDbType.Jsonb) { Value = !headers.IsEmpty ? headers : DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
-        command.Parameters.Add(
-            new NpgsqlParameter("scheduled_time", NpgsqlDbType.TimestampTz) { Value = scheduledTime.UtcDateTime });
+        AddTimestamp(command, "scheduled_time", scheduledTime);
 
         var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         if (result is Guid id)
         {
+            copies?.Add(new PostgresMessageCopy(id, queueName));
             return id;
         }
 
@@ -267,13 +364,25 @@ public sealed class PostgresMessageStore
     /// <summary>
     /// Reads and locks a batch of messages from the specified queue for processing.
     /// Uses SELECT ... FOR UPDATE SKIP LOCKED to support concurrent consumers.
-    /// Messages that have exceeded their max delivery count are also returned with
-    /// the <see cref="PostgresMessageItem.ExceededMaxDelivery"/> flag set.
+    /// Messages that have reached their max delivery count are not returned. The delivery that
+    /// reaches it has the <see cref="PostgresMessageItem.ExceededMaxDelivery"/> flag set.
     /// </summary>
-    public async Task<PostgresMessageBatch> ReadMessagesAsync(
+    public Task<PostgresMessageBatch> ReadMessagesAsync(
         int count,
         string queueName,
         Guid consumerId,
+        CancellationToken cancellationToken)
+        => ReadMessagesAsync(count, queueName, consumerId, runningIds: [], cancellationToken);
+
+    /// <summary>
+    /// Reads and locks a batch like the public overload, and leaves out the messages that the
+    /// caller is still running.
+    /// </summary>
+    internal async Task<PostgresMessageBatch> ReadMessagesAsync(
+        int count,
+        string queueName,
+        Guid consumerId,
+        Guid[] runningIds,
         CancellationToken cancellationToken)
     {
         var connection = await _connectionManager
@@ -294,16 +403,19 @@ public sealed class PostgresMessageStore
                 INNER JOIN {_schemaOptions.QueueTable} q ON m.queue_id = q.id
                 WHERE q.name = @queue_name
                   AND m.consumer_id IS NULL
-                  AND (m.expiration_time IS NULL OR m.expiration_time > now() AT TIME ZONE 'utc')
-                  AND (m.scheduled_time IS NULL OR m.scheduled_time <= now() AT TIME ZONE 'utc')
-                  AND (m.last_delivered IS NULL OR m.last_delivered + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10))) <= now() AT TIME ZONE 'utc')
+                  AND m.transport_message_id <> ALL(@running_ids)
+                  AND m.delivery_count < m.max_delivery_count
+                  AND (m.expiration_time IS NULL OR m.expiration_time > @now)
+                  AND (m.scheduled_time IS NULL OR m.scheduled_time <= @now)
+                  AND (m.last_delivered IS NULL
+                    OR m.last_delivered + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10))) <= now())
                 FOR UPDATE SKIP LOCKED
                 LIMIT @count
             ),
             updated_messages AS (
                 UPDATE {_schemaOptions.MessageTable}
                 SET consumer_id = @consumer_id,
-                    last_delivered = now() AT TIME ZONE 'utc',
+                    last_delivered = now(),
                     delivery_count = {_schemaOptions.MessageTable}.delivery_count + 1
                 FROM eligible_messages em
                 WHERE {_schemaOptions.MessageTable}.transport_message_id = em.transport_message_id
@@ -332,6 +444,8 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
         command.Parameters.Add(new NpgsqlParameter("consumer_id", NpgsqlDbType.Uuid) { Value = consumerId });
         command.Parameters.Add(new NpgsqlParameter("count", NpgsqlDbType.Integer) { Value = count });
+        AddRunningIds(command, runningIds);
+        AddTimestamp(command, "now", _timeProvider.GetUtcNow());
 
         var batch = new PostgresMessageBatch();
         var reader = await command
@@ -398,7 +512,15 @@ public sealed class PostgresMessageStore
     /// <summary>
     /// Deletes a message after successful processing.
     /// </summary>
-    public async Task DeleteMessageAsync(Guid transportMessageId, CancellationToken cancellationToken)
+    public Task DeleteMessageAsync(Guid transportMessageId, CancellationToken cancellationToken)
+        => TryDeleteMessageAsync(transportMessageId, cancellationToken);
+
+    /// <summary>
+    /// Deletes the message and returns whether this call removed it.
+    /// </summary>
+    internal async Task<bool> TryDeleteMessageAsync(
+        Guid transportMessageId,
+        CancellationToken cancellationToken)
     {
         var connection = await _connectionManager
             .OpenConnectionAsync(cancellationToken)
@@ -410,15 +532,72 @@ public sealed class PostgresMessageStore
         command.CommandText = $"DELETE FROM {_schemaOptions.MessageTable} WHERE transport_message_id = @id";
         command.Parameters.Add(new NpgsqlParameter("id", NpgsqlDbType.Uuid) { Value = transportMessageId });
 
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
+    }
+
+    /// <summary>
+    /// Deletes every message of the specified queues, whatever its state, and returns the deleted
+    /// copies.
+    /// </summary>
+    internal async Task<IReadOnlyList<PostgresMessageCopy>> DeleteQueueMessagesAsync(
+        string[] queueNames,
+        CancellationToken cancellationToken)
+    {
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
+
+        command.CommandText = $"""
+            DELETE FROM {_schemaOptions.MessageTable} m
+            USING {_schemaOptions.QueueTable} q
+            WHERE m.queue_id = q.id
+              AND q.name = ANY(@queue_names)
+            RETURNING m.transport_message_id, q.name::text;
+            """;
+        // Only the token ends the wait for a row that another transaction locks.
+        command.CommandTimeout = 0;
+
+        command.Parameters.Add(
+            new NpgsqlParameter("queue_names", NpgsqlDbType.Array | NpgsqlDbType.Text)
+            {
+                Value = queueNames
+            });
+
+        var deleted = new List<PostgresMessageCopy>();
+        var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            deleted.Add(new PostgresMessageCopy(reader.GetGuid(0), reader.GetString(1)));
+        }
+
+        return deleted;
     }
 
     /// <summary>
     /// Releases a message back to the queue for redelivery after a processing failure.
     /// Optionally records error information from the failed attempt.
     /// </summary>
-    public async Task ReleaseMessageAsync(
+    public Task ReleaseMessageAsync(
         Guid transportMessageId,
+        ErrorInfo? errorInfo,
+        CancellationToken cancellationToken)
+        => TryReleaseMessageAsync(
+            transportMessageId,
+            consumerId: null,
+            errorInfo,
+            cancellationToken);
+
+    /// <summary>
+    /// Releases the message and returns whether this call changed it. With a
+    /// <paramref name="consumerId"/> the message is released only while that consumer holds it.
+    /// </summary>
+    internal async Task<bool> TryReleaseMessageAsync(
+        Guid transportMessageId,
+        Guid? consumerId,
         ErrorInfo? errorInfo,
         CancellationToken cancellationToken)
     {
@@ -435,14 +614,15 @@ public sealed class PostgresMessageStore
         var command = connection.CreateCommand();
         await using var commandDisposal = command.ConfigureAwait(false);
 
+        var holder = consumerId is null ? "" : "AND consumer_id = @consumer_id";
         command.CommandText = $"""
             WITH updated_message AS (
                 UPDATE {_schemaOptions.MessageTable}
                 SET consumer_id = NULL
-                WHERE transport_message_id = @id
+                WHERE transport_message_id = @id {holder}
                 RETURNING queue_id
             )
-            SELECT pg_notify(
+            SELECT q.id, pg_notify(
                 '{_schemaOptions.NotificationChannel}',
                 q.name::text
             )
@@ -451,7 +631,13 @@ public sealed class PostgresMessageStore
             """;
 
         command.Parameters.Add(new NpgsqlParameter("id", NpgsqlDbType.Uuid) { Value = transportMessageId });
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        if (consumerId is { } holderId)
+        {
+            command.Parameters.Add(new NpgsqlParameter("consumer_id", NpgsqlDbType.Uuid) { Value = holderId });
+        }
+
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
     }
 
     /// <summary>
@@ -465,7 +651,16 @@ public sealed class PostgresMessageStore
     /// without counting the interrupted delivery, so they are eligible for delivery immediately.
     /// Messages that were deleted or already released are not affected.
     /// </summary>
-    public async Task ReleaseLeasedMessagesAsync(
+    public Task ReleaseLeasedMessagesAsync(
+        Guid[] transportMessageIds,
+        Guid consumerId,
+        CancellationToken cancellationToken)
+        => ReleaseLeasedMessagesAndReturnIdsAsync(
+            transportMessageIds,
+            consumerId,
+            cancellationToken);
+
+    internal async Task<IReadOnlyList<Guid>> ReleaseLeasedMessagesAndReturnIdsAsync(
         Guid[] transportMessageIds,
         Guid consumerId,
         CancellationToken cancellationToken)
@@ -485,21 +680,152 @@ public sealed class PostgresMessageStore
                     delivery_count = delivery_count - 1
                 WHERE transport_message_id = ANY(@ids)
                   AND consumer_id = @consumer_id
-                RETURNING queue_id
+                RETURNING transport_message_id, queue_id
             )
-            SELECT pg_notify(
-                '{_schemaOptions.NotificationChannel}',
-                q.name::text
-            )
-            FROM (SELECT DISTINCT queue_id FROM released) r
-            JOIN {_schemaOptions.QueueTable} q ON r.queue_id = q.id;
+            SELECT released.transport_message_id,
+                   pg_notify('{_schemaOptions.NotificationChannel}', q.name::text)
+            FROM released
+            JOIN {_schemaOptions.QueueTable} q ON released.queue_id = q.id;
             """;
 
         command.Parameters.Add(
             new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = transportMessageIds });
         command.Parameters.Add(new NpgsqlParameter("consumer_id", NpgsqlDbType.Uuid) { Value = consumerId });
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        var released = new List<Guid>();
+        var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            released.Add(reader.GetGuid(0));
+        }
+
+        return released;
     }
+
+    internal async Task<bool> MoveToErrorQueueAsync(
+        Guid transportMessageId,
+        Guid consumerId,
+        string errorQueueName,
+        ErrorInfo errorInfo,
+        string exceptionType,
+        DateTimeOffset faultedAt,
+        CancellationToken cancellationToken)
+    {
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
+
+        command.CommandText = CreateMoveToErrorQueueSql(
+            "m.transport_message_id = @id AND m.consumer_id = @consumer_id",
+            "FOR UPDATE OF m");
+
+        var errorEntry = JsonSerializer.Serialize(new[] { errorInfo });
+
+        command.Parameters.Add(new NpgsqlParameter("id", NpgsqlDbType.Uuid) { Value = transportMessageId });
+        command.Parameters.Add(new NpgsqlParameter("consumer_id", NpgsqlDbType.Uuid) { Value = consumerId });
+        command.Parameters.Add(new NpgsqlParameter("error_queue_name", NpgsqlDbType.Text) { Value = errorQueueName });
+        command.Parameters.Add(new NpgsqlParameter("error_entry", NpgsqlDbType.Jsonb) { Value = errorEntry });
+        command.Parameters.Add(new NpgsqlParameter("exception_type", NpgsqlDbType.Text) { Value = exceptionType });
+        command.Parameters.Add(
+            new NpgsqlParameter("faulted_at", NpgsqlDbType.Text) { Value = faultedAt.ToString("O") });
+
+        var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+
+        return result is Guid;
+    }
+
+    internal async Task<IReadOnlyList<PostgresMovedMessage>> MoveExhaustedMessagesAsync(
+        int count,
+        string queueName,
+        string errorQueueName,
+        DateTimeOffset faultedAt,
+        Guid[] runningIds,
+        CancellationToken cancellationToken)
+    {
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
+
+        command.CommandText = CreateMoveToErrorQueueSql(
+            """
+            q.name = @queue_name
+            AND m.consumer_id IS NULL
+            AND m.transport_message_id <> ALL(@running_ids)
+            AND m.delivery_count >= m.max_delivery_count
+            """,
+            "FOR UPDATE OF m SKIP LOCKED LIMIT @count");
+
+        command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
+        command.Parameters.Add(new NpgsqlParameter("count", NpgsqlDbType.Integer) { Value = count });
+        AddRunningIds(command, runningIds);
+        command.Parameters.Add(new NpgsqlParameter("error_queue_name", NpgsqlDbType.Text) { Value = errorQueueName });
+        command.Parameters.Add(new NpgsqlParameter("error_entry", NpgsqlDbType.Jsonb) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("exception_type", NpgsqlDbType.Text) { Value = DBNull.Value });
+        command.Parameters.Add(
+            new NpgsqlParameter("faulted_at", NpgsqlDbType.Text) { Value = faultedAt.ToString("O") });
+
+        var moved = new List<PostgresMovedMessage>();
+        var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var messageId = reader.IsDBNull(1) ? null : reader.GetString(1);
+            moved.Add(new PostgresMovedMessage(reader.GetGuid(0), messageId));
+        }
+
+        return moved;
+    }
+
+    private string CreateMoveToErrorQueueSql(string filter, string locking)
+        => $"""
+            WITH exhausted AS (
+                SELECT
+                    m.transport_message_id,
+                    eq.id AS error_queue_id,
+                    m.headers,
+                    COALESCE(m.error_reason, '[]'::jsonb)
+                        || COALESCE(@error_entry::jsonb, '[]'::jsonb) AS error_reason
+                FROM {_schemaOptions.MessageTable} m
+                INNER JOIN {_schemaOptions.QueueTable} q ON m.queue_id = q.id
+                INNER JOIN {_schemaOptions.QueueTable} eq ON eq.name = @error_queue_name AND eq.id <> q.id
+                WHERE {filter}
+                {locking}
+            ),
+            moved AS (
+                UPDATE {_schemaOptions.MessageTable} m
+                SET queue_id = e.error_queue_id,
+                    consumer_id = NULL,
+                    delivery_count = 0,
+                    last_delivered = NULL,
+                    scheduled_time = NULL,
+                    error_reason = NULLIF(e.error_reason, '[]'::jsonb),
+                    headers = CASE
+                        WHEN e.headers IS NULL OR jsonb_typeof(e.headers) = 'object' THEN
+                            COALESCE(e.headers, jsonb_build_object()) || jsonb_strip_nulls(jsonb_build_object(
+                                '{MessageHeaders.MessageKind.Key}', '{MessageKind.Fault}',
+                                '{MessageHeaders.Fault.ExceptionType.Key}',
+                                COALESCE(@exception_type::text, e.error_reason -> -1 ->> 'type'),
+                                '{MessageHeaders.Fault.Message.Key}', e.error_reason -> -1 ->> 'message',
+                                '{MessageHeaders.Fault.StackTrace.Key}', e.error_reason -> -1 ->> 'stackTrace',
+                                '{MessageHeaders.Fault.Timestamp.Key}', @faulted_at::text))
+                        ELSE e.headers
+                    END
+                FROM exhausted e
+                WHERE m.transport_message_id = e.transport_message_id
+                RETURNING m.transport_message_id, m.headers ->> '{s_messageIdHeader}' AS message_id
+            )
+            SELECT moved.transport_message_id,
+                   moved.message_id,
+                   pg_notify('{_schemaOptions.NotificationChannel}', @error_queue_name)
+            FROM moved;
+            """;
 
     /// <summary>
     /// Appends error information to the <c>error_reason</c> JSONB array on a message.
@@ -532,10 +858,13 @@ public sealed class PostgresMessageStore
     }
 
     /// <summary>
-    /// Queries for the next scheduled message time in a queue, considering both scheduled_time
-    /// and retry backoff delays. Used by the delayed trigger to avoid busy-waiting.
+    /// Queries when the queue has to be read again without a notification: for the next scheduled
+    /// message, and for the messages that are due and may wait for their backoff.
     /// </summary>
-    public async Task<DateTimeOffset?> GetNextScheduledTimeAsync(string queueName, CancellationToken cancellationToken)
+    internal async Task<PostgresNextWakeUp> GetNextWakeUpAsync(
+        string queueName,
+        Guid[] runningIds,
+        CancellationToken cancellationToken)
     {
         var connection = await _connectionManager
             .OpenConnectionAsync(cancellationToken)
@@ -545,29 +874,35 @@ public sealed class PostgresMessageStore
         await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
-            SELECT min(
-                LEAST(
-                    m.scheduled_time,
-                    m.last_delivered + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10)))
-                )
-            )
+            SELECT
+                min(m.scheduled_time) FILTER (WHERE m.scheduled_time > @now),
+                min(GREATEST(
+                        m.last_delivered
+                            + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10)))
+                            - now(),
+                        INTERVAL '0'))
+                    FILTER (WHERE m.scheduled_time IS NULL OR m.scheduled_time <= @now)
             FROM {_schemaOptions.MessageTable} m
             INNER JOIN {_schemaOptions.QueueTable} q ON m.queue_id = q.id
             WHERE q.name = @queue_name
               AND m.consumer_id IS NULL
+              AND m.transport_message_id <> ALL(@running_ids)
               AND m.delivery_count < m.max_delivery_count
-              AND (m.expiration_time IS NULL OR m.expiration_time > now() AT TIME ZONE 'utc')
-              AND (
-                  m.scheduled_time IS NOT NULL OR
-                  (m.last_delivered IS NOT NULL AND m.last_delivered + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10))) > now() AT TIME ZONE 'utc')
-              );
+              AND (m.expiration_time IS NULL OR m.expiration_time > @now)
+              AND (m.scheduled_time IS NOT NULL OR m.last_delivered IS NOT NULL);
             """;
 
         command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
+        AddRunningIds(command, runningIds);
+        AddTimestamp(command, "now", _timeProvider.GetUtcNow());
 
-        var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
+        await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
 
-        return result is DateTime dt ? new DateTimeOffset(dt, TimeSpan.Zero) : null;
+        return new PostgresNextWakeUp(
+            reader.IsDBNull(0) ? null : new DateTimeOffset(reader.GetDateTime(0), TimeSpan.Zero),
+            reader.IsDBNull(1) ? null : reader.GetTimeSpan(1));
     }
 }
 
@@ -584,3 +919,14 @@ public sealed record PostgresMessageItem(
     int MaxDeliveryCount,
     string? ErrorReason,
     bool ExceededMaxDelivery = false);
+
+internal readonly record struct PostgresMessageCopy(Guid TransportMessageId, string QueueName);
+
+internal readonly record struct PostgresMovedMessage(Guid TransportMessageId, string? MessageId);
+
+/// <summary>
+/// When a queue has to be read again. <paramref name="ScheduledTime"/> is a time on the clock of the
+/// host, <paramref name="Backoff"/> is a wait in real time where zero means at once, and each is
+/// null when no message waits for it.
+/// </summary>
+internal readonly record struct PostgresNextWakeUp(DateTimeOffset? ScheduledTime, TimeSpan? Backoff);

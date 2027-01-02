@@ -231,7 +231,12 @@ public sealed class PostgresMessageOutboxTests : IClassFixture<PostgresFixture>
         using var context = new TestDbContext(options);
         var queries = PostgresMessageOutboxQueries.From(new OutboxTableInfo());
         var signal = new StubOutboxSignal();
-        var outbox = new PostgresMessageOutbox(context, signal, queries.InsertEnvelope, requireTransaction: false);
+        var outbox = new PostgresMessageOutbox(
+            context,
+            signal,
+            TimeProvider.System,
+            queries.InsertEnvelope,
+            requireTransaction: false);
 
         // Act & Assert
         var ex = Record.Exception(outbox.Dispose);
@@ -249,7 +254,12 @@ public sealed class PostgresMessageOutboxTests : IClassFixture<PostgresFixture>
         await context.Database.EnsureCreatedAsync();
         var queries = PostgresMessageOutboxQueries.From(new OutboxTableInfo());
         var signal = new StubOutboxSignal();
-        var outbox = new PostgresMessageOutbox(context, signal, queries.InsertEnvelope, requireTransaction: false);
+        var outbox = new PostgresMessageOutbox(
+            context,
+            signal,
+            TimeProvider.System,
+            queries.InsertEnvelope,
+            requireTransaction: false);
         return (context, outbox, signal);
     }
 

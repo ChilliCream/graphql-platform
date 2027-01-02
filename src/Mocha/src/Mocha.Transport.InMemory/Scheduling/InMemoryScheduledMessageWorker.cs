@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ObjectPool;
 using Mocha.Middlewares;
@@ -19,7 +18,7 @@ internal sealed class InMemoryScheduledMessageWorker(
     InMemoryTransportScheduledMessageStore store,
     TimeProvider timeProvider,
     ILogger<InMemoryScheduledMessageWorker> logger)
-    : IHostedService, IAsyncDisposable
+    : IMessagingHostedService, IAsyncDisposable
 {
     private readonly ObjectPool<DispatchContext> _contextPool = pools.DispatchContext;
     private readonly Lock _lock = new();
@@ -92,40 +91,44 @@ internal sealed class InMemoryScheduledMessageWorker(
     private async Task DispatchAsync(ScheduledEntry entry, CancellationToken cancellationToken)
     {
         var envelope = entry.Envelope;
-        var isReplyOrFault = envelope.Headers?.IsReplyOrFault() ?? false;
-        var endpoint = isReplyOrFault
-            ? GetReplyDispatchEndpoint(envelope.DestinationAddress)
-            : GetDispatchEndpoint(envelope.DestinationAddress);
-
-        if (endpoint is null)
-        {
-            logger.CouldNotResolveScheduledMessage(entry.Id);
-
-            return;
-        }
-
+        var token = InMemoryTransportScheduledMessageStore.TokenPrefix + entry.Id.ToString("D");
+        var isReleased = false;
+        Exception? failure = null;
         Activity? activity = null;
-        var traceparent = envelope.Headers?.Get(MessageHeaders.Traceparent);
+        DispatchContext? context = null;
 
-        if (!string.IsNullOrEmpty(traceparent))
-        {
-            var tracestate = envelope.Headers?.Get(MessageHeaders.Tracestate);
-            if (ActivityContext.TryParse(traceparent, tracestate, out var parentContext))
-            {
-                activity = OpenTelemetry.Source.CreateActivity(
-                    "scheduler send",
-                    ActivityKind.Client,
-                    parentContext);
-
-                activity?.SetMessageId(envelope.MessageId);
-
-                activity?.Start();
-            }
-        }
-
-        var context = _contextPool.Get();
         try
         {
+            var endpoint = entry.EndpointAddress is { } endpointAddress
+                ? runtime.GetDispatchEndpoint(endpointAddress)
+                : GetReplyDispatchEndpoint(envelope.DestinationAddress);
+
+            if (endpoint is null)
+            {
+                logger.CouldNotResolveScheduledMessage(entry.Id);
+
+                return;
+            }
+
+            var traceparent = envelope.Headers?.Get(MessageHeaders.Traceparent);
+
+            if (!string.IsNullOrEmpty(traceparent))
+            {
+                var tracestate = envelope.Headers?.Get(MessageHeaders.Tracestate);
+                if (ActivityContext.TryParse(traceparent, tracestate, out var parentContext))
+                {
+                    activity = OpenTelemetry.Source.CreateActivity(
+                        "scheduler send",
+                        ActivityKind.Client,
+                        parentContext);
+
+                    activity?.SetMessageId(envelope.MessageId);
+
+                    activity?.Start();
+                }
+            }
+
+            context = _contextPool.Get();
             var scope = services.CreateAsyncScope();
 
             try
@@ -139,6 +142,12 @@ internal sealed class InMemoryScheduledMessageWorker(
                     cancellationToken);
                 context.Envelope = envelope;
 
+                runtime.GetDeliveryObservers()?.Report(new(
+                    MessageDeliveryKind.ScheduleReleased,
+                    context,
+                    envelope,
+                    Token: token));
+                isReleased = true;
                 await endpoint.DispatchInternalAsync(context).ConfigureAwait(false);
             }
             finally
@@ -146,20 +155,46 @@ internal sealed class InMemoryScheduledMessageWorker(
                 await scope.DisposeAsync().ConfigureAwait(false);
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
         {
             // The worker is shutting down; the in-flight message is lost (in-memory is non-durable).
+            failure = ex;
         }
         catch (Exception ex)
         {
+            failure = ex;
             activity?.AddException(ex);
             activity?.SetStatus(ActivityStatusCode.Error);
             logger.ScheduledMessageDispatchFailed(entry.Id, ex);
         }
         finally
         {
-            _contextPool.Return(context);
+            var observers = runtime.GetDeliveryObservers();
+
+            if (!isReleased)
+            {
+                observers?.Report(
+                    new(
+                        MessageDeliveryKind.Discarded,
+                        Envelope: envelope,
+                        Exception: failure,
+                        Token: token));
+            }
+
+            // The message is not sent again, unless the worker stops before it dealt with it.
+            if (isReleased || !cancellationToken.IsCancellationRequested)
+            {
+                observers?.Report(
+                    new(MessageDeliveryKind.ScheduleRelayed, Envelope: envelope, Token: token));
+            }
+
+            if (context is not null)
+            {
+                _contextPool.Return(context);
+            }
+
             activity?.Dispose();
+            entry.Taken?.Release();
         }
     }
 
@@ -173,23 +208,6 @@ internal sealed class InMemoryScheduledMessageWorker(
             }
 
             return runtime.GetTransport(uri)?.ReplyDispatchEndpoint;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private DispatchEndpoint? GetDispatchEndpoint(string? destinationAddress)
-    {
-        try
-        {
-            if (destinationAddress is null || !Uri.TryCreate(destinationAddress, UriKind.Absolute, out var uri))
-            {
-                return null;
-            }
-
-            return runtime.GetDispatchEndpoint(uri);
         }
         catch
         {

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Features;
+using Mocha.Testing;
 using Mocha.Middlewares;
 using Mocha.Transport.InMemory.Tests.Helpers;
 
@@ -105,9 +106,11 @@ public sealed class RetryTests
     public async Task Retry_Should_NotRetry_When_TransportPolicyDeadLetters()
     {
         // arrange
+        var ct = TestContext.Current.CancellationToken;
         var counter = new RetryInvocationCounter();
         await using var provider = await new ServiceCollection()
             .AddSingleton(counter)
+            .AddMessageBusTestHarness()
             .AddMessageBus()
             .AddResilience(p =>
             {
@@ -118,15 +121,17 @@ public sealed class RetryTests
             .AddInMemory(t => t.AddResilience(p => p.On<Exception>().DeadLetter()))
             .BuildServiceProvider();
 
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
         using var scope = provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-TRANSPORT-DL" }, CancellationToken.None);
+        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-TRANSPORT-DL" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert - the transport policy replaces the bus retry: only 1 invocation
-        await Task.Delay(500, TestContext.Current.CancellationToken);
         Assert.Equal(1, counter.Count);
+        Assert.Equal(1, Assert.Single(harness.Failed<OrderCreated>()).Attempt);
     }
 
     [Fact]
@@ -157,9 +162,11 @@ public sealed class RetryTests
     public async Task Retry_Should_SkipRetry_When_ExceptionIsIgnored()
     {
         // arrange
+        var ct = TestContext.Current.CancellationToken;
         var counter = new RetryInvocationCounter();
         await using var provider = await new ServiceCollection()
             .AddSingleton(counter)
+            .AddMessageBusTestHarness()
             .AddMessageBus()
             .AddResilience(p =>
             {
@@ -171,27 +178,31 @@ public sealed class RetryTests
             .AddInMemory()
             .BuildServiceProvider();
 
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
         using var scope = provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-IGNORED" }, CancellationToken.None);
+        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-IGNORED" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert - only 1 invocation, exception propagates without retry
-        await Task.Delay(500, TestContext.Current.CancellationToken);
         Assert.Equal(1, counter.Count);
+        Assert.Equal(1, Assert.Single(harness.Failed<OrderCreated>()).Attempt);
     }
 
     [Fact]
     public async Task Retry_Should_SkipRetry_When_PredicateMatchesIgnoredException()
     {
         // arrange
+        var ct = TestContext.Current.CancellationToken;
         var matchingCounter = new RetryInvocationCounter();
         var nonMatchingCounter = new RetryInvocationCounter();
 
         // Test 1: matching predicate (ParamName == "test") - should NOT retry
         await using var matchingProvider = await new ServiceCollection()
             .AddSingleton(matchingCounter)
+            .AddMessageBusTestHarness()
             .AddMessageBus()
             .AddResilience(p =>
             {
@@ -203,14 +214,16 @@ public sealed class RetryTests
             .AddInMemory()
             .BuildServiceProvider();
 
+        var harness = matchingProvider.GetRequiredService<MessageBusTestHarness>();
         using var matchingScope = matchingProvider.CreateScope();
         var matchingBus = matchingScope.ServiceProvider.GetRequiredService<IMessageBus>();
 
-        await matchingBus.PublishAsync(new OrderCreated { OrderId = "ORD-MATCH" }, CancellationToken.None);
+        await matchingBus.PublishAsync(new OrderCreated { OrderId = "ORD-MATCH" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert - matching predicate: no retry, only 1 invocation
-        await Task.Delay(500, TestContext.Current.CancellationToken);
         Assert.Equal(1, matchingCounter.Count);
+        Assert.Equal(1, Assert.Single(harness.Failed<OrderCreated>()).Attempt);
 
         // Test 2: non-matching predicate (ParamName == "other") - SHOULD retry
         await using var nonMatchingProvider = await new ServiceCollection()
@@ -310,9 +323,11 @@ public sealed class RetryTests
     public async Task Retry_Should_RespectInheritance_When_BaseExceptionIgnored()
     {
         // arrange - ignore ArgumentException, handler throws ArgumentNullException (subclass)
+        var ct = TestContext.Current.CancellationToken;
         var counter = new RetryInvocationCounter();
         await using var provider = await new ServiceCollection()
             .AddSingleton(counter)
+            .AddMessageBusTestHarness()
             .AddMessageBus()
             .AddResilience(p =>
             {
@@ -324,15 +339,17 @@ public sealed class RetryTests
             .AddInMemory()
             .BuildServiceProvider();
 
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
         using var scope = provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-INHERIT" }, CancellationToken.None);
+        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-INHERIT" }, ct);
+        await harness.WaitUntilIdleAsync(ct);
 
         // assert - ArgumentNullException is a subclass of ArgumentException, so it's ignored: only 1 invocation
-        await Task.Delay(500, TestContext.Current.CancellationToken);
         Assert.Equal(1, counter.Count);
+        Assert.Equal(1, Assert.Single(harness.Failed<OrderCreated>()).Attempt);
     }
 
     [Fact]

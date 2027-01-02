@@ -213,7 +213,7 @@ Available endpoint defaults:
 | Property         | Type   | Description                                                                    |
 | ---------------- | ------ | ------------------------------------------------------------------------------ |
 | `MaxBatchSize`   | `int?` | Maximum messages fetched per poll cycle (default: `10`)                        |
-| `MaxConcurrency` | `int?` | Maximum messages processed in parallel (default: `Environment.ProcessorCount`) |
+| `MaxConcurrency` | `int?` | Maximum messages processed in parallel (default: twice the processor count)    |
 
 Defaults never override explicitly configured values. If you configure an endpoint with a specific `MaxBatchSize`, that setting takes precedence over the transport default.
 
@@ -424,7 +424,7 @@ For full control over the queue name, source bindings, and handler assignment, u
 
 **MaxBatchSize** controls how many messages the endpoint reads from the database in a single `#!sql SELECT ... FOR UPDATE SKIP LOCKED` query. Default: `10`. Higher values reduce round trips but lock more rows simultaneously.
 
-**MaxConcurrency** controls how many messages the endpoint processes in parallel using `Parallel.ForEachAsync`. Default: `Environment.ProcessorCount`. Set this based on your handler's throughput characteristics.
+**MaxConcurrency** controls how many messages the endpoint processes in parallel. Default: `Environment.ProcessorCount * 2`. The endpoint never fetches more messages than it has free places, and it fetches the next ones while others still run, for example while one waits for a retry. Set this based on your handler's throughput characteristics.
 
 A good starting point: set `MaxBatchSize` equal to or slightly higher than `MaxConcurrency`. For I/O-bound handlers (database queries, HTTP calls), increase `MaxConcurrency` beyond the processor count. For CPU-bound handlers, keep `MaxConcurrency` close to `Environment.ProcessorCount`.
 
@@ -440,7 +440,7 @@ Receive endpoints do not busy-poll the database. Instead, they wait on an `Async
 2. A long-lived LISTEN connection receives the notification and sets the signal for the matching receive endpoint.
 3. The endpoint wakes up and reads available messages.
 
-If the endpoint drains all messages (empty read), it goes back to waiting on the signal. If it reads a full batch, it immediately reads again until the queue is drained.
+A read fetches at most as many messages as the endpoint has free places. If it returns fewer than that, the endpoint goes back to waiting on the signal. Otherwise the endpoint reads again as soon as it has a free place, until the queue is drained.
 
 ## Concurrent consumers with SKIP LOCKED
 
@@ -454,7 +454,7 @@ When a message processing attempt fails, the message is released back to the que
 delay = 2^min(delivery_count, 10) seconds
 ```
 
-This means: 2s, 4s, 8s, 16s, ... up to a maximum of 1024 seconds (~17 minutes). Messages that exceed `max_delivery_count` (default: 10) are moved to a fault queue.
+This means: 2s, 4s, 8s, 16s, ... up to a maximum of 1024 seconds (~17 minutes). A message that reaches `max_delivery_count` (default: 10) without being acknowledged is moved to the error queue of its endpoint together with its error history and is not delivered again. If the endpoint has no error queue, the message stays in its queue and is not delivered again.
 
 ## Scheduled messages
 

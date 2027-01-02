@@ -61,14 +61,21 @@ internal sealed class RabbitMQAcknowledgementMiddleware(RabbitMQConsumerLogger l
                         .ConfigureAwait(false);
                 }
 
+                context.ReportDelivery(ack ? MessageDeliveryKind.Acknowledged : MessageDeliveryKind.Released);
                 return;
             }
             catch (Exception ex) when (ex is AlreadyClosedException or ObjectDisposedException)
             {
                 // The channel closed after the check above.
             }
+            catch (Exception ex)
+            {
+                context.ReportDelivery(MessageDeliveryKind.SettlementFailed, ex);
+                throw;
+            }
         }
 
+        context.ReportDelivery(MessageDeliveryKind.SettlementSkipped);
         logger.SettlementSkipped(context, queueName, ack, eventArgs);
     }
 

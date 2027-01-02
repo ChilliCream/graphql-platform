@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Mocha.EntityFrameworkCore;
+using Mocha.EntityFrameworkCore.Postgres.Properties;
 
 namespace Mocha.Outbox;
 
@@ -28,4 +29,16 @@ internal static class ThrowHelper
             + $"Call modelBuilder.{nameof(PostgresOutboxPersistenceModelBuilderExtensions.AddPostgresOutbox)}() "
             + "in OnModelCreating.",
             innerException);
+
+    public static InvalidOperationException OutboxEnvelopeUnreadable(Guid id)
+        => new(string.Format(OutboxResources.PostgresOutboxProcessor_EnvelopeUnreadable, id));
+
+    public static InvalidOperationException OutboxDestinationUnresolved(
+        Guid id,
+        string? destinationAddress)
+        => new(
+            string.Format(
+                OutboxResources.PostgresOutboxProcessor_DestinationUnresolved,
+                destinationAddress,
+                id));
 }

@@ -63,4 +63,42 @@ public interface IMessagingRuntime : IMessagingRuntimeContext
     /// <param name="address">The address URI whose scheme identifies the transport.</param>
     /// <returns>The messaging transport, or <c>null</c> if no matching transport is found.</returns>
     MessagingTransport? GetTransport(Uri address);
+
+    /// <summary>
+    /// Adds a receive endpoint for the consumer to the running bus and starts it. Disposing the
+    /// result removes it.
+    /// </summary>
+    /// <param name="consumer">
+    /// A consumer that was not added before. All its routes are of one kind.
+    /// </param>
+    /// <param name="configure">
+    /// Changes the configuration of the endpoint before it is added, or <c>null</c>.
+    /// </param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The added consumer. It is not listed in the consumers of the runtime.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The bus is not running, the routes of the consumer do not fit on one endpoint of one kind,
+    /// or the transport already has a receive endpoint of the same name or of the same queue.
+    /// </exception>
+    /// <exception cref="NotSupportedException">
+    /// The transport cannot add a receive endpoint to a running bus.
+    /// </exception>
+    ValueTask<RuntimeConsumer> AddConsumerAsync(
+        Consumer consumer,
+        Action<ReceiveEndpointConfiguration>? configure,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Cancels the running handlers, waits until they have ended, and removes the messages of every
+    /// <see cref="IPendingMessageStore"/> and of the started transports, while the bus keeps
+    /// running. The messages are lost, also those in queues that this host only sends to.
+    /// </summary>
+    /// <param name="cancellationToken">
+    /// A token to stop waiting, for example for a handler that ignores its token. What was not yet
+    /// removed stays.
+    /// </param>
+    /// <exception cref="NotSupportedException">
+    /// A started transport cannot empty its queues.
+    /// </exception>
+    ValueTask ClearMessagesAsync(CancellationToken cancellationToken);
 }

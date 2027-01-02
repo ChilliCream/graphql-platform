@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Mocha.Tests.IntegrationTests;
 
 namespace Mocha.Tests.Consumers.Batching;
@@ -346,7 +348,213 @@ public sealed class BatchConsumerIntegrationTests : ConsumerIntegrationTestsBase
         Assert.Equal(BatchCompletionMode.Size, batch.CompletionMode);
     }
 
+    [Fact]
+    public async Task Handler_Should_StartNewConversation_When_BatchMembersShareOne()
+    {
+        // arrange
+        var published = new BatchPublishProbe();
+        await using var provider = await CreateBusAsync(b =>
+        {
+            b.Services.AddSingleton(published);
+            b.AddConsumer<SplittingConsumer>();
+            b.AddBatchHandler<PublishingBatchHandler>(opts =>
+            {
+                opts.MaxBatchSize = 2;
+                opts.BatchTimeout = TimeSpan.FromMinutes(5);
+            });
+            b.AddConsumer<SummaryConsumer>();
+        });
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(new SplitEvent(), TestContext.Current.CancellationToken);
+        var summary = await published.Summary.Task.WaitAsync(
+            Timeout,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        var shared = Assert.Single(published.MemberConversationIds.Distinct());
+        Assert.NotNull(shared);
+        Assert.NotNull(summary.ConversationId);
+        Assert.NotEqual(shared, summary.ConversationId);
+        Assert.Equal(published.BatchId, summary.CausationId);
+    }
+
+    [Fact]
+    public async Task Runtime_Should_LogOnlyBatchFailure_When_BatchScopeThrowsAfterSuccess()
+    {
+        // arrange
+        var recorder = new BatchMessageRecorder();
+        var log = new ErrorLog();
+        var received = new SemaphoreSlim(0);
+        var disposal = new FailingDisposal(received, messages: 2);
+        var resolveInBatchScope = new ConsumerMiddlewareConfiguration(
+            static (_, next) => context =>
+            {
+                if (context is IBatchConsumeContext)
+                {
+                    context.Services.GetRequiredService<ScopeProbe>();
+                }
+
+                return next(context);
+            },
+            "ResolveInBatchScope");
+        var releaseAfterReceive = new ReceiveMiddlewareConfiguration(
+            (_, next) => async context =>
+            {
+                try
+                {
+                    await next(context);
+                }
+                finally
+                {
+                    received.Release();
+                }
+            },
+            "ReleaseAfterReceive");
+        await using var provider = await CreateBusAsync(b =>
+        {
+            b.Services.AddSingleton(recorder);
+            b.Services.AddSingleton(disposal);
+            b.Services.AddScoped<ScopeProbe>();
+            b.Services.AddLogging(l => l.AddProvider(log));
+            b.AddBatchHandler<TestBatchHandler>(opts =>
+            {
+                opts.MaxBatchSize = 2;
+                opts.BatchTimeout = TimeSpan.FromMinutes(5);
+            });
+            b.ConfigureMessageBus(bus => bus.UseConsume(resolveInBatchScope, before: "Retry"));
+            b.UseReceive(releaseAfterReceive, after: "ConsumerSelection");
+        });
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        // The handler runs for the second batch after the first batch has ended.
+        for (var i = 0; i < 2; i++)
+        {
+            await bus.PublishAsync(
+                new TestBatchEvent { Id = "1" },
+                TestContext.Current.CancellationToken);
+            await bus.PublishAsync(
+                new TestBatchEvent { Id = "2" },
+                TestContext.Current.CancellationToken);
+            Assert.True(await recorder.WaitAsync(Timeout), $"Batch {i + 1} was not handled");
+        }
+
+        // assert
+        Assert.Equal(["Batch handler failed for batch of 2 messages."], log.Errors);
+    }
+
     // --- Test types ---
+
+    // Throws at its first disposal, after the receive of every message of the batch has ended.
+    public sealed class FailingDisposal(SemaphoreSlim received, int messages)
+    {
+        private int _disposals;
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Interlocked.Increment(ref _disposals) > 1)
+            {
+                return;
+            }
+
+            for (var i = 0; i < messages; i++)
+            {
+                await received.WaitAsync(TestContext.Current.CancellationToken);
+            }
+
+            throw new InvalidOperationException();
+        }
+    }
+
+    public sealed class ScopeProbe(FailingDisposal disposal) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => disposal.DisposeAsync();
+    }
+
+    public sealed class ErrorLog : ILoggerProvider, ILogger
+    {
+        private readonly ConcurrentQueue<string> _errors = new();
+
+        public string[] Errors => [.. _errors];
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+            => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+            {
+                _errors.Enqueue(formatter(state, exception));
+            }
+        }
+
+        public void Dispose() { }
+    }
+
+    public sealed class SplitEvent;
+
+    public sealed class SummaryEvent;
+
+    public sealed class BatchPublishProbe
+    {
+        public string?[] MemberConversationIds { get; set; } = [];
+
+        public string? BatchId { get; set; }
+
+        public TaskCompletionSource<(string? ConversationId, string? CausationId)> Summary { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    public sealed class SplittingConsumer : IConsumer<SplitEvent>
+    {
+        public async ValueTask ConsumeAsync(IConsumeContext<SplitEvent> context)
+        {
+            var bus = context.Services.GetRequiredService<IMessageBus>();
+            await bus.PublishAsync(new TestBatchEvent { Id = "1" }, context.CancellationToken);
+            await bus.PublishAsync(new TestBatchEvent { Id = "2" }, context.CancellationToken);
+        }
+    }
+
+    public sealed class PublishingBatchHandler(
+        IMessageBus bus,
+        ConsumeContextAccessor accessor,
+        BatchPublishProbe probe)
+        : IBatchEventHandler<TestBatchEvent>
+    {
+        public async ValueTask HandleAsync(
+            IMessageBatch<TestBatchEvent> batch,
+            CancellationToken cancellationToken)
+        {
+            probe.MemberConversationIds = [.. Enumerable
+                .Range(0, batch.Count)
+                .Select(i => batch.GetContext(i).ConversationId)];
+            probe.BatchId = ((IBatchConsumeContext)accessor.Context!).BatchId;
+            await bus.PublishAsync(new SummaryEvent(), cancellationToken);
+        }
+    }
+
+    public sealed class SummaryConsumer(BatchPublishProbe probe) : IConsumer<SummaryEvent>
+    {
+        public ValueTask ConsumeAsync(IConsumeContext<SummaryEvent> context)
+        {
+            probe.Summary.TrySetResult((context.ConversationId, context.CausationId));
+            return default;
+        }
+    }
 
     public sealed class TestBatchEvent
     {

@@ -1,6 +1,6 @@
 ---
 title: Migrate Mocha from 16.7 to 16.8
-description: "Migration guide for Mocha v16.7 to v16.8: RabbitMQ publisher confirms, publish and start timeouts, connection and consumer recovery, the Postgres outbox transaction ID column, Postgres outbox retry rules and per-transaction delivery, keyed outbox processors, Entity Framework Core registration changes, source generator changes, saga events that fault on a missing saga instance, and the health check, log, and trace changes that monitoring depends on."
+description: "Migration guide for Mocha v16.7 to v16.8: RabbitMQ publisher confirms, publish and start timeouts, connection and consumer recovery, the Postgres outbox transaction ID column, the Postgres scheduled message lease and endpoint address columns, Postgres outbox retry rules and per-transaction delivery, keyed outbox processors, Entity Framework Core registration changes, source generator changes, saga events that fault on a missing saga instance, and the health check, log, and trace changes that monitoring depends on."
 ---
 
 Update every `Mocha.*` package in the application to version 16.8 before applying these changes.
@@ -8,6 +8,33 @@ Update every `Mocha.*` package in the application to version 16.8 before applyin
 Entries that name RabbitMQ, the Postgres outbox, or Azure Service Bus apply to applications that use them. All other entries apply to every transport.
 
 # Schema changes
+
+## The Postgres scheduled messages table has two new columns
+
+The `scheduled_messages` table has the new nullable columns `leased_until` and `endpoint_address`. Add an EF Core migration and apply it before you start the new version. Without them the application cannot store a scheduled message and the scheduler cannot read the table. A scheduled message is now due by the clock of the application and no longer by the clock of the database.
+
+This entry applies to applications that use `AddPostgresScheduledMessages()`.
+
+```shell
+dotnet ef migrations add AddScheduledMessageColumns
+dotnet ef database update
+```
+
+The equivalent SQL for the default names is:
+
+```sql
+ALTER TABLE "scheduled_messages" ADD COLUMN "leased_until" timestamp with time zone NULL;
+ALTER TABLE "scheduled_messages" ADD COLUMN "endpoint_address" text NULL;
+```
+
+- The clock of the application is the `TimeProvider` registered in its services, or the system clock.
+- `scheduled_time` keeps the time a message was scheduled for. An attempt to dispatch the message sets `leased_until` instead.
+- A delayed redelivery now goes to the queue whose handler failed. Earlier versions sent the redelivery of a published message to every subscriber, so handlers that had succeeded ran again.
+- `endpoint_address` holds the address of the queue or exchange that a stored message is sent to. Dispatch middleware that changes only the `DestinationAddress` of the envelope no longer redirects a stored message, unless the message is a reply or a fault on its way to the requester.
+- The endpoint address names the host, port, and virtual host of the broker. After one of them has changed, or in an instance that names the broker differently, only a delayed redelivery cannot be sent, and it stays in the table. Any other message is then sent to the destination of its envelope, by an instance that has an endpoint for that destination.
+- A row that was stored before the update has no endpoint address and goes to the destination of its envelope.
+- Earlier versions ignore both columns, so migrate first and deploy second. During a rolling update a message that fails can be tried twice within 10 seconds, and a delayed redelivery that an instance of an earlier version sends still reaches every subscriber.
+- Applications that use `EnsureCreated` on an existing database must add the columns with the SQL above.
 
 ## The Postgres outbox table has a transaction ID column
 
@@ -207,7 +234,8 @@ This entry applies to the Postgres-backed scheduled message store that `UsePostg
 In 16.7 the scheduler stopped dispatching a scheduled message after 10 attempts and delayed each attempt twice as long as the one before. In 16.8 the scheduler dispatches a message until the transport accepts it.
 
 - A message that fails is dispatched again after 10 seconds. The delay does not grow with the number of attempts.
-- After a failed dispatch the scheduler pauses for 10 seconds before it dispatches the next message. Other due messages can be up to 10 seconds late while a message fails.
+- After a failed dispatch the scheduler pauses for 10 seconds before it dispatches the next message. Another due message can be up to 10 seconds late for each failing message that the scheduler tries before it.
+- The scheduler first tries the due messages that it has not tried yet, by their scheduled time, and then the failed ones, in the order in which their leases ended.
 - The `times_sent` column still counts the attempts. The `max_attempts` column is no longer applied.
 - A message that failed 10 times in 16.7 stays in the table and is dispatched after the update. Delete the rows that must not be sent before you update:
 
@@ -218,7 +246,7 @@ In 16.7 the scheduler stopped dispatching a scheduled message after 10 attempts 
 
 - A scheduled message can be cancelled at any attempt count. In 16.7 a message that had used all attempts could not be cancelled.
 - When the attempt count of a message is a multiple of 10, the dispatcher writes the Critical entry `Scheduled message <id> (message ID <message id>, type <type>) to <destination> failed on attempt <n>. The message is retried.` The 16.7 entry `Scheduled message <id> exhausted all 10 retry attempts and will not be retried.` is no longer written. Change alert rules that match it.
-- The index on `scheduled_time` no longer has the filter `"times_sent" < "max_attempts"`. Add an EF Core migration to apply the change. Without it the scheduler works, but its queries do not use the index.
+- The index on `scheduled_time` no longer has the filter `"times_sent" < "max_attempts"`. The EF Core migration for the [`leased_until` column](#the-postgres-scheduled-messages-table-has-two-new-columns) applies this change too.
 - The scheduler wakes at the time the next message is due. In 16.7 it woke 1 second late for a new message and later for a retry.
 
 See [Retry behavior](../scheduling.md#retry-behavior).

@@ -51,17 +51,36 @@ public sealed class PostgresDispatchEndpoint(PostgresMessagingTransport transpor
         var body = envelope.Body;
         var target = PostgresDispatchTargetResolver.Resolve(this, envelope);
 
+        var copies = transport.Observers is null ? null : new List<PostgresMessageCopy>();
+
         if (target.IsTopic)
         {
             await messageStore
-                .PublishAsync(body, headers, target.Name, scheduledTime: null, cancellationToken)
+                .PublishAsync(
+                    body,
+                    headers,
+                    target.Name,
+                    scheduledTime: null,
+                    copies,
+                    cancellationToken)
                 .ConfigureAwait(false);
         }
         else
         {
             await messageStore
-                .SendAsync(body, headers, target.Name, scheduledTime: null, cancellationToken)
+                .SendAsync(
+                    body,
+                    headers,
+                    target.Name,
+                    scheduledTime: null,
+                    copies,
+                    cancellationToken)
                 .ConfigureAwait(false);
+        }
+
+        if (copies is not null)
+        {
+            transport.ReportEnqueued(copies, envelope, token: null);
         }
     }
 

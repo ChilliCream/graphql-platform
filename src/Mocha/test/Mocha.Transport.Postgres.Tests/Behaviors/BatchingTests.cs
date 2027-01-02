@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Mocha.Transport.Postgres.Middlewares;
 using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests.Behaviors;
@@ -120,6 +121,56 @@ public sealed class BatchingTests
 
         var totalMessages = recorder.Batches.Cast<IMessageBatch<OrderCreated>>().Sum(b => b.Count);
         Assert.Equal(messageCount, totalMessages);
+    }
+
+    [Fact]
+    public async Task Handler_Should_ReceiveOneBatch_When_SecondMessageFollowsTheFirstIntoIt()
+    {
+        // arrange
+        var recorder = new BatchMessageRecorder();
+        var joined = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var middleware = new ReceiveMiddlewareConfiguration(
+            (_, next) =>
+                async context =>
+                {
+                    // The message is in the batch once the consumer pipeline waits for it.
+                    var consumed = next(context);
+                    joined.TrySetResult();
+                    await consumed;
+                },
+            "test-joined");
+        await using var db = await _fixture.CreateDatabaseAsync();
+        await using var bus = await new ServiceCollection()
+            .AddSingleton(recorder)
+            .AddMessageBus()
+            .AddBatchHandler<TestBatchHandler>(opts =>
+            {
+                opts.MaxBatchSize = 2;
+                opts.BatchTimeout = TimeSpan.FromDays(1);
+            })
+            .AddPostgres(t =>
+            {
+                t.ConnectionString(db.ConnectionString);
+                t.Endpoint("batch-ep").Handler<TestBatchHandler>().MaxConcurrency(2);
+                t.UseReceive(middleware, after: PostgresReceiveMiddlewares.Parsing.Key);
+            })
+            .BuildTestBusAsync();
+
+        using var scope = bus.Provider.CreateScope();
+        var messageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        await messageBus.PublishAsync(new OrderCreated { OrderId = "1" }, CancellationToken.None);
+        await joined.Task.WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+
+        // act
+        await messageBus.PublishAsync(new OrderCreated { OrderId = "2" }, CancellationToken.None);
+
+        // assert
+        Assert.True(await recorder.WaitAsync(s_timeout), "Batch handler was not invoked within timeout");
+
+        var batch = Assert.IsType<IMessageBatch<OrderCreated>>(
+            Assert.Single(recorder.Batches),
+            exactMatch: false);
+        Assert.Equal(["1", "2"], batch.Select(order => order.OrderId).Order());
     }
 
     public sealed class TestBatchHandler(BatchMessageRecorder recorder) : IBatchEventHandler<OrderCreated>

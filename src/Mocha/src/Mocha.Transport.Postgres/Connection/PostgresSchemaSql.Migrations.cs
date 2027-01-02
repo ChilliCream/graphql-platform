@@ -110,6 +110,11 @@ internal static partial class PostgresSchemaSql
             ON {s.QueueTable} (consumer_id);
         """;
 
+    private static string SetSentTimeDefault(IReadOnlyPostgresSchemaOptions s) =>
+        $"""
+        ALTER TABLE {s.MessageTable} ALTER COLUMN sent_time SET DEFAULT now();
+        """;
+
     private static string TopicUniqueIndex(IReadOnlyPostgresSchemaOptions options)
         => options.TablePrefix + "topic_uqx";
 

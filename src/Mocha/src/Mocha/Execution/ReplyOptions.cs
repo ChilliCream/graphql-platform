@@ -15,6 +15,8 @@ public readonly struct ReplyOptions
     /// </summary>
     public string? ConversationId { get; init; }
 
+    public string? CausationId { get; init; }
+
     /// <summary>
     /// Gets the destination address where the reply should be sent.
     /// </summary>

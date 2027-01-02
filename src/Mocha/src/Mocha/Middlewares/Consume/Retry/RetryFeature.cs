@@ -20,4 +20,25 @@ public sealed class RetryFeature
     /// Read from the delayed-retry-count header.
     /// </summary>
     public int DelayedRetryCount { get; internal set; }
+
+    /// <summary>
+    /// The number of the current or last attempt, counted across retries and redeliveries, or 0
+    /// when no attempt has started.
+    /// </summary>
+    internal int CurrentAttempt { get; set; }
+
+    /// <summary>
+    /// The conflict that the running attempt is repeated for, or null.
+    /// </summary>
+    internal Exception? RepeatedConflict { get; set; }
+
+    /// <summary>
+    /// The ID of the saga instance that a run tried to create when it conflicted, or null.
+    /// </summary>
+    internal Guid? CreatedSagaId { get; set; }
+
+    /// <summary>
+    /// Whether this delivery has made an inbox claim, or tried to and did not learn the outcome.
+    /// </summary>
+    internal bool HasInboxClaim { get; set; }
 }

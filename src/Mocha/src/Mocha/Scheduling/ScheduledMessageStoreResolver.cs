@@ -83,6 +83,7 @@ internal sealed class ScheduledMessageStoreResolver
                 var store = Resolve(registration);
                 if (await store.CancelAsync(token, cancellationToken).ConfigureAwait(false))
                 {
+                    ReportCancelled(store, token);
                     return true;
                 }
             }
@@ -93,6 +94,18 @@ internal sealed class ScheduledMessageStoreResolver
 
     private IScheduledMessageStore Resolve(ScheduledMessageStoreRegistration registration)
         => registration.Resolve(_services);
+
+    private void ReportCancelled(IScheduledMessageStore store, string token)
+    {
+        if (_services.GetService<IMessagingRuntime>()?.GetDeliveryObservers() is { } observers)
+        {
+            observers.Report(
+                new(
+                    MessageDeliveryKind.ScheduleCancelled,
+                    Token: token,
+                    TransactionId: store.TransactionId));
+        }
+    }
 
     public static ScheduledMessageStoreResolver Create(IServiceProvider services)
     {

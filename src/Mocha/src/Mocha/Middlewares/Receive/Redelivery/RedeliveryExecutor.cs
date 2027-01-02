@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Mocha.Middlewares;
 
 namespace Mocha;
 
@@ -48,7 +49,7 @@ internal static class RedeliveryExecutor
 
         if (delayedRetryCount >= maxAttempts)
         {
-            return RedeliveryDecision.Rethrow;
+            return RedeliveryDecision.Exhausted;
         }
 
         // Calculate the delay for this redelivery attempt.
@@ -71,6 +72,35 @@ internal static class RedeliveryExecutor
             _ => 0
         };
     }
+
+    /// <summary>
+    /// Gets the attempt number of one message of a batch, which counts on from the attempts of the
+    /// message's earlier deliveries, or 0 when <paramref name="batchAttempt"/> is 0.
+    /// </summary>
+    /// <param name="message">The context of the message.</param>
+    /// <param name="batchAttempt">The attempt number of the batch in this delivery.</param>
+    internal static int GetMessageAttempt(IMessageContext message, int batchAttempt)
+    {
+        if (batchAttempt == 0)
+        {
+            return 0;
+        }
+
+        message.Headers.TryGetValue(MessageHeaders.Retry.AttemptCount.Key, out var previous);
+
+        return ParseDelayedRetryCount(previous) + batchAttempt;
+    }
+
+    /// <summary>
+    /// Determines whether the envelope is a delayed redelivery, which only the redelivery marks
+    /// with a delayed retry count.
+    /// </summary>
+    /// <param name="envelope">The envelope to check.</param>
+    /// <returns><c>true</c> if the delayed retry count of the envelope is above 0.</returns>
+    internal static bool IsRedelivery(MessageEnvelope? envelope)
+        => envelope?.Headers is { } headers
+            && headers.TryGetValue(MessageHeaders.Retry.DelayedRetryCount.Key, out var count)
+            && ParseDelayedRetryCount(count) > 0;
 
     internal static TimeSpan CalculateDelay(int attempt, RedeliveryPolicyConfig config)
     {

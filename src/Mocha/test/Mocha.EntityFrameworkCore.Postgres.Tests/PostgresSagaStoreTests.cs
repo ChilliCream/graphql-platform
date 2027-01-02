@@ -292,6 +292,73 @@ public sealed class PostgresSagaStoreTests(PostgresFixture fixture) : IClassFixt
     }
 
     [Fact]
+    public async Task DeleteAsync_Should_ThrowConcurrencyException_When_StateWasChangedSinceLoad()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = await _fixture.CreateDatabaseAsync();
+        var (_, store) = await CreateStoreAsync(connectionString);
+        var (_, other) = await CreateStoreAsync(connectionString);
+        var saga = new TestSaga();
+        var id = Guid.NewGuid();
+        await other.SaveAsync(saga, new TestSagaState(id, "Initial"), ct);
+        await store.LoadAsync<TestSagaState>(saga, id, ct);
+        var changed = await other.LoadAsync<TestSagaState>(saga, id, ct);
+        changed!.State = "Changed";
+        await other.SaveAsync(saga, changed, ct);
+
+        // act
+        var exception = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => store.DeleteAsync(saga, id, ct));
+
+        // assert
+        Assert.Equal("The saga state was modified by another process.", exception.Message);
+        var kept = await other.LoadAsync<TestSagaState>(saga, id, ct);
+        Assert.Equal("Changed", kept!.State);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_Should_ThrowConcurrencyException_When_StateWasDeletedSinceLoad()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = await _fixture.CreateDatabaseAsync();
+        var (_, store) = await CreateStoreAsync(connectionString);
+        var (_, other) = await CreateStoreAsync(connectionString);
+        var saga = new TestSaga();
+        var id = Guid.NewGuid();
+        await other.SaveAsync(saga, new TestSagaState(id, "Initial"), ct);
+        await store.LoadAsync<TestSagaState>(saga, id, ct);
+        await other.DeleteAsync(saga, id, ct);
+
+        // act
+        var exception = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => store.DeleteAsync(saga, id, ct));
+
+        // assert
+        Assert.Equal("The saga state was modified by another process.", exception.Message);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_Should_RemoveState_When_StateWasNotLoaded()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = await _fixture.CreateDatabaseAsync();
+        var (_, store) = await CreateStoreAsync(connectionString);
+        var (_, other) = await CreateStoreAsync(connectionString);
+        var saga = new TestSaga();
+        var id = Guid.NewGuid();
+        await other.SaveAsync(saga, new TestSagaState(id, "Initial"), ct);
+
+        // act
+        await store.DeleteAsync(saga, id, ct);
+
+        // assert
+        Assert.Null(await other.LoadAsync<TestSagaState>(saga, id, ct));
+    }
+
+    [Fact]
     public async Task SaveAsync_Should_RecreateState_When_PreviousStateWasDeleted()
     {
         // Arrange
@@ -400,6 +467,7 @@ public sealed class PostgresSagaStoreTests(PostgresFixture fixture) : IClassFixt
 
         // Assert
         Assert.IsType<EfCoreSagaTransaction>(transaction);
+        Assert.False(transaction.IsNested);
 
         await transaction.DisposeAsync();
     }
@@ -418,6 +486,7 @@ public sealed class PostgresSagaStoreTests(PostgresFixture fixture) : IClassFixt
 
         // Assert - when a transaction is already active, the store returns a non-EfCore transaction.
         Assert.IsNotType<EfCoreSagaTransaction>(transaction);
+        Assert.True(transaction.IsNested);
 
         await transaction.DisposeAsync();
         await context.Database.CurrentTransaction!.DisposeAsync();

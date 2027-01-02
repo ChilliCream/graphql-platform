@@ -25,7 +25,8 @@ public static class TransportCircuitBreakerMiddleware
                 var logger = context.Services
                     .GetRequiredService<ILoggerFactory>()
                     .CreateLogger(typeof(TransportCircuitBreakerMiddleware));
-                var pipeline = new ResiliencePipelineBuilder()
+                var timeProvider = context.Services.GetRequiredService<TimeProvider>();
+                var pipeline = new ResiliencePipelineBuilder { TimeProvider = timeProvider }
                     .AddCircuitBreaker(
                         new CircuitBreakerStrategyOptions
                         {
@@ -35,8 +36,6 @@ public static class TransportCircuitBreakerMiddleware
                             BreakDuration = circuitBreaker.BreakDuration
                         }.WithLogging(logger, context, "Transport"))
                     .Build();
-
-                var timeProvider = context.Services.GetRequiredService<TimeProvider>();
 
                 var middleware = new ReceiveCircuitBreakerMiddleware(pipeline, breakDuration, timeProvider);
 

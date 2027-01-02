@@ -51,7 +51,7 @@ public sealed class DispatchSchedulingMiddleware
 
         if (context.Features.Get<IMessageOutbox>() is { } outbox)
         {
-            await outbox.PersistAsync(envelope, context.CancellationToken).ConfigureAwait(false);
+            await outbox.PersistAsync(envelope, context).ConfigureAwait(false);
             return;
         }
 
@@ -60,6 +60,12 @@ public sealed class DispatchSchedulingMiddleware
             .ConfigureAwait(false);
 
         context.Features.Configure<ScheduledMessageFeature>(f => f.Token = token);
+        // The store is asked only when somebody observes, because the id is made on demand.
+        var transactionId = context.Runtime.GetDeliveryObservers() is null ? null : store.TransactionId;
+        context.ReportDelivery(
+            MessageDeliveryKind.Scheduled,
+            token: token,
+            transactionId: transactionId);
     }
 
     /// <summary>

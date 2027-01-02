@@ -242,7 +242,7 @@ public sealed class MessageStoreTests
     }
 
     [Fact]
-    public async Task GetNextScheduledTimeAsync_Should_ReturnNull_When_NoScheduledMessages()
+    public async Task GetNextWakeUpAsync_Should_ReturnNothing_When_NoScheduledMessages()
     {
         // arrange
         await using var db = await _fixture.CreateDatabaseAsync();
@@ -250,10 +250,13 @@ public sealed class MessageStoreTests
         await CreateQueueAsync(db, "sched-queue");
 
         // act
-        var result = await messageStore.GetNextScheduledTimeAsync("sched-queue", CancellationToken.None);
+        var result = await messageStore.GetNextWakeUpAsync(
+            "sched-queue",
+            [],
+            CancellationToken.None);
 
         // assert
-        Assert.Null(result);
+        Assert.Equal(default, result);
 
         await connectionManager.DisposeAsync();
     }
@@ -410,7 +413,7 @@ public sealed class MessageStoreTests
     }
 
     [Fact]
-    public async Task GetNextScheduledTimeAsync_Should_ReturnTime_When_ScheduledMessageExists()
+    public async Task GetNextWakeUpAsync_Should_ReturnScheduledTime_When_ScheduledMessageExists()
     {
         // arrange
         await using var db = await _fixture.CreateDatabaseAsync();
@@ -431,11 +434,87 @@ public sealed class MessageStoreTests
         }
 
         // act
-        var result = await messageStore.GetNextScheduledTimeAsync("future-queue", CancellationToken.None);
+        var result = await messageStore.GetNextWakeUpAsync(
+            "future-queue",
+            [],
+            CancellationToken.None);
 
         // assert
-        Assert.NotNull(result);
-        Assert.True(result.Value > DateTimeOffset.UtcNow, "Scheduled time should be in the future");
+        Assert.NotNull(result.ScheduledTime);
+        Assert.True(result.ScheduledTime > DateTimeOffset.UtcNow, "Scheduled time should be in the future");
+        Assert.Null(result.Backoff);
+
+        await connectionManager.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task GetNextWakeUpAsync_Should_ReturnZeroBackoff_When_ReleasedMessageBackoffElapsed()
+    {
+        // arrange
+        await using var db = await _fixture.CreateDatabaseAsync();
+        var (connectionManager, messageStore) = await CreateStoreAsync(db);
+        await CreateQueueAsync(db, "elapsed-queue");
+        var consumerId = Guid.NewGuid();
+        await RegisterConsumerAsync(db, consumerId);
+
+        await messageStore.SendAsync("{}"u8.ToArray(), null, "elapsed-queue", null, CancellationToken.None);
+
+        using var batch = await messageStore.ReadMessagesAsync(
+            10,
+            "elapsed-queue",
+            consumerId,
+            CancellationToken.None);
+        await messageStore.ReleaseMessageAsync(batch.Messages[0].TransportMessageId, CancellationToken.None);
+        await ShiftLastDeliveredAsync(db, TimeSpan.FromHours(-1));
+
+        // act
+        var result = await messageStore.GetNextWakeUpAsync(
+            "elapsed-queue",
+            [],
+            CancellationToken.None);
+
+        // assert
+        Assert.Equal(new PostgresNextWakeUp(null, TimeSpan.Zero), result);
+
+        await connectionManager.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task GetNextWakeUpAsync_Should_ReturnBackoff_When_ScheduledMessageIsReleased()
+    {
+        // arrange
+        await using var db = await _fixture.CreateDatabaseAsync();
+        var (connectionManager, messageStore) = await CreateStoreAsync(db);
+        await CreateQueueAsync(db, "backoff-queue");
+        var consumerId = Guid.NewGuid();
+        await RegisterConsumerAsync(db, consumerId);
+
+        await messageStore.SendAsync(
+            "{}"u8.ToArray(),
+            null,
+            "backoff-queue",
+            DateTimeOffset.UtcNow.AddMinutes(-5),
+            CancellationToken.None);
+
+        using var batch = await messageStore.ReadMessagesAsync(
+            10,
+            "backoff-queue",
+            consumerId,
+            CancellationToken.None);
+        await messageStore.ReleaseMessageAsync(batch.Messages[0].TransportMessageId, CancellationToken.None);
+        await ShiftLastDeliveredAsync(db, TimeSpan.FromHours(1));
+
+        // act
+        var result = await messageStore.GetNextWakeUpAsync(
+            "backoff-queue",
+            [],
+            CancellationToken.None);
+
+        // assert
+        Assert.Null(result.ScheduledTime);
+        Assert.True(
+            result.Backoff > TimeSpan.FromMinutes(30),
+            "Pending backoff should be reported instead of the elapsed scheduled time");
 
         await connectionManager.DisposeAsync();
     }
@@ -446,7 +525,7 @@ public sealed class MessageStoreTests
         var schemaOptions = new PostgresSchemaOptions();
         var connectionManager = new PostgresConnectionManager(db.ConnectionString, schemaOptions, logger);
         await connectionManager.EnsureMigratedAsync(CancellationToken.None);
-        var messageStore = new PostgresMessageStore(connectionManager, schemaOptions);
+        var messageStore = new PostgresMessageStore(connectionManager, schemaOptions, TimeProvider.System);
         return (connectionManager, messageStore);
     }
 
@@ -484,6 +563,16 @@ public sealed class MessageStoreTests
             """;
         cmd.Parameters.AddWithValue("topicName", topicName);
         cmd.Parameters.AddWithValue("queueName", queueName);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    private static async Task ShiftLastDeliveredAsync(DatabaseContext db, TimeSpan offset)
+    {
+        await using var conn = new NpgsqlConnection(db.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE mocha_message SET last_delivered = last_delivered + @offset";
+        cmd.Parameters.AddWithValue("offset", offset);
         await cmd.ExecuteNonQueryAsync();
     }
 

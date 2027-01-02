@@ -62,8 +62,8 @@ public sealed class ScheduledMessageDispatcher
     }
 
     /// <summary>
-    /// Runs the scheduled message processing loop, dispatching due messages and sleeping
-    /// until the next message is due or a signal is received.
+    /// Runs the scheduled message processing loop, dispatching due messages and sleeping until
+    /// the next message is due, a lease of a due message ends, or a signal is received.
     /// </summary>
     /// <param name="cancellationToken">A token that signals when the dispatcher should stop.</param>
     public async Task ProcessAsync(CancellationToken cancellationToken)
@@ -79,22 +79,12 @@ public sealed class ScheduledMessageDispatcher
                     // A signal does not end the pause, so that a transport that is down is not called
                     // for every message that is scheduled meanwhile.
                     await Task
-                        .Delay(_options.FailurePause, _timeProvider, cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                else if (result.NextWakeTime is { } nextWakeTime)
-                {
-                    _logger.SchedulerSleepingUntil(nextWakeTime);
-                    await _signal
-                        .WaitUntilAsync(nextWakeTime, cancellationToken)
+                        .Delay(_options.FailurePause, TimeProvider.System, cancellationToken)
                         .ConfigureAwait(false);
                 }
                 else
                 {
-                    // No scheduled messages - sleep until notified.
-                    await _signal
-                        .WaitUntilAsync(DateTimeOffset.MaxValue, cancellationToken)
-                        .ConfigureAwait(false);
+                    await WaitAsync(result.NextWakeUp, cancellationToken).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -133,35 +123,67 @@ public sealed class ScheduledMessageDispatcher
         }
     }
 
-    private async Task<DateTimeOffset?> GetNextWakeTimeAsync(
+    // The signal waits for the next due time on the clock of the host. The database judges a lease
+    // by its own clock, so a wait in real time runs beside the signal for it.
+    private async Task WaitAsync(NextWakeUp next, CancellationToken cancellationToken)
+    {
+        if (next.DueTime is { } nextDueTime)
+        {
+            _logger.SchedulerSleepingUntil(nextDueTime);
+        }
+
+        var dueTime = next.DueTime ?? DateTimeOffset.MaxValue;
+
+        if (next.LeaseWait is not { } leaseWait)
+        {
+            await _signal.WaitUntilAsync(dueTime, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        // A message is due without a running lease and the claim did not return it,
+        // so another dispatcher holds it.
+        if (leaseWait <= TimeSpan.Zero)
+        {
+            leaseWait = _options.HeldMessagePollingInterval;
+        }
+
+        using var waits = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var signaled = _signal.WaitUntilAsync(dueTime, waits.Token);
+        var leaseEnded = Task.Delay(leaseWait, TimeProvider.System, waits.Token);
+
+        await Task.WhenAny(signaled, leaseEnded).ConfigureAwait(false);
+        await waits.CancelAsync().ConfigureAwait(false);
+
+        try
+        {
+            await Task.WhenAll(signaled, leaseEnded).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The wait that did not end first.
+        }
+    }
+
+    private async Task<NextWakeUp> GetNextWakeUpAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
+        DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         var command = connection.CreateCommand();
         await using var commandDisposal = command.ConfigureAwait(false);
         command.Transaction = transaction;
-        command.CommandText = _options.Queries.NextWakeInterval;
+        command.CommandText = _options.Queries.NextWakeUp;
+        command.Parameters.AddWithValue("@now", now.UtcDateTime);
         await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-        if (await command
-            .ExecuteScalarAsync(cancellationToken)
-            .ConfigureAwait(false) is not double secondsUntilDue)
-        {
-            return null;
-        }
+        var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
+        await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
 
-        var now = _timeProvider.GetUtcNow();
-
-        if (secondsUntilDue <= 0)
-        {
-            // The claim did not return the message that is due, so another dispatcher holds it.
-            return now + _options.HeldMessagePollingInterval;
-        }
-
-        return secondsUntilDue < (DateTimeOffset.MaxValue - now).TotalSeconds
-            ? now.AddSeconds(secondsUntilDue)
-            : DateTimeOffset.MaxValue;
+        return new NextWakeUp(
+            reader.IsDBNull(0) ? null : new DateTimeOffset(reader.GetDateTime(0), TimeSpan.Zero),
+            reader.IsDBNull(1) ? null : TimeSpan.FromSeconds(reader.GetDouble(1)));
     }
 
     private async Task<MessageResult> ProcessMessageAsync(
@@ -185,6 +207,10 @@ public sealed class ScheduledMessageDispatcher
             command.Transaction = transaction;
             command.CommandText = _options.Queries.ProcessMessage;
 
+            // The claim and the read of the next wake-up judge what is due by the same time.
+            var now = _timeProvider.GetUtcNow();
+            command.Parameters.AddWithValue("@now", now.UtcDateTime);
+
             await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
             try
@@ -199,31 +225,49 @@ public sealed class ScheduledMessageDispatcher
                     var id = reader.GetGuid(0);
                     var envelope = Serializer.ReadMessageEnvelopeSafe(reader, 1, _logger);
                     var timesSent = reader.GetInt32(2);
+                    var endpointAddress = reader.IsDBNull(3) ? null : reader.GetString(3);
 
                     // A message this instance cannot read or route stays in the table and is
-                    // retried after the retry delay.
+                    // retried when its lease ends.
                     if (envelope is null)
                     {
                         _logger.CouldNotDeserializeScheduledMessageBody(id);
-                        LogIfRepeatedlyFailed(id, null, timesSent);
+                        LogIfRepeatedlyFailed(id, null, null, timesSent);
+                        _runtime.GetDeliveryObservers()?.Report(
+                            RelayFailed(id, null, ThrowHelper.ScheduledEnvelopeUnreadable(id)));
 
                         return MessageResult.Processed;
                     }
 
-                    var endpoint = ResolveDispatchEndpoint(envelope);
+                    var (endpoint, destinationAddress) =
+                        ResolveDispatchEndpoint(envelope, endpointAddress);
 
                     if (endpoint is null)
                     {
-                        _logger.CouldNotDetermineScheduledMessageDestination(id, envelope.DestinationAddress);
-                        LogIfRepeatedlyFailed(id, envelope, timesSent);
+                        _logger.CouldNotDetermineScheduledMessageDestination(
+                            id,
+                            destinationAddress);
+                        LogIfRepeatedlyFailed(id, envelope, destinationAddress, timesSent);
+                        _runtime.GetDeliveryObservers()?.Report(
+                            RelayFailed(
+                                id,
+                                envelope,
+                                ThrowHelper.ScheduledDestinationUnresolved(
+                                    id,
+                                    destinationAddress)));
 
                         return MessageResult.Processed;
                     }
 
                     try
                     {
-                        await SendAsync(envelope, endpoint, cancellationToken)
+                        await SendAsync(id, envelope, endpoint, cancellationToken)
                             .ConfigureAwait(false);
+
+                        _runtime.GetDeliveryObservers()?.Report(new(
+                            MessageDeliveryKind.ScheduleRelayed,
+                            Envelope: envelope,
+                            Token: ToToken(id)));
 
                         await reader.CloseAsync().ConfigureAwait(false);
 
@@ -233,6 +277,7 @@ public sealed class ScheduledMessageDispatcher
                     catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                     {
                         _logger.ScheduledMessageDispatchFailed(id, ex);
+                        _runtime.GetDeliveryObservers()?.Report(RelayFailed(id, envelope, ex));
 
                         await reader.CloseAsync().ConfigureAwait(false);
 
@@ -244,7 +289,7 @@ public sealed class ScheduledMessageDispatcher
                                 cancellationToken)
                             .ConfigureAwait(false);
 
-                        LogIfRepeatedlyFailed(id, envelope, timesSent);
+                        LogIfRepeatedlyFailed(id, envelope, destinationAddress, timesSent);
 
                         return MessageResult.DispatchFailed;
                     }
@@ -253,12 +298,13 @@ public sealed class ScheduledMessageDispatcher
                 }
                 else
                 {
-                    // The wake time is read in the transaction of the claim, so that both see the same time.
+                    // The wake-up is read in the transaction of the claim,
+                    // so that both see the same time.
                     await reader.CloseAsync().ConfigureAwait(false);
 
                     return new MessageResult(
                         MessageStatus.NoneDue,
-                        await GetNextWakeTimeAsync(connection, transaction, cancellationToken)
+                        await GetNextWakeUpAsync(connection, transaction, now, cancellationToken)
                             .ConfigureAwait(false));
                 }
             }
@@ -294,7 +340,26 @@ public sealed class ScheduledMessageDispatcher
         }
     }
 
-    private void LogIfRepeatedlyFailed(Guid id, MessageEnvelope? envelope, int timesSent)
+    private static string ToToken(Guid id)
+        => EfCoreScheduledMessageStore.ProviderPrefix + id.ToString("D");
+
+    // The delay is the lease of the claim, which runs on the clock of the database.
+    private static MessageDeliveryEvent RelayFailed(
+        Guid id,
+        MessageEnvelope? envelope,
+        Exception exception)
+        => new(
+            MessageDeliveryKind.ScheduleRelayFailed,
+            Envelope: envelope,
+            Exception: exception,
+            Token: ToToken(id),
+            Delay: TimeSpan.FromSeconds(ScheduledMessageQueries.RetryDelaySeconds));
+
+    private void LogIfRepeatedlyFailed(
+        Guid id,
+        MessageEnvelope? envelope,
+        string? destinationAddress,
+        int timesSent)
     {
         if (timesSent % _options.CriticalAttemptInterval == 0)
         {
@@ -302,17 +367,22 @@ public sealed class ScheduledMessageDispatcher
                 id,
                 envelope?.MessageId,
                 envelope?.MessageType,
-                envelope?.DestinationAddress,
+                destinationAddress,
                 timesSent);
         }
     }
 
-    private readonly record struct MessageResult(MessageStatus Status, DateTimeOffset? NextWakeTime)
+    private readonly record struct MessageResult(MessageStatus Status, NextWakeUp NextWakeUp)
     {
-        public static MessageResult Processed { get; } = new(MessageStatus.Processed, null);
+        public static MessageResult Processed { get; } = new(MessageStatus.Processed, default);
 
-        public static MessageResult DispatchFailed { get; } = new(MessageStatus.DispatchFailed, null);
+        public static MessageResult DispatchFailed { get; } =
+            new(MessageStatus.DispatchFailed, default);
     }
+
+    // DueTime is a time on the clock of the host. LeaseWait is a wait in real time, where zero
+    // means that another dispatcher holds a message. Each is null when no message waits for it.
+    private readonly record struct NextWakeUp(DateTimeOffset? DueTime, TimeSpan? LeaseWait);
 
     private enum MessageStatus
     {
@@ -326,11 +396,31 @@ public sealed class ScheduledMessageDispatcher
         NoneDue
     }
 
-    private DispatchEndpoint? ResolveDispatchEndpoint(MessageEnvelope envelope)
+    // Returns the endpoint and the address that log entries and reports name. A stored address
+    // comes first, because a redelivered reply keeps the headers of a reply. It names the broker,
+    // so it does not resolve on a host that knows the broker under another name.
+    private (DispatchEndpoint? Endpoint, string? Address) ResolveDispatchEndpoint(
+        MessageEnvelope envelope,
+        string? endpointAddress)
     {
-        return envelope.Headers?.IsReplyOrFault() ?? false
+        if (endpointAddress is not null)
+        {
+            var stored = GetDispatchEndpoint(endpointAddress);
+
+            // The envelope of a redelivery would reach every subscriber again.
+            if (stored is not null || RedeliveryExecutor.IsRedelivery(envelope))
+            {
+                return (stored, endpointAddress);
+            }
+        }
+
+        var endpoint = envelope.Headers?.IsReplyOrFault() ?? false
             ? GetReplyDispatchEndpoint(envelope.DestinationAddress)
             : GetDispatchEndpoint(envelope.DestinationAddress);
+
+        return endpoint is null
+            ? (null, endpointAddress ?? envelope.DestinationAddress)
+            : (endpoint, envelope.DestinationAddress);
     }
 
     private DispatchEndpoint? GetReplyDispatchEndpoint(string? destinationAddress)
@@ -368,6 +458,7 @@ public sealed class ScheduledMessageDispatcher
     }
 
     private async ValueTask SendAsync(
+        Guid id,
         MessageEnvelope envelope,
         DispatchEndpoint endpoint,
         CancellationToken cancellationToken)
@@ -408,6 +499,11 @@ public sealed class ScheduledMessageDispatcher
 
                 context.Envelope = envelope;
 
+                _runtime.GetDeliveryObservers()?.Report(new(
+                    MessageDeliveryKind.ScheduleReleased,
+                    context,
+                    envelope,
+                    Token: ToToken(id)));
                 await endpoint.DispatchInternalAsync(context).ConfigureAwait(false);
             }
             finally

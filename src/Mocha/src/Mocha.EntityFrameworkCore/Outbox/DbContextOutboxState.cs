@@ -1,13 +1,17 @@
+using System.Data.Common;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Transactions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Mocha.Middlewares;
 
 namespace Mocha.EntityFrameworkCore;
 
 /// <summary>
-/// The outbox state of a single DbContext instance.
+/// The outbox state of a single DbContext instance, and what is tracked of its transactions for the
+/// outbox and the scheduler.
 /// </summary>
 internal sealed class DbContextOutboxState : IResettableService, IDisposable
 {
@@ -28,6 +32,20 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     /// progress or the save has not written an outbox message yet.
     /// </summary>
     private Guid? _saveTransactionId;
+
+    /// <summary>
+    /// The inquiries of the ambient transactions the context wrote in, with the connection each id
+    /// was read on. A <see cref="TransactionScope"/> can suspend one transaction for another.
+    /// </summary>
+    private readonly Dictionary<
+        Transaction,
+        (TransactionInformation State, DbConnection Connection, OutboxTransactionInquiry Inquiry)>
+        _ambientInquiries = [];
+
+    /// <summary>
+    /// The last inquiry of an external transaction, with the connection its id was read on.
+    /// </summary>
+    private (OutboxTransactionInquiry Inquiry, DbConnection Connection)? _externalInquiry;
 
     /// <summary>
     /// Gets or sets whether the context holds outbox messages that are staged, or written in a transaction,
@@ -56,15 +74,149 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     /// </summary>
     public bool IsSaving { get; private set; }
 
+    /// <summary>
+    /// Gets the identifier of the database transaction that was active when the last save started,
+    /// if any.
+    /// </summary>
+    public Guid? SaveDatabaseTransactionId { get; private set; }
+
     public int Version { get; private set; }
+
+    public OutboxDeliveryNotifications? Notifications { get; set; }
+
+    public Guid? ExternalTransactionId { get; set; }
+
+    /// <summary>
+    /// Gets or sets how the database is asked about the ambient or external transaction of the
+    /// save in progress.
+    /// </summary>
+    public OutboxTransactionInquiry? SaveInquiry { get; set; }
+
+    /// <summary>
+    /// Returns the inquiry of the current ambient transaction, or <c>null</c> when its id has to be
+    /// read. An external transaction can be replaced without EF Core, so its id is always read.
+    /// </summary>
+    public OutboxTransactionInquiry? FindInquiry(DbContext context)
+        => context.Database.CurrentTransaction is null
+            && context.GetSystemTransaction() is { } ambient
+            && _ambientInquiries.TryGetValue(ambient, out var read)
+            && read.Connection == context.Database.GetDbConnection()
+                ? read.Inquiry
+                : null;
+
+    /// <summary>
+    /// Returns the inquiry to use for an id that was just read, which for an external transaction
+    /// is the earlier one when it is about the same database transaction.
+    /// </summary>
+    public OutboxTransactionInquiry ShareInquiry(
+        DbContext context,
+        OutboxTransactionInquiry inquiry)
+    {
+        var connection = context.Database.GetDbConnection();
+
+        if (context.Database.CurrentTransaction is null
+            && context.GetSystemTransaction() is { } ambient)
+        {
+            foreach (var (transaction, read) in _ambientInquiries)
+            {
+                if (read.State.Status != TransactionStatus.Active)
+                {
+                    _ambientInquiries.Remove(transaction);
+                }
+            }
+
+            // A read that failed, as in an aborted transaction, is read again by the next save.
+            if (inquiry.TransactionId is not null)
+            {
+                _ambientInquiries[ambient] = (ambient.TransactionInformation, connection, inquiry);
+            }
+
+            return inquiry;
+        }
+
+        if (_externalInquiry is { } last
+            && last.Connection == connection
+            && inquiry.TransactionId is { } id
+            && last.Inquiry.TransactionId == id)
+        {
+            return last.Inquiry;
+        }
+
+        _externalInquiry = (inquiry, connection);
+
+        return inquiry;
+    }
+
+    public void ObserveEntry(
+        EntityEntry entry,
+        Guid rowId,
+        MessageDeliveryObservers observers,
+        MessageEnvelope envelope)
+    {
+        Notifications ??= new OutboxDeliveryNotifications(this);
+        Notifications.Stage(entry.Entity, rowId, observers, envelope);
+        if (_saveTransactionId is { } id)
+        {
+            Notifications.Saving(entry.Context, entry.Entity, id, ExternalTransactionId);
+        }
+    }
+
+    public void ObserveWrite(
+        DbContext context,
+        MessageDeliveryObservers observers,
+        MessageEnvelope envelope,
+        Guid rowId,
+        Guid transactionId,
+        OutboxTransactionInquiry? inquiry)
+    {
+        Notifications ??= new OutboxDeliveryNotifications(this);
+        Notifications.Written(
+            context,
+            observers,
+            envelope,
+            rowId,
+            transactionId,
+            ExternalTransactionId,
+            inquiry);
+    }
+
+    /// <summary>
+    /// Tracks the storing or cancelling of a scheduled message before its statement runs.
+    /// </summary>
+    public OutboxDeliveryNotifications.Entry ObserveSchedule(
+        DbContext context,
+        MessageDeliveryObservers observers,
+        TrackedWrite write,
+        Guid rowId,
+        string token,
+        Guid transactionId,
+        OutboxTransactionInquiry? inquiry)
+    {
+        Notifications ??= new OutboxDeliveryNotifications(this);
+
+        return Notifications.BeginSchedule(
+            context,
+            observers,
+            write,
+            rowId,
+            token,
+            transactionId,
+            ExternalTransactionId,
+            inquiry);
+    }
 
     /// <summary>
     /// Marks the start of a save of the context.
     /// </summary>
-    public void BeginSave()
+    public void BeginSave(DbContext context)
     {
+        // Settles the save before this one, which ends it.
+        Notifications?.SaveStarted();
+
         IsSaving = true;
+        SaveDatabaseTransactionId = context.Database.CurrentTransaction?.TransactionId;
         _saveTransactionId = null;
+        SaveInquiry = null;
     }
 
     /// <summary>
@@ -131,11 +283,18 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     public void ResetState()
     {
         Version++;
+        Notifications?.Abandon();
+        Notifications = null;
+        ExternalTransactionId = null;
         HasUncommittedMessages = false;
         HasStagedMessages = false;
         SuppressCommitSignal = false;
         HasUnsignaledCommit = false;
         IsSaving = false;
+        SaveDatabaseTransactionId = null;
+        SaveInquiry = null;
+        _ambientInquiries.Clear();
+        _externalInquiry = null;
         _saveTransactionId = null;
         _systemTransaction = null;
         _systemTransactionId = Guid.Empty;

@@ -42,15 +42,15 @@ internal sealed class EntityFrameworkTransactionMiddleware(
                         try
                         {
                             await next(context).ConfigureAwait(false);
-
-                            await transaction.CommitAsync(ct).ConfigureAwait(false);
                         }
                         catch
                         {
-                            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                            await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
 
                             throw;
                         }
+
+                        await transaction.CommitAsync(ct).ConfigureAwait(false);
                     },
                     context.CancellationToken)
                 .ConfigureAwait(false);
@@ -66,15 +66,15 @@ internal sealed class EntityFrameworkTransactionMiddleware(
             try
             {
                 await next(context).ConfigureAwait(false);
-
-                await transaction.CommitAsync(context.CancellationToken).ConfigureAwait(false);
             }
             catch
             {
-                await transaction.RollbackAsync(context.CancellationToken).ConfigureAwait(false);
+                await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
 
                 throw;
             }
+
+            await transaction.CommitAsync(context.CancellationToken).ConfigureAwait(false);
         }
     }
 

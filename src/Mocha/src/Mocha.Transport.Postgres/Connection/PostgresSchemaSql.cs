@@ -14,6 +14,8 @@ internal static partial class PostgresSchemaSql
 
             {Migration(s, "2026-03-06_AddConsumerManagement", AddConsumerManagement(s))}
 
+            {Migration(s, "2026-12-18_SetSentTimeDefault", SetSentTimeDefault(s))}
+
             """.ReplaceLineEndings("\n");
 
     private static string Migration(IReadOnlyPostgresSchemaOptions s, string id, string sql)

@@ -9,324 +9,335 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace HotChocolate.Demo.Billing.Migrations
+namespace HotChocolate.Demo.Billing.Migrations;
+
+[DbContext(typeof(BillingDbContext))]
+partial class BillingDbContextModelSnapshot : ModelSnapshot
 {
-    [DbContext(typeof(BillingDbContext))]
-    partial class BillingDbContextModelSnapshot : ModelSnapshot
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20270102044144_AddScheduledMessageEndpointAddress";
+
+    protected override void BuildModel(ModelBuilder modelBuilder)
     {
-        protected override void BuildModel(ModelBuilder modelBuilder)
-        {
 #pragma warning disable 612, 618
-            modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.1")
-                .HasAnnotation("Relational:MaxIdentifierLength", 63);
+        modelBuilder
+            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+        NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Demo.Billing.Entities.Invoice", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("Demo.Billing.Entities.Invoice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                b.Property<decimal>("Amount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("CustomerId")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                b.Property<string>("CustomerId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
-                    b.Property<Guid>("OrderId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("OrderId")
+                    .HasColumnType("uuid");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
 
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("CustomerId");
+                b.HasIndex("CustomerId");
 
-                    b.HasIndex("OrderId")
-                        .IsUnique();
+                b.HasIndex("OrderId")
+                    .IsUnique();
 
-                    b.HasIndex("Status");
+                b.HasIndex("Status");
 
-                    b.ToTable("Invoices");
-                });
+                b.ToTable("Invoices");
+            });
 
-            modelBuilder.Entity("Demo.Billing.Entities.Payment", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("Demo.Billing.Entities.Payment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                b.Property<decimal>("Amount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
 
-                    b.Property<Guid>("InvoiceId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("InvoiceId")
+                    .HasColumnType("uuid");
 
-                    b.Property<string>("Method")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                b.Property<string>("Method")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
 
-                    b.Property<DateTimeOffset>("ProcessedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("ProcessedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("InvoiceId");
+                b.HasIndex("InvoiceId");
 
-                    b.HasIndex("Status");
+                b.HasIndex("Status");
 
-                    b.ToTable("Payments");
-                });
+                b.ToTable("Payments");
+            });
 
-            modelBuilder.Entity("Demo.Billing.Entities.Refund", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("Demo.Billing.Entities.Refund", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("CustomerId")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                b.Property<string>("CustomerId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
-                    b.Property<Guid?>("InvoiceId")
-                        .HasColumnType("uuid");
+                b.Property<Guid?>("InvoiceId")
+                    .HasColumnType("uuid");
 
-                    b.Property<Guid>("OrderId")
-                        .HasColumnType("uuid");
+                b.Property<Guid>("OrderId")
+                    .HasColumnType("uuid");
 
-                    b.Property<decimal>("OriginalAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                b.Property<decimal>("OriginalAmount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
 
-                    b.Property<DateTimeOffset?>("ProcessedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("ProcessedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Reason")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
 
-                    b.Property<decimal>("RefundPercentage")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)");
+                b.Property<decimal>("RefundPercentage")
+                    .HasPrecision(5, 2)
+                    .HasColumnType("numeric(5,2)");
 
-                    b.Property<decimal>("RefundedAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                b.Property<decimal>("RefundedAmount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
 
-                    b.Property<int>("Type")
-                        .HasColumnType("integer");
+                b.Property<int>("Type")
+                    .HasColumnType("integer");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("InvoiceId");
+                b.HasIndex("InvoiceId");
 
-                    b.HasIndex("OrderId");
+                b.HasIndex("OrderId");
 
-                    b.HasIndex("Status");
+                b.HasIndex("Status");
 
-                    b.ToTable("Refunds");
-                });
+                b.ToTable("Refunds");
+            });
 
-            modelBuilder.Entity("Demo.Billing.Entities.RevenueSummary", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+        modelBuilder.Entity("Demo.Billing.Entities.RevenueSummary", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
 
-                    b.Property<decimal>("AverageOrderAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                b.Property<decimal>("AverageOrderAmount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
 
-                    b.Property<string>("CompletionMode")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                b.Property<string>("CompletionMode")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("OrderCount")
-                        .HasColumnType("integer");
+                b.Property<int>("OrderCount")
+                    .HasColumnType("integer");
 
-                    b.Property<DateTimeOffset>("PeriodEnd")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("PeriodEnd")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset>("PeriodStart")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("PeriodStart")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("TotalItemsSold")
-                        .HasColumnType("integer");
+                b.Property<int>("TotalItemsSold")
+                    .HasColumnType("integer");
 
-                    b.Property<decimal>("TotalRevenue")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                b.Property<decimal>("TotalRevenue")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.ToTable("RevenueSummaries");
-                });
+                b.ToTable("RevenueSummaries");
+            });
 
-            modelBuilder.Entity("Mocha.Inbox.InboxMessage", b =>
-                {
-                    b.Property<string>("MessageId")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)")
-                        .HasColumnName("message_id");
+        modelBuilder.Entity("Mocha.Inbox.InboxMessage", b =>
+            {
+                b.Property<string>("MessageId")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("message_id");
 
-                    b.Property<string>("ConsumerType")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)")
-                        .HasColumnName("consumer_type");
+                b.Property<string>("ConsumerType")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("consumer_type");
 
-                    b.Property<string>("MessageType")
-                        .IsRequired()
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)")
-                        .HasColumnName("message_type");
+                b.Property<string>("MessageType")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("message_type");
 
-                    b.Property<DateTimeOffset>("ProcessedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("processed_at")
-                        .HasDefaultValueSql("NOW()");
+                b.Property<DateTimeOffset>("ProcessedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("processed_at")
+                    .HasDefaultValueSql("NOW()");
 
-                    b.HasKey("MessageId", "ConsumerType")
-                        .HasName("ix_inbox_messages_primary_key");
+                b.HasKey("MessageId", "ConsumerType")
+                    .HasName("ix_inbox_messages_primary_key");
 
-                    b.HasIndex("ProcessedAt")
-                        .HasDatabaseName("ix_inbox_messages_processed_at");
+                b.HasIndex("ProcessedAt")
+                    .HasDatabaseName("ix_inbox_messages_processed_at");
 
-                    b.ToTable("inbox_messages", (string)null);
-                });
+                b.ToTable("inbox_messages");
+            });
 
-            modelBuilder.Entity("Mocha.Outbox.OutboxMessage", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
+        modelBuilder.Entity("Mocha.Outbox.OutboxMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
 
-                    b.Property<JsonDocument>("Envelope")
-                        .IsRequired()
-                        .HasColumnType("json")
-                        .HasColumnName("envelope");
+                b.Property<JsonDocument>("Envelope")
+                    .IsRequired()
+                    .HasColumnType("json")
+                    .HasColumnName("envelope");
 
-                    b.Property<int>("TimesSent")
-                        .HasColumnType("integer")
-                        .HasColumnName("times_sent");
+                b.Property<int>("TimesSent")
+                    .HasColumnType("integer")
+                    .HasColumnName("times_sent");
 
-                    b.HasKey("Id")
-                        .HasName("ix_outbox_messages_primary_key");
+                b.HasKey("Id")
+                    .HasName("ix_outbox_messages_primary_key");
 
-                    b.HasIndex("CreatedAt")
-                        .IsDescending()
-                        .HasDatabaseName("ix_outbox_messages_created_at");
+                b.HasIndex("CreatedAt")
+                    .IsDescending()
+                    .HasDatabaseName("ix_outbox_messages_created_at");
 
-                    b.HasIndex("TimesSent")
-                        .HasDatabaseName("ix_outbox_messages_times_sent");
+                b.HasIndex("TimesSent")
+                    .HasDatabaseName("ix_outbox_messages_times_sent");
 
-                    b.ToTable("outbox_messages", (string)null);
-                });
+                b.ToTable("outbox_messages");
+            });
 
-            modelBuilder.Entity("Mocha.Scheduling.ScheduledMessage", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
+        modelBuilder.Entity("Mocha.Scheduling.ScheduledMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
 
-                    b.Property<JsonDocument>("Envelope")
-                        .IsRequired()
-                        .HasColumnType("json")
-                        .HasColumnName("envelope");
+                b.Property<string>("EndpointAddress")
+                    .HasColumnType("text")
+                    .HasColumnName("endpoint_address");
 
-                    b.Property<JsonDocument>("LastError")
-                        .HasColumnType("jsonb")
-                        .HasColumnName("last_error");
+                b.Property<JsonDocument>("Envelope")
+                    .IsRequired()
+                    .HasColumnType("json")
+                    .HasColumnName("envelope");
 
-                    b.Property<int>("MaxAttempts")
-                        .HasColumnType("integer")
-                        .HasColumnName("max_attempts");
+                b.Property<JsonDocument>("LastError")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("last_error");
 
-                    b.Property<DateTime>("ScheduledTime")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("scheduled_time");
+                b.Property<DateTime?>("LeasedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("leased_until");
 
-                    b.Property<int>("TimesSent")
-                        .HasColumnType("integer")
-                        .HasColumnName("times_sent");
+                b.Property<int>("MaxAttempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("max_attempts");
 
-                    b.HasKey("Id")
-                        .HasName("ix_scheduled_messages_primary_key");
+                b.Property<DateTime>("ScheduledTime")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("scheduled_time");
 
-                    b.HasIndex("ScheduledTime")
-                        .HasDatabaseName("ix_scheduled_messages_scheduled_time")
-                        .HasFilter("\"times_sent\" < \"max_attempts\"");
+                b.Property<int>("TimesSent")
+                    .HasColumnType("integer")
+                    .HasColumnName("times_sent");
 
-                    b.HasIndex("TimesSent")
-                        .HasDatabaseName("ix_scheduled_messages_times_sent");
+                b.HasKey("Id")
+                    .HasName("ix_scheduled_messages_primary_key");
 
-                    b.ToTable("scheduled_messages", (string)null);
-                });
+                b.HasIndex("ScheduledTime")
+                    .HasDatabaseName("ix_scheduled_messages_scheduled_time");
 
-            modelBuilder.Entity("Demo.Billing.Entities.Payment", b =>
-                {
-                    b.HasOne("Demo.Billing.Entities.Invoice", "Invoice")
-                        .WithMany("Payments")
-                        .HasForeignKey("InvoiceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.HasIndex("TimesSent")
+                    .HasDatabaseName("ix_scheduled_messages_times_sent");
 
-                    b.Navigation("Invoice");
-                });
+                b.ToTable("scheduled_messages");
+            });
 
-            modelBuilder.Entity("Demo.Billing.Entities.Refund", b =>
-                {
-                    b.HasOne("Demo.Billing.Entities.Invoice", "Invoice")
-                        .WithMany()
-                        .HasForeignKey("InvoiceId");
+        modelBuilder.Entity("Demo.Billing.Entities.Payment", b =>
+            {
+                b.HasOne("Demo.Billing.Entities.Invoice", "Invoice")
+                    .WithMany("Payments")
+                    .HasForeignKey("InvoiceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("Invoice");
-                });
+                b.Navigation("Invoice");
+            });
 
-            modelBuilder.Entity("Demo.Billing.Entities.Invoice", b =>
-                {
-                    b.Navigation("Payments");
-                });
+        modelBuilder.Entity("Demo.Billing.Entities.Refund", b =>
+            {
+                b.HasOne("Demo.Billing.Entities.Invoice", "Invoice")
+                    .WithMany()
+                    .HasForeignKey("InvoiceId");
+
+                b.Navigation("Invoice");
+            });
+
+        modelBuilder.Entity("Demo.Billing.Entities.Invoice", b =>
+            {
+                b.Navigation("Payments");
+            });
 #pragma warning restore 612, 618
-        }
     }
 }

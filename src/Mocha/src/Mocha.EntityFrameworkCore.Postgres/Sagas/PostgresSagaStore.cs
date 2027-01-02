@@ -134,7 +134,7 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
                 .ConfigureAwait(false);
             if (rowsAffected == 0)
             {
-                throw new DbUpdateConcurrencyException("The saga state was modified by another process.");
+                throw ThrowHelper.SagaStateModified();
             }
 
             _versions[key] = newVersion;
@@ -143,10 +143,14 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
 
     /// <summary>
     /// Deletes the persisted saga state for the given saga and instance identifier using raw SQL.
+    /// A state that this store loaded or saved is deleted only at the version it has seen.
     /// </summary>
     /// <param name="saga">The saga definition identifying which saga type to delete.</param>
     /// <param name="id">The unique identifier of the saga instance to remove.</param>
     /// <param name="cancellationToken">A token to observe for cancellation.</param>
+    /// <exception cref="DbUpdateConcurrencyException">
+    /// Thrown when the saga state was changed or deleted by another process since it was loaded.
+    /// </exception>
     public async Task DeleteAsync(Saga saga, Guid id, CancellationToken cancellationToken)
     {
         EnsureCurrentTransactionGeneration();
@@ -158,15 +162,28 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        var key = new SagaStateKey(saga.Name, id);
+        var isLoaded = _versions.TryGetValue(key, out var version);
+
         var cmd = connection.CreateCommand();
         await using var cmdDisposal = cmd.ConfigureAwait(false);
-        cmd.CommandText = queries.DeleteState;
+        cmd.CommandText = isLoaded ? queries.DeleteStateOfVersion : queries.DeleteState;
         cmd.Parameters.AddWithValue("@id", id);
         cmd.Parameters.AddWithValue("@sagaName", saga.Name);
+        if (isLoaded)
+        {
+            cmd.Parameters.AddWithValue("@oldVersion", version);
+        }
+
         await cmd.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-        await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        _versions.TryRemove(new SagaStateKey(saga.Name, id), out _);
+        var rowsAffected = await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        if (isLoaded && rowsAffected == 0)
+        {
+            throw ThrowHelper.SagaStateModified();
+        }
+
+        _versions.TryRemove(key, out _);
     }
 
     /// <summary>
@@ -215,6 +232,9 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
 
         return state;
     }
+
+    /// <inheritdoc />
+    public bool IsConflict(Exception exception) => exception is DbUpdateConcurrencyException;
 
     private void EnsureCurrentTransactionGeneration()
     {
