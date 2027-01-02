@@ -214,6 +214,29 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
     }
 
     [Fact]
+    public async Task ClearMessagesAsync_Should_ReportSettlementSkipped_When_ErrorQueueIsNotConsumed()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.UnconsumedErrorQueue,
+            b => b.AddEventHandler<FailingOrderHandler>());
+        await PublishAsync(bus, "fails");
+        await recorder.WaitAsync(Acknowledged, $"/q/{OrdersQueue}", 1, TestToken);
+
+        // act
+        await bus.Transport.ClearMessagesAsync(TestToken);
+
+        // assert
+        var copy = recorder.Of(Enqueued)[1];
+        var skipped = Assert.Single(recorder.Of(SettlementSkipped));
+        Assert.Equal(
+            ($"/q/{OrdersErrorQueue}", copy.DeliveryId),
+            (skipped.Queue, skipped.DeliveryId));
+    }
+
+    [Fact]
     public async Task SendAsync_Should_NotReportEnqueued_When_CancellationIsAlreadyRequested()
     {
         // arrange
