@@ -10,7 +10,19 @@ internal sealed class WorkLedger(TimeProvider clock)
     private readonly Dictionary<CopyKey, HarnessEvent> _opened = [];
     private readonly HashSet<CopyKey> _closed = [];
     private readonly Dictionary<QueueKey, int> _receivers = [];
+
+    // The scheduled messages by token, each with the event of its scheduling.
     private readonly Dictionary<string, HarnessEvent> _scheduled = [];
+
+    // What a transaction scheduled or cancelled without having reported its outcome.
+    private readonly Dictionary<string, HarnessEvent> _uncommitted = [];
+    private readonly HashSet<(string Token, Guid TransactionId)> _cancelling = [];
+
+    // The messages that a scheduler released and has not relayed, by token, each with the newest
+    // report of the scheduler and the last failure.
+    private readonly Dictionary<string, HarnessEvent> _released = [];
+
+    private readonly Dictionary<string, HarnessEvent> _unknownSchedules = [];
     private readonly HashSet<string> _endedTokens = [];
     private readonly HashSet<string> _cancelledTokens = [];
     private readonly HashSet<DeliveryKey> _startedDeliveries = [];
@@ -113,6 +125,10 @@ internal sealed class WorkLedger(TimeProvider clock)
         _opened.Clear();
         _closed.Clear();
         _scheduled.Clear();
+        _uncommitted.Clear();
+        _cancelling.Clear();
+        _released.Clear();
+        _unknownSchedules.Clear();
         _endedTokens.Clear();
         _cancelledTokens.Clear();
         _startedDeliveries.Clear();
@@ -183,6 +199,8 @@ internal sealed class WorkLedger(TimeProvider clock)
             .Select(w => w.Delivery)
             .ToHashSet();
         var relayed = ledgers.SelectMany(l => l._relayed).ToHashSet();
+        var released = ledgers.SelectMany(l => l._released.Keys).ToHashSet();
+        var scheduleEvents = ScheduleEvents(ledgers);
         var byLedger = new IReadOnlyList<PendingWork>[ledgers.Count];
 
         for (var i = 0; i < ledgers.Count; i++)
@@ -229,9 +247,20 @@ internal sealed class WorkLedger(TimeProvider clock)
                 if (!endedTokens.Contains(token)
                     && !cancelledTokens.Contains(token)
                     && !queuedTokens.Contains(token)
+                    && !released.Contains(token)
                     && ledger.IsDue(scheduled))
                 {
                     pending.Add(new(PendingWorkKind.Scheduled, scheduled));
+                }
+            }
+
+            // A released message is due, whatever is known about its scheduling.
+            foreach (var (token, report) in ledger._released)
+            {
+                if (!endedTokens.Contains(token) && !cancelledTokens.Contains(token))
+                {
+                    pending.Add(
+                        new(PendingWorkKind.Scheduled, Described(scheduleEvents, token, report)));
                 }
             }
 
@@ -277,6 +306,7 @@ internal sealed class WorkLedger(TimeProvider clock)
         var endedTokens = ledgers.SelectMany(l => l._endedTokens).ToHashSet();
         var cancelledTokens = ledgers.SelectMany(l => l._cancelledTokens).ToHashSet();
         var relayed = ledgers.SelectMany(l => l._relayed).ToHashSet();
+        var released = ledgers.SelectMany(l => l._released.Keys).ToHashSet();
         var unanswered = Unanswered(ledgers);
         var byLedger = new IReadOnlyList<ParkedWork>[ledgers.Count];
 
@@ -298,6 +328,7 @@ internal sealed class WorkLedger(TimeProvider clock)
             {
                 if (!endedTokens.Contains(token)
                     && !cancelledTokens.Contains(token)
+                    && !released.Contains(token)
                     && !ledger.IsDue(scheduled))
                 {
                     parked.Add(new(scheduled.Parked, scheduled, scheduled.DueTime!.Value, null));
@@ -370,6 +401,9 @@ internal sealed class WorkLedger(TimeProvider clock)
             foreach (var token in finishedTokens)
             {
                 ledger._scheduled.Remove(token);
+                ledger._uncommitted.Remove(token);
+                ledger._released.Remove(token);
+                ledger._unknownSchedules.Remove(token);
             }
 
             foreach (var row in relayed)
@@ -389,21 +423,42 @@ internal sealed class WorkLedger(TimeProvider clock)
     }
 
     /// <summary>
-    /// The outbox rows of which nobody can tell whether they will be sent, each with the event
-    /// that said so.
+    /// The outbox rows and scheduled messages of which nobody can tell whether they will be sent,
+    /// each with an event that describes its message and the failure that said so.
     /// </summary>
     public static IReadOnlyList<HarnessEvent> Unknown(IReadOnlyList<WorkLedger> ledgers)
     {
         var relayed = ledgers.SelectMany(l => l._relayed).ToHashSet();
+        var endedTokens = ledgers.SelectMany(l => l._endedTokens).ToHashSet();
+        var scheduleEvents = ScheduleEvents(ledgers);
 
         return
         [
             .. ledgers
                 .SelectMany(l => l._unknown)
                 .Where(u => !relayed.Contains(u.Key))
-                .Select(u => u.Value)
+                .Select(u => u.Value),
+            .. ledgers
+                .SelectMany(l => l._unknownSchedules)
+                .Where(u => !endedTokens.Contains(u.Key))
+                .Select(u => Described(scheduleEvents, u.Key, u.Value))
         ];
     }
+
+    private static ILookup<string, HarnessEvent> ScheduleEvents(IReadOnlyList<WorkLedger> ledgers)
+        => ledgers
+            .SelectMany(l => l._scheduled.Concat(l._uncommitted))
+            .ToLookup(s => s.Key, s => s.Value);
+
+    // A report about a token says nothing about its message, which the scheduling does. A message
+    // that was scheduled before the last reset, or elsewhere, has only the report.
+    private static HarnessEvent Described(
+        ILookup<string, HarnessEvent> scheduleEvents,
+        string token,
+        HarnessEvent report)
+        => scheduleEvents[token].FirstOrDefault() is { } scheduling
+            ? scheduling with { Exception = report.Exception }
+            : report;
 
     private static ILookup<string, DateTimeOffset> Unanswered(IReadOnlyList<WorkLedger> ledgers)
         => ledgers.SelectMany(l => l._unanswered).ToLookup(u => u.Key, u => u.Value);
@@ -562,12 +617,20 @@ internal sealed class WorkLedger(TimeProvider clock)
                 break;
 
             case MessageDeliveryKind.ScheduleReleased:
-                EndToken(item);
+                KeepReleased(item);
                 if (item.Work is { } releasing)
                 {
                     _sends[releasing] = item;
                 }
 
+                break;
+
+            case MessageDeliveryKind.ScheduleRelayFailed:
+                KeepReleased(item);
+                break;
+
+            case MessageDeliveryKind.ScheduleRelayed:
+                EndToken(item);
                 break;
 
             case MessageDeliveryKind.TransportSent or MessageDeliveryKind.TransportFailed
@@ -599,11 +662,26 @@ internal sealed class WorkLedger(TimeProvider clock)
                 break;
 
             case MessageDeliveryKind.Scheduled when item.Token is { Length: > 0 } token:
-                _scheduled[token] = item;
+                (item.TransactionId is null ? _scheduled : _uncommitted)[token] = item;
                 break;
 
             case MessageDeliveryKind.ScheduleCancelled when item.Token is { Length: > 0 } token:
-                _cancelledTokens.Add(token);
+                if (item.TransactionId is { } cancelling)
+                {
+                    _cancelling.Add((token, cancelling));
+                }
+                else
+                {
+                    _cancelledTokens.Add(token);
+                }
+
+                break;
+
+            case MessageDeliveryKind.ScheduleCommitted
+                or MessageDeliveryKind.ScheduleRolledBack
+                or MessageDeliveryKind.ScheduleOutcomeUnknown
+                when item is { Token: { } token, TransactionId: { } transaction }:
+                AccountScheduleOutcome(item, token, transaction);
                 break;
 
             case MessageDeliveryKind.Retrying or MessageDeliveryKind.CircuitOpen
@@ -616,6 +694,49 @@ internal sealed class WorkLedger(TimeProvider clock)
             case MessageDeliveryKind.AttemptStarted:
                 Resume(item);
                 break;
+        }
+    }
+
+    // The outcome is that of the scheduling when the transaction scheduled the message, also when
+    // it cancelled it too, and else that of the cancellation.
+    private void AccountScheduleOutcome(HarnessEvent item, string token, Guid transaction)
+    {
+        var isCancellation = _cancelling.Remove((token, transaction));
+
+        if (item.Delivery == MessageDeliveryKind.ScheduleOutcomeUnknown)
+        {
+            _unknownSchedules[token] = item;
+            return;
+        }
+
+        _unknownSchedules.Remove(token);
+        var isCommitted = item.Delivery == MessageDeliveryKind.ScheduleCommitted;
+
+        if (_uncommitted.TryGetValue(token, out var scheduling)
+            && scheduling.TransactionId == transaction)
+        {
+            _uncommitted.Remove(token);
+
+            if (isCommitted)
+            {
+                _scheduled[token] = scheduling;
+            }
+        }
+        else if (isCancellation && isCommitted)
+        {
+            _cancelledTokens.Add(token);
+        }
+    }
+
+    private void KeepReleased(HarnessEvent item)
+    {
+        if (item.Token is { Length: > 0 } token)
+        {
+            // The last failure stays while the scheduler tries again.
+            _released[token] = item with
+            {
+                Exception = item.Exception ?? _released.GetValueOrDefault(token)?.Exception
+            };
         }
     }
 

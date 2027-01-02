@@ -10,6 +10,11 @@ namespace Mocha.Testing;
 /// </summary>
 internal sealed class HarnessTree
 {
+    /// <summary>
+    /// What the text says that was done with a scheduled message.
+    /// </summary>
+    public const string ScheduledVerb = "scheduled";
+
     private const string BeingSent = "being sent";
 
     private readonly Dictionary<string, Message> _messages = [];
@@ -287,11 +292,23 @@ internal sealed class HarnessTree
                 : "committed to the outbox, not sent",
             PendingWorkKind.Receive => ReceiveLineOf(item),
             PendingWorkKind.Redelivery => "being delivered again",
-            _ => item.DueTime is { } due
-                ? $"due since {due.UtcDateTime:O}, not delivered"
-                : QueuedOn(item.Address)
+            PendingWorkKind.Scheduled => ScheduledLineOf(item),
+            _ => item.DueTime is { } due ? DueSince(due) : QueuedOn(item.Address)
         };
     }
+
+    // A message whose scheduling is not known has no due time.
+    private static string ScheduledLineOf(HarnessEvent item)
+    {
+        var line = item.DueTime is { } due ? DueSince(due) : "due, not delivered";
+
+        return item.Exception is { } failure
+            ? $"{line}; the send failed: {HarnessText.OneLine(failure)}"
+            : line;
+    }
+
+    private static string DueSince(DateTimeOffset due)
+        => $"due since {due.UtcDateTime:O}, not delivered";
 
     private string ReceiveLineOf(HarnessEvent item)
     {
@@ -379,7 +396,7 @@ internal sealed class HarnessTree
     {
         if (isScheduled)
         {
-            return "scheduled";
+            return ScheduledVerb;
         }
 
         return kind switch

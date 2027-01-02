@@ -11,9 +11,10 @@ internal sealed partial class HarnessRecorder
     private readonly int _lockOrder = Interlocked.Increment(ref s_created);
 
     /// <summary>
-    /// Completes when the host has no pending work. Fails for a request that nothing can answer
-    /// and for an outbox row with an unknown outcome, and with the list of the pending work when
-    /// the token is cancelled first. An idle host fails once for each failed redelivery.
+    /// Completes when the host has no pending work. Fails for a request that nothing can answer,
+    /// and for an outbox row or a scheduled message with an unknown outcome, and with the list of
+    /// the pending work when the token is cancelled first. An idle host fails once for each failed
+    /// redelivery.
     /// </summary>
     public Task WaitUntilIdleAsync(CancellationToken cancellationToken)
         => WaitUntilIdleAsync([this], [], cancellationToken);
@@ -319,10 +320,16 @@ internal sealed partial class HarnessRecorder
         return ThrowHelper.OutcomeUnknown(
             call,
             unknown
-                .Select(e => (Described: HarnessTree.Describe(trees, e), Cause: e.Exception))
+                .Select(e => (Described: HarnessTree.Describe(trees, e), Event: e))
                 .OrderBy(row => row.Described.Tree)
                 .ThenBy(row => row.Described.Message.Order)
-                .Select(row => (row.Described.Message, row.Cause)),
+                // The transaction of a scheduled message scheduled it, whatever the call was.
+                .Select(
+                    row => (
+                        row.Event.Token is null
+                            ? row.Described.Message
+                            : row.Described.Message with { Verb = HarnessTree.ScheduledVerb },
+                        row.Event.Exception)),
             unknown.Count == 1 ? unknown[0].Exception : null);
     }
 

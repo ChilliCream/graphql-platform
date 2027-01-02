@@ -4,7 +4,8 @@ namespace Mocha.Testing;
 
 /// <summary>
 /// Holds one entry for each bus call whose message left the host or was scheduled. A message
-/// that goes through the outbox has left once its transaction committed.
+/// that goes through the outbox or is scheduled in a transaction has its entry once the
+/// transaction committed.
 /// </summary>
 internal sealed class OutgoingLog
 {
@@ -17,6 +18,9 @@ internal sealed class OutgoingLog
     // A scheduled message takes its place when its bus call starts. It can be due and handled
     // before the scheduling is reported, and the handler can schedule its own message.
     private readonly Dictionary<object, int> _calls = [];
+
+    // The scheduled messages whose transaction has not reported an outcome, by token.
+    private readonly Dictionary<string, (int Place, HarnessEvent Scheduled)> _uncommitted = [];
 
     // The messages in the outbox that have no entry yet, by row, with the event of their bus call.
     private readonly Dictionary<Guid, (int Place, HarnessEvent Staged)> _stored = [];
@@ -73,7 +77,25 @@ internal sealed class OutgoingLog
 
             case MessageDeliveryKind.Scheduled
                 when item.Call is { } call && _calls.Remove(call, out var place):
-                Add(place, OutgoingKind.Scheduled, item, viaOutbox: false);
+                if (item is { TransactionId: not null, Token: { } held })
+                {
+                    _uncommitted[held] = (place, item);
+                }
+                else
+                {
+                    Add(place, OutgoingKind.Scheduled, item, viaOutbox: false);
+                }
+
+                break;
+
+            // A relayed message was stored, whatever is known about its transaction.
+            case MessageDeliveryKind.ScheduleCommitted or MessageDeliveryKind.ScheduleRelayed
+                when item.Token is { } token && _uncommitted.Remove(token, out var committed):
+                Add(committed.Place, OutgoingKind.Scheduled, committed.Scheduled, viaOutbox: false);
+                break;
+
+            case MessageDeliveryKind.ScheduleRolledBack when item.Token is { } token:
+                _uncommitted.Remove(token);
                 break;
         }
     }
@@ -83,6 +105,7 @@ internal sealed class OutgoingLog
         _entries.Clear();
         _sending.Clear();
         _calls.Clear();
+        _uncommitted.Clear();
         _stored.Clear();
         _places = 0;
     }

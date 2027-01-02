@@ -188,8 +188,8 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// The messages of one outgoing list. Fails while the outcome of an outbox row is unknown, and
-    /// with the list of the pending work while the host has some.
+    /// The messages of one outgoing list. Fails while the outcome of an outbox row or a scheduled
+    /// message is unknown, and with the list of the pending work while the host has some.
     /// </summary>
     public OutgoingMessage[] Outgoing(OutgoingKind kind, string call)
     {
@@ -203,8 +203,8 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
 
     /// <summary>
     /// The entries of one list of attempts, dead letters or skipped messages. Fails while the
-    /// outcome of an outbox row is unknown, and with the list of the pending work while the host
-    /// has some.
+    /// outcome of an outbox row or a scheduled message is unknown, and with the list of the
+    /// pending work while the host has some.
     /// </summary>
     public AttemptEntry[] Attempts(AttemptKind kind, string call)
     {
@@ -216,8 +216,8 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// The saga steps to another state. Fails while the outcome of an outbox row is unknown, and
-    /// with the list of the pending work while the host has some.
+    /// The saga steps to another state. Fails while the outcome of an outbox row or a scheduled
+    /// message is unknown, and with the list of the pending work while the host has some.
     /// </summary>
     public RecordedTransition[] Transitions(string call)
     {
@@ -245,9 +245,9 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// Fails while the outcome of an outbox row is unknown or the host has pending work, then for
-    /// a failed redelivery, and then, unless unread failures are allowed, for the failures and
-    /// the skipped messages that were not read. Changes nothing.
+    /// Fails while the outcome of an outbox row or a scheduled message is unknown or the host has
+    /// pending work, then for a failed redelivery, and then, unless unread failures are allowed,
+    /// for the failures and the skipped messages that were not read. Changes nothing.
     /// </summary>
     public void Verify(bool unreadFailuresAllowed)
     {

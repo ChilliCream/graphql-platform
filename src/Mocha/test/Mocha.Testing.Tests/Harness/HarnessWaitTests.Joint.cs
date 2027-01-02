@@ -312,7 +312,7 @@ public sealed partial class HarnessWaitTests
     [Theory]
     [InlineData(MessageDeliveryKind.Acknowledged, false)]
     [InlineData(MessageDeliveryKind.Acknowledged, true)]
-    [InlineData(MessageDeliveryKind.ScheduleReleased, false)]
+    [InlineData(MessageDeliveryKind.ScheduleRelayed, false)]
     [InlineData(MessageDeliveryKind.ScheduleCancelled, false)]
     [InlineData(MessageDeliveryKind.ScheduleCancelled, true)]
     public async Task WaitUntilIdleAsync_Should_Return_When_TheHostThatEndedAScheduleWasReset(

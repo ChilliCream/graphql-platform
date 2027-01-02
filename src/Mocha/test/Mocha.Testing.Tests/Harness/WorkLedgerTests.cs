@@ -13,6 +13,8 @@ public sealed class WorkLedgerTests
     private static readonly DateTimeOffset s_later = s_now.AddHours(1);
     private static readonly Guid s_row = new("0199a000-0000-7000-8000-000000000001");
     private static readonly Guid s_otherRow = new("0199a000-0000-7000-8000-000000000002");
+    private static readonly Guid s_transaction = new("0199a000-0000-7000-8000-0000000000a1");
+    private static readonly Guid s_otherTransaction = new("0199a000-0000-7000-8000-0000000000a2");
 
     [Fact]
     public void Pending_Should_ListTheCopy_When_ItIsEnqueued()
@@ -338,10 +340,10 @@ public sealed class WorkLedgerTests
     }
 
     [Theory]
-    [InlineData(MessageDeliveryKind.ScheduleReleased, false, false)]
-    [InlineData(MessageDeliveryKind.ScheduleReleased, true, false)]
-    [InlineData(MessageDeliveryKind.ScheduleReleased, false, true)]
-    [InlineData(MessageDeliveryKind.ScheduleReleased, true, true)]
+    [InlineData(MessageDeliveryKind.ScheduleRelayed, false, false)]
+    [InlineData(MessageDeliveryKind.ScheduleRelayed, true, false)]
+    [InlineData(MessageDeliveryKind.ScheduleRelayed, false, true)]
+    [InlineData(MessageDeliveryKind.ScheduleRelayed, true, true)]
     [InlineData(MessageDeliveryKind.ScheduleCancelled, false, false)]
     [InlineData(MessageDeliveryKind.ScheduleCancelled, true, false)]
     [InlineData(MessageDeliveryKind.ScheduleCancelled, false, true)]
@@ -370,6 +372,338 @@ public sealed class WorkLedgerTests
 
         // assert
         Assert.Empty(Pending(scheduler, releaser));
+    }
+
+    [Fact]
+    public void Pending_Should_BeEmpty_When_TheTransactionOfTheSchedulingIsStillOpen()
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+
+        // act
+        ledger.Account(ScheduledInTransaction("t1", s_later));
+
+        // assert
+        Assert.Empty(Pending(ledger));
+        Assert.Empty(Parked(ledger));
+    }
+
+    [Fact]
+    public void Pending_Should_ListTheMessageFromItsDueTime_When_TheSchedulingIsCommitted()
+    {
+        // arrange
+        var clock = new FakeTimeProvider(s_now);
+        var ledger = new WorkLedger(clock);
+        var scheduled = ScheduledInTransaction("t1", s_later);
+        ledger.Account(scheduled);
+
+        // act
+        ledger.Account(Outcome(MessageDeliveryKind.ScheduleCommitted, "t1"));
+        var parked = Parked(ledger);
+        var early = Pending(ledger);
+        clock.Advance(TimeSpan.FromHours(1));
+
+        // assert
+        Assert.Equal([s_later], parked.Select(p => p.Due));
+        Assert.Empty(early);
+        Assert.Equal([new PendingWork(PendingWorkKind.Scheduled, scheduled)], Pending(ledger));
+    }
+
+    [Theory]
+    [InlineData(
+        MessageDeliveryKind.ScheduleCommitted,
+        MessageDeliveryKind.ScheduleRelayed)]
+    [InlineData(
+        MessageDeliveryKind.ScheduleRelayed,
+        MessageDeliveryKind.ScheduleCommitted)]
+    [InlineData(
+        MessageDeliveryKind.ScheduleReleased,
+        MessageDeliveryKind.ScheduleCommitted,
+        MessageDeliveryKind.ScheduleRelayed)]
+    [InlineData(
+        MessageDeliveryKind.ScheduleReleased,
+        MessageDeliveryKind.ScheduleRelayed,
+        MessageDeliveryKind.ScheduleCommitted)]
+    public void Pending_Should_BeEmpty_When_TheCommittedMessageIsRelayed(
+        params MessageDeliveryKind[] events)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_now));
+        ledger.Account(ScheduledInTransaction("t1", s_later));
+
+        // act
+        foreach (var kind in events)
+        {
+            ledger.Account(Outcome(kind, "t1"));
+        }
+
+        // assert
+        Assert.Empty(Pending(ledger));
+        Assert.Empty(Parked(ledger));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Pending_Should_KeepTheReleasedMessage_When_ItIsNotRelayed(bool isInTransaction)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        ledger.Account(
+            isInTransaction
+                ? ScheduledInTransaction("t1", s_later)
+                : Scheduled("t1", s_later));
+
+        // act
+        ledger.Account(Outcome(MessageDeliveryKind.ScheduleReleased, "t1"));
+
+        // assert
+        Assert.Equal([PendingWorkKind.Scheduled], Kinds(ledger));
+        Assert.Equal([s_later], Pending(ledger).Select(p => p.Event.DueTime));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Pending_Should_KeepTheMessageWithItsLastFailure_When_TheSendFails(
+        bool releasedAgain)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        var failure = new InvalidOperationException("The broker is unreachable.");
+        ledger.Account(Scheduled("t1", s_later));
+        ledger.Account(Outcome(MessageDeliveryKind.ScheduleReleased, "t1"));
+
+        // act
+        ledger.Account(ScheduleRelayFailed("t1", failure));
+        if (releasedAgain)
+        {
+            ledger.Account(Outcome(MessageDeliveryKind.ScheduleReleased, "t1"));
+        }
+
+        // assert
+        var work = Assert.Single(Pending(ledger));
+        Assert.Equal(PendingWorkKind.Scheduled, work.Kind);
+        Assert.Same(failure, work.Event.Exception);
+        Assert.Empty(Parked(ledger));
+    }
+
+    // A row that cannot be read or routed fails without having been released.
+    [Fact]
+    public void Pending_Should_ListTheMessage_When_OnlyItsFailureIsKnown()
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_now));
+        var failed = ScheduleRelayFailed("t1", new InvalidOperationException("Unreadable."));
+
+        // act
+        ledger.Account(failed);
+
+        // assert
+        Assert.Equal([new PendingWork(PendingWorkKind.Scheduled, failed)], Pending(ledger));
+    }
+
+    [Theory]
+    [InlineData(MessageDeliveryKind.ScheduleRelayed)]
+    [InlineData(MessageDeliveryKind.ScheduleCancelled)]
+    [InlineData(MessageDeliveryKind.Discarded)]
+    public void Pending_Should_BeEmpty_When_AFailedMessageIsGivenUpOrSent(
+        MessageDeliveryKind ending)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        ledger.Account(Scheduled("t1", s_later));
+        ledger.Account(ScheduleRelayFailed("t1", new InvalidOperationException("Failed.")));
+
+        // act
+        ledger.Account(Outcome(ending, "t1") with { TransactionId = null });
+
+        // assert
+        Assert.Empty(Pending(ledger));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Pending_Should_ListTheMessageOnce_When_AnotherLedgerDispatchesIt(bool relayed)
+    {
+        // arrange
+        var sender = new WorkLedger(new FakeTimeProvider(s_later));
+        var dispatcher = new WorkLedger(new FakeTimeProvider(s_later));
+        sender.Account(Scheduled("t1", s_later));
+        dispatcher.Account(Outcome(MessageDeliveryKind.ScheduleReleased, "t1"));
+
+        // act
+        if (relayed)
+        {
+            dispatcher.Account(Outcome(MessageDeliveryKind.ScheduleRelayed, "t1"));
+        }
+
+        // assert
+        Assert.Equal(relayed ? 0 : 1, Pending(sender, dispatcher).Count);
+    }
+
+    [Fact]
+    public void Pending_Should_NotListTheMessage_When_TheSchedulingIsRolledBack()
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        ledger.Account(ScheduledInTransaction("t1", s_later));
+
+        // act
+        ledger.Account(Outcome(MessageDeliveryKind.ScheduleRolledBack, "t1"));
+
+        // assert
+        Assert.Empty(Pending(ledger));
+        Assert.Empty(Parked(ledger));
+    }
+
+    // One outcome covers a scheduling and a cancellation of the same transaction.
+    [Theory]
+    [InlineData(MessageDeliveryKind.ScheduleCommitted, 1)]
+    [InlineData(MessageDeliveryKind.ScheduleRolledBack, 0)]
+    public void Pending_Should_FollowTheScheduling_When_TheTransactionAlsoCancels(
+        MessageDeliveryKind outcome,
+        int pending)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        ledger.Account(ScheduledInTransaction("t1", s_later));
+        ledger.Account(CancelledInTransaction("t1", s_transaction));
+
+        // act
+        ledger.Account(Outcome(outcome, "t1"));
+
+        // assert
+        Assert.Equal(pending, Pending(ledger).Count);
+    }
+
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData(MessageDeliveryKind.ScheduleCommitted, 0)]
+    [InlineData(MessageDeliveryKind.ScheduleRolledBack, 1)]
+    public void Pending_Should_KeepTheMessage_When_ItsCancellationIsNotCommitted(
+        MessageDeliveryKind? outcome,
+        int pending)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        ledger.Account(Scheduled("t1", s_later));
+        ledger.Account(CancelledInTransaction("t1", s_otherTransaction));
+
+        // act
+        if (outcome is { } kind)
+        {
+            ledger.Account(Outcome(kind, "t1") with { TransactionId = s_otherTransaction });
+        }
+
+        // assert
+        Assert.Equal(pending, Pending(ledger).Count);
+    }
+
+    [Theory]
+    [InlineData(
+        MessageDeliveryKind.ScheduleRelayed,
+        MessageDeliveryKind.ScheduleCommitted)]
+    [InlineData(
+        MessageDeliveryKind.ScheduleCommitted,
+        MessageDeliveryKind.ScheduleRelayed)]
+    [InlineData(
+        MessageDeliveryKind.ScheduleRelayed,
+        MessageDeliveryKind.ScheduleRolledBack)]
+    public void Pending_Should_BeEmpty_When_TheCancelledMessageWasSent(
+        MessageDeliveryKind first,
+        MessageDeliveryKind second)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        ledger.Account(Scheduled("t1", s_later));
+        ledger.Account(CancelledInTransaction("t1", s_transaction));
+
+        // act
+        ledger.Account(Outcome(first, "t1"));
+        ledger.Account(Outcome(second, "t1"));
+
+        // assert
+        Assert.Empty(Pending(ledger));
+        Assert.Empty(Parked(ledger));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Unknown_Should_ListTheScheduling_When_ItsOutcomeIsUnknown(bool isCancellation)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        var scheduled = isCancellation
+            ? Scheduled("t1", s_later)
+            : ScheduledInTransaction("t1", s_later);
+        var failure = new InvalidOperationException("The connection was lost.");
+        ledger.Account(scheduled);
+        if (isCancellation)
+        {
+            ledger.Account(CancelledInTransaction("t1", s_transaction));
+        }
+
+        // act
+        ledger.Account(
+            Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1") with
+            {
+                Exception = failure
+            });
+
+        // assert
+        Assert.Equal([scheduled with { Exception = failure }], Unknown(ledger));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Unknown_Should_BeEmpty_When_TheScheduledMessageIsRelayed(
+        bool relayedFirst,
+        bool otherLedger)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        var dispatcher = otherLedger ? new WorkLedger(TimeProvider.System) : ledger;
+        ledger.Account(ScheduledInTransaction("t1", s_later));
+        var lose = () => ledger.Account(
+            Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1"));
+        var send = () => dispatcher.Account(
+            Outcome(MessageDeliveryKind.ScheduleRelayed, "t1"));
+        var (first, second) = relayedFirst ? (send, lose) : (lose, send);
+        first();
+
+        // act
+        second();
+
+        // assert
+        Assert.Empty(Unknown(ledger, dispatcher));
+        Assert.Empty(Pending(ledger, dispatcher));
+    }
+
+    [Fact]
+    public void Clear_Should_ForgetTheSchedulings_When_TheyAreNotDone()
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        ledger.Account(ScheduledInTransaction("t1", s_later));
+        ledger.Account(Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1"));
+        ledger.Account(Outcome(MessageDeliveryKind.ScheduleReleased, "t2"));
+        ledger.Account(CancelledInTransaction("t3", s_transaction));
+
+        // act
+        ledger.Clear();
+        ledger.Account(Scheduled("t3", s_later));
+        ledger.Account(Outcome(MessageDeliveryKind.ScheduleCommitted, "t1"));
+        ledger.Account(Outcome(MessageDeliveryKind.ScheduleCommitted, "t3"));
+
+        // assert
+        Assert.Equal([PendingWorkKind.Scheduled], Kinds(ledger));
+        Assert.Empty(Unknown(ledger));
     }
 
     [Fact]
@@ -1476,6 +1810,29 @@ public sealed class WorkLedgerTests
 
     private static HarnessEvent Cancelled(string token)
         => Scheduled(token, null) with { Delivery = MessageDeliveryKind.ScheduleCancelled };
+
+    private static HarnessEvent ScheduledInTransaction(string token, DateTimeOffset due)
+        => Scheduled(token, due) with { TransactionId = s_transaction };
+
+    private static HarnessEvent CancelledInTransaction(string token, Guid transactionId)
+        => Cancelled(token) with { TransactionId = transactionId };
+
+    // What became of a token, as the bus reports it: without a message.
+    private static HarnessEvent Outcome(MessageDeliveryKind kind, string token)
+        => new()
+        {
+            Stage = HarnessStage.Delivery,
+            Delivery = kind,
+            Token = token,
+            TransactionId = s_transaction
+        };
+
+    private static HarnessEvent ScheduleRelayFailed(string token, Exception exception)
+        => Outcome(MessageDeliveryKind.ScheduleRelayFailed, token) with
+        {
+            TransactionId = null,
+            Exception = exception
+        };
 
     private static HarnessEvent Send(MessageDeliveryKind kind, object context)
         => new() { Stage = HarnessStage.Delivery, Delivery = kind, Work = context };

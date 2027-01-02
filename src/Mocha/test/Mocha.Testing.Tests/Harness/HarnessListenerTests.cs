@@ -185,7 +185,7 @@ public sealed class HarnessListenerTests
         var consumers = runtime.Consumers.ToArray();
         var recorder = new HarnessRecorder();
         var reported = new MessageDeliveryEvent(
-            MessageDeliveryKind.Scheduled,
+            MessageDeliveryKind.ScheduleRelayFailed,
             Exception: new InvalidOperationException("declined"),
             Token: "t1",
             TransactionId: Guid.NewGuid(),
