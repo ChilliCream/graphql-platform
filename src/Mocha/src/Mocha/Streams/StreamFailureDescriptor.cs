@@ -1,7 +1,17 @@
 namespace Mocha;
 
-internal sealed class StreamFailureDescriptor : IStreamFailureDescriptor
+internal sealed class StreamFailureDescriptor(StreamEndpointConfiguration configuration)
+    : IStreamFailureDescriptor
 {
-    // Blocking is the only action, so there is nothing to record.
-    public IStreamFailureDescriptor Block() => this;
+    public IStreamFailureDescriptor Block()
+    {
+        configuration.DeadLettersOnFailure = false;
+        return this;
+    }
+
+    public IStreamFailureDescriptor DeadLetter()
+    {
+        configuration.DeadLettersOnFailure = true;
+        return this;
+    }
 }

@@ -120,7 +120,9 @@ internal sealed class FakeStreamEndpoint(FakeStreamTransport transport)
 {
     public ILogger EndpointLogger => Logger;
 
-    public ValueTask RunAsync(FakeRecord record, CancellationToken cancellationToken)
+    public override string MessagingSystem => "fake";
+
+    public ValueTask<bool> RunAsync(FakeRecord record, CancellationToken cancellationToken)
         => ProcessAsync(record, cancellationToken);
 
     protected override ValueTask OnStartAsync(
@@ -134,7 +136,8 @@ internal sealed class FakeStreamEndpoint(FakeStreamTransport transport)
         => default;
 
     protected override void ConfigureContext(ReceiveContext context, FakeRecord record)
-        => context.SetEnvelope(
+    {
+        context.SetEnvelope(
             new MessageEnvelope
             {
                 MessageId = record.MessageId ?? $"{StreamName}/{record.Partition}/{record.Offset}",
@@ -143,6 +146,10 @@ internal sealed class FakeStreamEndpoint(FakeStreamTransport transport)
                 DeliverBy = record.DeliverBy,
                 Body = record.Body
             });
+        context.Features
+            .GetOrSet<StreamRecordFeature>()
+            .Set(StreamName, Group, record.Partition, record.Offset, key: null, timestamp: null);
+    }
 }
 
 /// <summary>

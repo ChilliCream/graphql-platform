@@ -209,7 +209,7 @@ public sealed class KafkaStreamPositionTests(KafkaFixture kafka)
             await first.Runtime.StopAsync(TestToken);
         }
 
-        await using var proxy = new OffsetFetchProxy(kafka.BootstrapServers, group: topic);
+        await using var proxy = new BrokerProxy(kafka.BootstrapServers, group: topic);
         proxy.FailsOffsetFetch = true;
 
         // The coordinator is back once the client has given up on its own request.

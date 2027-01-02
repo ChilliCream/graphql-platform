@@ -9,11 +9,32 @@ internal static class ThrowHelper
     public static InvalidOperationException BootstrapServersRequired(string transportName)
         => new(Format(KafkaResources.ThrowHelper_BootstrapServersRequired, transportName));
 
+    public static string ConsumerFailedReason(string topic, string group, ErrorCode errorCode)
+        => Format(KafkaResources.ThrowHelper_ConsumerFailedReason, topic, group, errorCode);
+
     public static ObjectDisposedException DispatcherDisposed()
         => new(typeof(KafkaDispatcher).FullName);
 
     public static InvalidOperationException EnvelopeRequired()
         => new(KafkaResources.ThrowHelper_EnvelopeRequired);
+
+    public static InvalidOperationException ErrorTopicMissing(string topic, string group, string errorTopic)
+        => new(Format(KafkaResources.ThrowHelper_ErrorTopicMissing, topic, group, errorTopic));
+
+    public static InvalidOperationException ErrorTopicUnusable(
+        string topic,
+        string group,
+        string errorTopic,
+        Exception innerException)
+        => new(
+            Format(KafkaResources.ThrowHelper_ErrorTopicUnusable, topic, group, errorTopic),
+            innerException);
+
+    public static InvalidOperationException InvalidErrorTopicName(
+        string topic,
+        string group,
+        string errorTopic)
+        => new(Format(KafkaResources.ThrowHelper_InvalidErrorTopicName, topic, group, errorTopic));
 
     public static InvalidOperationException InvalidTopicName(string? name)
         => new(Format(KafkaResources.ThrowHelper_InvalidTopicName, name));

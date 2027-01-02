@@ -384,7 +384,7 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
 
         if (consumers.Count == 0 && context.Endpoint is StreamEndpoint stream)
         {
-            stream.RecordPassedOver();
+            stream.RecordPassedOver(context.Features.GetOrSet<StreamRecordFeature>().Partition);
         }
 
         foreach (var consumer in consumers)

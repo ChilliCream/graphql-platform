@@ -37,6 +37,8 @@ public sealed class StreamRecordFeature : IPooledFeature
     /// </summary>
     public DateTimeOffset? Timestamp { get; private set; }
 
+    internal StreamRecordRun? Run { get; set; }
+
     internal void Set(
         string stream,
         string group,
@@ -57,5 +59,9 @@ public sealed class StreamRecordFeature : IPooledFeature
     public void Initialize(object state) => Reset();
 
     /// <inheritdoc />
-    public void Reset() => Set(null!, null!, 0, 0, null, null);
+    public void Reset()
+    {
+        Set(null!, null!, 0, 0, null, null);
+        Run = null;
+    }
 }

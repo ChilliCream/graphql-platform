@@ -25,6 +25,7 @@ public static class MessageBusBuilderExtensions
                 {
                     services.AddSingleton<IMessageBusHealthCheck>(new TransportStartedHealthCheck(transport));
                     services.AddSingleton<IMessageBusHealthCheck>(new KafkaDispatcherHealthCheck(transport));
+                    services.AddSingleton<IMessageBusHealthCheck>(new KafkaStreamHealthCheck(transport));
                 }));
 
         return busBuilder;

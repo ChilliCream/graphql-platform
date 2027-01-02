@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using Confluent.Kafka;
-using Confluent.Kafka.Admin;
 using Microsoft.Extensions.Logging;
 
 namespace Mocha.Transport.Kafka;
@@ -127,21 +126,19 @@ internal sealed class KafkaClient
     }
 
     /// <summary>
-    /// Asks the broker to create topics, unless the client closes.
+    /// Sends a request with the admin client, unless the client closes.
     /// </summary>
-    public bool TryCreateTopics(
-        IReadOnlyList<TopicSpecification> specifications,
-        [NotNullWhen(true)] out Task? creation)
+    public bool TryRequest(Func<IAdminClient, Task> send, [NotNullWhen(true)] out Task? answer)
     {
         if (!_calls.TryEnter())
         {
-            creation = null;
+            answer = null;
             return false;
         }
 
         try
         {
-            creation = _admin.CreateTopicsAsync(specifications);
+            answer = send(_admin);
             return true;
         }
         finally

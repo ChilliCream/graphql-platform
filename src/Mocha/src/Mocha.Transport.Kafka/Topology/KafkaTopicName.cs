@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Mocha.Transport.Kafka;
 
@@ -13,14 +14,20 @@ internal static class KafkaTopicName
         SearchValues.Create("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-");
 
     /// <summary>
+    /// Whether Kafka allows the name.
+    /// </summary>
+    public static bool IsValid([NotNullWhen(true)] string? name)
+        => name is not (null or "." or "..")
+            && name.Length is > 0 and <= MaxLength
+            && !name.AsSpan().ContainsAnyExcept(s_characters);
+
+    /// <summary>
     /// Throws when Kafka does not allow the name.
     /// </summary>
     /// <exception cref="InvalidOperationException">Kafka does not allow the name.</exception>
     public static void EnsureValid(string? name)
     {
-        if (name is null or "." or ".."
-            || name.Length is 0 or > MaxLength
-            || name.AsSpan().ContainsAnyExcept(s_characters))
+        if (!IsValid(name))
         {
             throw ThrowHelper.InvalidTopicName(name);
         }

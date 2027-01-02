@@ -24,18 +24,38 @@ public static class KafkaStreamExtensions
     /// allowed.
     /// </summary>
     public static Task DenyReadAsync(this KafkaFixture kafka, ResourceType type, string name)
+        => kafka.DenyAsync(type, name, AclOperation.Read);
+
+    /// <summary>
+    /// Takes one permission for a resource away from everyone. Everything else stays allowed.
+    /// </summary>
+    public static Task DenyAsync(
+        this KafkaFixture kafka,
+        ResourceType type,
+        string name,
+        AclOperation operation)
         => kafka.Admin.CreateAclsAsync(
             [
                 CreateAcl(type, name, AclOperation.All, AclPermissionType.Allow),
-                CreateAcl(type, name, AclOperation.Read, AclPermissionType.Deny)
+                CreateAcl(type, name, operation, AclPermissionType.Deny)
             ]);
 
     /// <summary>
     /// Gives the permission to read back.
     /// </summary>
     public static Task AllowReadAsync(this KafkaFixture kafka, ResourceType type, string name)
+        => kafka.AllowAsync(type, name, AclOperation.Read);
+
+    /// <summary>
+    /// Gives a permission that was taken away back.
+    /// </summary>
+    public static Task AllowAsync(
+        this KafkaFixture kafka,
+        ResourceType type,
+        string name,
+        AclOperation operation)
     {
-        var denied = CreateAcl(type, name, AclOperation.Read, AclPermissionType.Deny);
+        var denied = CreateAcl(type, name, operation, AclPermissionType.Deny);
 
         return kafka.Admin.DeleteAclsAsync([denied.ToFilter()]);
     }

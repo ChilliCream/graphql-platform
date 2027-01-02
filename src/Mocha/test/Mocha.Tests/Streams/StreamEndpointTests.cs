@@ -36,9 +36,10 @@ public sealed class StreamEndpointTests
             b => b.AddResilience(p => p.On<InvalidOperationException>().Retry(3, TimeSpan.Zero)));
 
         // act
-        await RunAsync(app, new OrderPlaced("a"));
+        var isHandled = await RunAsync(app, new OrderPlaced("a"));
 
         // assert
+        Assert.True(isHandled);
         Assert.Equal(["a", "a", "a"], handled.Values);
     }
 
@@ -52,10 +53,40 @@ public sealed class StreamEndpointTests
             b => b.AddResilience(p => p.On<InvalidOperationException>().Discard()));
 
         // act
-        var error = await Record.ExceptionAsync(async () => await RunAsync(app, new OrderPlaced("a")));
+        var isHandled = await RunAsync(app, new OrderPlaced("a"));
 
         // assert
-        Assert.Null(error);
+        Assert.False(isHandled);
+        Assert.Equal(["a"], handled.Values);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_ReportTheRecordAsUnhandled_When_ItIsDiscardedAfterItsHandler()
+    {
+        // arrange
+        var handled = new Recorder();
+        await using var app = await StartAsync(
+            handled,
+            b =>
+            {
+                b.AddResilience(p => p.On<InvalidOperationException>().Discard());
+                b.ConfigureMessageBus(
+                    h => h.UseConsume(
+                        new ConsumerMiddlewareConfiguration(
+                            static (_, next) => async context =>
+                            {
+                                await next(context);
+                                throw new InvalidOperationException();
+                            },
+                            "FailsAfterTheHandler"),
+                        after: "Retry"));
+            });
+
+        // act
+        var isHandled = await RunAsync(app, new OrderPlaced("a"));
+
+        // assert
+        Assert.False(isHandled);
         Assert.Equal(["a"], handled.Values);
     }
 
@@ -103,10 +134,66 @@ public sealed class StreamEndpointTests
         var record = app.CreateRecord(new OrderPlaced("a")) with { Body = "{"u8.ToArray() };
 
         // act
-        var error = await Record.ExceptionAsync(async () => await app.Endpoint.RunAsync(record, TestToken));
+        var isHandled = await app.Endpoint.RunAsync(record, TestToken);
 
         // assert
-        Assert.Null(error);
+        Assert.False(isHandled);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_ReportTheRecordAsUnhandled_When_AMiddlewareSwallowsTheFailure()
+    {
+        // arrange
+        var handled = new Recorder { Failure = new InvalidOperationException() };
+        await using var app = await StartAsync(
+            handled,
+            b => b.ConfigureMessageBus(
+                h => h.UseConsume(
+                    new ConsumerMiddlewareConfiguration(
+                        static (_, next) => async context =>
+                        {
+                            try
+                            {
+                                await next(context);
+                            }
+                            catch (InvalidOperationException)
+                            {
+                            }
+                        },
+                        "SwallowsTheFailure"),
+                    after: "Retry")));
+
+        // act
+        var isHandled = await RunAsync(app, new OrderPlaced("a"));
+
+        // assert
+        Assert.False(isHandled);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_ReportTheRecordAsUnhandled_When_ItIsDiscardedAfterThePipeline()
+    {
+        // arrange
+        var handled = new Recorder();
+        await using var app = await StartAsync(
+            handled,
+            b => b.AddResilience(p => p.On<InvalidOperationException>().Discard()),
+            configureTransport: t => t.UseReceive(
+                new ReceiveMiddlewareConfiguration(
+                    static (_, next) => async context =>
+                    {
+                        await next(context);
+                        throw new InvalidOperationException();
+                    },
+                    "FailsAfterThePipeline"),
+                before: "DeadLetter"));
+
+        // act
+        var isHandled = await RunAsync(app, new OrderPlaced("a"));
+
+        // assert
+        Assert.False(isHandled);
+        Assert.Equal(["a"], handled.Values);
     }
 
     [Fact]
@@ -121,10 +208,10 @@ public sealed class StreamEndpointTests
         };
 
         // act
-        var error = await Record.ExceptionAsync(async () => await app.Endpoint.RunAsync(record, TestToken));
+        var isHandled = await app.Endpoint.RunAsync(record, TestToken);
 
         // assert
-        Assert.Null(error);
+        Assert.False(isHandled);
         Assert.Empty(handled.Values);
     }
 
@@ -137,11 +224,42 @@ public sealed class StreamEndpointTests
         var record = new FakeRecord(0, 0, "{}"u8.ToArray()) { MessageType = "urn:message:unknown" };
 
         // act
-        await app.Endpoint.RunAsync(record, TestToken);
+        var isHandled = await app.Endpoint.RunAsync(record, TestToken);
 
         // assert
+        Assert.False(isHandled);
         Assert.Equal(1, app.Endpoint.PassedOver);
         Assert.Empty(handled.Values);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_TagTheReceiveSpan_When_ARecordIsRead()
+    {
+        // arrange
+        using var capture = ActivityTestHelper.CaptureActivities(out var activities);
+        const string group = "span-tags";
+        await using var app = await FakeStreamBus.StartAsync(
+            t => t.Stream("orders", group, Bind),
+            b =>
+            {
+                b.AddEventHandler<OrderPlacedHandler>();
+                b.AddInstrumentation();
+            },
+            services => services.AddSingleton(new Recorder()));
+
+        // act
+        await app.Endpoint.RunAsync(
+            app.CreateRecord(new OrderPlaced("a"), offset: 42, partition: 3),
+            TestToken);
+
+        // assert
+        var span = Assert.Single(
+            activities.Settled,
+            a => Equals(a.GetTagItem("messaging.consumer.group.name"), group)
+                && a.GetTagItem("messaging.destination.partition.id") is not null);
+        Assert.Equal(
+            ("3", 42L),
+            (span.GetTagItem("messaging.destination.partition.id"), span.GetTagItem("messaging.fake.offset")));
     }
 
     [Fact]
@@ -253,7 +371,7 @@ public sealed class StreamEndpointTests
         Assert.NotEqual(keys[0], keys[1]);
     }
 
-    private static ValueTask RunAsync(FakeStreamBus app, OrderPlaced message)
+    private static ValueTask<bool> RunAsync(FakeStreamBus app, OrderPlaced message)
         => app.Endpoint.RunAsync(app.CreateRecord(message), TestToken);
 
     private static void Bind(StreamEndpointConfiguration stream)

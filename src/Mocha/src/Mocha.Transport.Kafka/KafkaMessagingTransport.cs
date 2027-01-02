@@ -93,7 +93,8 @@ public sealed class KafkaMessagingTransport : MessagingTransport
     }
 
     /// <summary>
-    /// Creates the topics of the topology that do not exist.
+    /// Creates the topics of the topology that do not exist, and prepares the error topics of the
+    /// stream endpoints that are going to be started.
     /// </summary>
     /// <param name="context">The configuration context for the current startup phase.</param>
     /// <param name="cancellationToken">A token to cancel the provisioning.</param>
@@ -107,6 +108,17 @@ public sealed class KafkaMessagingTransport : MessagingTransport
                 _topology.Topics.Where(_topology.ShouldProvision).ToList(),
                 cancellationToken)
             .ConfigureAwait(false);
+
+        if (RuntimeMode == MessagingRuntimeMode.DispatchAndReceive)
+        {
+            // All at once, so that a broker that does not answer delays the start only once.
+            await Task
+                .WhenAll(
+                    ReceiveEndpoints
+                        .OfType<KafkaStreamEndpoint>()
+                        .Select(e => e.PrepareErrorTopicAsync(cancellationToken)))
+                .ConfigureAwait(false);
+        }
     }
 
     /// <inheritdoc />

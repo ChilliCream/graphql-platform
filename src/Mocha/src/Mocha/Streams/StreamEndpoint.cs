@@ -1,9 +1,12 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Mocha.Middlewares;
 
 namespace Mocha;
@@ -37,11 +40,71 @@ internal abstract class StreamEndpoint(MessagingTransport transport) : ReceiveEn
     /// </summary>
     public long PassedOver => Interlocked.Read(ref _passedOver);
 
+    /// <summary>
+    /// Whether a record that still fails after its retries is dead-lettered instead of blocking.
+    /// </summary>
+    public bool DeadLettersOnFailure { get; private set; }
+
+    /// <summary>
+    /// Whether the configuration can dead-letter a record, so that the endpoint needs its error topic. A
+    /// release can dead-letter a record of any endpoint.
+    /// </summary>
+    public bool NeedsDeadLetters
+        => DeadLettersOnFailure
+            || _exceptionPolicyRules.Any(static rule => rule.Terminal is TerminalAction.DeadLetter);
+
+    /// <summary>
+    /// Whether an operator can release a record. An endpoint that cannot write a dead-letter copy
+    /// at all ignores releases.
+    /// </summary>
+    public virtual bool AcceptsReleases => true;
+
+    /// <summary>
+    /// The name of the broker in traces and metrics.
+    /// </summary>
+    public abstract string MessagingSystem { get; }
+
+    /// <summary>
+    /// The name of the trace tag of the offset of a record.
+    /// </summary>
+    public string OffsetTagName { get; private set; } = null!;
+
+    /// <summary>
+    /// The settings that an operator changes while the endpoint runs, or <c>null</c> when the application
+    /// has no options.
+    /// </summary>
+    public IOptionsMonitor<StreamOptions>? OptionsMonitor { get; private set; }
+
     protected ILogger Logger { get; private set; } = null!;
 
     private protected override bool HandsBackExceptions => true;
 
-    public void RecordPassedOver() => Interlocked.Increment(ref _passedOver);
+    public void RecordPassedOver(int partition)
+    {
+        Interlocked.Increment(ref _passedOver);
+        StreamMetrics.RecordPassedOver(this, partition);
+    }
+
+    /// <summary>
+    /// Creates the tags of the metrics of a partition.
+    /// </summary>
+    public TagList CreateMetricTags(int partition)
+        => new()
+        {
+            { SemanticConventions.MessagingSystem, MessagingSystem },
+            { SemanticConventions.MessagingDestinationName, StreamName },
+            { SemanticConventions.MessagingConsumerGroupName, Group },
+            {
+                SemanticConventions.MessagingDestinationPartitionId,
+                partition.ToString(CultureInfo.InvariantCulture)
+            }
+        };
+
+    /// <summary>
+    /// Whether a rule of the exception policy dead-letters a failure.
+    /// </summary>
+    public bool IsDeadLettered(Exception exception)
+        => IsEndedBy(TerminalAction.DeadLetter, exception);
 
     /// <summary>
     /// The name under which the inbox records what a consumer of this endpoint has processed. Another
@@ -75,6 +138,7 @@ internal abstract class StreamEndpoint(MessagingTransport transport) : ReceiveEn
         Group = stream.Group;
         StartFrom = stream.StartFrom;
         MaxConcurrency = stream.MaxConcurrency ?? ReceiveEndpointConfiguration.Defaults.MaxConcurrency;
+        DeadLettersOnFailure = stream.DeadLettersOnFailure;
     }
 
     protected override void OnComplete(
@@ -83,6 +147,8 @@ internal abstract class StreamEndpoint(MessagingTransport transport) : ReceiveEn
     {
         // The processor and the client of the transport log on threads that must not end.
         Logger = new NonThrowingLogger(context.Services.GetRequiredService<ILogger<StreamEndpoint>>());
+        OffsetTagName = $"messaging.{MessagingSystem}.offset";
+        OptionsMonitor = context.Services.GetApplicationServices().GetService<IOptionsMonitor<StreamOptions>>();
 
         var policy = ExceptionPolicyResolver.Resolve(context.Services, this);
         _exceptionPolicyRules = policy?.Rules.ToImmutableArray() ?? [];
@@ -97,10 +163,20 @@ internal abstract class StreamEndpoint(MessagingTransport transport) : ReceiveEn
     /// Whether the exception policy discards a failure that the pipeline did not handle.
     /// </summary>
     private protected bool IsDiscarded(Exception exception)
-        => ExceptionPolicyMatcher.Match(_exceptionPolicyRules, exception) is
+        => IsEndedBy(TerminalAction.Discard, exception);
+
+    private bool IsEndedBy(TerminalAction action, Exception exception)
+    {
+        try
         {
-            Terminal: TerminalAction.Discard
-        };
+            return ExceptionPolicyMatcher.Match(_exceptionPolicyRules, exception)?.Terminal == action;
+        }
+        catch (Exception)
+        {
+            // A predicate of a rule is user code. When it throws, no rule ends the record.
+            return false;
+        }
+    }
 }
 
 /// <summary>
@@ -115,23 +191,50 @@ internal abstract class StreamEndpoint<TRecord>(MessagingTransport transport) : 
 
     /// <summary>
     /// Runs a record through the receive pipeline. The record is finished when this completes, and is not
-    /// when it throws.
+    /// when it throws. Returns whether a handler has handled it.
     /// </summary>
-    protected async ValueTask ProcessAsync(TRecord record, CancellationToken cancellationToken)
+    protected async ValueTask<bool> ProcessAsync(TRecord record, CancellationToken cancellationToken)
     {
+        var run = new Run(this, record);
+
         try
         {
             await ExecuteAsync(
-                    static (context, state) => state.Endpoint.ConfigureContext(context, state.Record),
-                    (Endpoint: this, Record: record),
+                    static (context, run) =>
+                    {
+                        run.Endpoint.ConfigureContext(context, run.Record);
+                        context.Features.GetOrSet<StreamRecordFeature>().Run = run;
+                    },
+                    run,
                     cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested && IsDiscarded(ex))
         {
             Logger.RecordDiscarded(ex, StreamName, Group);
+            return false;
         }
+
+        return run.IsHandled;
     }
+
+    private sealed class Run(StreamEndpoint<TRecord> endpoint, TRecord record) : StreamRecordRun
+    {
+        public StreamEndpoint<TRecord> Endpoint => endpoint;
+
+        public TRecord Record => record;
+    }
+}
+
+/// <summary>
+/// One run of a record through the receive pipeline.
+/// </summary>
+internal class StreamRecordRun
+{
+    /// <summary>
+    /// Whether a handler has handled the record, and the policy has not discarded it.
+    /// </summary>
+    public bool IsHandled { get; set; }
 }
 
 internal static partial class StreamEndpointLogs

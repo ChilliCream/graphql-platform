@@ -34,7 +34,7 @@ public sealed class StreamAssignmentTests
         {
             assignment = new StreamAssignment<FakeRecord>(0, ready.Writer);
             assignment.Confirm(0, discard: false);
-            assignment.Add(0, record, 1);
+            assignment.Add(0, record, 1, timestamp: null);
             barrier.SignalAndWait(TestContext.Current.CancellationToken);
             assignment.Close();
             barrier.SignalAndWait(TestContext.Current.CancellationToken);

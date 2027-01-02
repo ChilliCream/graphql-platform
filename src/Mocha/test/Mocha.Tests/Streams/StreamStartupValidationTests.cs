@@ -1,4 +1,6 @@
+using CookieCrumble;
 using Mocha.Sagas;
+using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests.Streams;
 
@@ -72,6 +74,52 @@ public sealed class StreamStartupValidationTests
         Assert.Equal(
             "The request handler 'ShipHandler' cannot consume the stream 'orders' for the group 'billing'.",
             error);
+    }
+
+    [Theory]
+    [InlineData(typeof(PriceHandler))]
+    [InlineData(typeof(ShipHandler))]
+    public async Task StartAsync_Should_Fail_When_ARequestHandlerHasNoQueueTransport(Type handler)
+    {
+        // act
+        var error = await StartAsync(
+            t => t.Stream("orders", "billing", Bind(typeof(PlacedHandler))),
+            b =>
+            {
+                b.AddEventHandler<PlacedHandler>();
+
+                if (handler == typeof(PriceHandler))
+                {
+                    b.AddRequestHandler<PriceHandler>();
+                }
+                else
+                {
+                    b.AddRequestHandler<ShipHandler>();
+                }
+            });
+
+        // assert
+        Assert.Equal(
+            $"The request handler '{handler.Name}' cannot consume a stream. A request handler needs a "
+            + "transport with queues.",
+            error);
+    }
+
+    [Fact]
+    public async Task StartAsync_Should_ReportTheUnboundRoute_When_AQueueTransportCanTakeTheRequestHandler()
+    {
+        // act
+        var error = await StartAsync(
+            t => t.Stream("orders", "billing", Bind(typeof(PlacedHandler))),
+            b =>
+            {
+                b.AddEventHandler<PlacedHandler>();
+                b.AddRequestHandler<PriceHandler>();
+                b.AddInMemory(t => t.BindExplicitly());
+            });
+
+        // assert
+        error.MatchSnapshot();
     }
 
     [Fact]

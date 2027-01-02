@@ -58,11 +58,44 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="StreamProcessor_CheckHealth_Blocked" xml:space="preserve">
+    <value>'{0}' partition {2} has been blocked at offset {3} for more than 60 seconds for the group '{1}' by '{4}'.</value>
+  </data>
+  <data name="StreamProcessor_CheckHealth_CommitsFail" xml:space="preserve">
+    <value>The positions of the group '{1}' on '{0}' have not been committed for more than 60 seconds: '{2}'.</value>
+  </data>
+  <data name="StreamProcessor_CheckHealth_CopyFailed" xml:space="preserve">
+    <value>The dead-letter copy of offset {3} of '{0}' partition {2} cannot be written for the group '{1}': '{4}'.</value>
+  </data>
+  <data name="StreamProcessor_CheckHealth_DataUnreadable" xml:space="preserve">
+    <value>Data of '{0}' partition {2} at offset {3} cannot be read for the group '{1}': '{4}'.</value>
+  </data>
+  <data name="StreamProcessor_CheckHealth_EarlierHandler" xml:space="preserve">
+    <value>A handler of an earlier assignment of '{0}' partition {2} has not ended, so no record of it runs for the group '{1}'.</value>
+  </data>
+  <data name="StreamProcessor_CheckHealth_EndUnknown" xml:space="preserve">
+    <value>The end of '{0}' partition {2} has not been found for more than 60 seconds for the group '{1}', which is at offset {3}.</value>
+  </data>
+  <data name="StreamProcessor_CheckHealth_NoProgress" xml:space="preserve">
+    <value>'{0}' partition {2} has unread records from offset {3} for the group '{1}', and none was read for more than 60 seconds.</value>
+  </data>
+  <data name="StreamProcessor_CheckHealth_NotPolling" xml:space="preserve">
+    <value>The consumer of '{0}' for the group '{1}' has not polled for more than 60 seconds.</value>
+  </data>
+  <data name="StreamProcessor_CheckHealth_PositionOutOfRange" xml:space="preserve">
+    <value>The position {3} of the group '{1}' on '{0}' partition {2} is beyond the end of the partition.</value>
+  </data>
+  <data name="StreamProcessor_CheckHealth_StartUnknown" xml:space="preserve">
+    <value>The start position of '{0}' partition {2} for the group '{1}' cannot be found: '{4}'.</value>
+  </data>
   <data name="ThrowHelper_BatchHandlerNotSupportedOnStream" xml:space="preserve">
     <value>The batch handler '{0}' cannot consume the stream '{1}' for the group '{2}'.</value>
   </data>
   <data name="ThrowHelper_HandlerNotBoundToStream" xml:space="preserve">
     <value>The handler '{0}' is not bound to a stream. Bind it with 'Stream(name, group).Handler&lt;T&gt;()'.</value>
+  </data>
+  <data name="ThrowHelper_RequestHandlerNeedsQueues" xml:space="preserve">
+    <value>The request handler '{0}' cannot consume a stream. A request handler needs a transport with queues.</value>
   </data>
   <data name="ThrowHelper_RequestHandlerNotSupportedOnStream" xml:space="preserve">
     <value>The request handler '{0}' cannot consume the stream '{1}' for the group '{2}'.</value>

@@ -44,6 +44,12 @@ internal interface IStreamSource
     Task<(long First, long End)> GetRangeAsync(int partition, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Gets the offset that the next record of a partition gets, as far as the group can read it. Asks
+    /// the broker, and must not block the calling thread.
+    /// </summary>
+    Task<long> GetEndAsync(int partition, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Stores the offsets of the group. Must not block the calling thread.
     /// </summary>
     Task CommitAsync(IReadOnlyList<StreamCommit> commits, CancellationToken cancellationToken);

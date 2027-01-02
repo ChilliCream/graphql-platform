@@ -145,6 +145,7 @@ public sealed class MessageBusHealthCheckExtensionsTests
     {
         var runtime = new Mock<IMessagingRuntime>();
         runtime.SetupGet(r => r.Services).Returns(new ServiceCollection().BuildServiceProvider());
+        runtime.SetupGet(r => r.Transports).Returns(MessageBusHealthCheckTests.ReplyingTransports());
 
         var services = new ServiceCollection();
         services.AddLogging();

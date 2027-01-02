@@ -165,9 +165,25 @@ public abstract class Consumer
 
         Pipeline = MiddlewareCompiler.CompileHandler(
             middlewareFactoryContext,
-            ConsumeAsync,
+            HandleAsync,
             [context.GetConsumerMiddlewares(), Configuration!.ConsumerMiddlewares],
             [context.GetConsumerPipelineModifiers(), Configuration.ConsumerPipelineModifiers]);
+    }
+
+    // The end of the pipeline, where the brake of a stream endpoint learns that a record was handled.
+    private ValueTask HandleAsync(IConsumeContext context)
+        => context is IReceiveContext { Endpoint: StreamEndpoint }
+            ? HandleRecordAsync(context)
+            : ConsumeAsync(context);
+
+    private async ValueTask HandleRecordAsync(IConsumeContext context)
+    {
+        await ConsumeAsync(context).ConfigureAwait(false);
+
+        if (context.Features.Get<StreamRecordFeature>() is { Run: { } run })
+        {
+            run.IsHandled = true;
+        }
     }
 
     private bool _isInitialized;
