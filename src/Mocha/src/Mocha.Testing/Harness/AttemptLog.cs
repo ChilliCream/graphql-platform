@@ -200,12 +200,6 @@ internal sealed class AttemptLog
 
         _ended.Add(end);
 
-        // The attempt of a batch has no envelope.
-        if (end.Envelope is null)
-        {
-            return;
-        }
-
         // A middleware can swallow the exception of the handler.
         var failure = end.Delivery == MessageDeliveryKind.AttemptFailed
             ? end.Exception
