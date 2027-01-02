@@ -346,7 +346,91 @@ public sealed class BatchConsumerIntegrationTests : ConsumerIntegrationTestsBase
         Assert.Equal(BatchCompletionMode.Size, batch.CompletionMode);
     }
 
+    [Fact]
+    public async Task Handler_Should_StartNewConversation_When_BatchMembersShareOne()
+    {
+        // arrange
+        var published = new BatchPublishProbe();
+        await using var provider = await CreateBusAsync(b =>
+        {
+            b.Services.AddSingleton(published);
+            b.AddConsumer<SplittingConsumer>();
+            b.AddBatchHandler<PublishingBatchHandler>(opts =>
+            {
+                opts.MaxBatchSize = 2;
+                opts.BatchTimeout = TimeSpan.FromMinutes(5);
+            });
+            b.AddConsumer<SummaryConsumer>();
+        });
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(new SplitEvent(), TestContext.Current.CancellationToken);
+        var summary = await published.Summary.Task.WaitAsync(
+            Timeout,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        var shared = Assert.Single(published.MemberConversationIds.Distinct());
+        Assert.NotNull(shared);
+        Assert.NotNull(summary.ConversationId);
+        Assert.NotEqual(shared, summary.ConversationId);
+        Assert.Equal(published.BatchId, summary.CausationId);
+    }
+
     // --- Test types ---
+
+    public sealed class SplitEvent;
+
+    public sealed class SummaryEvent;
+
+    public sealed class BatchPublishProbe
+    {
+        public string?[] MemberConversationIds { get; set; } = [];
+
+        public string? BatchId { get; set; }
+
+        public TaskCompletionSource<(string? ConversationId, string? CausationId)> Summary { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    public sealed class SplittingConsumer : IConsumer<SplitEvent>
+    {
+        public async ValueTask ConsumeAsync(IConsumeContext<SplitEvent> context)
+        {
+            var bus = context.Services.GetRequiredService<IMessageBus>();
+            await bus.PublishAsync(new TestBatchEvent { Id = "1" }, context.CancellationToken);
+            await bus.PublishAsync(new TestBatchEvent { Id = "2" }, context.CancellationToken);
+        }
+    }
+
+    public sealed class PublishingBatchHandler(
+        IMessageBus bus,
+        ConsumeContextAccessor accessor,
+        BatchPublishProbe probe)
+        : IBatchEventHandler<TestBatchEvent>
+    {
+        public async ValueTask HandleAsync(
+            IMessageBatch<TestBatchEvent> batch,
+            CancellationToken cancellationToken)
+        {
+            probe.MemberConversationIds = [.. Enumerable
+                .Range(0, batch.Count)
+                .Select(i => batch.GetContext(i).ConversationId)];
+            probe.BatchId = ((IBatchConsumeContext)accessor.Context!).BatchId;
+            await bus.PublishAsync(new SummaryEvent(), cancellationToken);
+        }
+    }
+
+    public sealed class SummaryConsumer(BatchPublishProbe probe) : IConsumer<SummaryEvent>
+    {
+        public ValueTask ConsumeAsync(IConsumeContext<SummaryEvent> context)
+        {
+            probe.Summary.TrySetResult((context.ConversationId, context.CausationId));
+            return default;
+        }
+    }
 
     public sealed class TestBatchEvent
     {
