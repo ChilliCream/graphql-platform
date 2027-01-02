@@ -161,9 +161,19 @@ public enum MessageDeliveryKind
     OutboxOutcomeUnknown,
 
     /// <summary>The scheduling store accepted the envelope.</summary>
+    /// <remarks>
+    /// With a <see cref="MessageDeliveryEvent.TransactionId"/> the message is not stored yet, and
+    /// <see cref="ScheduleCommitted"/>, <see cref="ScheduleRolledBack"/> or
+    /// <see cref="ScheduleOutcomeUnknown"/> follows for the token.
+    /// </remarks>
     Scheduled,
 
     /// <summary>The store confirmed cancellation of a scheduled message.</summary>
+    /// <remarks>
+    /// With a <see cref="MessageDeliveryEvent.TransactionId"/> the message is not cancelled yet, and
+    /// <see cref="ScheduleCommitted"/>, <see cref="ScheduleRolledBack"/> or
+    /// <see cref="ScheduleOutcomeUnknown"/> follows for the token.
+    /// </remarks>
     ScheduleCancelled,
 
     /// <summary>A scheduling worker released the envelope for transport.</summary>
@@ -256,5 +266,34 @@ public enum MessageDeliveryKind
     /// <summary>
     /// A delivery reached the end of the receive pipeline and no consumer matched its message.
     /// </summary>
-    NoConsumerMatched
+    NoConsumerMatched,
+
+    /// <summary>
+    /// The transaction in which a scheduled message was stored or cancelled was committed. A token
+    /// that was stored and cancelled in one transaction has no message left and is not committed.
+    /// </summary>
+    ScheduleCommitted,
+
+    /// <summary>
+    /// A transaction left a scheduled message as it was before: it was not stored, or its
+    /// cancellation did not take effect.
+    /// </summary>
+    ScheduleRolledBack,
+
+    /// <summary>
+    /// The provider cannot tell whether a transaction stored or cancelled a scheduled message.
+    /// </summary>
+    ScheduleOutcomeUnknown,
+
+    /// <summary>
+    /// A scheduling worker has nothing more to do for a token: the message was sent, or given up.
+    /// </summary>
+    /// <remarks>The event can arrive before <see cref="ScheduleCommitted"/>.</remarks>
+    ScheduleRelayed,
+
+    /// <summary>
+    /// A scheduling worker could not send a message, which stays stored and is tried again after
+    /// <see cref="MessageDeliveryEvent.Delay"/>.
+    /// </summary>
+    ScheduleRelayFailed
 }
