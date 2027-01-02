@@ -13,5 +13,10 @@ public enum GraphQLSpecVersion
     /// <summary>
     /// The GraphQL September 2025 specification edition (spec.graphql.org/September2025).
     /// </summary>
-    September2025
+    September2025,
+
+    /// <summary>
+    /// The GraphQL September 2026 specification edition (spec.graphql.org/September2026).
+    /// </summary>
+    September2026
 }

@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using GreenDonut;
 using GreenDonut.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.ObjectPool;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -107,20 +106,13 @@ public static class DataLoaderServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.TryAddSingleton<ObjectPoolProvider, DefaultObjectPoolProvider>();
-
         services.TryAddSingleton<DataLoaderRegistrar>();
         services.AddSingleton<DataLoaderScopeFactory>();
         services.TryAddScoped(sp => sp.GetRequiredService<DataLoaderScopeFactory>().CreateScope(sp));
         services.TryAddScoped<IBatchScheduler, AutoBatchScheduler>();
 
-        services.TryAddSingleton(sp => PromiseCachePool.Create(sp.GetRequiredService<ObjectPoolProvider>()));
-        services.TryAddScoped(sp =>
-        {
-            var pool = sp.GetRequiredService<ObjectPool<PromiseCache>>();
-            var interceptor = sp.GetService<IPromiseCacheInterceptor>();
-            return new PromiseCacheOwner(pool, interceptor);
-        });
+        services.TryAddScoped(
+            sp => new PromiseCacheOwner(sp.GetService<IPromiseCacheInterceptor>()));
 
         services.TryAddSingleton<IDataLoaderDiagnosticEvents>(
             sp =>

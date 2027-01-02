@@ -84,6 +84,28 @@ public sealed class AmazonSqsFixture : IAsyncLifetime
             cancellationToken);
     }
 
+    public async Task<string[]> ListQueueUrlsAsync(
+        string queueNamePrefix,
+        CancellationToken cancellationToken)
+    {
+        using var client = CreateClient();
+        var response = await client.ListQueuesAsync(
+            new ListQueuesRequest { QueueNamePrefix = queueNamePrefix },
+            cancellationToken);
+
+        return [.. response.QueueUrls ?? []];
+    }
+
+    public async Task<string[]> ListSubscriptionArnsAsync(
+        string topicArn,
+        CancellationToken cancellationToken)
+    {
+        using var client = CreateNotificationClient();
+        var response = await client.ListSubscriptionsByTopicAsync(topicArn, cancellationToken);
+
+        return [.. (response.Subscriptions ?? []).Select(s => s.SubscriptionArn)];
+    }
+
     public async Task<bool> QueueExistsAsync(
         string queueUrl,
         CancellationToken cancellationToken)

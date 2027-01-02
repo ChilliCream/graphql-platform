@@ -5,13 +5,11 @@ namespace HotChocolate.Serialization;
 /// </summary>
 public static class GraphQLSpecVersions
 {
-    private static readonly IReadOnlyList<string> s_supportedValues =
-        Array.AsReadOnly(["october-2021", "september-2025"]);
-
     /// <summary>
     /// Gets the supported GraphQL specification edition wire names.
     /// </summary>
-    public static IReadOnlyList<string> SupportedValues => s_supportedValues;
+    public static IReadOnlyList<string> SupportedValues { get; } =
+        Array.AsReadOnly(["october-2021", "september-2025", "september-2026"]);
 
     /// <summary>
     /// Parses a GraphQL specification edition wire name.
@@ -38,6 +36,13 @@ public static class GraphQLSpecVersions
                 version = GraphQLSpecVersion.September2025;
                 return true;
             }
+
+            if (trimmedValue.Equals("september-2026", StringComparison.OrdinalIgnoreCase)
+                || trimmedValue.Equals("2026-09", StringComparison.OrdinalIgnoreCase))
+            {
+                version = GraphQLSpecVersion.September2026;
+                return true;
+            }
         }
 
         version = default;
@@ -52,8 +57,9 @@ public static class GraphQLSpecVersions
     public static string GetWireName(GraphQLSpecVersion version)
         => version switch
         {
-            GraphQLSpecVersion.October2021 => s_supportedValues[0],
-            GraphQLSpecVersion.September2025 => s_supportedValues[1],
+            GraphQLSpecVersion.October2021 => SupportedValues[0],
+            GraphQLSpecVersion.September2025 => SupportedValues[1],
+            GraphQLSpecVersion.September2026 => SupportedValues[2],
             _ => throw ThrowHelper.GraphQLSpecVersions_UnknownVersion(version)
         };
 }

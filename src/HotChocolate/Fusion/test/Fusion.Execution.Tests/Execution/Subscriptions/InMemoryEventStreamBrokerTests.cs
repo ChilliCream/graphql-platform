@@ -8,7 +8,7 @@ namespace HotChocolate.Fusion.Subscriptions;
 public sealed class InMemoryEventStreamBrokerTests
 {
     [Fact]
-    public async Task Subscribe_Should_ReadPublishedMessages_When_DefaultBrokerIsRegistered()
+    public async Task ReadEventsAsync_Should_DeliverPublishedMessages_When_DefaultBrokerIsRegistered()
     {
         // arrange
         var services = new ServiceCollection();
@@ -20,16 +20,14 @@ public sealed class InMemoryEventStreamBrokerTests
         await using var broker = factory.Create(null);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
-        await using var enumerator = broker
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                ["book.created"],
-                cursor: null,
-                cts.Token)
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            ["book.created"],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
-
-        var next = enumerator.MoveNextAsync().AsTask();
-        await Task.Yield();
 
         // act
         await publisher.PublishAsync(
@@ -37,7 +35,7 @@ public sealed class InMemoryEventStreamBrokerTests
             CreateMessage("""{"id":1}"""u8),
             cts.Token);
 
-        var hasMessage = await next;
+        var hasMessage = await enumerator.MoveNextAsync();
 
         // assert
         Assert.True(hasMessage);
@@ -46,7 +44,7 @@ public sealed class InMemoryEventStreamBrokerTests
     }
 
     [Fact]
-    public async Task Subscribe_Should_ReadPublishedMessages_When_MultipleTopicsAreRegistered()
+    public async Task ReadEventsAsync_Should_DeliverPublishedMessages_When_MultipleTopicsAreRegistered()
     {
         // arrange
         var services = new ServiceCollection();
@@ -58,16 +56,14 @@ public sealed class InMemoryEventStreamBrokerTests
         await using var broker = factory.Create(null);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
-        await using var enumerator = broker
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                ["book.created", "book.updated"],
-                cursor: null,
-                cts.Token)
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            ["book.created", "book.updated"],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
-
-        var first = enumerator.MoveNextAsync().AsTask();
-        await Task.Yield();
 
         // act
         await publisher.PublishAsync(
@@ -75,19 +71,16 @@ public sealed class InMemoryEventStreamBrokerTests
             CreateMessage("""{"id":1}"""u8),
             cts.Token);
 
-        var hasFirstMessage = await first;
+        var hasFirstMessage = await enumerator.MoveNextAsync();
         using var firstMessage = enumerator.Current;
         var firstBody = Encoding.UTF8.GetString(firstMessage.Body);
-
-        var second = enumerator.MoveNextAsync().AsTask();
-        await Task.Yield();
 
         await publisher.PublishAsync(
             "book.updated",
             CreateMessage("""{"id":2}"""u8),
             cts.Token);
 
-        var hasSecondMessage = await second;
+        var hasSecondMessage = await enumerator.MoveNextAsync();
 
         // assert
         Assert.True(hasFirstMessage);

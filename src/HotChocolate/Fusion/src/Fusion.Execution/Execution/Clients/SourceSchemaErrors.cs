@@ -90,6 +90,33 @@ public sealed class SourceSchemaErrors
     }
 
     /// <summary>
+    /// Creates the errors of a rejected request with their message and extensions, but without
+    /// path and locations. Entries without a message are skipped.
+    /// </summary>
+    /// <param name="errors">The <c>errors</c> array of the response.</param>
+    internal static ImmutableArray<IError> CreateRequestErrors(SourceResultElement errors)
+    {
+        if (errors.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var requestErrors = ImmutableArray.CreateBuilder<IError>();
+
+        foreach (var jsonError in errors.EnumerateArray())
+        {
+            var error = CreateError(jsonError, rootName: null, includePath: false);
+
+            if (error is not null)
+            {
+                requestErrors.Add(error);
+            }
+        }
+
+        return requestErrors.ToImmutable();
+    }
+
+    /// <summary>
     /// Creates an error from a JSON error of a batched response, replacing the leading segment of
     /// its path with <paramref name="rootName"/> so the path reads as if the item had been
     /// requested on its own.
@@ -97,12 +124,15 @@ public sealed class SourceSchemaErrors
     /// <param name="jsonError">The JSON error to read.</param>
     /// <param name="rootName">The response name that replaces the leading path segment.</param>
     internal static IError? CreateRoutedError(SourceResultElement jsonError, string rootName)
-        => CreateError(jsonError, rootName);
+        => CreateError(jsonError, rootName, includePath: true);
 
     private static IError? CreateError(SourceResultElement jsonError)
-        => CreateError(jsonError, rootName: null);
+        => CreateError(jsonError, rootName: null, includePath: true);
 
-    private static IError? CreateError(SourceResultElement jsonError, string? rootName)
+    private static IError? CreateError(
+        SourceResultElement jsonError,
+        string? rootName,
+        bool includePath)
     {
         if (jsonError.ValueKind is not JsonValueKind.Object)
         {
@@ -115,7 +145,9 @@ public sealed class SourceSchemaErrors
             var errorBuilder = ErrorBuilder.New()
                 .SetMessage(message.GetString()!);
 
-            if (jsonError.TryGetProperty("path", out var path) && path.ValueKind == JsonValueKind.Array)
+            if (includePath
+                && jsonError.TryGetProperty("path", out var path)
+                && path.ValueKind == JsonValueKind.Array)
             {
                 errorBuilder.SetPath(CreatePathFromJson(path, rootName));
             }

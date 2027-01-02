@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using System.Text;
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Configuration;
+using HotChocolate.Fusion.Diagnostics;
 using HotChocolate.Fusion.Execution.Clients;
 using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Fusion.Types;
@@ -165,9 +167,88 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
         }
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"errors":[]}""")]
+    public async Task MoveNextAsync_Should_KeepResultHandling_When_EventHasNeitherDataNorErrors(
+        string payload)
+    {
+        // arrange
+        var client = new SingleEventSubscriptionClient(payload);
+        var executor = await CreateExecutorAsync(client);
+        var request = CreateSubscriptionRequest();
+
+        // act
+        await using var result = await executor.ExecuteAsync(
+            request,
+            TestContext.Current.CancellationToken);
+        var stream = result.ExpectResponseStream();
+        var results = new List<string>();
+
+        await foreach (var item in stream
+            .ReadResultsAsync()
+            .WithCancellation(TestContext.Current.CancellationToken))
+        {
+            results.Add(item.ToJson());
+            await item.DisposeAsync();
+        }
+
+        // assert
+        results.MatchInlineSnapshots(
+            [
+                """
+                {
+                  "errors": [
+                    {
+                      "message": "Unexpected Execution Error",
+                      "path": [
+                        "onMessage"
+                      ]
+                    }
+                  ],
+                  "data": {
+                    "onMessage": null
+                  }
+                }
+                """
+            ]);
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_Should_ReturnStartError_When_ClientScopeDisposalFails()
+    {
+        // arrange
+        var listener = new RequestErrorListener();
+        var executor = await CreateExecutorAsync(
+            new RejectingSubscriptionClient(),
+            listener: listener);
+        var request = CreateSubscriptionRequest();
+
+        // act
+        await using var result = await executor.ExecuteAsync(
+            request,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(ExecutionResultKind.SingleResult, result.Kind);
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "Subscribe rejected"
+                }
+              ]
+            }
+            """);
+        var exception = Assert.IsType<InvalidOperationException>(listener.Exception);
+        Assert.Equal("The client could not be disposed.", exception.Message);
+    }
+
     private static async Task<IRequestExecutor> CreateExecutorAsync(
         ISourceSchemaClient client,
-        SupportedOperationType supportedOperations = SupportedOperationType.Subscription)
+        SupportedOperationType supportedOperations = SupportedOperationType.Subscription,
+        FusionExecutionDiagnosticEventListener? listener = null)
     {
         var services = new ServiceCollection();
         services.AddHttpClient();
@@ -189,6 +270,11 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
 
         builder.Services.AddSingleton<ISourceSchemaClientFactory>(
             new TestSubscriptionClientFactory(client));
+
+        if (listener is not null)
+        {
+            builder.AddDiagnosticEventListener(_ => listener);
+        }
 
         FusionSetupUtilities.Configure(
             builder,
@@ -234,10 +320,28 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
             CancellationToken cancellationToken)
             => throw new NotSupportedException();
 
-        public abstract IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+        public virtual ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
             OperationPlanContext context,
             SourceSchemaClientRequest request,
-            CancellationToken cancellationToken);
+            CancellationToken cancellationToken)
+            => new(new TestSubscription(token => ReadEventsAsync(context, request, token)));
+
+        public virtual ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        protected virtual IAsyncEnumerable<SourceSchemaResult> ReadEventsAsync(
+            OperationPlanContext context,
+            SourceSchemaClientRequest request,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+    }
+
+    private sealed class TestSubscription(
+        Func<CancellationToken, IAsyncEnumerable<SourceSchemaResult>> readEvents)
+        : ISourceSchemaSubscription
+    {
+        public IAsyncEnumerable<SourceSchemaResult> ReadEventsAsync(
+            CancellationToken cancellationToken)
+            => readEvents(cancellationToken);
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
@@ -252,12 +356,6 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
             await Task.Yield();
             yield break;
         }
-
-        public override IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
-            OperationPlanContext context,
-            SourceSchemaClientRequest request,
-            CancellationToken cancellationToken)
-            => throw new NotSupportedException();
     }
 
     private sealed class YieldThenCancelQueryClient(
@@ -294,12 +392,6 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
                 EnumeratorDisposed = true;
             }
         }
-
-        public override IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
-            OperationPlanContext context,
-            SourceSchemaClientRequest request,
-            CancellationToken cancellationToken)
-            => throw new NotSupportedException();
     }
 
     private sealed class ThrowingSubscriptionClient : TestSubscriptionClient
@@ -308,7 +400,7 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
 
         public IReadOnlyList<IMemoryArena> MintedArenas => _mintedArenas;
 
-        public override async IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+        protected override async IAsyncEnumerable<SourceSchemaResult> ReadEventsAsync(
             OperationPlanContext context,
             SourceSchemaClientRequest request,
             [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -334,7 +426,7 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
 
         public IReadOnlyList<IMemoryArena> MintedArenas => _mintedArenas;
 
-        public override async IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+        protected override async IAsyncEnumerable<SourceSchemaResult> ReadEventsAsync(
             OperationPlanContext context,
             SourceSchemaClientRequest request,
             [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -347,6 +439,42 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
 
             await Task.Yield();
             throw new InvalidOperationException("The next subscription event failed before minting an arena.");
+        }
+    }
+
+    private sealed class RejectingSubscriptionClient : TestSubscriptionClient
+    {
+        public override ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
+            OperationPlanContext context,
+            SourceSchemaClientRequest request,
+            CancellationToken cancellationToken)
+            => throw new GraphQLException("Subscribe rejected");
+
+        public override ValueTask DisposeAsync()
+            => throw new InvalidOperationException("The client could not be disposed.");
+    }
+
+    private sealed class RequestErrorListener : FusionExecutionDiagnosticEventListener
+    {
+        public Exception? Exception { get; private set; }
+
+        public override void RequestError(RequestContext context, Exception error)
+            => Exception = error;
+    }
+
+    private sealed class SingleEventSubscriptionClient(string payload) : TestSubscriptionClient
+    {
+        protected override async IAsyncEnumerable<SourceSchemaResult> ReadEventsAsync(
+            OperationPlanContext context,
+            SourceSchemaClientRequest request,
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            var bytes = Encoding.UTF8.GetBytes(payload);
+            var arena = context.MemorySource.GetNextArena();
+            var document = SourceResultDocument.Parse(arena, bytes, bytes.Length);
+
+            await Task.Yield();
+            yield return new SourceSchemaResult(CompactPath.Root, document);
         }
     }
 

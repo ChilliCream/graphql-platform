@@ -116,7 +116,8 @@ public sealed partial class PromiseCache
             {
                 foreach (var intercepted in _intercepted)
                 {
-                    if (_map.TryGetValue(intercepted.Key, out var cached) && cached == intercepted)
+                    if (_map?.TryGetValue(intercepted.Key, out var cached) == true
+                        && cached == intercepted)
                     {
                         Collect(intercepted);
                     }

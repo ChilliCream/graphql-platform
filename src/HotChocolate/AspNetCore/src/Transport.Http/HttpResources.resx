@@ -82,4 +82,7 @@
   <data name="GraphQLHttpRequest_RequiresOneOrMoreRequests" xml:space="preserve">
     <value>The batch request must contain at least one request.</value>
   </data>
+  <data name="GraphQLHttpResponse_UnexpectedContentType" xml:space="preserve">
+    <value>Received a response with an unexpected content type.</value>
+  </data>
 </root>

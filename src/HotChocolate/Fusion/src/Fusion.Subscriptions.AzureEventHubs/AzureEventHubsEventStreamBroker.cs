@@ -2,9 +2,11 @@ using System.Buffers;
 using System.Buffers.Text;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
 using Azure.Messaging.EventHubs;
 using Azure.Messaging.EventHubs.Consumer;
+using static HotChocolate.Fusion.Subscriptions.AzureEventHubs.Properties.AzureEventHubsResources;
 
 namespace HotChocolate.Fusion.Subscriptions.AzureEventHubs;
 
@@ -13,10 +15,10 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
 {
     private static readonly TimeSpan s_metadataRetryDelay = TimeSpan.FromMilliseconds(25);
 
-    private readonly List<SubscriptionSession> _sessions = [];
+    private readonly List<EventHubsSubscription> _subscriptions = [];
     private bool _disposed;
 
-    public IAsyncEnumerable<EventMessage> SubscribeAsync(
+    public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
         ISubscriptionFieldContext context,
         string[] topics,
         string? cursor,
@@ -47,14 +49,7 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
             ? null
             : AzureEventHubsCompositeCursorFormatter.Parse(cursor, topics);
 
-        if (!context.RequiresCursor && resumeState is null)
-        {
-            return topics.Length == 1
-                ? SubscribeSingleHubPassthroughAsync(topics[0], cancellationToken)
-                : SubscribeMultipleHubsPassthroughAsync(topics, cancellationToken);
-        }
-
-        return SubscribeTrackedAsync(topics, resumeState, context.RequiresCursor, cancellationToken);
+        return StartAsync(topics, resumeState, context.RequiresCursor, cancellationToken);
     }
 
     public async ValueTask DisposeAsync()
@@ -64,9 +59,9 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
             return;
         }
 
-        SubscriptionSession[] sessions;
+        EventHubsSubscription[] subscriptions;
 
-        lock (_sessions)
+        lock (_subscriptions)
         {
             if (_disposed)
             {
@@ -74,245 +69,64 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
             }
 
             _disposed = true;
-            sessions = [.. _sessions];
-            _sessions.Clear();
+            subscriptions = [.. _subscriptions];
+            _subscriptions.Clear();
         }
 
-        for (var i = 0; i < sessions.Length; i++)
+        for (var i = 0; i < subscriptions.Length; i++)
         {
-            sessions[i].Cancel();
+            subscriptions[i].Cancel();
         }
 
-        await DisposeSessionsAsync(sessions).ConfigureAwait(false);
-    }
+        ExceptionDispatchInfo? failure = null;
 
-    private async IAsyncEnumerable<EventMessage> SubscribeSingleHubPassthroughAsync(
-        string hub,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        var session = CreateSession(cancellationToken);
-        EventHubConsumerClient? client = null;
-
-        try
-        {
-            client = CreateConsumerClient(hub);
-            var receiverReady = false;
-
-            await foreach (var partitionEvent in client
-                .ReadEventsAsync(options.StartFromEarliest, CreateReadOptions(), session.Token)
-                .ConfigureAwait(false))
-            {
-                if (!receiverReady)
-                {
-                    receiverReady = true;
-                    options.OnReceiverReady?.Invoke();
-                }
-
-                if (partitionEvent.Data is null)
-                {
-                    continue;
-                }
-
-                yield return CreateMessage(partitionEvent.Data.EventBody.ToMemory().Span);
-            }
-        }
-        finally
-        {
-            session.Cancel();
-
-            if (client is not null)
-            {
-                await DisposeClientAsync(client).ConfigureAwait(false);
-            }
-
-            RemoveSession(session);
-            session.Dispose();
-        }
-    }
-
-    private async IAsyncEnumerable<EventMessage> SubscribeMultipleHubsPassthroughAsync(
-        string[] hubs,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        var channel = options.CreateMessageChannel();
-        var session = CreateSession(cancellationToken);
-        var clients = new EventHubConsumerClient?[hubs.Length];
-
-        try
-        {
-            for (var i = 0; i < hubs.Length; i++)
-            {
-                clients[i] = CreateConsumerClient(hubs[i]);
-                var pumpTask = PumpFanInAsync(
-                    clients[i]!,
-                    channel.Writer,
-                    options.StartFromEarliest,
-                    session.Token);
-                session.RegisterPumpTask(pumpTask);
-            }
-
-            await foreach (var message in ReadMessagesAsync(channel.Reader, session.Token)
-                .ConfigureAwait(false))
-            {
-                yield return message;
-            }
-        }
-        finally
-        {
-            session.Cancel();
-            await session.WaitForPumpsAsync().ConfigureAwait(false);
-            await DisposeClientsAsync(clients).ConfigureAwait(false);
-            RemoveSession(session);
-            channel.Writer.TryComplete();
-            DisposeQueuedMessages(channel);
-            session.Dispose();
-        }
-    }
-
-    private async IAsyncEnumerable<EventMessage> SubscribeTrackedAsync(
-        string[] hubs,
-        AzureEventHubsResumeState? resumeState,
-        bool emitCursor,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        var outputChannel = options.CreateMessageChannel();
-        var internalChannel = Channel.CreateBounded<AggregatorItem>(
-            new BoundedChannelOptions(8)
-            {
-                SingleReader = true,
-                SingleWriter = false,
-                FullMode = BoundedChannelFullMode.Wait
-            });
-        var session = CreateSession(cancellationToken);
-        var clients = new Dictionary<string, EventHubConsumerClient>(StringComparer.Ordinal);
-
-        try
-        {
-            for (var i = 0; i < hubs.Length; i++)
-            {
-                clients.Add(hubs[i], CreateConsumerClient(hubs[i]));
-            }
-
-            var partitionSource = new EventHubsPartitionSource(clients);
-            var preflightTask = RunPreflightAsync(
-                hubs,
-                resumeState,
-                emitCursor,
-                clients,
-                partitionSource,
-                partitionSource,
-                outputChannel.Writer,
-                internalChannel.Reader,
-                internalChannel.Writer,
-                session);
-            session.SetPreflightTask(preflightTask);
-
-            await foreach (var message in ReadMessagesAsync(outputChannel.Reader, session.Token)
-                .ConfigureAwait(false))
-            {
-                yield return message;
-            }
-        }
-        finally
-        {
-            session.Cancel();
-            await session.WaitForPreflightAsync().ConfigureAwait(false);
-            await session.WaitForAggregatorAsync().ConfigureAwait(false);
-            await session.WaitForDiscoveryAsync().ConfigureAwait(false);
-            await session.WaitForPumpsAsync().ConfigureAwait(false);
-            await DisposeClientsAsync(clients).ConfigureAwait(false);
-            outputChannel.Writer.TryComplete();
-            DisposeQueuedMessages(outputChannel);
-            internalChannel.Writer.TryComplete();
-            DisposeQueuedAggregatorItems(internalChannel);
-            RemoveSession(session);
-            session.Dispose();
-        }
-    }
-
-    private Task RunPreflightAsync(
-        string[] hubs,
-        AzureEventHubsResumeState? resumeState,
-        bool emitCursor,
-        IReadOnlyDictionary<string, EventHubConsumerClient> clients,
-        IPartitionIdsSource idsSource,
-        IPartitionPropertiesSource propertiesSource,
-        ChannelWriter<EventMessage> outputWriter,
-        ChannelReader<AggregatorItem> internalReader,
-        ChannelWriter<AggregatorItem> internalWriter,
-        SubscriptionSession session)
-        => Task.Run(async () =>
+        for (var i = 0; i < subscriptions.Length; i++)
         {
             try
             {
-                var startState = resumeState is null
-                    ? await SeedFreshPartitionsAsync(
-                        idsSource,
-                        propertiesSource,
-                        options.StartFromEarliest,
-                        options.SeedingQueryTimeout,
-                        options.SeedingDeadline,
-                        hubs,
-                        session.Token)
-                        .ConfigureAwait(false)
-                    : await ResolveResumeAsync(
-                        idsSource,
-                        propertiesSource,
-                        resumeState,
-                        options.SeedingQueryTimeout,
-                        options.SeedingDeadline,
-                        hubs,
-                        session.Token)
-                        .ConfigureAwait(false);
-
-                options.OnPartitionsSeeded?.Invoke(
-                    CreateSeededPartitionsList(startState.StartPositions));
-
-                var aggregatorTask = RunAggregatorAsync(
-                    startState.CursorMap,
-                    emitCursor,
-                    clients,
-                    outputWriter,
-                    internalReader,
-                    internalWriter,
-                    session);
-                session.SetAggregatorTask(aggregatorTask);
-
-                // One reader per (hub, partition) pair;
-                // see AzureEventHubsEventStreamOptions.ConsumerGroup
-                // for the per-group reader budget.
-                foreach (var (partition, startPosition) in startState.StartPositions)
-                {
-                    var pumpTask = StartPartitionPump(
-                        partition.Hub,
-                        partition.PartitionId,
-                        startPosition,
-                        clients,
-                        internalWriter,
-                        outputWriter,
-                        session);
-                    session.RegisterPumpTask(pumpTask);
-                }
-
-                var discoveryTask = RunDiscoveryAsync(
-                    hubs,
-                    idsSource,
-                    propertiesSource,
-                    startState.PerHubKnownIds,
-                    internalWriter,
-                    outputWriter,
-                    session);
-                session.SetDiscoveryTask(discoveryTask);
-            }
-            catch (OperationCanceledException) when (session.Token.IsCancellationRequested)
-            {
-                // The session was cancelled during startup; teardown owns cleanup, nothing to report.
+                await subscriptions[i].DisposeAsync().ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                outputWriter.TryComplete(ex);
+                failure ??= ExceptionDispatchInfo.Capture(ex);
             }
-        }, CancellationToken.None);
+        }
+
+        failure?.Throw();
+    }
+
+    private async ValueTask<IEventStreamSubscription> StartAsync(
+        string[] topics,
+        AzureEventHubsResumeState? resumeState,
+        bool requiresCursor,
+        CancellationToken startToken)
+    {
+        var session = new SubscriptionSession();
+        EventHubsSubscription subscription = !requiresCursor && resumeState is null
+            ? new PassthroughSubscription(this, options, session, topics)
+            : new TrackedSubscription(this, options, session, topics, resumeState, requiresCursor);
+
+        try
+        {
+            AddSubscription(subscription);
+            await subscription.StartAsync(startToken).ConfigureAwait(false);
+
+            return subscription;
+        }
+        catch
+        {
+            try
+            {
+                await subscription.DisposeAsync().ConfigureAwait(false);
+            }
+            catch
+            {
+                // The start failure is the error to report, not a failure of its teardown.
+            }
+
+            throw;
+        }
+    }
 
     private async Task RunAggregatorAsync(
         Dictionary<HubPartition, long> cursorMap,
@@ -641,24 +455,20 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
         }
     }
 
-    private SubscriptionSession CreateSession(CancellationToken cancellationToken)
+    private void AddSubscription(EventHubsSubscription subscription)
     {
-        var session = new SubscriptionSession(cancellationToken);
-
-        lock (_sessions)
+        lock (_subscriptions)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            _sessions.Add(session);
+            _subscriptions.Add(subscription);
         }
-
-        return session;
     }
 
-    private void RemoveSession(SubscriptionSession session)
+    private void RemoveSubscription(EventHubsSubscription subscription)
     {
-        lock (_sessions)
+        lock (_subscriptions)
         {
-            _sessions.Remove(session);
+            _subscriptions.Remove(subscription);
         }
     }
 
@@ -1293,34 +1103,6 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
         }
     }
 
-    private static async Task DisposeSessionsAsync(SubscriptionSession[] sessions)
-    {
-        for (var i = 0; i < sessions.Length; i++)
-        {
-            await sessions[i].WaitForAllAsync().ConfigureAwait(false);
-        }
-    }
-
-    private static async ValueTask DisposeClientsAsync(EventHubConsumerClient?[] clients)
-    {
-        for (var i = 0; i < clients.Length; i++)
-        {
-            if (clients[i] is { } client)
-            {
-                await DisposeClientAsync(client).ConfigureAwait(false);
-            }
-        }
-    }
-
-    private static async ValueTask DisposeClientsAsync(
-        IReadOnlyDictionary<string, EventHubConsumerClient> clients)
-    {
-        foreach (var (_, client) in clients)
-        {
-            await DisposeClientAsync(client).ConfigureAwait(false);
-        }
-    }
-
     private static async ValueTask DisposeClientAsync(EventHubConsumerClient client)
     {
         try
@@ -1415,24 +1197,6 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
     private static int GetBase64EncodedLength(int length)
         => (length + 2) / 3 * 4;
 
-    private static List<HubPartition> CreateSeededPartitionsList(
-        Dictionary<HubPartition, EventPosition> startPositions)
-    {
-        var partitions = new List<HubPartition>(startPositions.Keys);
-        partitions.Sort(static (left, right) =>
-        {
-            var hubComparison = StringComparer.Ordinal.Compare(left.Hub, right.Hub);
-
-            if (hubComparison != 0)
-            {
-                return hubComparison;
-            }
-
-            return StringComparer.Ordinal.Compare(left.PartitionId, right.PartitionId);
-        });
-        return partitions;
-    }
-
     private static void DisposeQueuedMessages(Channel<EventMessage> channel)
     {
         while (channel.Reader.TryRead(out var message))
@@ -1492,29 +1256,438 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
         public bool IsEmpty { get; } = isEmpty;
     }
 
-    private sealed class SubscriptionSession : IDisposable
+    private abstract class EventHubsSubscription(
+        AzureEventHubsEventStreamBroker broker,
+        SubscriptionSession session) : IEventStreamSubscription
     {
+#if NET9_0_OR_GREATER
+        private readonly Lock _sync = new();
+#else
         private readonly object _sync = new();
-        private readonly CancellationTokenSource _cts;
-        private readonly List<Task> _pumpTasks = [];
-        private Task? _preflightTask;
-        private Task? _aggregatorTask;
-        private Task? _discoveryTask;
+#endif
+        private readonly List<EventHubConsumerClient> _clients = [];
+        private volatile bool _disposed;
 
-        public SubscriptionSession(CancellationToken cancellationToken)
+        protected AzureEventHubsEventStreamBroker Broker => broker;
+
+        protected SubscriptionSession Session => session;
+
+        protected CancellationToken Token => session.Token;
+
+        public async Task StartAsync(CancellationToken startToken)
         {
-            _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var startCts = CancellationTokenSource.CreateLinkedTokenSource(
+                startToken,
+                Token);
+
+            startCts.Token.ThrowIfCancellationRequested();
+            await EstablishAsync(startCts.Token).ConfigureAwait(false);
         }
 
-        public CancellationToken Token => _cts.Token;
+        public abstract IAsyncEnumerable<EventMessage> ReadEventsAsync(
+            CancellationToken cancellationToken);
 
-        public void SetPreflightTask(Task preflightTask)
+        public void Cancel()
+            => session.Cancel();
+
+        public async ValueTask DisposeAsync()
         {
             lock (_sync)
             {
-                _preflightTask = preflightTask;
+                if (_disposed)
+                {
+                    return;
+                }
+
+                _disposed = true;
+            }
+
+            try
+            {
+                session.Cancel();
+                await session.WaitForAllAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                try
+                {
+                    await DisposeClientsAsync().ConfigureAwait(false);
+                }
+                finally
+                {
+                    ReleaseChannels();
+                    broker.RemoveSubscription(this);
+                    session.Dispose();
+                }
             }
         }
+
+        protected abstract Task EstablishAsync(CancellationToken startToken);
+
+        protected abstract void ReleaseChannels();
+
+        protected async ValueTask<EventHubConsumerClient> CreateClientAsync(string hub)
+        {
+            var client = broker.CreateConsumerClient(hub);
+
+            lock (_sync)
+            {
+                if (!_disposed)
+                {
+                    _clients.Add(client);
+                    return client;
+                }
+            }
+
+            await DisposeClientAsync(client).ConfigureAwait(false);
+            throw new ObjectDisposedException(GetType().Name);
+        }
+
+        protected void ThrowIfDisposed()
+            => ObjectDisposedException.ThrowIf(_disposed, this);
+
+        protected void StartReaders(Action startReaders)
+        {
+            lock (_sync)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                startReaders();
+            }
+        }
+
+        private async ValueTask DisposeClientsAsync()
+        {
+            EventHubConsumerClient[] clients;
+
+            lock (_sync)
+            {
+                clients = [.. _clients];
+                _clients.Clear();
+            }
+
+            ExceptionDispatchInfo? failure = null;
+
+            for (var i = 0; i < clients.Length; i++)
+            {
+                try
+                {
+                    await DisposeClientAsync(clients[i]).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    failure ??= ExceptionDispatchInfo.Capture(ex);
+                }
+            }
+
+            failure?.Throw();
+        }
+    }
+
+    private sealed class PassthroughSubscription(
+        AzureEventHubsEventStreamBroker broker,
+        AzureEventHubsEventStreamOptions options,
+        SubscriptionSession session,
+        string[] hubs) : EventHubsSubscription(broker, session)
+    {
+        private readonly EventHubConsumerClient?[] _hubClients =
+            new EventHubConsumerClient?[hubs.Length];
+
+        private Channel<EventMessage>? _channel;
+
+        public override async IAsyncEnumerable<EventMessage> ReadEventsAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            ThrowIfDisposed();
+
+            var subscriptionToken = Token;
+
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                subscriptionToken);
+
+            if (_channel is null)
+            {
+                var receiverReady = false;
+                var enumerator = _hubClients[0]!
+                    .ReadEventsAsync(
+                        options.StartFromEarliest,
+                        Broker.CreateReadOptions(),
+                        linked.Token)
+                    .GetAsyncEnumerator(linked.Token);
+
+                try
+                {
+                    while (true)
+                    {
+                        bool hasEvent;
+
+                        try
+                        {
+                            hasEvent = await enumerator.MoveNextAsync().ConfigureAwait(false);
+                        }
+                        catch (Exception ex) when (subscriptionToken.IsCancellationRequested
+                            && ex is OperationCanceledException
+                                or ObjectDisposedException
+                                or EventHubsException)
+                        {
+                            // Disposal cancelled the read or closed the client under it, and the
+                            // stream ends like a cancelled read.
+                            break;
+                        }
+
+                        if (!hasEvent)
+                        {
+                            break;
+                        }
+
+                        if (!receiverReady)
+                        {
+                            receiverReady = true;
+                            options.OnReceiverReady?.Invoke();
+                        }
+
+                        if (enumerator.Current.Data is null)
+                        {
+                            continue;
+                        }
+
+                        yield return CreateMessage(
+                            enumerator.Current.Data.EventBody.ToMemory().Span);
+                    }
+                }
+                finally
+                {
+                    try
+                    {
+                        await enumerator.DisposeAsync().ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (subscriptionToken.IsCancellationRequested
+                        && ex is OperationCanceledException
+                            or ObjectDisposedException
+                            or EventHubsException)
+                    {
+                        // The client was closed by the disposal that cancelled the subscription.
+                    }
+                }
+            }
+            else
+            {
+                StartReaders(StartPumps);
+
+                await foreach (var message in ReadMessagesAsync(_channel.Reader, linked.Token)
+                    .ConfigureAwait(false))
+                {
+                    yield return message;
+                }
+            }
+        }
+
+        protected override async Task EstablishAsync(CancellationToken startToken)
+        {
+            if (hubs.Length > 1)
+            {
+                _channel = options.CreateMessageChannel();
+            }
+
+            for (var i = 0; i < hubs.Length; i++)
+            {
+                var client = await CreateClientAsync(hubs[i]).ConfigureAwait(false);
+                _hubClients[i] = client;
+
+                try
+                {
+                    // An unreachable or missing hub fails the start.
+                    await QueryPartitionIdsAsync(
+                        new EventHubsPartitionSource(
+                            new Dictionary<string, EventHubConsumerClient> { [hubs[i]] = client }),
+                        hubs[i],
+                        options.SeedingQueryTimeout,
+                        budgetLeft: TimeSpan.MaxValue,
+                        startToken)
+                        .ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!startToken.IsCancellationRequested)
+                {
+                    throw new TimeoutException(
+                        string.Format(
+                            AzureEventHubsEventStreamBroker_PartitionListingTimedOut,
+                            hubs[i]));
+                }
+            }
+        }
+
+        protected override void ReleaseChannels()
+        {
+            if (_channel is not null)
+            {
+                _channel.Writer.TryComplete();
+                DisposeQueuedMessages(_channel);
+            }
+        }
+
+        private void StartPumps()
+        {
+            for (var i = 0; i < _hubClients.Length; i++)
+            {
+                var pumpTask = Broker.PumpFanInAsync(
+                    _hubClients[i]!,
+                    _channel!.Writer,
+                    options.StartFromEarliest,
+                    Token);
+                Session.RegisterPumpTask(pumpTask);
+            }
+        }
+    }
+
+    private sealed class TrackedSubscription(
+        AzureEventHubsEventStreamBroker broker,
+        AzureEventHubsEventStreamOptions options,
+        SubscriptionSession session,
+        string[] hubs,
+        AzureEventHubsResumeState? resumeState,
+        bool emitCursor) : EventHubsSubscription(broker, session)
+    {
+        private readonly Dictionary<string, EventHubConsumerClient> _hubClients =
+            [with(StringComparer.Ordinal)];
+
+        private Channel<EventMessage>? _outputChannel;
+        private Channel<AggregatorItem>? _internalChannel;
+        private EventHubsPartitionSource? _partitionSource;
+        private SeededState? _seeded;
+
+        public override async IAsyncEnumerable<EventMessage> ReadEventsAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            ThrowIfDisposed();
+
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                Token);
+
+            StartReaders(StartReaderTasks);
+
+            await foreach (var message in ReadMessagesAsync(_outputChannel!.Reader, linked.Token)
+                .ConfigureAwait(false))
+            {
+                yield return message;
+            }
+        }
+
+        protected override async Task EstablishAsync(CancellationToken startToken)
+        {
+            _outputChannel = options.CreateMessageChannel();
+            _internalChannel = Channel.CreateBounded<AggregatorItem>(
+                new BoundedChannelOptions(8)
+                {
+                    SingleReader = true,
+                    SingleWriter = false,
+                    FullMode = BoundedChannelFullMode.Wait
+                });
+
+            for (var i = 0; i < hubs.Length; i++)
+            {
+                _hubClients.Add(hubs[i], await CreateClientAsync(hubs[i]).ConfigureAwait(false));
+            }
+
+            _partitionSource = new EventHubsPartitionSource(_hubClients);
+
+            var (cursorMap, startPositions, perHubKnownIds) = resumeState is null
+                ? await SeedFreshPartitionsAsync(
+                    _partitionSource,
+                    _partitionSource,
+                    options.StartFromEarliest,
+                    options.SeedingQueryTimeout,
+                    options.SeedingDeadline,
+                    hubs,
+                    startToken)
+                    .ConfigureAwait(false)
+                : await ResolveResumeAsync(
+                    _partitionSource,
+                    _partitionSource,
+                    resumeState,
+                    options.SeedingQueryTimeout,
+                    options.SeedingDeadline,
+                    hubs,
+                    startToken)
+                    .ConfigureAwait(false);
+
+            _seeded = new SeededState(cursorMap, startPositions, perHubKnownIds);
+        }
+
+        protected override void ReleaseChannels()
+        {
+            if (_outputChannel is not null)
+            {
+                _outputChannel.Writer.TryComplete();
+                DisposeQueuedMessages(_outputChannel);
+            }
+
+            if (_internalChannel is not null)
+            {
+                _internalChannel.Writer.TryComplete();
+                DisposeQueuedAggregatorItems(_internalChannel);
+            }
+        }
+
+        private void StartReaderTasks()
+        {
+            var seeded = _seeded!;
+            var outputWriter = _outputChannel!.Writer;
+            var internalReader = _internalChannel!.Reader;
+            var internalWriter = _internalChannel.Writer;
+
+            var aggregatorTask = Broker.RunAggregatorAsync(
+                seeded.CursorMap,
+                emitCursor,
+                _hubClients,
+                outputWriter,
+                internalReader,
+                internalWriter,
+                Session);
+            Session.SetAggregatorTask(aggregatorTask);
+
+            // One reader per (hub, partition) pair;
+            // see AzureEventHubsEventStreamOptions.ConsumerGroup
+            // for the per-group reader budget.
+            foreach (var (partition, startPosition) in seeded.StartPositions)
+            {
+                var pumpTask = Broker.StartPartitionPump(
+                    partition.Hub,
+                    partition.PartitionId,
+                    startPosition,
+                    _hubClients,
+                    internalWriter,
+                    outputWriter,
+                    Session);
+                Session.RegisterPumpTask(pumpTask);
+            }
+
+            var discoveryTask = Broker.RunDiscoveryAsync(
+                hubs,
+                _partitionSource!,
+                _partitionSource!,
+                seeded.PerHubKnownIds,
+                internalWriter,
+                outputWriter,
+                Session);
+            Session.SetDiscoveryTask(discoveryTask);
+        }
+
+        private sealed record SeededState(
+            Dictionary<HubPartition, long> CursorMap,
+            Dictionary<HubPartition, EventPosition> StartPositions,
+            Dictionary<string, HashSet<string>> PerHubKnownIds);
+    }
+
+    private sealed class SubscriptionSession : IDisposable
+    {
+        private readonly object _sync = new();
+        private readonly CancellationTokenSource _cts = new();
+        private readonly List<Task> _pumpTasks = [];
+        private Task? _aggregatorTask;
+        private Task? _discoveryTask;
+
+        public CancellationToken Token => _cts.Token;
 
         public void SetAggregatorTask(Task aggregatorTask)
         {
@@ -1550,14 +1723,10 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
 
         public async Task WaitForAllAsync()
         {
-            await WaitForPreflightAsync().ConfigureAwait(false);
             await WaitForAggregatorAsync().ConfigureAwait(false);
             await WaitForDiscoveryAsync().ConfigureAwait(false);
             await WaitForPumpsAsync().ConfigureAwait(false);
         }
-
-        public Task WaitForPreflightAsync()
-            => WaitForSessionTaskAsync(GetPreflightTask());
 
         public Task WaitForAggregatorAsync()
             => WaitForSessionTaskAsync(GetAggregatorTask());
@@ -1577,14 +1746,6 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
             for (var i = 0; i < pumpTasks.Length; i++)
             {
                 await WaitForSessionTaskAsync(pumpTasks[i]).ConfigureAwait(false);
-            }
-        }
-
-        private Task? GetPreflightTask()
-        {
-            lock (_sync)
-            {
-                return _preflightTask;
             }
         }
 

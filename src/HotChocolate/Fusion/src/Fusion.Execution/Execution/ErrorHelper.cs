@@ -95,6 +95,40 @@ internal static class ErrorHelper
                 .SetCode(ErrorCodes.Execution.CostStateInvalid)
                 .Build());
 
+    public static OperationResult SubscriptionStartFailed(IReadOnlyList<IError> errors)
+        => OperationResult.FromError([.. errors]);
+
+    /// <summary>
+    /// Creates the final result of a subscription stream that the source schema ended by rejecting
+    /// the request. The result has no data and requests status code 400.
+    /// </summary>
+    public static OperationResult SubscriptionRejected(IReadOnlyList<IError> errors)
+    {
+        var result = OperationResult.FromError([.. errors]);
+
+        result.ContextData = result.ContextData.Add(
+            ExecutionContextData.HttpStatusCode,
+            HttpStatusCode.BadRequest);
+
+        return result;
+    }
+
+    /// <summary>
+    /// Creates the error for a subscription start that failed with an exception that carries no
+    /// GraphQL errors.
+    /// </summary>
+    public static IError SubscriptionStartError(Exception exception)
+        => ErrorBuilder.FromException(exception).Build();
+
+    /// <summary>
+    /// Returns the error without its path and locations; an error that has neither is returned
+    /// as is.
+    /// </summary>
+    public static IError WithoutPathAndLocations(IError error)
+        => error.Path is null && error.Locations is null or { Count: 0 }
+            ? error
+            : ErrorBuilder.FromError(error).SetPath(null).ClearLocations().Build();
+
     public static OperationResult ResponseSizeAnalysisNotEnabled()
         => RequestError(
             ErrorBuilder.New()
@@ -266,6 +300,11 @@ internal static class ErrorHelper
             builder.SetExtension("requiredScopes", descriptor.Scopes);
         }
     }
+
+    public static IError InvalidEventMessageCursor(InvalidEventMessageCursorException exception)
+        => ErrorBuilder.FromException(exception)
+            .SetMessage(exception.Message)
+            .Build();
 
     public static IError InvalidEventStreamTopicValue(
         InvalidEventStreamTopicValueException exception)

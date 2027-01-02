@@ -214,7 +214,7 @@ public sealed class OperationExecutionNodeCreationTests : FusionTestBase
             CancellationToken cancellationToken)
             => throw new NotSupportedException();
 
-        public IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+        public ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
             OperationPlanContext context,
             SourceSchemaClientRequest request,
             CancellationToken cancellationToken)

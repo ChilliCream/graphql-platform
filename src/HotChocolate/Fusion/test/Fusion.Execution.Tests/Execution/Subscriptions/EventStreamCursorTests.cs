@@ -6,6 +6,7 @@ using HotChocolate.Fusion.Configuration;
 using HotChocolate.Fusion.Diagnostics;
 using HotChocolate.Fusion.Execution;
 using HotChocolate.Fusion.Execution.Clients;
+using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,6 +59,72 @@ public sealed class EventStreamCursorTests
     }
 
     [Fact]
+    public async Task Subscribe_Should_DisposeBrokerAndEndScope_When_StartFailsAsynchronously()
+    {
+        // arrange
+        var hub = new RecordingEventStreamBrokerHub { FailStartAsynchronously = true };
+        var services = CreateRecordingServices(
+            CreateRequiresCursorExecutionSchemaDocument(includeCursor: false),
+            hub);
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+
+        // act
+        await using var result = await executor.ExecuteAsync(
+            """
+            subscription {
+              onBookChanged {
+                id
+              }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(ExecutionResultKind.SingleResult, result.Kind);
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "Unexpected Execution Error"
+                }
+              ]
+            }
+            """);
+        Assert.Equal(1, hub.DisposedBrokers);
+        Assert.Equal(1, hub.EndedSubscriptionScopes);
+        Assert.Equal(1, hub.ReportedExecutionNodeErrors);
+    }
+
+    [Fact]
+    public async Task Subscribe_Should_DisposeBrokerSubscription_When_StreamIsNeverRead()
+    {
+        // arrange
+        var hub = new RecordingEventStreamBrokerHub();
+        var services = CreateRecordingServices(
+            CreateRequiresCursorExecutionSchemaDocument(includeCursor: false),
+            hub);
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+        var result = await executor.ExecuteAsync(
+            """
+            subscription {
+              onBookChanged {
+                id
+              }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        // act
+        await result.DisposeAsync();
+
+        // assert
+        Assert.Equal(1, hub.DisposedSubscriptions);
+        Assert.Equal(1, hub.DisposedBrokers);
+        Assert.Equal(1, hub.EndedSubscriptionScopes);
+    }
+
+    [Fact]
     public async Task Subscribe_Should_DisposeBroker_When_BrokerRejectsCursor()
     {
         // arrange
@@ -69,8 +136,7 @@ public sealed class EventStreamCursorTests
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
         // act
-        await CollectEventsAsync(
-            executor,
+        await using var result = await executor.ExecuteAsync(
             """
             subscription {
               onBookChanged(after: "rejected") {
@@ -78,7 +144,6 @@ public sealed class EventStreamCursorTests
               }
             }
             """,
-            count: 1,
             cts.Token);
 
         // assert
@@ -219,20 +284,29 @@ public sealed class EventStreamCursorTests
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
         // act
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => CollectEventsAsync(
-                executor,
-                """
-                subscription {
-                  onBookChanged(after: "rejected") {
-                    id
-                  }
-                }
-                """,
-                count: 1,
-                cts.Token));
+        await using var result = await executor.ExecuteAsync(
+            """
+            subscription {
+              onBookChanged(after: "rejected") {
+                id
+              }
+            }
+            """,
+            cts.Token);
 
         // assert
+        Assert.Equal(ExecutionResultKind.SingleResult, result.Kind);
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The cursor is invalid."
+                }
+              ]
+            }
+            """);
+        var exception = Assert.IsType<InvalidOperationException>(hub.RequestException);
         Assert.Equal("The broker could not be disposed.", exception.Message);
         Assert.Equal(1, hub.EndedSubscriptionScopes);
     }
@@ -249,8 +323,7 @@ public sealed class EventStreamCursorTests
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
         // act
-        await CollectEventsAsync(
-            executor,
+        await using var result = await executor.ExecuteAsync(
             """
             subscription {
               onBookChanged(after: "rejected") {
@@ -258,7 +331,6 @@ public sealed class EventStreamCursorTests
               }
             }
             """,
-            count: 1,
             cts.Token);
 
         // assert
@@ -277,8 +349,7 @@ public sealed class EventStreamCursorTests
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
         // act
-        var events = await CollectEventsAsync(
-            executor,
+        await using var result = await executor.ExecuteAsync(
             """
             subscription {
               onBookChanged(after: "not-base64") {
@@ -287,25 +358,58 @@ public sealed class EventStreamCursorTests
               }
             }
             """,
-            count: 1,
             cts.Token);
 
         // assert
-        Assert.Equal(0, publisher.GetSubscriberCount(topic));
-        events.Single().MatchInlineSnapshot(
+        Assert.Equal(ExecutionResultKind.SingleResult, result.Kind);
+        result.MatchInlineSnapshot(
             """
             {
               "errors": [
                 {
-                  "message": "The cursor is invalid.",
-                  "path": [
-                    "onBookChanged"
-                  ]
+                  "message": "The cursor is invalid."
                 }
-              ],
-              "data": {
-                "onBookChanged": null
+              ]
+            }
+            """);
+        Assert.Equal(0, publisher.GetSubscriberCount(topic));
+    }
+
+    [Fact]
+    public async Task Subscribe_Should_KeepMessageAndExtensions_When_StartThrowsGraphQLException()
+    {
+        // arrange
+        var hub = new RecordingEventStreamBrokerHub { FailStartWithGraphQLException = true };
+        var services = CreateRecordingServices(
+            CreateRequiresCursorExecutionSchemaDocument(includeCursor: false),
+            hub);
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+
+        // act
+        await using var result = await executor.ExecuteAsync(
+            """
+            subscription {
+              onBookChanged {
+                id
               }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(ExecutionResultKind.SingleResult, result.Kind);
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The topic is not available.",
+                  "extensions": {
+                    "code": "TOPIC_UNAVAILABLE",
+                    "topic": "events"
+                  }
+                }
+              ]
             }
             """);
     }
@@ -322,8 +426,7 @@ public sealed class EventStreamCursorTests
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
         // act
-        var events = await CollectEventsAsync(
-            executor,
+        await using var result = await executor.ExecuteAsync(
             """
             subscription {
               onBookChanged {
@@ -331,25 +434,19 @@ public sealed class EventStreamCursorTests
               }
             }
             """,
-            count: 1,
             cts.Token);
 
         // assert
         Assert.Equal(0, hub.CreatedBrokers);
-        events.Single().MatchInlineSnapshot(
+        Assert.Equal(ExecutionResultKind.SingleResult, result.Kind);
+        result.MatchInlineSnapshot(
             """
             {
               "errors": [
                 {
-                  "message": "Unexpected Execution Error",
-                  "path": [
-                    "onBookChanged"
-                  ]
+                  "message": "Unexpected Execution Error"
                 }
-              ],
-              "data": {
-                "onBookChanged": null
-              }
+              ]
             }
             """);
     }
@@ -380,24 +477,19 @@ public sealed class EventStreamCursorTests
             .Build();
 
         // act
-        var events = await CollectEventsAsync(executor, request, count: 1, cts.Token);
+        await using var result = await executor.ExecuteAsync(request, cts.Token);
 
         // assert
         Assert.Equal(0, hub.CreatedBrokers);
-        events.Single().MatchInlineSnapshot(
+        Assert.Equal(ExecutionResultKind.SingleResult, result.Kind);
+        result.MatchInlineSnapshot(
             """
             {
               "errors": [
                 {
-                  "message": "The value of the argument 'bookId' cannot be used in an event stream topic.",
-                  "path": [
-                    "onBookChanged"
-                  ]
+                  "message": "The value of the argument 'bookId' cannot be used in an event stream topic."
                 }
-              ],
-              "data": {
-                "onBookChanged": null
-              }
+              ]
             }
             """);
     }
@@ -417,8 +509,7 @@ public sealed class EventStreamCursorTests
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
         // act
-        var events = await CollectEventsAsync(
-            executor,
+        await using var result = await executor.ExecuteAsync(
             """
             subscription {
               onBookChanged(bookId: "refused") {
@@ -426,27 +517,116 @@ public sealed class EventStreamCursorTests
               }
             }
             """,
-            count: 1,
             cts.Token);
 
         // assert
         Assert.Equal(0, hub.CreatedBrokers);
-        events.Single().MatchInlineSnapshot(
+        Assert.Equal(ExecutionResultKind.SingleResult, result.Kind);
+        result.MatchInlineSnapshot(
             """
             {
               "errors": [
                 {
-                  "message": "The value of the argument 'bookId' cannot be used in an event stream topic.",
-                  "path": [
-                    "onBookChanged"
-                  ]
+                  "message": "The value of the argument 'bookId' cannot be used in an event stream topic."
                 }
-              ],
-              "data": {
-                "onBookChanged": null
-              }
+              ]
             }
             """);
+    }
+
+    [Fact]
+    public async Task Subscribe_Should_ReleaseBroker_When_ClientAbortsDuringStart()
+    {
+        // arrange
+        var hub = new RecordingEventStreamBrokerHub { HoldStart = true };
+        var services = CreateRecordingServices(
+            CreateRequiresCursorExecutionSchemaDocument(includeCursor: false),
+            hub);
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+        using var abort = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        var execution = executor.ExecuteAsync(
+            """
+            subscription {
+              onBookChanged {
+                id
+              }
+            }
+            """,
+            abort.Token);
+        await hub.StartHeld.Task.WaitAsync(
+            TimeSpan.FromSeconds(30),
+            TestContext.Current.CancellationToken);
+
+        // act
+        await abort.CancelAsync();
+
+        // assert
+        await using var result = await execution.WaitAsync(
+            TimeSpan.FromSeconds(30),
+            TestContext.Current.CancellationToken);
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The GraphQL request execution was canceled.",
+                  "extensions": {
+                    "code": "HC0049"
+                  }
+                }
+              ]
+            }
+            """);
+        Assert.IsType<OperationCanceledException>(hub.RequestException, exactMatch: false);
+        Assert.Equal(0, hub.ReportedExecutionNodeErrors);
+        Assert.Equal(1, hub.DisposedBrokers);
+        Assert.Equal(1, hub.EndedSubscriptionScopes);
+    }
+
+    [Fact]
+    public async Task Subscribe_Should_ReportAggregateException_When_SeveralDisposalsFail()
+    {
+        // arrange
+        var hub = new RecordingEventStreamBrokerHub
+        {
+            FailBrokerDisposal = true,
+            FailSubscriptionScopeDisposal = true
+        };
+        var services = CreateRecordingServices(
+            CreateRequiresCursorExecutionSchemaDocument(includeCursor: true),
+            hub);
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        // act
+        await using var result = await executor.ExecuteAsync(
+            """
+            subscription {
+              onBookChanged(after: "rejected") {
+                id
+              }
+            }
+            """,
+            cts.Token);
+
+        // assert
+        Assert.Equal(ExecutionResultKind.SingleResult, result.Kind);
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The cursor is invalid."
+                }
+              ]
+            }
+            """);
+        var exception = Assert.IsType<AggregateException>(hub.RequestException);
+        Assert.Equal(
+            "One or more resources of the event stream subscription could not be disposed. "
+            + "(The broker could not be disposed.) (The subscription scope could not be ended.)",
+            exception.Message);
     }
 
     [Fact]
@@ -539,42 +719,6 @@ public sealed class EventStreamCursorTests
         Assert.Equal(
             "One or more resources of the event stream subscription could not be disposed. "
             + "(The event stream could not be disposed.) (The broker could not be disposed.)",
-            exception.Message);
-    }
-
-    [Fact]
-    public async Task Subscribe_Should_ThrowAggregateException_When_SeveralDisposalsFail()
-    {
-        // arrange
-        var hub = new RecordingEventStreamBrokerHub
-        {
-            FailBrokerDisposal = true,
-            FailSubscriptionScopeDisposal = true
-        };
-        var services = CreateRecordingServices(
-            CreateRequiresCursorExecutionSchemaDocument(includeCursor: true),
-            hub);
-        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-
-        // act
-        var exception = await Assert.ThrowsAsync<AggregateException>(
-            () => CollectEventsAsync(
-                executor,
-                """
-                subscription {
-                  onBookChanged(after: "rejected") {
-                    id
-                  }
-                }
-                """,
-                count: 1,
-                cts.Token));
-
-        // assert
-        Assert.Equal(
-            "One or more resources of the event stream subscription could not be disposed. "
-            + "(The broker could not be disposed.) (The subscription scope could not be ended.)",
             exception.Message);
     }
 
@@ -963,6 +1107,15 @@ public sealed class EventStreamCursorTests
     private sealed class RecordingDiagnosticEventListener(RecordingEventStreamBrokerHub hub)
         : FusionExecutionDiagnosticEventListener
     {
+        public override void ExecutionNodeError(
+            OperationPlanContext context,
+            ExecutionNode node,
+            Exception error)
+            => hub.OnExecutionNodeError();
+
+        public override void RequestError(RequestContext context, Exception error)
+            => hub.OnRequestError(error);
+
         public override IDisposable ExecuteSubscription(
             RequestContext context,
             ulong subscriptionId)
@@ -992,6 +1145,8 @@ public sealed class EventStreamCursorTests
 
         public int DisposedBrokers { get; private set; }
 
+        public int DisposedSubscriptions { get; private set; }
+
         public int EndedSubscriptionScopes { get; private set; }
 
         public bool FailBrokerDisposal { get; init; }
@@ -1000,9 +1155,22 @@ public sealed class EventStreamCursorTests
 
         public bool FailEventStreamDisposal { get; init; }
 
+        public bool FailStartAsynchronously { get; init; }
+
+        public bool FailStartWithGraphQLException { get; init; }
+
         public bool FailSubscriptionScopeDisposal { get; init; }
 
+        public bool HoldStart { get; init; }
+
+        public int ReportedExecutionNodeErrors { get; private set; }
+
+        public Exception? RequestException { get; private set; }
+
         public bool RequiresCursor { get; private set; }
+
+        public TaskCompletionSource StartHeld { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public int StartedSubscriptionScopes { get; private set; }
 
@@ -1013,6 +1181,12 @@ public sealed class EventStreamCursorTests
 
         public void OnBrokerDisposed() => DisposedBrokers++;
 
+        public void OnExecutionNodeError() => ReportedExecutionNodeErrors++;
+
+        public void OnRequestError(Exception error) => RequestException = error;
+
+        public void OnSubscriptionDisposed() => DisposedSubscriptions++;
+
         public void OnSubscriptionScopeEnded() => EndedSubscriptionScopes++;
 
         public void OnSubscriptionScopeStarted() => StartedSubscriptionScopes++;
@@ -1020,7 +1194,7 @@ public sealed class EventStreamCursorTests
 
     private sealed class RecordingEventStreamBroker(RecordingEventStreamBrokerHub hub) : IEventStreamBroker
     {
-        public IAsyncEnumerable<EventMessage> SubscribeAsync(
+        public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
             ISubscriptionFieldContext context,
             string[] topics,
             string? cursor,
@@ -1040,15 +1214,43 @@ public sealed class EventStreamCursorTests
                         "The cancellation callback failed."));
             }
 
-            return hub.FailEventStreamDisposal
-                ? new FailingDisposalEventStream(SubscribeCoreAsync())
-                : SubscribeCoreAsync();
+            if (hub.HoldStart)
+            {
+                return HoldStartAsync(cancellationToken);
+            }
+
+            if (hub.FailStartAsynchronously)
+            {
+                return FailStartAsync();
+            }
+
+            if (hub.FailStartWithGraphQLException)
+            {
+                throw new GraphQLException(
+                    ErrorBuilder.New()
+                        .SetMessage("The topic is not available.")
+                        .SetCode("TOPIC_UNAVAILABLE")
+                        .SetExtension("topic", "events")
+                        .SetPath(Path.Root.Append("onBookChanged"))
+                        .Build());
+            }
+
+            return new ValueTask<IEventStreamSubscription>(
+                new RecordingEventStreamSubscription(hub));
         }
 
-        private static async IAsyncEnumerable<EventMessage> SubscribeCoreAsync()
+        private static async ValueTask<IEventStreamSubscription> FailStartAsync()
         {
             await Task.Yield();
-            yield return CreateMessage("""{"id":1}"""u8, cursor: default);
+            throw new InvalidOperationException("The subscription could not be started.");
+        }
+
+        private async ValueTask<IEventStreamSubscription> HoldStartAsync(
+            CancellationToken cancellationToken)
+        {
+            hub.StartHeld.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new RecordingEventStreamSubscription(hub);
         }
 
         public ValueTask DisposeAsync()
@@ -1083,6 +1285,27 @@ public sealed class EventStreamCursorTests
             }
 
             public ValueTask<bool> MoveNextAsync() => enumerator.MoveNextAsync();
+        }
+    }
+
+    private sealed class RecordingEventStreamSubscription(RecordingEventStreamBrokerHub hub)
+        : IEventStreamSubscription
+    {
+        public IAsyncEnumerable<EventMessage> ReadEventsAsync(CancellationToken cancellationToken)
+            => hub.FailEventStreamDisposal
+                ? new FailingDisposalEventStream(ReadCoreAsync())
+                : ReadCoreAsync();
+
+        private static async IAsyncEnumerable<EventMessage> ReadCoreAsync()
+        {
+            await Task.Yield();
+            yield return CreateMessage("""{"id":1}"""u8, cursor: default);
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            hub.OnSubscriptionDisposed();
+            return ValueTask.CompletedTask;
         }
     }
 
@@ -1145,7 +1368,7 @@ public sealed class EventStreamCursorTests
             CancellationToken cancellationToken)
             => throw new NotSupportedException();
 
-        public IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+        public ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
             OperationPlanContext context,
             SourceSchemaClientRequest request,
             CancellationToken cancellationToken)

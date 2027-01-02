@@ -137,32 +137,28 @@ public sealed class NatsSubscriptionTests
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
         // act
-        var results = await CollectOneEventAsync(
-            executor,
-            """
-            subscription {
-              onBookChanged(bookId: "*") {
-                id
-              }
-            }
-            """,
-            cts.Token);
+        var request = OperationRequestBuilder.New()
+            .SetDocument(
+                """
+                subscription {
+                  onBookChanged(bookId: "*") {
+                    id
+                  }
+                }
+                """)
+            .Build();
+        await using var result = await executor.ExecuteAsync(request, cts.Token);
 
         // assert
-        Assert.Single(results).MatchInlineSnapshot(
+        Assert.Equal(ExecutionResultKind.SingleResult, result.Kind);
+        result.MatchInlineSnapshot(
             """
             {
               "errors": [
                 {
-                  "message": "The value of the argument 'bookId' cannot be used in an event stream topic.",
-                  "path": [
-                    "onBookChanged"
-                  ]
+                  "message": "The value of the argument 'bookId' cannot be used in an event stream topic."
                 }
-              ],
-              "data": {
-                "onBookChanged": null
-              }
+              ]
             }
             """);
     }
@@ -431,7 +427,7 @@ public sealed class NatsSubscriptionTests
             CancellationToken cancellationToken)
             => throw new NotSupportedException();
 
-        public IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+        public ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
             OperationPlanContext context,
             SourceSchemaClientRequest request,
             CancellationToken cancellationToken)
