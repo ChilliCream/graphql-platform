@@ -70,24 +70,6 @@ public static class MessageBusHostBuilderExtensions
         return builder;
     }
 
-    /// <summary>Registers and configures a fresh consumer on each runtime build.</summary>
-    public static IMessageBusHostBuilder AddConsumer(
-        this IMessageBusHostBuilder builder,
-        Func<Consumer> consumerFactory,
-        Action<IConsumerDescriptor> configure)
-    {
-        ArgumentNullException.ThrowIfNull(consumerFactory);
-        ArgumentNullException.ThrowIfNull(configure);
-        builder.Configure<MessageBusSetup>(setup => setup.ConfigureMessageBus.Add(bus =>
-        {
-            var consumer = consumerFactory();
-            bus.AddConsumer(consumer);
-            bus.ConfigureDescriptorContext(context =>
-                context.Configurations.Add(consumer.Identity, configure));
-        }));
-        return builder;
-    }
-
     /// <summary>
     /// Registers a JSON type info resolver for AOT-compatible serialization.
     /// </summary>
@@ -135,21 +117,6 @@ public static class MessageBusHostBuilderExtensions
         where TSaga : Saga, new()
     {
         builder.ConfigureMessageBus(static h => h.AddSaga<TSaga>());
-        return builder;
-    }
-
-    /// <summary>
-    /// Registers a saga factory that supplies a fresh instance for each runtime build.
-    /// Two registrations producing the same concrete saga type fail during runtime creation.
-    /// </summary>
-    public static IMessageBusHostBuilder AddSaga<TSaga>(
-        this IMessageBusHostBuilder builder,
-        Func<TSaga> createSaga)
-        where TSaga : Saga
-    {
-        ArgumentNullException.ThrowIfNull(createSaga);
-        builder.Configure<MessageBusSetup>(options =>
-            options.ConfigureMessageBus.Add(b => b.AddSaga(createSaga)));
         return builder;
     }
 

@@ -8,12 +8,6 @@ namespace Mocha;
 
 internal static class ThrowHelper
 {
-    public static InvalidOperationException NullSagaFactoryResult()
-        => new(MochaResources.MessageBusBuilder_Build_SagaFactoryReturnedNull);
-
-    public static InvalidOperationException DuplicateSagaFactory(Type type)
-        => new(string.Format(MochaResources.MessageBusBuilder_Build_DuplicateSagaFactory, type.FullName));
-
     public static InvalidOperationException InvalidSagaSnapshot(Type type)
         => new(string.Format(MochaResources.Saga_CopyState_InvalidSnapshot, type.FullName));
 

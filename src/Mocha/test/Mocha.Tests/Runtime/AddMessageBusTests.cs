@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Mocha.Sagas;
 using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
@@ -254,6 +255,22 @@ public sealed class AddMessageBusTests
         Assert.Equal(1, created);
     }
 
+    [Fact]
+    public async Task AddSaga_Should_RegisterOnce_When_DefaultRegistrationIsRepeated()
+    {
+        // arrange
+        var services = new ServiceCollection();
+        services.AddInMemorySagas();
+        services.AddMessageBus().AddSaga<OrderSaga>().AddSaga<OrderSaga>().AddInMemory();
+        await using var provider = services.BuildServiceProvider();
+
+        // act
+        var runtime = provider.GetMessagingRuntime();
+
+        // assert
+        Assert.IsType<OrderSaga>(Assert.Single(runtime.Consumers.OfType<SagaConsumer>()).Saga);
+    }
+
     public sealed record OrderPlaced(string OrderId);
 
     public sealed record OrderShipped(string OrderId);
@@ -270,6 +287,22 @@ public sealed class AddMessageBusTests
     public sealed class OrderShippedHandler : IEventHandler<OrderShipped>
     {
         public ValueTask HandleAsync(OrderShipped message, CancellationToken cancellationToken) => default;
+    }
+
+    public sealed class OrderState : SagaStateBase;
+
+    public sealed class OrderSaga : Saga<OrderState>
+    {
+        protected override void Configure(ISagaDescriptor<OrderState> descriptor)
+        {
+            descriptor
+                .Initially()
+                .OnEvent<OrderPlaced>()
+                .StateFactory(_ => new OrderState())
+                .TransitionTo("Placed");
+            descriptor.During("Placed").OnEvent<OrderShipped>().TransitionTo("Shipped");
+            descriptor.Finally("Shipped");
+        }
     }
 
     private sealed class Recorder

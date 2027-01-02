@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.Events;
 using Mocha.Sagas;
+using Mocha.TestHelpers;
 using Mocha.Transport.InMemory;
 
 namespace Mocha.Testing.Tests.Harness;

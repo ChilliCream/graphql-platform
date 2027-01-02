@@ -9,6 +9,7 @@ using Mocha.Middlewares;
 using Mocha.Outbox;
 using Mocha.Sagas;
 using Mocha.Scheduling;
+using Mocha.TestHelpers;
 using Mocha.Testing;
 using Mocha.Transport.InMemory;
 using Mocha.Transport.Postgres;

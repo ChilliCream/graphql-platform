@@ -22,9 +22,7 @@ public partial class MessageBusBuilder : IMessageBusBuilder
 
     private readonly List<Consumer> _consumers = [];
 
-    private readonly List<Func<Saga>> _sagas = [];
-
-    private readonly HashSet<Type> _defaultSagas = [];
+    private readonly Dictionary<Type, Func<Saga>> _sagas = [];
 
     private readonly List<MessagingTransport> _transports = [];
 
@@ -177,18 +175,12 @@ public partial class MessageBusBuilder : IMessageBusBuilder
 
     /// <inheritdoc />
     public IMessageBusBuilder AddSaga<TSaga>() where TSaga : Saga, new()
-    {
-        if (_defaultSagas.Add(typeof(TSaga)))
-        {
-            _sagas.Add(static () => new TSaga());
-        }
-
-        return this;
-    }
+        => AddSaga(static () => new TSaga());
 
     internal IMessageBusBuilder AddSaga<TSaga>(Func<TSaga> createSaga) where TSaga : Saga
     {
-        _sagas.Add(createSaga);
+        _sagas.TryAdd(typeof(TSaga), createSaga);
+
         return this;
     }
 
@@ -401,14 +393,9 @@ public partial class MessageBusBuilder : IMessageBusBuilder
         }
 
         var sagas = new List<Saga>();
-        var sagaTypes = new HashSet<Type>();
-        foreach (var createSaga in _sagas)
+        foreach (var createSaga in _sagas.Values)
         {
-            var saga = createSaga() ?? throw ThrowHelper.NullSagaFactoryResult();
-            if (!sagaTypes.Add(saga.GetType()))
-            {
-                throw ThrowHelper.DuplicateSagaFactory(saga.GetType());
-            }
+            var saga = createSaga();
 
             consumerList.Add(saga.Consumer);
             sagas.Add(saga);
