@@ -114,6 +114,53 @@ public class OrderPlacedHandler : IEventHandler<OrderPlacedEvent>
 
 Publish an `OrderPlacedEvent` and check your RabbitMQ management console. The message appears in the error queue with fault headers attached.
 
+# Undo the changes of a rejected request
+
+Use `AddFailureCheck<TResponse>` on the message bus to undo a request handler's changes when it returns a failure instead of throwing. This example treats an `OrderResult` with `Success` set to `false` as a rejection:
+
+```csharp
+builder.Services
+    .AddMessageBus()
+    .AddFailureCheck<OrderResult>(static result => !result.Success)
+    .AddEntityFramework<AppDbContext>(p =>
+    {
+        p.UsePostgresOutbox();
+        p.UseTransaction();
+        p.UsePostgresInbox();
+    });
+
+public sealed record OrderResult(bool Success);
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.AddPostgresOutbox();
+        modelBuilder.AddPostgresInbox();
+    }
+}
+```
+
+The [transactional outbox](#guarantee-delivery-with-the-transactional-outbox) stores outgoing messages, and the [transactional inbox](#deduplicate-messages-with-the-transactional-inbox) tracks which requests the handler has processed.
+
+Mocha creates a savepoint only if the handler's declared response type could match a registered check. Other request handlers run as if no check were registered, even on providers without savepoints.
+
+Mocha records the request in the inbox, then takes the savepoint. On rejection, it rolls back the handler's database changes and outbox messages and clears the `DbContext` change tracker.
+
+Mocha keeps the inbox record, sends the typed reply after the rollback, and acknowledges the request. The requester gets the `OrderResult`, not a `RemoteErrorException`. While the inbox holds that record, it skips duplicate deliveries with the same `MessageId` for that handler. Mocha sends no second reply.
+
+You can register several checks. If any returns `true`, Mocha rejects the request. Otherwise it commits the handler's changes. A rejection does not trigger a retry. Exceptions still follow the configured exception policy.
+
+- Call `UseTransaction()` on the `DbContext` the handler writes to. Without it, checks have no effect. If a required savepoint is unavailable, the request fails before the handler runs. For example, EF Core disables savepoints on SQL Server connections with Multiple Active Result Sets enabled.
+- If the response type or check type is an interface or `object`, Mocha may create a savepoint even if no response ever matches.
+- Middleware that shares the handler's `DbContext` loses unsaved changes without an error when a rejection clears the change tracker. Save changes before calling `next` so they survive the rollback. After `next`, reload or reattach entities before changing them again.
+- If custom middleware runs the handler several times in one transaction, a rejection does not undo changes saved by earlier attempts. Mocha's built-in retry middleware uses a new transaction for each attempt.
+- Without an outbox, Mocha cannot take back published messages. The requester can receive the reply before the transaction commits, even if the commit then fails.
+- The InMemory, Postgres, and Azure Service Bus transports store messages scheduled with `bus.SchedulePublishAsync` outside the transaction. Even with an outbox, these messages can arrive after the handler rejects the request or throws. To schedule within the transaction, [publish through the `DbContext` outbox with `ScheduledTime`](./scheduling.md#schedule-with-savechanges).
+- Checks apply only to request handlers that return a response, not to events, batches, `IConsumer<T>`, sagas, or requests without a response.
+
+The message bus and the [mediator](./mediator/pipeline-and-middleware.md#roll-back-when-a-handler-returns-a-failure) do not share failure checks. Register them separately on each builder.
+
 # Route unhandled messages to the dead-letter endpoint
 
 The dead-letter middleware is the pipeline's safety net. It runs early in the pipeline (before the fault middleware) and catches any message that reaches the end of the pipeline without being consumed. This covers scenarios the fault middleware does not: messages with no matching consumer, messages that fail during routing, or messages that fall through all middleware without being handled.
@@ -736,11 +783,11 @@ builder.Services
     .AddRabbitMQ();
 ```
 
-| Call                             | Purpose                                                                                            |
-| -------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `AddEntityFramework<TContext>()` | Registers your DbContext with the bus for persistence features.                                    |
-| `UsePostgresOutbox()`            | Registers the Postgres outbox processor, background worker, and `IMessageOutbox`.                  |
-| `UseTransaction()`               | Wraps each consumer invocation in a database transaction (commit on success, rollback on failure). |
+| Call                             | Purpose                                                                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `AddEntityFramework<TContext>()` | Registers your DbContext with the bus for persistence features.                                                  |
+| `UsePostgresOutbox()`            | Registers the Postgres outbox processor, background worker, and `IMessageOutbox`.                                |
+| `UseTransaction()`               | Wraps each consumer invocation in a database transaction (commits when it completes, rolls back when it throws). |
 
 **4. Publish inside a transaction.**
 
@@ -1081,7 +1128,7 @@ builder.Services
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `AddEntityFramework<TContext>()` | Registers your DbContext with the bus for persistence features.                                                      |
 | `UsePostgresInbox()`             | Registers the Postgres inbox, background cleanup worker, and `IMessageInbox`. Inserts the inbox consumer middleware. |
-| `UseTransaction()`               | Wraps each consumer invocation in a database transaction (commit on success, rollback on failure).                   |
+| `UseTransaction()`               | Wraps each consumer invocation in a database transaction (commits when it completes, rolls back when it throws).     |
 
 **4. Combine outbox and inbox for full exactly-once processing.**
 

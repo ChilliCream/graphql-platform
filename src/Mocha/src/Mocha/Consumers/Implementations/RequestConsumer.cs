@@ -6,9 +6,7 @@ namespace Mocha;
 /// Consumer adapter for <see cref="IEventRequestHandler{TRequest,TResponse}"/> handlers.
 /// </summary>
 /// <remarks>
-/// Handles request messages and emits typed responses on the caller-provided response address.
-/// Without this adapter, request handlers would execute but callers would not receive correlated
-/// responses.
+/// The consumer stores the handler's response, and the reply middleware sends it to the caller's response address.
 /// </remarks>
 internal sealed class RequestConsumer<THandler, TRequest, TResponse> : Consumer
     where THandler : class, IEventRequestHandler<TRequest, TResponse>
@@ -28,27 +26,13 @@ internal sealed class RequestConsumer<THandler, TRequest, TResponse> : Consumer
     protected override async ValueTask ConsumeAsync(IConsumeContext context)
     {
         var handler = context.Services.GetRequiredService<THandler>();
-
-        var message = context.GetMessage<TRequest>();
-
-        var response = await handler
-            .HandleAsync(message!, context.CancellationToken)
-            .ConfigureAwait(false);
-
-        // Request contracts require a response message; null would break caller expectations.
+        var request = context.GetMessage<TRequest>();
+        var response = await handler.HandleAsync(request!, context.CancellationToken).ConfigureAwait(false);
         if (response is null)
         {
             throw ThrowHelper.ResponseIsNull();
         }
 
-        // Copy request metadata (correlation/saga-related headers) onto the reply path.
-        if (context.TryCreateResponseOptions(out var options))
-        {
-            var dispatcher = context.Services.GetRequiredService<IMessageBus>();
-
-            await dispatcher
-                .ReplyAsync((object)response!, options, context.CancellationToken)
-                .ConfigureAwait(false);
-        }
+        context.Features.GetOrSet<RequestResponseFeature>().Response = response;
     }
 }
