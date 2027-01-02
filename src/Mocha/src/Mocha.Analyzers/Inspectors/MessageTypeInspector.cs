@@ -81,6 +81,13 @@ public sealed class MessageTypeInspector : ISyntaxInspector
             return false;
         }
 
+        // Skip Foam steps - Foam generates their handlers
+        if (knownSymbols.HasFoamHandler(namedTypeSymbol))
+        {
+            syntaxInfo = null;
+            return false;
+        }
+
         var typeName = namedTypeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
         var typeNamespace = namedTypeSymbol.ContainingNamespace?.ToDisplayString() ?? string.Empty;
         var location = typeDeclaration.Identifier.GetLocation().ToLocationInfo();

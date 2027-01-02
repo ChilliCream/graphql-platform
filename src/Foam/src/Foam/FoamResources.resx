@@ -1,0 +1,351 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="PlanExplainVisitor_WriteContract_RequiresResult" xml:space="preserve">
+    <value>needs a check of {0} on the result</value>
+  </data>
+  <data name="ThrowHelper_CannotCheckStartupSteps_What" xml:space="preserve">
+    <value>Cannot check the application's steps at startup.</value>
+  </data>
+  <data name="ThrowHelper_CannotReplaceVariable_Fix" xml:space="preserve">
+    <value>Replace the lambda and its variable readers together.</value>
+  </data>
+  <data name="ThrowHelper_CannotReplaceVariable_Found" xml:space="preserve">
+    <value>The supplied 'node' is the binding identity for '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_CannotReplaceVariable_What" xml:space="preserve">
+    <value>Cannot replace a plan variable directly.</value>
+  </data>
+  <data name="ThrowHelper_CleanupAfterBodyFault_Fix" xml:space="preserve">
+    <value>Inspect the cleanup exception and correct the release step. Inspect 'BodyException' or 'BodyFailure' separately.</value>
+  </data>
+  <data name="ThrowHelper_CleanupAfterBodyFault_Found" xml:space="preserve">
+    <value>Cleanup raised '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_CleanupAfterBodyFault_What" xml:space="preserve">
+    <value>Cleanup failed after the body failed.</value>
+  </data>
+  <data name="ThrowHelper_CleanupCanceled_Avoid" xml:space="preserve">
+    <value>Do not keep a request or deadline token in a resource that cleanup uses.</value>
+  </data>
+  <data name="ThrowHelper_CleanupCanceled_Fix" xml:space="preserve">
+    <value>Correct the release step so that it does not observe a canceled token. Inspect 'InnerException' for the original exception.</value>
+  </data>
+  <data name="ThrowHelper_CleanupCanceled_Found" xml:space="preserve">
+    <value>Cleanup raised '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_CleanupCanceled_What" xml:space="preserve">
+    <value>Cleanup was canceled after the body succeeded.</value>
+  </data>
+  <data name="ThrowHelper_CompositionCallRequired_Fix" xml:space="preserve">
+    <value>Select a composition call before using this 'Update' overload.</value>
+  </data>
+  <data name="ThrowHelper_CompositionCallRequired_Found" xml:space="preserve">
+    <value>Only a composition call has a callee link.</value>
+  </data>
+  <data name="ThrowHelper_CompositionCallRequired_What" xml:space="preserve">
+    <value>Cannot update the call factory while keeping its callee link.</value>
+  </data>
+  <data name="ThrowHelper_Failed_Fix" xml:space="preserve">
+    <value>Check 'IsOk' before reading 'Value'. Use 'Error' on the failure path.</value>
+  </data>
+  <data name="ThrowHelper_Failed_Found" xml:space="preserve">
+    <value>The result is a failure.</value>
+  </data>
+  <data name="ThrowHelper_Failed_What" xml:space="preserve">
+    <value>Cannot read 'Result&lt;T&gt;.Value'.</value>
+  </data>
+  <data name="ThrowHelper_FormatServiceSite_KnownLocation" xml:space="preserve">
+    <value>'{0}' at {1}</value>
+  </data>
+  <data name="ThrowHelper_FormatServiceSite_PrivatePath" xml:space="preserve">
+    <value>{0} via {1}</value>
+  </data>
+  <data name="ThrowHelper_FormatServiceSite_UnknownLocation" xml:space="preserve">
+    <value>'{0}' at an unknown location</value>
+  </data>
+  <data name="ThrowHelper_FormatStartupService_ManyMore" xml:space="preserve">
+    <value>No service of type '{0}' is registered for {1} and {2} more steps.</value>
+  </data>
+  <data name="ThrowHelper_FormatStartupService_OneMore" xml:space="preserve">
+    <value>No service of type '{0}' is registered for {1} and 1 more step.</value>
+  </data>
+  <data name="ThrowHelper_FormatUnboundRead_BindingLocation" xml:space="preserve">
+    <value>variable '{0}' at '{2}' is read by the '{1}' node</value>
+  </data>
+  <data name="ThrowHelper_FormatUnboundRead_BothLocations" xml:space="preserve">
+    <value>variable '{0}' at '{2}' is read by the '{1}' node at '{3}'</value>
+  </data>
+  <data name="ThrowHelper_FormatUnboundRead_NoLocation" xml:space="preserve">
+    <value>variable '{0}' is read by the '{1}' node</value>
+  </data>
+  <data name="ThrowHelper_FormatUnboundRead_ReaderLocation" xml:space="preserve">
+    <value>variable '{0}' is read by the '{1}' node at '{2}'</value>
+  </data>
+  <data name="ThrowHelper_IncompatibleVisitorNode_Fix" xml:space="preserve">
+    <value>Return a node assignable to '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_IncompatibleVisitorNode_Found" xml:space="preserve">
+    <value>The replacement is '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_IncompatibleVisitorNode_What" xml:space="preserve">
+    <value>Cannot replace the '{0}' node.</value>
+  </data>
+  <data name="ThrowHelper_IncompatibleVisitorResult_Fix" xml:space="preserve">
+    <value>Return a node with result type '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_IncompatibleVisitorResult_FoundMissing" xml:space="preserve">
+    <value>The visitor returned no node.</value>
+  </data>
+  <data name="ThrowHelper_IncompatibleVisitorResult_FoundWrongType" xml:space="preserve">
+    <value>The replacement returns '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_IncompatibleVisitorResult_What" xml:space="preserve">
+    <value>Cannot replace the result of the '{0}' node.</value>
+  </data>
+  <data name="ThrowHelper_InvalidCleanup_Avoid" xml:space="preserve">
+    <value>Do not put fallible work in cleanup.</value>
+  </data>
+  <data name="ThrowHelper_InvalidCleanup_Fix" xml:space="preserve">
+    <value>Use an infallible cleanup step that returns 'Ok()'.</value>
+  </data>
+  <data name="ThrowHelper_InvalidCleanup_Found" xml:space="preserve">
+    <value>Cleanup returned a declared failure of type '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_InvalidCleanup_What" xml:space="preserve">
+    <value>Cleanup must return success.</value>
+  </data>
+  <data name="ThrowHelper_InvalidMapErrorResult_FixNull" xml:space="preserve">
+    <value>Return a non-null error or Error(newError).</value>
+  </data>
+  <data name="ThrowHelper_InvalidMapErrorResult_FixStep" xml:space="preserve">
+    <value>Return the new error, or use OrElse to run a step.</value>
+  </data>
+  <data name="ThrowHelper_InvalidMapErrorResult_FoundStep" xml:space="preserve">
+    <value>The selector returned '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_InvalidMapErrorResult_WhatNull" xml:space="preserve">
+    <value>MapError returned null.</value>
+  </data>
+  <data name="ThrowHelper_InvalidMapErrorResult_WhatStep" xml:space="preserve">
+    <value>MapError returned a step.</value>
+  </data>
+  <data name="ThrowHelper_InvalidOrElseResult_Fix" xml:space="preserve">
+    <value>Return a step of the source's result type, Error(newError), or the original error.</value>
+  </data>
+  <data name="ThrowHelper_InvalidOrElseResult_Found" xml:space="preserve">
+    <value>The handler returned '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_InvalidOrElseResult_WhatNull" xml:space="preserve">
+    <value>OrElse returned null.</value>
+  </data>
+  <data name="ThrowHelper_InvalidOrElseResult_WhatWrongType" xml:space="preserve">
+    <value>OrElse returned an invalid value.</value>
+  </data>
+  <data name="ThrowHelper_InvalidPlanServices_FixProbeMissing" xml:space="preserve">
+    <value>Use a provider that supports checking registrations without resolving services.</value>
+  </data>
+  <data name="ThrowHelper_InvalidPlanServices_FixRegistrations" xml:space="preserve">
+    <value>Register missing service types and expose the plans or service contracts of unchecked calls.</value>
+  </data>
+  <data name="ThrowHelper_InvalidPlanServices_FoundMissingService" xml:space="preserve">
+    <value>No service of type '{0}' is registered for {1}.</value>
+  </data>
+  <data name="ThrowHelper_InvalidPlanServices_FoundProbeMissing" xml:space="preserve">
+    <value>The provider supplies no 'IServiceProviderIsService' probe.</value>
+  </data>
+  <data name="ThrowHelper_InvalidPlanServices_FoundUncheckedStep" xml:space="preserve">
+    <value>The service requirements of {0} are not fully declared.</value>
+  </data>
+  <data name="ThrowHelper_InvalidPlanServices_What" xml:space="preserve">
+    <value>Cannot verify the plan's service registrations.</value>
+  </data>
+  <data name="ThrowHelper_MissingExpression_Fix" xml:space="preserve">
+    <value>Pass a non-null expression node to 'Update'.</value>
+  </data>
+  <data name="ThrowHelper_MissingExpression_Found" xml:space="preserve">
+    <value>The replacement expression is null.</value>
+  </data>
+  <data name="ThrowHelper_MissingExpression_What" xml:space="preserve">
+    <value>Cannot update the expression of an 'Ok' node.</value>
+  </data>
+  <data name="ThrowHelper_MissingPlan_Fix" xml:space="preserve">
+    <value>Return the callee's shared plan root from the plan factory.</value>
+  </data>
+  <data name="ThrowHelper_MissingPlan_Found" xml:space="preserve">
+    <value>The callee's plan factory returned null.</value>
+  </data>
+  <data name="ThrowHelper_MissingPlan_What" xml:space="preserve">
+    <value>Cannot resolve the composition call.</value>
+  </data>
+  <data name="ThrowHelper_MissingScope_Avoid" xml:space="preserve">
+    <value>Do not provide the resource only to a sibling branch.</value>
+  </data>
+  <data name="ThrowHelper_MissingScope_Fix" xml:space="preserve">
+    <value>Enclose the call in 'Provide' with a resource of type '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_MissingScope_Found" xml:space="preserve">
+    <value>No enclosing scope provides that type.</value>
+  </data>
+  <data name="ThrowHelper_MissingScope_What" xml:space="preserve">
+    <value>Cannot resolve scoped resource '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_MissingService_Fix" xml:space="preserve">
+    <value>Register '{0}' and pass its service provider to 'StepExecutor'.</value>
+  </data>
+  <data name="ThrowHelper_MissingService_Found" xml:space="preserve">
+    <value>The current context has no service of that type.</value>
+  </data>
+  <data name="ThrowHelper_MissingService_What" xml:space="preserve">
+    <value>Cannot resolve service '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_MissingStartupServices_Fix" xml:space="preserve">
+    <value>Register the services before the host is built, or remove 'ValidateOnStart()' if this host does not run all of these steps.</value>
+  </data>
+  <data name="ThrowHelper_MissingStartupServices_What" xml:space="preserve">
+    <value>Services needed by the application's steps are not registered.</value>
+  </data>
+  <data name="ThrowHelper_MissingStepEntry_Fix" xml:space="preserve">
+    <value>Implement 'RunAsync' on the step, or remove 'IsRunByStepEntry' from its plan.</value>
+  </data>
+  <data name="ThrowHelper_MissingStepEntry_Found" xml:space="preserve">
+    <value>Its plan is marked 'IsRunByStepEntry', but the step does not implement 'RunAsync'.</value>
+  </data>
+  <data name="ThrowHelper_MissingStepEntry_What" xml:space="preserve">
+    <value>Cannot run step '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_MissingValidationBranch" xml:space="preserve">
+    <value>Supply at least one branch.</value>
+  </data>
+  <data name="ThrowHelper_MissingValidationError" xml:space="preserve">
+    <value>Supply at least one error and no null entries.</value>
+  </data>
+  <data name="ThrowHelper_NonDisposableResource_Fix" xml:space="preserve">
+    <value>Supply an explicit release step to 'Using'.</value>
+  </data>
+  <data name="ThrowHelper_NonDisposableResource_Found" xml:space="preserve">
+    <value>The resource from '{0}' implements neither 'IDisposable' nor 'IAsyncDisposable'.</value>
+  </data>
+  <data name="ThrowHelper_NonDisposableResource_What" xml:space="preserve">
+    <value>Cannot release the resource automatically.</value>
+  </data>
+  <data name="ThrowHelper_NoReplacementOutcome" xml:space="preserve">
+    <value>The replacement returned no outcome.</value>
+  </data>
+  <data name="ThrowHelper_NullScopeResource_Fix" xml:space="preserve">
+    <value>Supply a non-null resource before entering 'Provide'.</value>
+  </data>
+  <data name="ThrowHelper_NullScopeResource_Found" xml:space="preserve">
+    <value>The resource is null.</value>
+  </data>
+  <data name="ThrowHelper_NullScopeResource_What" xml:space="preserve">
+    <value>Cannot provide scoped resource '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_OkOutsideComposition" xml:space="preserve">
+    <value>Ok(step) runs a step only inside a composition.</value>
+  </data>
+  <data name="ThrowHelper_RecursionTooDeep_Fix" xml:space="preserve">
+    <value>Check the data for a cycle, or use a step that loops.</value>
+  </data>
+  <data name="ThrowHelper_RecursionTooDeep_Found" xml:space="preserve">
+    <value>The stack has no room for another call.</value>
+  </data>
+  <data name="ThrowHelper_RecursionTooDeep_What" xml:space="preserve">
+    <value>A recursive call is too deep.</value>
+  </data>
+  <data name="ThrowHelper_ReplacementTargetNotFound_Fix" xml:space="preserve">
+    <value>Select a node instance from the plan you are rewriting.</value>
+  </data>
+  <data name="ThrowHelper_ReplacementTargetNotFound_Found" xml:space="preserve">
+    <value>The selected plan does not contain the supplied 'node' instance.</value>
+  </data>
+  <data name="ThrowHelper_ReplacementTargetNotFound_What" xml:space="preserve">
+    <value>The '{0}' node was not found by reference.</value>
+  </data>
+  <data name="ThrowHelper_StartupProbeUnavailable_Fix" xml:space="preserve">
+    <value>Use a provider that supports checking registrations without resolving services, or remove 'ValidateOnStart()'.</value>
+  </data>
+  <data name="ThrowHelper_StartupProbeUnavailable_Found" xml:space="preserve">
+    <value>The provider supplies no 'IServiceProviderIsService' probe.</value>
+  </data>
+  <data name="ThrowHelper_StartupStepsUnavailable_Fix" xml:space="preserve">
+    <value>Build the project that calls 'ValidateOnStart' with the Foam source generator, or remove 'ValidateOnStart()'.</value>
+  </data>
+  <data name="ThrowHelper_StartupStepsUnavailable_Found" xml:space="preserve">
+    <value>No assembly that calls 'ValidateOnStart' supplied its steps.</value>
+  </data>
+  <data name="ThrowHelper_Subject_Location" xml:space="preserve">
+    <value>[{0}] At '{2}': {1}</value>
+  </data>
+  <data name="ThrowHelper_Subject_Step" xml:space="preserve">
+    <value>[{0}] Step '{2}': {1}</value>
+  </data>
+  <data name="ThrowHelper_Subject_StepAtLocation" xml:space="preserve">
+    <value>[{0}] Step '{2}' at '{3}': {1}</value>
+  </data>
+  <data name="ThrowHelper_Succeeded_Fix" xml:space="preserve">
+    <value>Check 'IsOk' before reading 'Error'. Use 'Value' on the success path.</value>
+  </data>
+  <data name="ThrowHelper_Succeeded_Found" xml:space="preserve">
+    <value>The result is a success.</value>
+  </data>
+  <data name="ThrowHelper_Succeeded_What" xml:space="preserve">
+    <value>Cannot read 'Result&lt;T&gt;.Error'.</value>
+  </data>
+  <data name="ThrowHelper_UnboundRecursiveVariables_Fix" xml:space="preserve">
+    <value>Pass the value through the step's inputs. A recursive call does not pass the caller's variables.</value>
+  </data>
+  <data name="ThrowHelper_UnboundVariables_Fix" xml:space="preserve">
+    <value>Keep each reader within the lambda that binds its variable.</value>
+  </data>
+  <data name="ThrowHelper_UnboundVariables_Found" xml:space="preserve">
+    <value>The plan reads unbound variables: {0}.</value>
+  </data>
+  <data name="ThrowHelper_UnboundVariables_What" xml:space="preserve">
+    <value>Cannot build the plan.</value>
+  </data>
+  <data name="ThrowHelper_UnboundVariable_Fix" xml:space="preserve">
+    <value>Keep the read within the lambda that binds this variable.</value>
+  </data>
+  <data name="ThrowHelper_UnboundVariable_Found" xml:space="preserve">
+    <value>The variable '{0}' is not bound in this scope.</value>
+  </data>
+  <data name="ThrowHelper_UnboundVariable_What" xml:space="preserve">
+    <value>Cannot read a plan variable.</value>
+  </data>
+  <data name="ThrowHelper_UncutPlanCycle" xml:space="preserve">
+    <value>Foam encountered an uncut cycle while rewriting the plan.</value>
+  </data>
+  <data name="ThrowHelper_Uninitialized_Fix" xml:space="preserve">
+    <value>Use 'Ok' or 'Error' to construct an outcome.</value>
+  </data>
+  <data name="ThrowHelper_Uninitialized_Found" xml:space="preserve">
+    <value>The result or failure is in its default state.</value>
+  </data>
+  <data name="ThrowHelper_Uninitialized_What" xml:space="preserve">
+    <value>Cannot use an uninitialized outcome.</value>
+  </data>
+  <data name="ThrowHelper_ValidateItems_Fix" xml:space="preserve">
+    <value>Supply an initialized collection with no null entries.</value>
+  </data>
+  <data name="ThrowHelper_ValidateItems_Found" xml:space="preserve">
+    <value>The collection is uninitialized or contains a null entry.</value>
+  </data>
+  <data name="ThrowHelper_ValidateItems_What" xml:space="preserve">
+    <value>Cannot use collection '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_WrongValidationBranchCount" xml:space="preserve">
+    <value>Supply {0} branches, one for each value of the node.</value>
+  </data>
+</root>

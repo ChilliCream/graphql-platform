@@ -31,6 +31,11 @@ export const PRODUCTS: readonly Product[] = [
     description: "Messaging Bus for .NET",
   },
   {
+    slug: "foam",
+    title: "Foam",
+    description: "Checked Business Logic for .NET",
+  },
+  {
     slug: "skills",
     title: "Skills",
     description: "Agent Skills CLI for .NET",

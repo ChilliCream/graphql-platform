@@ -1,5 +1,6 @@
 import type { ComponentType, CSSProperties } from "react";
 
+import { Foam } from "@/src/icons/Foam";
 import { Fusion } from "@/src/icons/Fusion";
 import { HotChocolate } from "@/src/icons/HotChocolate";
 import { Mocha } from "@/src/icons/Mocha";
@@ -20,5 +21,6 @@ export const PRODUCT_DRINKS: Record<string, ProductDrink> = {
   strawberryshake: { Icon: StrawberryShake, aspect: 1.847 },
   fusion: { Icon: Fusion, aspect: 1.424 },
   mocha: { Icon: Mocha, aspect: 1.424 },
+  foam: { Icon: Foam, aspect: 1.424 },
   skills: { Icon: Skills, aspect: 1 },
 };

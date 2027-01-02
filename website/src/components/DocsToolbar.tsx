@@ -10,12 +10,15 @@ interface DocsToolbarProps {
   readonly menuPillLabel?: string;
   /** Hides the menu pill where the page shows its rail. Defaults to `lg:invisible 2xl:hidden`. */
   readonly menuPillClassName?: string;
+  /** Hides the pill for the table of contents where the page shows it. Defaults to `2xl:hidden`. */
+  readonly tocPillClassName?: string;
 }
 
 export function DocsToolbar({
   menuLabel = "Open documentation menu",
   menuPillLabel = "Menu",
   menuPillClassName = "lg:invisible 2xl:hidden",
+  tocPillClassName = "2xl:hidden",
 }: DocsToolbarProps) {
   return (
     <div className="pointer-events-none fixed inset-x-0 top-18 z-20 flex items-start justify-between px-4 py-3 print:hidden">
@@ -33,7 +36,7 @@ export function DocsToolbar({
           event={TOC_OPEN_EVENT}
           label="On this page"
           iconPosition="right"
-          className="2xl:hidden"
+          className={tocPillClassName}
         >
           <ListBulletsIcon className="h-3.5 w-3.5" aria-hidden="true" />
         </PillButton>

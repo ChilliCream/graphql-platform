@@ -1,5 +1,6 @@
 import { DocsPageActions } from "./DocsPageActions";
 import { TocActive } from "./TocActive";
+import { TocBar } from "./TocBar";
 import { TocDrawer } from "./TocDrawer";
 
 export type HeadingItem = {
@@ -23,6 +24,8 @@ interface TableOfContentsProps {
   readonly items: HeadingItem[];
   readonly markdownUrl?: string;
   readonly title?: string;
+  /** `bar` shows the sections above the content of a wide page. */
+  readonly variant?: "rail" | "bar";
 }
 
 export function TableOfContents({
@@ -30,6 +33,7 @@ export function TableOfContents({
   items,
   markdownUrl,
   title,
+  variant = "rail",
 }: TableOfContentsProps) {
   const hasActions = markdownUrl !== undefined && title !== undefined;
   if (items.length === 0 && !hasActions) {
@@ -40,30 +44,34 @@ export function TableOfContents({
 
   return (
     <>
-      <aside className="cc-content-dark hidden 2xl:block">
-        <div className="sticky top-18 flex max-h-[calc(100vh-4.5rem-var(--docs-rail-bottom,0px))] flex-col px-5 pt-8">
-          {hasActions ? (
-            <div className="border-cc-card-border mb-5 border-b pb-5">
-              <DocsPageActions
-                fallbackMarkdown={fallbackMarkdown}
-                markdownUrl={markdownUrl}
-                title={title}
-              />
-            </div>
-          ) : null}
-          {sections.length > 0 ? (
-            <>
-              <TocHeader />
-              <div
-                data-toc-scroll
-                className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-8"
-              >
-                <TocNav sections={sections} />
+      {variant === "bar" ? (
+        <TocBar sections={sections} />
+      ) : (
+        <aside className="cc-content-dark hidden 2xl:block">
+          <div className="sticky top-18 flex max-h-[calc(100vh-4.5rem-var(--docs-rail-bottom,0px))] flex-col px-5 pt-8">
+            {hasActions ? (
+              <div className="border-cc-card-border mb-5 border-b pb-5">
+                <DocsPageActions
+                  fallbackMarkdown={fallbackMarkdown}
+                  markdownUrl={markdownUrl}
+                  title={title}
+                />
               </div>
-            </>
-          ) : null}
-        </div>
-      </aside>
+            ) : null}
+            {sections.length > 0 ? (
+              <>
+                <TocHeader />
+                <div
+                  data-toc-scroll
+                  className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-8"
+                >
+                  <TocNav sections={sections} />
+                </div>
+              </>
+            ) : null}
+          </div>
+        </aside>
+      )}
       <TocDrawer>
         {hasActions ? (
           <div className="border-cc-card-border mb-5 border-b pb-5">

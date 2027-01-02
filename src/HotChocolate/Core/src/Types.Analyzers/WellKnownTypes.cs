@@ -107,6 +107,8 @@ public static class WellKnownTypes
     public const string ConfigurationHelper = "HotChocolate.Internal.ConfigurationHelper";
     public const string InterfaceFieldDescriptor = "HotChocolate.Types.Descriptors.InterfaceFieldDescriptor";
     public const string ObjectFieldDescriptor = "HotChocolate.Types.Descriptors.ObjectFieldDescriptor";
+    public const string ObjectFieldConfiguration = "HotChocolate.Types.Descriptors.Configurations.ObjectFieldConfiguration";
+    public const string IDescriptorExtension = "HotChocolate.Types.IDescriptorExtension";
     public const string NodeDescriptorBase = "HotChocolate.Types.Relay.Descriptors.NodeDescriptorBase";
     public const string NonNullTypeNode = "HotChocolate.Language.NonNullTypeNode";
     public const string ListTypeNode = "HotChocolate.Language.ListTypeNode";

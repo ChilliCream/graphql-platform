@@ -17,9 +17,18 @@ MD033:
     - Code
     - CodeComparison
     - CSharp
+    - Do
+    - DoDont
+    - DoLabel
+    - Dont
+    - DontLabel
     - em
     - ExampleTabs
     - FeatureStatus
+    - Fluent
+    - FoamPlan
+    - FoamVisual
+    - FoamWalkthrough
     - FusionMemoryPressureChart
     - FusionSubscriptionsDiagram
     - FusionThroughputChart
@@ -27,6 +36,7 @@ MD033:
     - Implementation
     - InputChoiceTabs
     - LanguageTabs
+    - Linq
     - List
     - MigrationGuideCard
     - MochaTopologyVisualization
@@ -38,6 +48,7 @@ MD033:
     - span
     - strong
     - style
+    - SyntaxTabs
     - Tab
     - Tabs
     - TypeScript

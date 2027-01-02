@@ -1,0 +1,10 @@
+title: Errors
+items:
+  - path: index
+    title: Overview
+  - path: handling-errors
+    title: "OrElse, MapError and Validate"
+  - path: retry
+    title: Retry
+  - path: timeout
+    title: Timeout

@@ -4,6 +4,8 @@ export type CodeBlockMeta = {
   filename?: string;
   highlightedLines: Set<number>;
   steps: CodeStepSpec[];
+  /** Breaks long lines instead of scrolling, for text such as an error message. */
+  wrap: boolean;
 };
 
 export function parseCodeBlockMeta(meta: string): CodeBlockMeta {
@@ -11,6 +13,7 @@ export function parseCodeBlockMeta(meta: string): CodeBlockMeta {
     filename: undefined,
     highlightedLines: new Set(),
     steps: [],
+    wrap: false,
   };
 
   if (!meta) {
@@ -22,6 +25,9 @@ export function parseCodeBlockMeta(meta: string): CodeBlockMeta {
   if (fileMatch) {
     result.filename = fileMatch[2] ?? fileMatch[3];
   }
+
+  // ```text wrap
+  result.wrap = /(?:^|\s)wrap(?:\s|$)/.test(meta);
 
   // line highlight: {1,3-5}
   const lineMatch = meta.match(/\{([\d,\s\-]+)\}/);

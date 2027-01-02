@@ -36,6 +36,7 @@ public sealed class KnownTypeSymbols
     private Resolved<INamedTypeSymbol?>? _publisher;
     private Resolved<INamedTypeSymbol?>? _messageBusHostBuilderExtensions;
     private Resolved<INamedTypeSymbol?>? _messageBusBuilder;
+    private Resolved<INamedTypeSymbol?>? _foamStepAttribute;
 
     private KnownTypeSymbols(Compilation compilation)
     {
@@ -176,6 +177,22 @@ public sealed class KnownTypeSymbols
     /// </summary>
     public INamedTypeSymbol? IMessageBusBuilder
         => Resolve(SyntaxConstants.IMessageBusBuilder, ref _messageBusBuilder);
+
+    /// <summary>
+    /// Gets the symbol for Foam's <c>StepAttribute</c> class.
+    /// </summary>
+    public INamedTypeSymbol? FoamStepAttribute
+        => Resolve(SyntaxConstants.FoamStepAttribute, ref _foamStepAttribute);
+
+    /// <summary>
+    /// Determines whether the message type is a Foam step of this compilation. Foam generates the handler
+    /// of such a step, and a source generator cannot see what another source generator produces.
+    /// </summary>
+    public bool HasFoamHandler(ITypeSymbol messageType)
+        => FoamStepAttribute is { } stepAttribute
+            && SymbolEqualityComparer.Default.Equals(messageType.ContainingAssembly, _compilation.Assembly)
+            && messageType.GetAttributes().Any(
+                a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, stepAttribute));
 
     private INamedTypeSymbol? Resolve(string metadataName, ref Resolved<INamedTypeSymbol?>? field)
     {

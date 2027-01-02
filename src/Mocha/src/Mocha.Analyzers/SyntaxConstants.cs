@@ -173,4 +173,9 @@ public static class SyntaxConstants
     /// the <c>AddMessage&lt;TMessage&gt;</c> registration methods.
     /// </summary>
     public const string IMessageBusBuilder = "Mocha.IMessageBusBuilder";
+
+    /// <summary>
+    /// Gets the metadata name for Foam's <c>StepAttribute</c> class.
+    /// </summary>
+    public const string FoamStepAttribute = "Foam.StepAttribute";
 }

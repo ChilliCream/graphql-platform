@@ -102,6 +102,9 @@ description: "One-sentence summary used for SEO and Open Graph."
 - Headings are **automatically demoted one level** at build time
   (`src/remark/demoteHeadings.mjs`): write `#` in source and it renders as `<h2>`,
   `##` renders as `<h3>`, and so on. So author your top-level sections with `#`.
+- `layout: wide` gives a page the full width next to the sidebar, e.g. for
+  examples with code beside them. Its sections move from the rail on the right to
+  a bar at the top, so keep the headings short.
 
 ### Sidebar (`structure.yaml`)
 
@@ -118,6 +121,7 @@ items:
     title: Getting Started
   - path: guides # a subdirectory -> must have its own structure.yaml
     title: Guides
+    expanded: true # optional: the group starts open on every page of the product
 ```
 
 - `items` is a **flat** list for the current directory only. Nesting is expressed

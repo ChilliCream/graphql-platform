@@ -1,0 +1,37 @@
+title: Foam
+items:
+  - path: index
+    title: Introduction
+  - path: first-step
+    title: Your First Step
+  - path: writing-steps
+    title: Writing Steps
+  - path: composition
+    title: Composition
+    expanded: true
+  - path: errors
+    title: Errors
+  - path: resources
+    title: Resources
+  - path: conditions
+    title: Conditions
+  - path: running-steps
+    title: Running Steps
+  - path: hosting
+    title: Hosting
+  - path: hot-chocolate
+    title: Hot Chocolate
+  - path: wrapping-steps
+    title: Wrapping Steps
+  - path: observing-steps
+    title: Observing Steps
+  - path: testing
+    title: Testing
+  - path: best-practices
+    title: Best Practices
+  - path: visual-guide
+    title: Visual Guide
+  - path: diagnostics
+    title: Diagnostics
+  - path: execution-plans
+    title: Execution Plans

@@ -88,7 +88,9 @@ public sealed class ObjectTypeInfo
 
         return OrderByKey.Equals(other.OrderByKey)
             && string.Equals(SchemaTypeName.FullName, other.SchemaTypeName.FullName, StringComparison.Ordinal)
-            && ClassDeclaration.SyntaxTree.IsEquivalentTo(other.ClassDeclaration.SyntaxTree);
+            && ClassDeclaration.SyntaxTree.IsEquivalentTo(other.ClassDeclaration.SyntaxTree)
+            && NodeResolver?.ReturnsStep == other.NodeResolver?.ReturnsStep
+            && Resolvers.HasSameStepResolvers(other.Resolvers);
     }
 
     public override int GetHashCode()

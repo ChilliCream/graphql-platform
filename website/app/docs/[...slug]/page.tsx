@@ -4,6 +4,7 @@ import matter from "gray-matter";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DocPageMeta } from "@/src/components/DocPageMeta";
+import { DocsPageActions } from "@/src/components/DocsPageActions";
 import { EditOnGitHub } from "@/src/components/EditOnGitHub";
 import { HeadingTags } from "@/src/components/HeadingTags";
 import { PageStructuredData } from "@/src/components/PageStructuredData";
@@ -244,8 +245,20 @@ export default async function DocPage({ params }: PageProps) {
     })),
   ];
 
+  const wide = frontmatter.layout === "wide";
+  const tableOfContents = (
+    <TableOfContents
+      fallbackMarkdown={fallbackMarkdown}
+      items={toc}
+      markdownUrl={`${pageHref}.md`}
+      title={title}
+      variant={wide ? "bar" : "rail"}
+    />
+  );
+
   return (
-    <div className="grid grid-cols-1 2xl:grid-cols-[1fr_20rem]">
+    <div className={wide ? "" : "grid grid-cols-1 2xl:grid-cols-[1fr_20rem]"}>
+      {wide ? tableOfContents : null}
       <main className="min-w-0 px-5 py-8 sm:px-12">
         <PageStructuredData
           title={title}
@@ -256,7 +269,16 @@ export default async function DocPage({ params }: PageProps) {
           mainEntity={schemaRef(articleId)}
           additionalNodes={[article, image]}
         />
-        <article className="mx-auto max-w-5xl">
+        <article className={wide ? "" : "mx-auto max-w-5xl"}>
+          {wide ? (
+            <div className="float-right hidden xl:block">
+              <DocsPageActions
+                fallbackMarkdown={fallbackMarkdown}
+                markdownUrl={`${pageHref}.md`}
+                title={title}
+              />
+            </div>
+          ) : null}
           {frontmatter.title ? (
             <Typography
               variant="h1"
@@ -284,12 +306,7 @@ export default async function DocPage({ params }: PageProps) {
           ) : null}
         </article>
       </main>
-      <TableOfContents
-        fallbackMarkdown={fallbackMarkdown}
-        items={toc}
-        markdownUrl={`${pageHref}.md`}
-        title={title}
-      />
+      {wide ? null : tableOfContents}
     </div>
   );
 }

@@ -1,0 +1,12 @@
+title: Resources
+items:
+  - path: index
+    title: Overview
+  - path: transactions
+    title: Transactions
+  - path: after-commit
+    title: After a Commit
+  - path: entity-framework-core
+    title: Entity Framework Core
+  - path: locks
+    title: Locks

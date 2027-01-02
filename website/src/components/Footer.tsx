@@ -28,6 +28,7 @@ const products: { path: string; title: string }[] = [
   { path: "hotchocolate", title: "Hot Chocolate" },
   { path: "strawberryshake", title: "Strawberry Shake" },
   { path: "mocha", title: "Mocha" },
+  { path: "foam", title: "Foam" },
   { path: "skills", title: "Skills" },
 ];
 
@@ -73,6 +74,7 @@ export default function Footer() {
               <NavLink href="/products/nitro">Nitro</NavLink>
               <NavLink href="/products/fusion">Fusion</NavLink>
               <NavLink href="/products/mocha">Mocha</NavLink>
+              <NavLink href="/products/foam">Foam</NavLink>
             </LinkColumn>
             <LinkColumn title="Services">
               <NavLink href="/services/advisory">Advisory</NavLink>

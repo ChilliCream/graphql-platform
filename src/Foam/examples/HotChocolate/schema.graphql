@@ -1,0 +1,83 @@
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+type Query {
+  "Fetches an object given its ID."
+  node("ID of the object." id: ID!): Node @cost(weight: "10")
+  "Lookup nodes by a list of IDs."
+  nodes("The list of node IDs." ids: [ID!]!): [Node]! @cost(weight: "10")
+  project(id: ID!): Project!
+}
+
+type Mutation {
+  renameProject(input: RenameProjectInput!): RenameProjectPayload!
+  deleteProject(input: DeleteProjectInput!): DeleteProjectPayload!
+}
+
+type AccessDenied implements Error {
+  message: String!
+  id: ID!
+}
+
+type DeleteProjectPayload {
+  project: Project
+  errors: [DeleteProjectError!]
+}
+
+type Project implements Node {
+  id: ID!
+  tasks: [ProjectTask!]!
+  name: String!
+  writable: Boolean!
+}
+
+type ProjectNotFound implements Error {
+  message: String!
+  id: ID!
+}
+
+type ProjectTask {
+  title: String!
+  done: Boolean!
+}
+
+type RenameProjectPayload {
+  project: Project
+  errors: [RenameProjectError!]
+}
+
+interface Error {
+  message: String!
+}
+
+"The node interface is implemented by entities that have a global unique identifier."
+interface Node {
+  id: ID!
+}
+
+union DeleteProjectError = AccessDenied | ProjectNotFound
+
+union RenameProjectError = AccessDenied | ProjectNotFound
+
+input DeleteProjectInput {
+  id: ID!
+}
+
+input RenameProjectInput {
+  id: ID!
+  name: String!
+}
+
+"The purpose of the `cost` directive is to define a `weight` for GraphQL types, fields, and arguments. Static analysis can use these weights when calculating the overall cost of a query or response."
+directive @cost(
+  "The `weight` argument defines what value to add to the overall cost for every appearance, or possible appearance, of a type, field, argument, etc."
+  weight: String!
+) on
+  | SCALAR
+  | OBJECT
+  | FIELD_DEFINITION
+  | ARGUMENT_DEFINITION
+  | ENUM
+  | INPUT_FIELD_DEFINITION

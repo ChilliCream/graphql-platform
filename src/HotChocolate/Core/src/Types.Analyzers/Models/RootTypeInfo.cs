@@ -92,7 +92,8 @@ public sealed class RootTypeInfo
 
         return OrderByKey.Equals(other.OrderByKey, StringComparison.Ordinal)
             && string.Equals(SchemaTypeName.FullName, other.SchemaTypeName.FullName, StringComparison.Ordinal)
-            && ClassDeclaration.SyntaxTree.IsEquivalentTo(other.ClassDeclaration.SyntaxTree);
+            && ClassDeclaration.SyntaxTree.IsEquivalentTo(other.ClassDeclaration.SyntaxTree)
+            && Resolvers.HasSameStepResolvers(other.Resolvers);
     }
 
     public override int GetHashCode()

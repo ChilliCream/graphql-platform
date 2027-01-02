@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- The compilation project has no solution configuration mapping. -->
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Foam.Testing/Compilation/Foam.Testing.Compilation.csproj" />
+    <ProjectReference Include="../../src/Foam.CodeFixes/Foam.CodeFixes.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="5.12.0" />
+  </ItemGroup>
+</Project>

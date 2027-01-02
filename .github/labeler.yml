@@ -1,3 +1,6 @@
+"🌶️ foam":
+  - changed-files:
+    - any-glob-to-any-file: "src/Foam/**"
 "🌶️ green donut":
   - changed-files:
     - any-glob-to-any-file: "src/GreenDonut/**"

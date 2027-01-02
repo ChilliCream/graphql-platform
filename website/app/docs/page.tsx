@@ -3,6 +3,7 @@ import { LinkCard } from "@/src/components/LinkCard";
 import { PageStructuredData } from "@/src/components/PageStructuredData";
 import { ProductArtworkIcon } from "@/src/components/ProductArtworkIcon";
 import { Typography } from "@/src/design-system/Typography";
+import { Foam, FOAM_ARTWORK } from "@/src/icons/Foam";
 import { Fusion, FUSION_ARTWORK } from "@/src/icons/Fusion";
 import { HotChocolate, HOT_CHOCOLATE_ARTWORK } from "@/src/icons/HotChocolate";
 import { Mocha, MOCHA_ARTWORK } from "@/src/icons/Mocha";
@@ -48,6 +49,7 @@ const PRODUCT_ICONS: Record<string, ProductIcon> = {
   },
   nitro: { Icon: Nitro, artwork: NITRO_ARTWORK },
   mocha: { Icon: Mocha, artwork: MOCHA_ARTWORK },
+  foam: { Icon: Foam, artwork: FOAM_ARTWORK },
   skills: { Icon: Skills, artwork: SKILLS_ARTWORK },
 };
 

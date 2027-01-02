@@ -1,9 +1,15 @@
+import path from "node:path";
 import type { ReactNode } from "react";
 import { DocsToolbar } from "@/src/components/DocsToolbar";
 import { Sidebar } from "@/src/components/Sidebar";
 import { SidebarDrawer } from "@/src/components/SidebarDrawer";
 import { buildContentTree } from "@/src/helpers/buildContentTree";
-import { NOT_FOUND_SEGMENT } from "@/src/helpers/docsParams";
+import {
+  CONTENT_ROOT,
+  NOT_FOUND_SEGMENT,
+  resolveFile,
+} from "@/src/helpers/docsParams";
+import { readFrontmatter } from "@/src/helpers/readFrontmatter";
 
 export default async function DocsLayout({
   children,
@@ -23,6 +29,10 @@ export default async function DocsLayout({
   const product = slug[0];
   const tree = buildContentTree(`docs/${product}`, `/docs/${product}`);
   const currentPath = `/docs/${slug.join("/")}`;
+  const file = resolveFile(slug);
+  const wide =
+    file !== null &&
+    readFrontmatter(path.join(CONTENT_ROOT, file)).layout === "wide";
 
   return (
     <div
@@ -37,7 +47,7 @@ export default async function DocsLayout({
         />
       </SidebarDrawer>
       <div className="min-w-0">
-        <DocsToolbar />
+        <DocsToolbar tocPillClassName={wide ? "xl:hidden" : undefined} />
         {children}
       </div>
     </div>

@@ -1,0 +1,14 @@
+title: Composition
+items:
+  - path: index
+    title: Overview
+  - path: then-do-map
+    title: "Then, Do and Map"
+  - path: when-and-switch
+    title: When and Switch
+  - path: for-each
+    title: ForEach and Recursion
+  - path: when-all
+    title: WhenAll and ParallelForEach
+  - path: execute-rules
+    title: Rules for Execute

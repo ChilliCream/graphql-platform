@@ -9,6 +9,6 @@
     <Using Include="HotChocolate.Types" />
     <Using Include="HotChocolate.Types.Relay" />
     <Using Include="HotChocolate.Types.Composite" Condition="'$(HotChocolateCompositeImplicitUsings)' == 'enable'"/>
-    <Using Include="GreenDonut" />
+    <Using Include="GreenDonut" Condition="'$(HotChocolateGreenDonutImplicitUsings)' != 'disable'" />
   </ItemGroup>
 </Project>

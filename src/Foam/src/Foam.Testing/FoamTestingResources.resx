@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="PlanParityDifference_ToString_Difference" xml:space="preserve">
+    <value>{0}: {1} vs {2}</value>
+  </data>
+  <data name="PlanParity_CompareExceptions_OriginalInstance" xml:space="preserve">
+    <value>original instance</value>
+  </data>
+  <data name="PlanParity_CompareExceptions_OtherInstance" xml:space="preserve">
+    <value>other instance</value>
+  </data>
+  <data name="PlanParity_Describe_Failure" xml:space="preserve">
+    <value>Failure</value>
+  </data>
+  <data name="PlanParity_Describe_Success" xml:space="preserve">
+    <value>Success</value>
+  </data>
+  <data name="PlanParity_FormatDelivery_DirectThrow" xml:space="preserve">
+    <value>Direct throw</value>
+  </data>
+  <data name="PlanParity_FormatDelivery_Task" xml:space="preserve">
+    <value>Task</value>
+  </data>
+  <data name="PlanParity_FormatImmutableArray_Default" xml:space="preserve">
+    <value>&lt;default&gt;</value>
+  </data>
+  <data name="ThrowHelper_StrippedRootStillCompiled" xml:space="preserve">
+    <value>The stripped plan root still has a compiled method.</value>
+  </data>
+</root>
