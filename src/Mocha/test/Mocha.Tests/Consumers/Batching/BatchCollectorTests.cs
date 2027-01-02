@@ -57,6 +57,28 @@ public sealed class BatchCollectorTests
     }
 
     [Fact]
+    public async Task Add_Should_DispatchBatch_When_ClockReachesLongestBatchTimeout()
+    {
+        // arrange
+        var clock = new FakeTimeProvider();
+        var dispatched = new BatchRecorder<TestEvent>();
+        var timeout = TimeSpan.FromMilliseconds(4_294_967_294);
+        await using var collector = CreateCollector(
+            dispatched,
+            opts => opts.BatchTimeout = timeout,
+            timeProvider: clock);
+        await AddEntries(collector, 1);
+
+        // act
+        clock.Advance(timeout);
+
+        // assert
+        var wasDispatched = await dispatched.WaitAsync(s_timeout);
+        Assert.True(wasDispatched, "Batch was not dispatched when timer fired");
+        Assert.Equal(BatchCompletionMode.Time, dispatched.Single().CompletionMode);
+    }
+
+    [Fact]
     public async Task TryRemove_Should_ExcludeEntryFromBatch_When_EntryIsBuffered()
     {
         // arrange
