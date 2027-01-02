@@ -328,6 +328,10 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
         var first = await scheduler.NextAttemptAsync();
         var second = await scheduler.NextAttemptAsync();
         var third = await scheduler.NextAttemptAsync();
+        // A keeps its next lease, so the dispatcher comes to rest
+        // and sends nothing when it is stopped.
+        scheduler.AfterPass = null;
+        await scheduler.NextWaitAsync();
 
         // assert
         Assert.Equal(("A", 1, 0), (first.Name, first.Number, first.Passes));
