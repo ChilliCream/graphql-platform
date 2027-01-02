@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Primitives;
+using Mocha.Middlewares;
 
 namespace Mocha;
 
@@ -96,6 +97,15 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     public bool IsDefaultTransport { get; private set; }
 
     public virtual bool ReportsQueueDeliveries => false;
+
+    /// <summary>
+    /// Gets the queues of the topology of this transport that get a copy of a message sent to the
+    /// destination. The list is empty for a transport that reports each copy itself.
+    /// </summary>
+    /// <param name="destination">The address the message is sent to.</param>
+    /// <param name="envelope">The envelope of the message.</param>
+    public virtual IReadOnlyList<Uri> GetReceivingQueues(Uri destination, MessageEnvelope envelope)
+        => [];
 
     /// <summary>
     /// Gets a value indicating whether <see cref="ClearMessagesAsync"/> of this transport empties

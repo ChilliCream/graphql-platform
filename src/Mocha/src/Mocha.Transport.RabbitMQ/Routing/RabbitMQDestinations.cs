@@ -41,7 +41,7 @@ internal static class RabbitMQDestinations
         return false;
     }
 
-    private static bool TryResolveExplicit(
+    public static bool TryResolveExplicit(
         string schema,
         Uri destination,
         [NotNullWhen(true)] out RabbitMQDestination? resolution)

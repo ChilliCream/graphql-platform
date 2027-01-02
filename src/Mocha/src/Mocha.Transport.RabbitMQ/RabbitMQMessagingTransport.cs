@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
+using Mocha.Middlewares;
 using RabbitMQ.Client;
 
 namespace Mocha.Transport.RabbitMQ;
@@ -320,6 +321,56 @@ public sealed class RabbitMQMessagingTransport : MessagingTransport
 
         endpoint = null;
         return false;
+    }
+
+    /// <inheritdoc />
+    public override IReadOnlyList<Uri> GetReceivingQueues(Uri destination, MessageEnvelope envelope)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(envelope);
+
+        string exchange;
+        string routingKey;
+
+        if (!_topology.TryParseAddress(destination, out var kind, out var name))
+        {
+            // An address without a host, such as 'queue:orders', names a resource of this transport.
+            if (destination.Host.Length > 0
+                || !RabbitMQDestinations.TryResolveExplicit(Schema, destination, out var resource))
+            {
+                return [];
+            }
+
+            kind = resource.Kind == RabbitMQDestinationKind.Queue ? 'q' : 'e';
+            name = resource.Name;
+        }
+
+        if (kind is 'q')
+        {
+            exchange = string.Empty;
+            routingKey = name;
+        }
+        else if (kind is 'e')
+        {
+            exchange = name;
+            routingKey = destination.TryGetRoutingKey(out var addressRoutingKey)
+                ? addressRoutingKey
+                : RabbitMQDispatchEndpoint.GetRoutingKey(envelope) ?? string.Empty;
+        }
+        else
+        {
+            return [];
+        }
+
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, TimeProvider.System).Headers;
+
+        return
+        [
+            .. RabbitMQDeliveryRouting
+                .GetQueues(_topology, exchange, routingKey, headers)
+                .Select(queue => _topology.FindQueue(queue)?.Address)
+                .OfType<Uri>()
+        ];
     }
 
     /// <summary>

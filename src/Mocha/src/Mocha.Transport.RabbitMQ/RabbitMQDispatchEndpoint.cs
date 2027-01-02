@@ -237,10 +237,9 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
             {
                 exchangeName = Exchange.CachedName;
 
-                if (envelope.Headers is not null
-                    && envelope.Headers.TryGet(RabbitMQMessageHeaders.RoutingKey, out var rk))
+                if (GetRoutingKey(envelope) is { } endpointRoutingKey)
                 {
-                    routingKey = new CachedString(rk);
+                    routingKey = new CachedString(endpointRoutingKey);
                 }
             }
             else if (Queue is not null)
@@ -261,6 +260,15 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
             envelope.Body,
             cancellationToken);
     }
+
+    /// <summary>
+    /// Gets the routing key that a message published to the exchange of an endpoint carries.
+    /// </summary>
+    internal static string? GetRoutingKey(MessageEnvelope envelope)
+        => envelope.Headers is not null
+            && envelope.Headers.TryGet(RabbitMQMessageHeaders.RoutingKey, out var routingKey)
+                ? routingKey
+                : null;
 
     protected override void OnInitialize(
         IMessagingConfigurationContext context,
