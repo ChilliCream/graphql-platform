@@ -128,7 +128,8 @@ public static class OutboxServiceCollectionExtensions
             services.AddScoped<IDbContextOutboxSink>(static sp => sp.GetRequiredService<PostgresDbContextOutbox>());
             services.AddScoped<IResettableService>(static sp => sp.GetRequiredService<PostgresDbContextOutbox>());
             services.AddSingleton<IInterceptor, OutboxAtomicSaveInterceptor>();
-            services.AddSingleton<IInterceptor, OutboxCommitProbeInterceptor>();
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<IInterceptor, OutboxCommitProbeInterceptor>());
         });
 
         return builder;

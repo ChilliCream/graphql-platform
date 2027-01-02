@@ -9,8 +9,8 @@ using Npgsql;
 namespace Mocha.Outbox;
 
 /// <summary>
-/// Asks the database before an observed commit which outbox rows the transaction holds, and resolves a
-/// commit that throws. Under SERIALIZABLE it does not read the outbox table.
+/// Asks the database before an observed commit which outbox rows and scheduled messages the
+/// transaction holds, and resolves a commit that throws. Under SERIALIZABLE it reads no table.
 /// </summary>
 internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
 {
@@ -195,7 +195,7 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
         var command = OutboxRowQuery.CreateCommand(
             eventData.Context!,
             connection,
-            notifications.GetWrittenRowIds());
+            notifications.GetWrittenRows());
         command.Transaction = transaction;
         // The id tells which of the rows the current transaction can hold.
         command.CommandText =
@@ -242,7 +242,7 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
         DbTransaction transaction,
         OutboxDeliveryNotifications notifications)
     {
-        var rowIds = notifications.BeginProbe();
+        var trackedRows = notifications.BeginProbe();
 
         if (transaction.Connection is not { } connection)
         {
@@ -258,7 +258,7 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
                 eventData,
                 transaction,
                 connection,
-                rowIds,
+                trackedRows,
                 readsRows);
             var rows = OutboxRowQuery.Read(command);
 
@@ -290,7 +290,7 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
         OutboxDeliveryNotifications notifications,
         CancellationToken cancellationToken)
     {
-        var rowIds = notifications.BeginProbe();
+        var trackedRows = notifications.BeginProbe();
 
         if (transaction.Connection is not { } connection)
         {
@@ -301,7 +301,12 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
 
         try
         {
-            var command = CreateCommand(eventData, transaction, connection, rowIds, readsRows);
+            var command = CreateCommand(
+                eventData,
+                transaction,
+                connection,
+                trackedRows,
+                readsRows);
             await using var commandDisposal = command.ConfigureAwait(false);
             var rows = await OutboxRowQuery
                 .ReadAsync(command, cancellationToken)
@@ -343,11 +348,11 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
         TransactionEventData eventData,
         DbTransaction transaction,
         DbConnection connection,
-        Guid[] rowIds,
+        TrackedRows trackedRows,
         bool readsRows)
     {
         var command = readsRows
-            ? OutboxRowQuery.CreateCommand(eventData.Context!, connection, rowIds)
+            ? OutboxRowQuery.CreateCommand(eventData.Context!, connection, trackedRows)
             : connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = readsRows

@@ -60,7 +60,12 @@ public sealed class DispatchSchedulingMiddleware
             .ConfigureAwait(false);
 
         context.Features.Configure<ScheduledMessageFeature>(f => f.Token = token);
-        context.ReportDelivery(MessageDeliveryKind.Scheduled, token: token);
+        // The store is asked only when somebody observes, because the id is made on demand.
+        var transactionId = context.Runtime.GetDeliveryObservers() is null ? null : store.TransactionId;
+        context.ReportDelivery(
+            MessageDeliveryKind.Scheduled,
+            token: token,
+            transactionId: transactionId);
     }
 
     /// <summary>

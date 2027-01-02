@@ -34,12 +34,23 @@ public static class OutboxEntityFrameworkCorePersistenceBuilderExtensions
 
         builder.ConfigureEntityFrameworkServices(static services =>
         {
-            services.AddScoped<DbContextOutboxState>();
-            services.AddScoped<IResettableService>(static s => s.GetRequiredService<DbContextOutboxState>());
-            services.AddSingleton<IInterceptor, OutboxDbTransactionInterceptor>();
+            services.AddTransactionTracking();
             services.AddSingleton<IInterceptor, OutboxSaveChangesInterceptor>();
         });
 
         return builder;
+    }
+
+    /// <summary>
+    /// Registers, once, what follows the transactions of a context for the outbox and the scheduler.
+    /// </summary>
+    internal static void AddTransactionTracking(this IServiceCollection services)
+    {
+        services.TryAddScoped<DbContextOutboxState>();
+        services.TryAddEnumerable(
+            ServiceDescriptor.Scoped<IResettableService, DbContextOutboxState>(
+                static s => s.GetRequiredService<DbContextOutboxState>()));
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IInterceptor, OutboxDbTransactionInterceptor>());
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Mocha.EntityFrameworkCore.Properties;
@@ -6,7 +7,8 @@ using Mocha.Middlewares;
 namespace Mocha.EntityFrameworkCore;
 
 /// <summary>
-/// Associates observed envelopes with the save and transaction that write them.
+/// Associates observed envelopes with the save and transaction that write them, and scheduled
+/// messages with the transaction that stores or cancels them.
 /// </summary>
 internal sealed class OutboxDeliveryNotifications
 {
@@ -19,6 +21,9 @@ internal sealed class OutboxDeliveryNotifications
     // The rows written in the current transaction, and the staged entries of a save that started in
     // it and did not succeed.
     private readonly List<Entry> _written = [];
+
+    // The scheduled rows that an ambient transaction stored or cancelled, by row id.
+    private ConcurrentDictionary<Guid, Entry>? _ambientSchedules;
     private Guid _transactionId;
     private bool _isExternalTransaction;
     private bool _isAsking;
@@ -204,6 +209,72 @@ internal sealed class OutboxDeliveryNotifications
         _saving.Clear();
     }
 
+    /// <summary>
+    /// Tracks the storing or cancelling of a scheduled message before its statement runs.
+    /// <see cref="EndSchedule"/> says whether the statement changed the row.
+    /// </summary>
+    public Entry BeginSchedule(
+        DbContext context,
+        MessageDeliveryObservers observers,
+        TrackedWrite write,
+        Guid rowId,
+        string token,
+        Guid transactionId,
+        Guid? externalTransactionId,
+        OutboxTransactionInquiry? inquiry)
+    {
+        ResolveReplacedTransaction(context);
+
+        var entry = new Entry(observers, null, rowId, null)
+        {
+            Write = write,
+            Token = token,
+            TransactionId = transactionId,
+            Inquiry = inquiry
+        };
+
+        // A token that the transaction already stored or cancelled keeps its one outcome.
+        if (context.Database.CurrentTransaction is not null
+            && FindSchedule(rowId, transactionId) is null)
+        {
+            Track(entry, transactionId, externalTransactionId);
+        }
+
+        return entry;
+    }
+
+    public void EndSchedule(DbContext context, Entry entry, bool changed)
+    {
+        var tracked = FindSchedule(entry.RowId, entry.TransactionId);
+
+        if (tracked == entry)
+        {
+            if (!changed)
+            {
+                _written.Remove(entry);
+            }
+        }
+        else if (!changed)
+        {
+            return;
+        }
+        else if (tracked is not null)
+        {
+            tracked.IsCancelled |= tracked.Write == TrackedWrite.ScheduledRow
+                && entry.Write == TrackedWrite.CancelledRow;
+            _asked.Remove(entry.RowId);
+        }
+        else if (context.Database.CurrentTransaction is null
+            && context.GetSystemTransaction() is { } ambient)
+        {
+            var schedules = _ambientSchedules ??= new();
+            schedules[entry.RowId] = entry;
+            ambient.TransactionCompleted +=
+                (_, _) => schedules.TryRemove(new(entry.RowId, entry));
+            AfterSave(entry, ambient);
+        }
+    }
+
     public void Written(
         DbContext context,
         MessageDeliveryObservers observers,
@@ -261,7 +332,16 @@ internal sealed class OutboxDeliveryNotifications
     public bool IsTrackingExternal(Guid transactionId)
         => IsTracking(transactionId) && _isExternalTransaction;
 
-    public Guid[] GetWrittenRowIds() => [.. _written.Select(entry => entry.RowId)];
+    public TrackedRows GetWrittenRows()
+    {
+        return new(
+            RowIds(TrackedWrite.OutboxRow),
+            RowIds(TrackedWrite.ScheduledRow),
+            RowIds(TrackedWrite.CancelledRow));
+
+        Guid[] RowIds(TrackedWrite write)
+            => [.. _written.Where(entry => entry.Write == write).Select(entry => entry.RowId)];
+    }
 
     /// <summary>
     /// Records which tracked rows of an external transaction a rollback to a savepoint kept.
@@ -269,7 +349,9 @@ internal sealed class OutboxDeliveryNotifications
     /// <param name="currentTransactionId">
     /// The id the database gives the current transaction, or <c>null</c> when unknown.
     /// </param>
-    /// <param name="foundRows">The rows the transaction holds, or <c>null</c> when unknown.</param>
+    /// <param name="foundRows">
+    /// The rows whose write the transaction holds, or <c>null</c> when unknown.
+    /// </param>
     /// <param name="failure">Why the rows cannot be read.</param>
     public void RolledBackToSavepoint(
         long? currentTransactionId,
@@ -282,9 +364,13 @@ internal sealed class OutboxDeliveryNotifications
             {
                 entry.RowFailure = failure;
             }
-            // A missing row of another database transaction says nothing about that transaction.
-            else if (foundRows.Contains(entry.RowId)
-                || entry.Inquiry?.TransactionId != currentTransactionId)
+            else if (foundRows.Contains(entry.RowId))
+            {
+                entry.IsCancelled = false;
+            }
+            // A missing row of another database transaction says nothing about that transaction,
+            // and an earlier savepoint can still restore a cancelled row.
+            else if (entry.Inquiry?.TransactionId != currentTransactionId || entry.IsCancelled)
             {
                 continue;
             }
@@ -334,30 +420,36 @@ internal sealed class OutboxDeliveryNotifications
     /// Returns the rows to look up before the current transaction commits, and discards the answer
     /// of an earlier commit.
     /// </summary>
-    public Guid[] BeginProbe()
+    public TrackedRows BeginProbe()
     {
         SettleConflict(_transactionId);
         ClearProbe();
         _isAsking = true;
         _asked.UnionWith(_written.Select(entry => entry.RowId));
 
-        return [.. _asked];
+        return GetWrittenRows();
     }
 
     /// <summary>
-    /// Returns the rows the current transaction holds when its table cannot be read, or <c>null</c>
-    /// when that is uncertain. A staged entry needs an answer about its id, so it is not among
-    /// them.
+    /// Returns the rows whose write the current transaction holds when its tables cannot be read,
+    /// or <c>null</c> when that is uncertain. A staged entry needs an answer about its id, so it is
+    /// not among them.
     /// </summary>
     public HashSet<Guid>? GetRowsWithoutReading()
         => _uncertainTransactionId == _transactionId
             ? null
-            : [.. _written.Where(entry => !IsStaged(entry)).Select(entry => entry.RowId)];
+            : [
+                .. _written
+                    .Where(entry => !IsStaged(entry) && !entry.IsCancelled)
+                    .Select(entry => entry.RowId)
+            ];
 
     /// <summary>
     /// Records what the database answered before the commit.
     /// </summary>
-    /// <param name="foundRows">The rows the transaction holds, or <c>null</c> when unknown.</param>
+    /// <param name="foundRows">
+    /// The rows whose write the transaction holds, or <c>null</c> when unknown.
+    /// </param>
     /// <param name="failure">Why a transaction that can still commit cannot be asked.</param>
     public void Probed(HashSet<Guid>? foundRows, Exception? failure)
     {
@@ -514,6 +606,8 @@ internal sealed class OutboxDeliveryNotifications
         {
             var (kind, failure) = args.Transaction?.TransactionInformation.Status switch
             {
+                // No message is left, however the transaction ended.
+                _ when entry.IsCancelled => (MessageDeliveryKind.OutboxRolledBack, null),
                 TransactionStatus.Committed => AskAfterCommit(entry),
                 TransactionStatus.Aborted => (MessageDeliveryKind.OutboxRolledBack, null),
                 _ => (
@@ -610,9 +704,19 @@ internal sealed class OutboxDeliveryNotifications
     private bool IsStaged(Entry entry)
         => entry.Entity is { } entity && _staged.ContainsKey(entity);
 
-    // Whether the database holds the row, or null when it did not say.
+    // Whether the database holds the write of the row, or null when it did not say.
     private bool? Find(Entry entry)
-        => _asked.Contains(entry.RowId) ? _foundRows?.Contains(entry.RowId) : null;
+        => _asked.Contains(entry.RowId) ? _foundRows?.Contains(entry.RowId)
+            // A row that was cancelled after the question is gone.
+            : entry.IsCancelled ? false
+            : null;
+
+    private Entry? FindSchedule(Guid rowId, Guid? transactionId)
+        => _written.Find(entry => entry.RowId == rowId)
+            ?? (_ambientSchedules?.TryGetValue(rowId, out var ambient) == true
+                && ambient.TransactionId == transactionId
+                    ? ambient
+                    : null);
 
     private void Unstage(Entry entry)
     {
@@ -672,6 +776,10 @@ internal sealed class OutboxDeliveryNotifications
         {
             (kind, failure) = (MessageDeliveryKind.OutboxOutcomeUnknown, entry.RowFailure);
         }
+        else if (entry.IsCancelled)
+        {
+            (kind, failure) = (MessageDeliveryKind.OutboxRolledBack, null);
+        }
 
         if (!IsStaged(entry))
         {
@@ -717,15 +825,30 @@ internal sealed class OutboxDeliveryNotifications
     private static InvalidOperationException SaveStopped()
         => new(EntityFrameworkResources.OutboxDeliveryNotifications_SaveStopped);
 
-    private sealed class Entry(
+    internal sealed class Entry(
         MessageDeliveryObservers observers,
-        MessageEnvelope envelope,
+        MessageEnvelope? envelope,
         Guid rowId,
         object? entity)
     {
         public Guid RowId => rowId;
 
         public object? Entity => entity;
+
+        /// <summary>
+        /// Gets what the entry wrote, which also names the table of the row.
+        /// </summary>
+        public TrackedWrite Write { get; init; }
+
+        /// <summary>
+        /// Gets the token of the scheduled message, or <c>null</c> for an outbox row.
+        /// </summary>
+        public string? Token { get; init; }
+
+        /// <summary>
+        /// Gets or sets whether the transaction that stored the scheduled message cancelled it.
+        /// </summary>
+        public bool IsCancelled { get; set; }
 
         public Guid? TransactionId { get; set; }
 
@@ -759,12 +882,29 @@ internal sealed class OutboxDeliveryNotifications
         /// </summary>
         public Exception? CommitFailure { get; set; }
 
+        /// <summary>
+        /// Reports the outcome, which is given as an outbox kind also for a scheduled message.
+        /// </summary>
         public void Report(MessageDeliveryKind kind, Exception? exception = null)
             => observers.Report(
-                new(kind, Envelope: envelope, Exception: exception, TransactionId: TransactionId)
-                {
-                    OutboxRowId = rowId
-                });
+                Token is null
+                    ? new(kind, Envelope: envelope, Exception: exception, TransactionId: TransactionId)
+                    {
+                        OutboxRowId = rowId
+                    }
+                    : new(
+                        ToScheduleKind(kind),
+                        Exception: exception,
+                        Token: Token,
+                        TransactionId: TransactionId));
+
+        private static MessageDeliveryKind ToScheduleKind(MessageDeliveryKind kind)
+            => kind switch
+            {
+                MessageDeliveryKind.OutboxCommitted => MessageDeliveryKind.ScheduleCommitted,
+                MessageDeliveryKind.OutboxRolledBack => MessageDeliveryKind.ScheduleRolledBack,
+                _ => MessageDeliveryKind.ScheduleOutcomeUnknown
+            };
     }
 
     private sealed record Conflict(
@@ -773,3 +913,20 @@ internal sealed class OutboxDeliveryNotifications
         bool HasTrackedRows,
         bool IsInOwnTransaction);
 }
+
+/// <summary>
+/// What a tracked row stands for: an inserted outbox row, an inserted scheduled message or a
+/// deleted one.
+/// </summary>
+internal enum TrackedWrite
+{
+    OutboxRow,
+    ScheduledRow,
+    CancelledRow
+}
+
+/// <summary>
+/// The tracked rows of a transaction, by what was written. The transaction holds the write of an
+/// inserted row that exists and of a cancelled row that does not.
+/// </summary>
+internal readonly record struct TrackedRows(Guid[] Outbox, Guid[] Scheduled, Guid[] Cancelled);

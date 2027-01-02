@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Mocha.EntityFrameworkCore;
 using Mocha.EntityFrameworkCore.Postgres;
+using Mocha.Outbox;
 using Npgsql;
 
 namespace Mocha.Scheduling;
@@ -101,10 +103,16 @@ public static class SchedulingServiceCollectionExtensions
 
         builder.UseSchedulingCore();
 
+        builder.ConfigureEntityFrameworkServices(static services =>
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<IInterceptor, OutboxCommitProbeInterceptor>()));
+
         return builder;
     }
 
-    private static void ConfigureScheduledMessageTableInfo(ScheduledMessageTableInfo scheduledMessage, IModel model)
+    internal static void ConfigureScheduledMessageTableInfo(
+        ScheduledMessageTableInfo scheduledMessage,
+        IModel model)
     {
         var entity = model.FindEntityType(typeof(ScheduledMessage));
         if (entity is null)

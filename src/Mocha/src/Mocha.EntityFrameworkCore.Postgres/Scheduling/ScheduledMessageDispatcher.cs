@@ -232,6 +232,7 @@ public sealed class ScheduledMessageDispatcher
                     {
                         _logger.CouldNotDeserializeScheduledMessageBody(id);
                         LogIfRepeatedlyFailed(id, null, timesSent);
+                        ReportRelayFailed(id, null, ThrowHelper.ScheduledEnvelopeUnreadable(id));
 
                         return MessageResult.Processed;
                     }
@@ -242,6 +243,10 @@ public sealed class ScheduledMessageDispatcher
                     {
                         _logger.CouldNotDetermineScheduledMessageDestination(id, envelope.DestinationAddress);
                         LogIfRepeatedlyFailed(id, envelope, timesSent);
+                        ReportRelayFailed(
+                            id,
+                            envelope,
+                            ThrowHelper.ScheduledDestinationUnresolved(id, envelope.DestinationAddress));
 
                         return MessageResult.Processed;
                     }
@@ -251,6 +256,11 @@ public sealed class ScheduledMessageDispatcher
                         await SendAsync(id, envelope, endpoint, cancellationToken)
                             .ConfigureAwait(false);
 
+                        _runtime.GetDeliveryObservers()?.Report(new(
+                            MessageDeliveryKind.ScheduleRelayed,
+                            Envelope: envelope,
+                            Token: ToToken(id)));
+
                         await reader.CloseAsync().ConfigureAwait(false);
 
                         await DeleteMessageAsync(connection, id, transaction, cancellationToken)
@@ -259,6 +269,7 @@ public sealed class ScheduledMessageDispatcher
                     catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                     {
                         _logger.ScheduledMessageDispatchFailed(id, ex);
+                        ReportRelayFailed(id, envelope, ex);
 
                         await reader.CloseAsync().ConfigureAwait(false);
 
@@ -320,6 +331,18 @@ public sealed class ScheduledMessageDispatcher
             throw;
         }
     }
+
+    private static string ToToken(Guid id)
+        => EfCoreScheduledMessageStore.ProviderPrefix + id.ToString("D");
+
+    // The delay is the lease of the claim, which runs on the clock of the database.
+    private void ReportRelayFailed(Guid id, MessageEnvelope? envelope, Exception exception)
+        => _runtime.GetDeliveryObservers()?.Report(new(
+            MessageDeliveryKind.ScheduleRelayFailed,
+            Envelope: envelope,
+            Exception: exception,
+            Token: ToToken(id),
+            Delay: TimeSpan.FromSeconds(ScheduledMessageQueries.RetryDelaySeconds)));
 
     private void LogIfRepeatedlyFailed(Guid id, MessageEnvelope? envelope, int timesSent)
     {
@@ -445,7 +468,7 @@ public sealed class ScheduledMessageDispatcher
                     MessageDeliveryKind.ScheduleReleased,
                     context,
                     envelope,
-                    Token: EfCoreScheduledMessageStore.ProviderPrefix + id.ToString("D")));
+                    Token: ToToken(id)));
                 await endpoint.DispatchInternalAsync(context).ConfigureAwait(false);
             }
             finally

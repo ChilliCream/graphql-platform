@@ -10,7 +10,8 @@ using Mocha.Middlewares;
 namespace Mocha.EntityFrameworkCore;
 
 /// <summary>
-/// The outbox state of a single DbContext instance.
+/// The outbox state of a single DbContext instance, and what is tracked of its transactions for the
+/// outbox and the scheduler.
 /// </summary>
 internal sealed class DbContextOutboxState : IResettableService, IDisposable
 {
@@ -174,6 +175,31 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
             observers,
             envelope,
             rowId,
+            transactionId,
+            ExternalTransactionId,
+            inquiry);
+    }
+
+    /// <summary>
+    /// Tracks the storing or cancelling of a scheduled message before its statement runs.
+    /// </summary>
+    public OutboxDeliveryNotifications.Entry ObserveSchedule(
+        DbContext context,
+        MessageDeliveryObservers observers,
+        TrackedWrite write,
+        Guid rowId,
+        string token,
+        Guid transactionId,
+        OutboxTransactionInquiry? inquiry)
+    {
+        Notifications ??= new OutboxDeliveryNotifications(this);
+
+        return Notifications.BeginSchedule(
+            context,
+            observers,
+            write,
+            rowId,
+            token,
             transactionId,
             ExternalTransactionId,
             inquiry);

@@ -124,7 +124,8 @@ public static class MessageDeliveryExtensions
         string? token = null,
         TimeSpan? delay = null,
         ParkedDeliveryKind? parked = null,
-        DateTimeOffset? dueTime = null)
+        DateTimeOffset? dueTime = null,
+        Guid? transactionId = null)
     {
         context.Runtime.GetDeliveryObservers()?.Report(
             new MessageDeliveryEvent(
@@ -133,7 +134,8 @@ public static class MessageDeliveryExtensions
                 context is IDispatchContext dispatch ? dispatch.Envelope : (context as IMessageContext)?.Envelope,
                 error,
                 token,
-                Delay: delay)
+                transactionId,
+                delay)
             {
                 Parked = parked,
                 DueTime = dueTime

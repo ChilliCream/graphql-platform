@@ -1,13 +1,15 @@
 using System.Data;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Mocha.EntityFrameworkCore;
 using Mocha.EntityFrameworkCore.Postgres;
+using Mocha.Scheduling;
 using Npgsql;
 
 namespace Mocha.Outbox;
 
 /// <summary>
-/// Asks the database what became of outbox rows.
+/// Asks the database what became of outbox rows and scheduled messages.
 /// </summary>
 internal static class OutboxRowQuery
 {
@@ -29,17 +31,62 @@ internal static class OutboxRowQuery
     }
 
     /// <summary>
-    /// Creates the command that selects which of the rows exist.
+    /// Creates the command that selects which of the outbox rows exist.
     /// </summary>
     public static DbCommand CreateCommand(DbContext context, DbConnection connection, Guid[] rowIds)
-    {
-        var table = new OutboxTableInfo();
-        OutboxServiceCollectionExtensions.ConfigureOutboxTableInfo(table, context.Model);
+        => CreateCommand(context, connection, new TrackedRows(rowIds, [], []));
 
+    /// <summary>
+    /// Creates the command that selects the rows whose write the database holds: the inserted rows
+    /// that exist and the cancelled rows that do not.
+    /// </summary>
+    public static DbCommand CreateCommand(
+        DbContext context,
+        DbConnection connection,
+        TrackedRows rows)
+    {
         var command = connection.CreateCommand();
-        command.CommandText =
-            $"""SELECT "{table.Id}" FROM {table.QualifiedTableName} WHERE "{table.Id}" = ANY(@ids)""";
-        command.Parameters.Add(new NpgsqlParameter("@ids", rowIds));
+        var queries = new List<string>(3);
+
+        if (rows.Outbox.Length > 0)
+        {
+            var table = new OutboxTableInfo();
+            OutboxServiceCollectionExtensions.ConfigureOutboxTableInfo(table, context.Model);
+
+            queries.Add(
+                $"""SELECT "{table.Id}" FROM {table.QualifiedTableName} WHERE "{table.Id}" = ANY(@ids)""");
+            command.Parameters.Add(new NpgsqlParameter("@ids", rows.Outbox));
+        }
+
+        if (rows.Scheduled.Length > 0 || rows.Cancelled.Length > 0)
+        {
+            var table = new ScheduledMessageTableInfo();
+            SchedulingServiceCollectionExtensions.ConfigureScheduledMessageTableInfo(
+                table,
+                context.Model);
+
+            if (rows.Scheduled.Length > 0)
+            {
+                queries.Add(
+                    $"""
+                    SELECT "{table.Id}" FROM {table.QualifiedTableName}
+                    WHERE "{table.Id}" = ANY(@scheduled)
+                    """);
+                command.Parameters.Add(new NpgsqlParameter("@scheduled", rows.Scheduled));
+            }
+
+            if (rows.Cancelled.Length > 0)
+            {
+                queries.Add(
+                    $"""
+                    SELECT c.id FROM unnest(@cancelled) AS c(id) WHERE NOT EXISTS
+                    (SELECT 1 FROM {table.QualifiedTableName} WHERE "{table.Id}" = c.id)
+                    """);
+                command.Parameters.Add(new NpgsqlParameter("@cancelled", rows.Cancelled));
+            }
+        }
+
+        command.CommandText = string.Join(" UNION ALL ", queries);
 
         return command;
     }

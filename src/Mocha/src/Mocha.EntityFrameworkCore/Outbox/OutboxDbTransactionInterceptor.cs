@@ -6,7 +6,7 @@ namespace Mocha.EntityFrameworkCore;
 
 /// <summary>
 /// Signals the outbox processor of a context when a transaction commits in which the context wrote
-/// outbox messages.
+/// outbox messages, and tells what the context tracks how its transactions ended.
 /// </summary>
 internal sealed class OutboxDbTransactionInterceptor : DbTransactionInterceptor
 {
