@@ -300,7 +300,7 @@ The PostgreSQL, InMemory, and Azure Service Bus transports each have a schedulin
 
 ## Retry behavior
 
-This section applies to the `UsePostgresScheduling()` fallback store. If a scheduled message fails to dispatch, the scheduler dispatches it again after 10 seconds, until the transport accepts it. The `times_sent` column counts the attempts and the `last_error` column holds the last failure. After a failed dispatch the scheduler also pauses for 10 seconds, so other due messages can be up to 10 seconds late while a message fails. When the attempt count of a message is a multiple of 10, the dispatcher logs a `Critical` entry. The `max_attempts` column is not applied.
+This section applies to the `UsePostgresScheduling()` fallback store. If a scheduled message fails to dispatch, the scheduler dispatches it again after 10 seconds, until the transport accepts it. The `times_sent` column counts the attempts and the `last_error` column holds the last failure. After a failed dispatch the scheduler also pauses for 10 seconds, so another due message can be up to 10 seconds late for each failing message that the scheduler tries before it. It first tries the due messages that it has not tried yet, by their scheduled time, and then the failed ones, in the order in which their leases ended. When the attempt count of a message is a multiple of 10, the dispatcher logs a `Critical` entry. The `max_attempts` column is not applied.
 
 Each attempt leases the message. The `leased_until` column holds the time, by the database clock, before which the message is not dispatched again, and `scheduled_time` keeps the time the message was scheduled for. The lease and the pause run in real time, also when the registered `TimeProvider` does not advance.
 

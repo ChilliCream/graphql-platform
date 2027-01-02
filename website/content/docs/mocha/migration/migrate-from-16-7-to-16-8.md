@@ -229,7 +229,8 @@ This entry applies to the Postgres-backed scheduled message store that `UsePostg
 In 16.7 the scheduler stopped dispatching a scheduled message after 10 attempts and delayed each attempt twice as long as the one before. In 16.8 the scheduler dispatches a message until the transport accepts it.
 
 - A message that fails is dispatched again after 10 seconds. The delay does not grow with the number of attempts.
-- After a failed dispatch the scheduler pauses for 10 seconds before it dispatches the next message. Other due messages can be up to 10 seconds late while a message fails.
+- After a failed dispatch the scheduler pauses for 10 seconds before it dispatches the next message. Another due message can be up to 10 seconds late for each failing message that the scheduler tries before it.
+- The scheduler first tries the due messages that it has not tried yet, by their scheduled time, and then the failed ones, in the order in which their leases ended.
 - The `times_sent` column still counts the attempts. The `max_attempts` column is no longer applied.
 - A message that failed 10 times in 16.7 stays in the table and is dispatched after the update. Delete the rows that must not be sent before you update:
 
