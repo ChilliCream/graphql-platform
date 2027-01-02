@@ -43,6 +43,11 @@ public sealed class RabbitMQMessagingTransport : MessagingTransport
     public IRabbitMQConnectionProvider Connection { get; private set; } = null!;
 
     /// <summary>
+    /// Gets the broker of the delivery events: its host, port and virtual host, without credentials.
+    /// </summary>
+    internal string Broker { get; private set; } = null!;
+
+    /// <summary>
     /// Resolves the RabbitMQ connection provider, builds the transport topology URI, and creates
     /// the owners of the two connections used for the lifetime of this transport.
     /// </summary>
@@ -72,6 +77,12 @@ public sealed class RabbitMQMessagingTransport : MessagingTransport
             Port = Connection.Port,
             Path = Connection.VirtualHost
         };
+        // The virtual host is escaped, so that no two virtual hosts give the same value.
+        Broker = new UriBuilder { Scheme = Schema, Host = Connection.Host, Port = Connection.Port }
+            .Uri.GetLeftPart(UriPartial.Authority)
+            + "/"
+            + Uri.EscapeDataString(Connection.VirtualHost);
+
         _topology = new RabbitMQMessagingTopology(
             this,
             builder.Uri,
