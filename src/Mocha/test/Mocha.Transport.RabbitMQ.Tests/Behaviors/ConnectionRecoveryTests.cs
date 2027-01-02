@@ -34,7 +34,7 @@ public sealed class ConnectionRecoveryTests
         Assert.True(await recorder.WaitAsync(TestTimeouts.Signal), "Handler did not receive message 1");
 
         // act
-        await DropConnectionsAsync(vhost, queue);
+        await DropConnectionsAsync(bus, vhost, queue);
         await messageBus.PublishAsync(new OrderCreated { OrderId = "ORD-2" }, TestContext.Current.CancellationToken);
         var received = await recorder.WaitAsync(TestTimeouts.Signal);
         await Wait.UntilAsync(bus.Transport.IsHealthy);
@@ -65,10 +65,10 @@ public sealed class ConnectionRecoveryTests
         Assert.True(await recorder.WaitAsync(TestTimeouts.Signal), "Handler did not receive message 1");
 
         // act
-        await DropConnectionsAsync(vhost, queue);
+        await DropConnectionsAsync(bus, vhost, queue);
         await messageBus.PublishAsync(new OrderCreated { OrderId = "ORD-2" }, TestContext.Current.CancellationToken);
         var receivedAfterFirstDrop = await recorder.WaitAsync(TestTimeouts.Signal);
-        await DropConnectionsAsync(vhost, queue);
+        await DropConnectionsAsync(bus, vhost, queue);
         await messageBus.PublishAsync(new OrderCreated { OrderId = "ORD-3" }, TestContext.Current.CancellationToken);
         var receivedAfterSecondDrop = await recorder.WaitAsync(TestTimeouts.Signal);
 
@@ -99,12 +99,9 @@ public sealed class ConnectionRecoveryTests
             new ProcessPayment { OrderId = "ORD-1", Amount = 50.00m },
             TestContext.Current.CancellationToken);
         Assert.True(await recorder.WaitAsync(TestTimeouts.Signal), "Handler did not receive message 1");
-        var dispatcherConnection = await bus.Transport.Dispatcher.GetConnectionAsync();
-        var dispatcherConnectionLost = dispatcherConnection.WhenShutdownAsync();
 
         // act
-        await DropConnectionsAsync(vhost, queue);
-        await dispatcherConnectionLost.WaitAsync(TestTimeouts.Signal, TestContext.Current.CancellationToken);
+        await DropConnectionsAsync(bus, vhost, queue);
         await messageBus.SendAsync(
             new ProcessPayment { OrderId = "ORD-2", Amount = 1.00m },
             TestContext.Current.CancellationToken);
@@ -117,15 +114,17 @@ public sealed class ConnectionRecoveryTests
 
     /// <summary>
     /// Closes every connection to the vhost once no delivery of <paramref name="queue"/> is in flight, and returns
-    /// when the queue has a consumer that attached after the close.
+    /// when the publisher has seen the close and the queue has a consumer that attached after it.
     /// </summary>
-    private static async Task DropConnectionsAsync(VhostContext vhost, string queue)
+    private static async Task DropConnectionsAsync(TestBus bus, VhostContext vhost, string queue)
     {
         // a handler records its message before the acknowledgement reaches the broker
         await vhost.Broker.WaitForEmptyQueueAsync(queue);
         var before = await vhost.Broker.GetConsumerAsync(queue);
+        var publisherShutdown = (await bus.Transport.Dispatcher.GetConnectionAsync()).WhenShutdownAsync();
 
         await vhost.Faults.CloseConnectionsAsync();
+        await publisherShutdown.WaitAsync(TestTimeouts.Signal, TestContext.Current.CancellationToken);
         await vhost.Broker.WaitForConsumerAsync(queue, otherThan: before);
     }
 

@@ -179,7 +179,9 @@ public sealed class BrokerRecoveryTests(RabbitMQFixture fixture)
         // open connections keep the old password, and the provider supplies the new one for every new connection
         await vhost.Faults.ChangePasswordAsync(credentials.UserName, "second-password");
         credentials.Password = "second-password";
+        var publisherShutdown = (await bus.Transport.Dispatcher.GetConnectionAsync()).WhenShutdownAsync();
         await vhost.Faults.CloseConnectionsAsync();
+        await publisherShutdown.WaitAsync(TestTimeouts.Signal, TestContext.Current.CancellationToken);
         await AssertRecoveredAsync(vhost, bus, recorder, before.Consumers, "ORD-2");
 
         // assert

@@ -80,10 +80,14 @@ public sealed class TopologyRecoveryTests(RabbitMQFixture fixture)
         using var scope = bus.Provider.CreateScope();
         var messageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
         await vhost.Faults.DeleteQueueAsync("archive");
+        var dispatcher = bus.Transport.Dispatcher;
+        var publisherShutdown = (await dispatcher.GetConnectionAsync()).WhenShutdownAsync();
 
         // act
         // No application consumer recreates this queue or its binding.
         await vhost.Faults.CloseConnectionsAsync();
+        // The broker drops a connection before the client has seen the close.
+        await publisherShutdown.WaitAsync(TestTimeouts.Signal, TestContext.Current.CancellationToken);
         await messageBus.PublishAsync(new OrderCreated { OrderId = "ORD-1" }, TestContext.Current.CancellationToken);
 
         // assert
