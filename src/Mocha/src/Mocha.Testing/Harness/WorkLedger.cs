@@ -165,6 +165,11 @@ internal sealed class WorkLedger(TimeProvider clock)
                     && ledgers.Any(l => l.Consumes(c.Key.Broker, c.Key.Address)));
 
     /// <summary>
+    /// Whether the scheduled message of the token was cancelled.
+    /// </summary>
+    public bool IsCancelled(string token) => _cancelledTokens.Contains(token);
+
+    /// <summary>
     /// Whether the host of the ledger consumes the queue that the copy went to.
     /// </summary>
     public bool Consumes(HarnessEvent copy) => Consumes(copy.Broker, copy.Address!);

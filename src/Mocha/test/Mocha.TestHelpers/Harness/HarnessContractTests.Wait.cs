@@ -494,11 +494,13 @@ public abstract partial class HarnessContractTests
     {
         // arrange
         var clock = new FakeTimeProvider();
+        var recorder = new DeliveryRecorder();
         var host = await StartHostAsync(
                 ContractTopology.UnconsumedQueue,
                 builder =>
                 {
                     builder.Services.AddSingleton<TimeProvider>(clock);
+                    builder.AddDiagnosticEventListener(recorder);
                     builder.Host(info => info.ServiceName("orders"));
                 })
             .ConfigureAwait(false);
@@ -521,6 +523,9 @@ public abstract partial class HarnessContractTests
                     options,
                     cancellation.Token)
                 .ConfigureAwait(false));
+        await recorder
+            .WaitAsync(MessageDeliveryKind.Scheduled, 1, TestToken)
+            .ConfigureAwait(false);
         await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
 
         // act
@@ -534,6 +539,53 @@ public abstract partial class HarnessContractTests
             "ProcessPayment was sent outside a handler, but nothing answers it:\n"
             + "no handler in 'orders', and no harness.On<ProcessPayment>() in this test.",
             error.Message);
+        await cancellation.CancelAsync().ConfigureAwait(false);
+        await Assert.ThrowsAnyAsync<Exception>(() => request).ConfigureAwait(false);
+    }
+
+    [Fact]
+    public async Task AdvanceAsync_Should_Pass_When_AScheduledRequestWasCancelled()
+    {
+        // arrange
+        var clock = new FakeTimeProvider();
+        var recorder = new DeliveryRecorder();
+        var host = await StartHostAsync(
+                ContractTopology.UnconsumedQueue,
+                builder =>
+                {
+                    builder.Services.AddSingleton<TimeProvider>(clock);
+                    builder.AddDiagnosticEventListener(recorder);
+                })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        var options = new SendOptions { ScheduledTime = clock.GetUtcNow().AddHours(1) };
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        var request = host.RunAsync(
+            async bus => await bus
+                .RequestAsync(
+                    new ProcessPayment { OrderId = "o1", Amount = 1 },
+                    options,
+                    cancellation.Token)
+                .ConfigureAwait(false));
+        await recorder
+            .WaitAsync(MessageDeliveryKind.Scheduled, 1, TestToken)
+            .ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+        // A request returns no token, so the test takes it from what the bus reports.
+        var token = Assert.Single(recorder.Of(MessageDeliveryKind.Scheduled)).Token!;
+        var cancelled = false;
+        await host.RunAsync(
+                async bus => cancelled = await bus
+                    .CancelScheduledMessageAsync(token, TestToken)
+                    .ConfigureAwait(false))
+            .ConfigureAwait(false);
+
+        // act
+        await host.Harness.AdvanceAsync(TimeSpan.FromHours(1), TestToken).ConfigureAwait(false);
+
+        // assert
+        Assert.True(cancelled);
+        host.Harness.Verify();
         await cancellation.CancelAsync().ConfigureAwait(false);
         await Assert.ThrowsAnyAsync<Exception>(() => request).ConfigureAwait(false);
     }

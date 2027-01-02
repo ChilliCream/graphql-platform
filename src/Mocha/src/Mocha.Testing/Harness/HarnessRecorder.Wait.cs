@@ -184,18 +184,24 @@ internal sealed partial class HarnessRecorder
     // of another must not be needed after its reset.
     private static void Settle(HarnessRecorder[] hosts)
     {
-        WorkLedger.Settle(Ledgers(hosts));
+        var ledgers = Ledgers(hosts);
+        WorkLedger.Settle(ledgers);
 
         foreach (var host in hosts)
         {
             // A scheduled request that is not due yet is judged later.
-            host._candidates.RemoveAll(c => !host.IsForLater(c.Request));
+            host._candidates.RemoveAll(
+                c => !host.IsForLater(c.Request) || IsCancelled(ledgers, c.Request));
         }
     }
 
     // A scheduled request can still be answered until it is due.
     private bool IsForLater(UnansweredRequest request)
         => request.Event.Envelope?.ScheduledTime is { } due && due > _clock.GetUtcNow();
+
+    // A cancelled request is never sent, so nothing has to answer it.
+    private static bool IsCancelled(WorkLedger[] ledgers, UnansweredRequest request)
+        => request.Event.Token is { } token && ledgers.Any(l => l.IsCancelled(token));
 
     private static void Remove(Waiter waiter)
     {
@@ -299,6 +305,7 @@ internal sealed partial class HarnessRecorder
             foreach (var (messageId, request) in host._candidates)
             {
                 if (!host.IsForLater(request)
+                    && !IsCancelled(ledgers, request)
                     && (!WorkLedger.HasConsumedCopy(ledgers, messageId)
                         || hosts.Any(h => h._skipped.Contains(messageId))))
                 {
