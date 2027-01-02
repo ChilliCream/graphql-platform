@@ -215,7 +215,7 @@ builder.Services
 
 A stored message is due by the clock of your application: the `TimeProvider` registered in the services, or the system clock.
 
-The `endpoint_address` column holds the address of the queue or exchange that a stored message is sent to. A delayed redelivery goes to the queue whose handler failed, and the other subscribers of the message do not receive it again. A reply or a fault has no endpoint address and goes to the destination in its stored envelope. The address names the host, port, and virtual host of the broker, so a message cannot be sent after one of them has changed.
+The `endpoint_address` column holds the address of the queue or exchange that a stored message is sent to. A delayed redelivery goes to the queue whose handler failed, and the other subscribers of the message do not receive it again. A reply or a fault that is on its way to the requester has no endpoint address and goes to the destination in its stored envelope. The address names the host, port, and virtual host of the broker, so a message cannot be sent after one of them has changed.
 
 When `UsePostgresScheduling()` is configured, `SchedulePublishAsync` and `ScheduleSendAsync` return cancellable results with tokens you can pass to `CancelScheduledMessageAsync`.
 
