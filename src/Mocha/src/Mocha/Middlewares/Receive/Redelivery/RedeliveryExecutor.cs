@@ -74,6 +74,24 @@ internal static class RedeliveryExecutor
     }
 
     /// <summary>
+    /// Gets the attempt number of one message of a batch, which counts on from the attempts of the
+    /// message's earlier deliveries, or 0 when <paramref name="batchAttempt"/> is 0.
+    /// </summary>
+    /// <param name="message">The context of the message.</param>
+    /// <param name="batchAttempt">The attempt number of the batch in this delivery.</param>
+    internal static int GetMessageAttempt(IMessageContext message, int batchAttempt)
+    {
+        if (batchAttempt == 0)
+        {
+            return 0;
+        }
+
+        message.Headers.TryGetValue(MessageHeaders.Retry.AttemptCount.Key, out var previous);
+
+        return ParseDelayedRetryCount(previous) + batchAttempt;
+    }
+
+    /// <summary>
     /// Determines whether the envelope is a delayed redelivery, which only the redelivery marks
     /// with a delayed retry count.
     /// </summary>

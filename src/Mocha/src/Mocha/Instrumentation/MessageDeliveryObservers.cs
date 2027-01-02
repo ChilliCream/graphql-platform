@@ -9,10 +9,34 @@ internal sealed partial class MessageDeliveryObservers(
     IHostInfo host,
     ILogger<MessageDeliveryObservers> logger)
 {
+    /// <summary>
+    /// Reports the event to the observers. An event of a batch is reported once for each message
+    /// of the batch, with the context of that message.
+    /// </summary>
     public void Report(in MessageDeliveryEvent delivery)
     {
+        if (delivery.Context is not IBatchConsumeContext batch)
+        {
+            var attempt = delivery.Context?.Features.Get<RetryFeature>()?.CurrentAttempt;
+            Notify(delivery, delivery.Attempt ?? ToAttempt(attempt));
+            return;
+        }
+
+        var batchAttempt = batch.Features.Get<RetryFeature>()?.CurrentAttempt ?? 0;
+
+        for (var i = 0; i < batch.Message.Count; i++)
+        {
+            var message = ((IConsumeContextWrapper)batch.Message.GetContext(i)).Inner;
+
+            Notify(
+                delivery with { Context = message, Envelope = message.Envelope },
+                ToAttempt(RedeliveryExecutor.GetMessageAttempt(message, batchAttempt)));
+        }
+    }
+
+    private void Notify(in MessageDeliveryEvent delivery, int? attempt)
+    {
         var features = delivery.Context?.Features;
-        var attempt = features?.Get<RetryFeature>()?.CurrentAttempt;
         var isStored =
             delivery.Kind is MessageDeliveryKind.Scheduled or MessageDeliveryKind.Enqueued
             && !string.IsNullOrEmpty(delivery.Token);
@@ -20,7 +44,7 @@ internal sealed partial class MessageDeliveryObservers(
         {
             Host = delivery.Host ?? host,
             Consumer = delivery.Consumer ?? GetConsumer(features),
-            Attempt = delivery.Attempt ?? (attempt == 0 ? null : attempt),
+            Attempt = attempt,
             DeliveryId = delivery.DeliveryId ?? features?.Get<ReceiveDeliveryFeature>()?.DeliveryId,
             Sender = delivery.Sender ?? GetSender(delivery.Context),
             Parked = delivery.Parked ?? (isStored ? GetStoredKind(delivery.Envelope) : null),
@@ -55,6 +79,10 @@ internal sealed partial class MessageDeliveryObservers(
 
         Report(new(MessageDeliveryKind.HandlerSucceeded, context, context.Envelope));
     }
+
+    // 0 stands for no attempt.
+    private static int? ToAttempt(int? attempt)
+        => attempt == 0 ? null : attempt;
 
     private static Consumer? GetConsumer(IFeatureCollection? features)
     {
