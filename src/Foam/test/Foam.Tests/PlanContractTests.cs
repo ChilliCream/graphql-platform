@@ -685,6 +685,8 @@ public sealed class PlanContractTests
 
     private readonly record struct TypedOutcome(Result<int> Untyped) : IStepResult<TypedOutcome, int>
     {
+        public bool IsOk => Untyped.IsOk;
+
         public static TypedOutcome From(Result<int> result) => new(result);
     }
 }

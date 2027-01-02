@@ -393,6 +393,8 @@ public sealed class StepExecutorTests
 
     private readonly record struct TypedResult(int Number) : IStepResult<TypedResult, int>
     {
+        public bool IsOk => true;
+
         public static TypedResult From(Result<int> result) => new(result.Value);
     }
 }

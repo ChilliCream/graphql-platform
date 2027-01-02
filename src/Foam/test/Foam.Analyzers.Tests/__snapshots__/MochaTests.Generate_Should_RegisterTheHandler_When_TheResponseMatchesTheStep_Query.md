@@ -475,6 +475,9 @@ public static class FoamConsumerStepsMediatorExtensions
         global::System.ArgumentNullException.ThrowIfNull(builder);
         global::Microsoft.Extensions.DependencyInjection.FoamServiceCollectionExtensions.AddFoam(builder.Services);
         global::Area.Request.Handler.Register(builder);
+        global::Mocha.Mediator.MediatorHostBuilderExtensions.AddFailureCheck<global::Foam.IStepResult>(
+            builder,
+            static result => !result.IsOk);
         return builder;
     }
 }

@@ -75,6 +75,7 @@ Send a query with `sender.QueryAsync(new GetProject(1), cancellationToken)`.
 - **Send at the edge, compose inside.** Inside a composition, create the operation directly: `new GetProject(Id).Then(...)`. The step then runs in the same plan, and the build checks its errors and conditions. Only the outer message goes through Mocha's pipeline.
 - **To send a message from a step, write a leaf** that takes `ISender` as a parameter of `Execute` and translates the response into its own `Ok` and `Error`.
 - **A message starts with no facts and no scoped resources.** Run the check and open the transaction inside its `Execute`. A `[Requires<...>]` on a message is [FOAM603](../diagnostics/foam603.md), and a missing resource is [FOAM502](../diagnostics/foam502.md).
+- **A returned error rolls back a mediator transaction.** With `UseEntityFrameworkTransactions`, the generated registration checks the final result. If the step recovers with `OrElse` and returns success, the transaction commits. To skip the transaction for a command, configure `ShouldCreateTransaction` to return `false` for it. This check does not apply to message bus handlers.
 - **One interface for each step.** Two message interfaces are [FOAM602](../diagnostics/foam602.md).
 - **Keep the names `Result`, `Error` and `Handler` free** on a message record. Foam generates them.
 - **Steps and handwritten handlers can share a project.** The `Mocha.Analyzers` package generates its own registration method for the handwritten handlers. Call it next to `AddProjectsSteps`.

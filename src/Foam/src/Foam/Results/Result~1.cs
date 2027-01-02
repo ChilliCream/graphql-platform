@@ -5,7 +5,7 @@ namespace Foam;
 /// <summary>
 /// A completed step. A successful value can be null.
 /// </summary>
-public readonly struct Result<T> : IUnobservedStep, IStep<T>
+public readonly struct Result<T> : IUnobservedStep, IStep<T>, IStepResult
 {
     private static readonly Plan<Result<T>, T> s_plan = new(
         PlanNode.LeafAsync<Result<T>, T>(

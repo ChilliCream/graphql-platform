@@ -103,7 +103,7 @@ Step endpoints work with Native AOT.
 
 In an application that uses the [Mocha mediator](../mocha/mediator/index.md), a Foam step can itself be the message that you send. Foam generates the handler that runs the step, so you do not have to write one that only forwards the call. The step also goes through your mediator's middleware like any other message.
 
-To use this integration, the project that contains your steps needs the `Mocha.Mediator` package. If you also write Mocha handlers yourself and use the `Mocha.Analyzers` package to register them, you can keep them in the same C# project as your steps. Mocha then generates one registration method for your handlers and Foam generates [another one for the steps](#register-the-steps), so call both.
+To use this integration, the project that contains your steps needs a version of `Mocha.Mediator` that provides `AddFailureCheck`. If you also write Mocha handlers yourself and use the `Mocha.Analyzers` package to register them, you can keep them in the same C# project as your steps. Mocha then generates one registration method for your handlers and Foam generates [another one for the steps](#register-the-steps), so call both.
 
 ## Turn a step into a query or a command
 
@@ -216,6 +216,14 @@ For a command, call `SendAsync` instead, for example `sender.SendAsync(new Renam
 The result is the same as when you run the step with an [executor](./running-steps.md). The steps get their services from the service scope that Mocha supplies. Exceptions, including those from cancellation, go back to the code that sent the message.
 
 [Tracing and listeners](./observing-steps.md) that you register with `AddFoam()` also observe the steps of a message. To [check the registered services at startup](./running-steps.md#check-services-at-startup), call `services.AddFoam().ValidateOnStart()` as usual, because `AddProjectSteps` does not check them.
+
+## Roll back on a declared error
+
+With `UseEntityFrameworkTransactions`, Mocha rolls back a command's transaction when the command returns a failed Foam result, just as it does when the command throws. The caller still receives the declared error. The generated `AddProjectSteps()` registers the check whether you call it before or after `UseEntityFrameworkTransactions`.
+
+The transaction uses the final response. If the step handles an error with `OrElse` and returns success, or middleware inside the transaction replaces the failure with success, Mocha commits.
+
+To keep writes from a command even when it returns a declared error, configure [`ShouldCreateTransaction`](../mocha/mediator/pipeline-and-middleware.md#customizing-transaction-scope) to return `false` for that command. Its saves then commit without a surrounding mediator transaction. The Foam check applies only to the mediator, not the message bus.
 
 ## Send a message from a step
 

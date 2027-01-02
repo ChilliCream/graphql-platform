@@ -64,6 +64,7 @@ public sealed class StartupServiceCheckTests
         builder.Services.AddScoped<Probe>();
         builder.Services.AddScoped<QueryGate>();
         builder.Services.AddScoped<Action>(static _ => static () => { });
+        builder.Services.AddDbContext<TransactionDbContext>();
         builder.Services.AddMediator().AddProjectSteps();
         return builder;
     }

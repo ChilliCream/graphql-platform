@@ -52,6 +52,11 @@ internal sealed class MochaModuleFileBuilder(string module, ImmutableArray<strin
             cancellationToken.ThrowIfCancellationRequested();
             Writer.Line($"{name}.Handler.Register(builder);");
         }
+        Writer.Line("global::Mocha.Mediator.MediatorHostBuilderExtensions.AddFailureCheck<global::Foam.IStepResult>(");
+        Writer.IncreaseIndent();
+        Writer.Line("builder,");
+        Writer.Line("static result => !result.IsOk);");
+        Writer.DecreaseIndent();
         Writer.Line("return builder;");
         Writer.Close();
     }

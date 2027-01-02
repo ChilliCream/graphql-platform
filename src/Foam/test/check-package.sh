@@ -12,6 +12,18 @@ dotnet pack src/Foam.AspNetCore -c Release --no-restore -o "$work/feed" -m:1
 dotnet pack src/Foam.Resilience -c Release --no-restore -o "$work/feed" -m:1
 dotnet pack src/Foam.Testing/Foam.Testing.csproj -c Release --no-restore -o "$work/feed" -m:1
 dotnet pack src/Foam.Testing/Compilation/Foam.Testing.Compilation.csproj -c Release --no-restore -o "$work/feed" -m:1
+
+# Give each run a private Mocha version; the restore below only resolves Mocha from this feed.
+mocha_version="0.0.0-foam-smoke.r${work##*.}"
+mocha_version="${mocha_version,,}"
+mocha_packages=(Mocha.Abstractions Mocha.Mediator.Abstractions Mocha.Utilities Mocha.Mediator)
+pack_start=$SECONDS
+for name in "${mocha_packages[@]}"; do
+    dotnet pack "../Mocha/src/$name/$name.csproj" -c Release --no-restore -o "$work/feed" -m:1 \
+        -p:PackageVersion="$mocha_version"
+done
+printf 'Packed Mocha %s in %ss.\n' "$mocha_version" "$((SECONDS - pack_start))"
+
 cp "$root/../../global.json" "$work/"
 export DOTNET_CLI_HOME="$work/home"
 cache="${NUGET_PACKAGES:-$HOME/.nuget/packages}"
@@ -351,7 +363,7 @@ diff -u expected.txt actual.txt
 cd "$work"
 dotnet new console --no-restore --framework net11.0 -o Compilation
 cd Compilation
-# Resolve Foam only from this run's feed, even if the cache has the same version.
+# Resolve Foam and Mocha only from this run's feed, even if the cache has the same version.
 ln -s "$cache" "$work/restore-cache"
 cat > NuGet.Config <<'CONFIG'
 <configuration>
@@ -363,6 +375,7 @@ cat > NuGet.Config <<'CONFIG'
     <packageSource key="feed">
       <package pattern="Foam" />
       <package pattern="Foam.*" />
+      <package pattern="Mocha.*" />
     </packageSource>
     <packageSource key="cache">
       <package pattern="*" />
@@ -399,11 +412,21 @@ cat > Mocha.csproj <<'PROJECT'
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Foam" Version="0.1.0" />
-    <PackageReference Include="Mocha.Mediator" Version="16.8.1" />
+    <PackageReference Include="Mocha.Mediator" Version="[MOCHA_SMOKE_VERSION]" />
   </ItemGroup>
 </Project>
 PROJECT
-dotnet restore --source "$work/feed" --source "$cache" -p:NuGetAudit=false -m:1
+sed -i "s/MOCHA_SMOKE_VERSION/$mocha_version/" Mocha.csproj
+dotnet restore --configfile "$work/Compilation/NuGet.Config" -p:NuGetAudit=false -m:1
+for name in "${mocha_packages[@]}"; do
+    id="${name,,}"
+    if ! cmp -s "$work/feed/$name.$mocha_version.nupkg" \
+        "$NUGET_PACKAGES/$id/$mocha_version/$id.$mocha_version.nupkg"; then
+        printf 'Expected %s %s from the private feed.\n' "$name" "$mocha_version" >&2
+        exit 1
+    fi
+done
+printf 'Restored %s Mocha packages from the private feed.\n' "${#mocha_packages[@]}"
 cat > Projects.cs <<'PROJECTS'
 using Foam;
 using static Foam.Flow;
