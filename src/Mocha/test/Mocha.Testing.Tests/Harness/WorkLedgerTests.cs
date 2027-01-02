@@ -814,6 +814,26 @@ public sealed class WorkLedgerTests
     }
 
     [Theory]
+    [InlineData(MessageDeliveryKind.ScheduleCommitted, 1)]
+    [InlineData(MessageDeliveryKind.ScheduleRolledBack, 0)]
+    public void Pending_Should_FollowTheScheduling_When_ItsOutcomeIsToldAfterAll(
+        MessageDeliveryKind outcome,
+        int pending)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        ledger.Account(ScheduledInTransaction("t1", s_later));
+        ledger.Account(Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1"));
+
+        // act
+        ledger.Account(Outcome(outcome, "t1"));
+
+        // assert
+        Assert.Empty(Unknown(ledger));
+        Assert.Equal(pending, Pending(ledger).Count);
+    }
+
+    [Theory]
     [InlineData(MessageDeliveryKind.ScheduleCommitted, 0)]
     [InlineData(MessageDeliveryKind.ScheduleRolledBack, 1)]
     public void Pending_Should_FollowTheCancellation_When_ItsOutcomeIsToldAfterAll(
