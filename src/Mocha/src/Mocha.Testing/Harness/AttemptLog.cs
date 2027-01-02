@@ -246,8 +246,9 @@ internal sealed class AttemptLog
 
     private void AddDeadLetter(HarnessEvent item)
     {
-        // A transport reports a dead letter without a consumer and without the message object.
-        var last = item.Consumer is null ? AttemptsOf(item).LastOrDefault() : null;
+        // A transport reports a dead letter without the message object, and can report it
+        // without a consumer.
+        var last = AttemptsOf(item).LastOrDefault();
         var handler = HandlerOf(item.Consumer ?? last?.Consumer);
         // Without a context the envelope can hold a message id only.
         var envelope = item.HasContext ? item.Envelope : last?.Envelope ?? item.Envelope;

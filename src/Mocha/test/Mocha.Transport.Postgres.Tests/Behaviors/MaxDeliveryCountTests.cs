@@ -203,6 +203,30 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Receive_Should_ReportTheFailedHandlerAndAttempt_When_TheExceptionLeavesThePipeline()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var observer = new SettlementObserver();
+        await using var bus = await CreateFailingHandlerBusAsync(db, observer, ErrorQueue.Default);
+        await SetMaxDeliveryCountAsync(db, 2);
+        await HoldReleasedMessagesAsync(db);
+
+        // act
+        await PublishAsync(bus, "A");
+        var released = await observer.NextSettlementAsync();
+        await MakeMessagesDueAsync(db);
+        var deadLetter = await observer.NextSettlementAsync();
+        var source = await observer.NextSettlementAsync();
+
+        // assert
+        var handler = typeof(FailingHandler);
+        Assert.Equal(
+            [(Released, handler, 2), (DeadLettered, handler, 2), (Acknowledged, handler, 2)],
+            new[] { released, deadLetter, source }.Select(s => (s.Kind, s.Handler, s.Attempt)));
+    }
+
+    [Fact]
     public async Task ReadMessagesAsync_Should_ReturnNothing_When_MaxDeliveryCountIsReached()
     {
         // arrange
@@ -479,6 +503,48 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
             .BuildTestBusAsync();
     }
 
+    // The handler always throws, and without the fault and dead letter middlewares its exception
+    // reaches the transport. One retry makes the last attempt of a delivery the second one.
+    private static Task<TestBus> CreateFailingHandlerBusAsync(
+        DatabaseContext db,
+        SettlementObserver observer,
+        ErrorQueue errorQueue)
+    {
+        var builder = new ServiceCollection()
+            .AddMessageBus()
+            .AddDiagnosticEventListener(observer)
+            .AddResilience(
+                policy => policy
+                    .On<InvalidOperationException>()
+                    .Retry(1, TimeSpan.Zero, RetryBackoffType.Constant))
+            .AddEventHandler<FailingHandler>();
+
+        return builder
+            .AddPostgres(t =>
+            {
+                t.ConnectionString(db.ConnectionString);
+                RemoveFaultMiddlewares(t);
+                var endpoint = t.Endpoint(QueueName).Handler<FailingHandler>().MaxConcurrency(1);
+
+                if (errorQueue == ErrorQueue.Disabled)
+                {
+                    endpoint.DisableFaultEndpoint();
+                }
+            })
+            .BuildTestBusAsync();
+    }
+
+    // Both would otherwise take the exception of a handler before it reaches the transport.
+    internal static void RemoveFaultMiddlewares(IPostgresMessagingTransportDescriptor transport)
+        => ((IMessagingDescriptor<PostgresTransportConfiguration>)transport)
+            .Extend()
+            .Configuration
+            .ReceivePipelineModifiers
+            .Add(
+                pipeline => pipeline.RemoveAll(
+                    m => m.Key == ReceiveMiddlewares.Fault.Key
+                        || m.Key == ReceiveMiddlewares.DeadLetter.Key));
+
     private static async Task PublishAsync(TestBus bus, string id)
     {
         using var scope = bus.Provider.CreateScope();
@@ -575,7 +641,13 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         JsonElement Errors,
         JsonElement Headers);
 
-    private sealed record Settlement(MessageDeliveryKind Kind, string? MessageId, Exception? Exception, Uri? Address);
+    private sealed record Settlement(
+        MessageDeliveryKind Kind,
+        string? MessageId,
+        Exception? Exception,
+        Uri? Address,
+        Type? Handler,
+        int? Attempt);
 
     private enum ErrorQueue
     {
@@ -598,6 +670,12 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
             probe.Handled.Enqueue(message.Id);
             return ValueTask.CompletedTask;
         }
+    }
+
+    public sealed class FailingHandler : IEventHandler<Work>
+    {
+        public ValueTask HandleAsync(Work message, CancellationToken cancellationToken)
+            => throw new InvalidOperationException(MiddlewareFailure);
     }
 
     public sealed class FailedWorkConsumer(HandlerProbe probe) : IConsumer<Work>
@@ -658,7 +736,9 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
                         delivery.Kind,
                         delivery.Envelope?.MessageId,
                         delivery.Exception,
-                        delivery.Address));
+                        delivery.Address,
+                        delivery.Consumer?.Identity,
+                        delivery.Attempt));
             }
         }
 

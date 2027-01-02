@@ -1,6 +1,4 @@
-using System.Runtime.CompilerServices;
 using Mocha.Features;
-using Mocha.Middlewares;
 
 namespace Mocha.Transport.Postgres.Features;
 
@@ -20,7 +18,7 @@ public sealed class PostgresReceiveFeature : IPooledFeature
     /// </summary>
     public Guid TransportMessageId { get; set; }
 
-    internal StrongBox<MessageEnvelope?>? Settlement { get; set; }
+    internal PostgresSettlement? Settlement { get; set; }
 
     /// <inheritdoc />
     public void Initialize(object state)

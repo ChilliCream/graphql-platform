@@ -167,6 +167,77 @@ public sealed class PostgresHarnessContractTests(PostgresFixture fixture) : Harn
         Assert.Equal(["o1"], handled.Ids);
     }
 
+    [Fact]
+    public async Task DeadLettered_Should_HoldTheMessageAndHandler_When_TheTransportMovesAFailedMessage()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var db = await fixture.CreateDatabaseAsync($"harness_{Guid.NewGuid():N}");
+        // Without the fault middlewares the exception of the handler reaches the transport.
+        var host = await StartHostAsync(
+            db,
+            builder => builder
+                .AddDiagnosticEventListener(recorder)
+                .AddEventHandler<TransportContractTests.FailingOrderHandler>(),
+            t =>
+            {
+                MaxDeliveryCountTests.RemoveFaultMiddlewares(t);
+                t.Endpoint("orders").Handler<TransportContractTests.FailingOrderHandler>();
+            });
+        await using var hostDisposal = host;
+        await SetMaxDeliveryCountAsync(db, 1);
+
+        // act
+        await host.RunAsync(
+            async bus => await bus.PublishAsync(new OrderCreated { OrderId = "o1" }, TestToken));
+        await recorder.WaitAsync(MessageDeliveryKind.Acknowledged, "/q/orders", 1, TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        var dead = Assert.Single(host.Harness.DeadLettered<OrderCreated>());
+        Assert.Equal(
+            ("o1", typeof(TransportContractTests.FailingOrderHandler)),
+            (dead.Message.OrderId, dead.Handler));
+    }
+
+    // A host whose receive pipeline the test shapes itself.
+    private static async Task<HarnessHost> StartHostAsync(
+        DatabaseContext db,
+        Action<IMessageBusHostBuilder> configure,
+        Action<IPostgresMessagingTransportDescriptor> configureTransport)
+    {
+        var builder = new ServiceCollection().AddMessageBusTestHarness().AddMessageBus();
+        configure(builder);
+        builder.AddPostgres(
+            t =>
+            {
+                t.ConnectionString(db.ConnectionString);
+                configureTransport(t);
+            });
+        var host = new HarnessHost(builder.Services.BuildServiceProvider(), static () => default);
+
+        try
+        {
+            await host.Harness.StartAsync(TestToken);
+            return host;
+        }
+        catch
+        {
+            await host.DisposeAsync();
+            throw;
+        }
+    }
+
+    private static async Task SetMaxDeliveryCountAsync(DatabaseContext db, int maxDeliveryCount)
+    {
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            $"ALTER TABLE mocha_message ALTER COLUMN max_delivery_count SET DEFAULT {maxDeliveryCount}";
+        await command.ExecuteNonQueryAsync(TestToken);
+    }
+
     private static ReceiveMiddlewareConfiguration FailFirstDelivery()
     {
         var deliveries = 0;
