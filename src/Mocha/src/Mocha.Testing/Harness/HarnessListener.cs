@@ -63,6 +63,7 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
             Message = delivery.Kind is MessageDeliveryKind.AttemptSucceeded
                 or MessageDeliveryKind.AttemptFailed
                 or MessageDeliveryKind.DeadLettered
+                or MessageDeliveryKind.NoConsumerMatched
                 && context is not null
                     ? MessageOf(context, delivery.Envelope)
                     : null,

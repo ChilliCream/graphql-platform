@@ -974,6 +974,21 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
                     .Kind(ReceiveEndpointKind.Error)
                     .Consumer<OrderErrorConsumer>();
                 break;
+
+            case ContractTopology.UnhandledSubscription:
+                transport.DeclareTopic(OrdersTopic);
+                transport.Endpoint(OrdersQueue).Handler<FirstOrderHandler>();
+                transport.Endpoint(PaymentsQueue).Handler<PaymentHandler>();
+                // Subscriptions are added before the endpoints declare their queues.
+                transport.DeclareQueue(OrdersQueue);
+                transport.DeclareQueue(PaymentsQueue);
+                transport.DeclareSubscription(OrdersTopic, OrdersQueue);
+                transport.DeclareSubscription(OrdersTopic, PaymentsQueue);
+                transport
+                    .DispatchEndpoint("contract-orders-dispatch")
+                    .ToTopic(OrdersTopic)
+                    .Publish<OrderCreated>();
+                break;
         }
     }
 

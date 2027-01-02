@@ -17,6 +17,11 @@ internal static class HarnessText
     // text grow with the square of the length of the chain.
     private const int MaxDepth = 50;
 
+    /// <summary>
+    /// The line of a delivery that matched no handler.
+    /// </summary>
+    public const string SkippedLine = "skipped, no handler matched";
+
     private static readonly JsonWriterOptions s_oneLine =
         new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -118,9 +123,11 @@ internal static class HarnessText
             .ThenBy(a => a.Text, StringComparer.Ordinal)
             .Select(a => a.Text);
 
-        var deadLetters = entries
+        var others = entries
             .Where(e => !IsAttempt(e))
-            .Select(_ => "moved to the error queue");
+            .Select(
+                e => e.Kind == AttemptKind.Skipped ? SkippedLine : "moved to the error queue")
+            .Order(StringComparer.Ordinal);
 
         var type = message is null
             ? tree.MessageOf(entries[0].Event).Type
@@ -132,7 +139,7 @@ internal static class HarnessText
             head += $"\n  {content}";
         }
 
-        return Block(head, attempts.Concat(deadLetters));
+        return Block(head, attempts.Concat(others));
     }
 
     private static string VerbOf(Node node, AttemptEntry[] entries, HarnessTree tree)

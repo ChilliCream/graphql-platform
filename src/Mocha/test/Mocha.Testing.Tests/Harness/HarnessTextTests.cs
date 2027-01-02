@@ -77,6 +77,37 @@ public sealed class HarnessTextTests
     }
 
     [Fact]
+    public async Task ToString_Should_SayThatTheMessageWasSkipped_When_NoHandlerMatched()
+    {
+        // arrange
+        await using var provider = await StartAsync(
+            bus => bus.AddEventHandler<OrderPlacedHandler>());
+        var queue = provider
+            .GetRequiredService<IMessagingRuntime>()
+            .Transports
+            .Single()
+            .ReceiveEndpoints
+            .Single(e => e.Kind == ReceiveEndpointKind.Default)
+            .Source
+            .Address;
+        await using var scope = provider.CreateAsyncScope();
+        await scope.ServiceProvider
+            .GetRequiredService<IMessageBus>()
+            .SendAsync(new OrderShipped("A1"), new SendOptions { Endpoint = queue }, CT);
+        await HarnessOf(provider).WaitUntilIdleAsync(CT);
+
+        // act
+        var text = HarnessOf(provider).ToString();
+
+        // assert
+        Assert.Equal(
+            "HarnessTextTests.OrderShipped  sent\n"
+            + "  {\"OrderId\":\"A1\"}\n"
+            + "└─ skipped, no handler matched",
+            text);
+    }
+
+    [Fact]
     public async Task ToString_Should_PlaceTheRequestAndTheReplyBelowTheirSenders_When_Answered()
     {
         // arrange

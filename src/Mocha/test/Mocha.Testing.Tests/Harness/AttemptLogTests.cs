@@ -156,7 +156,7 @@ public sealed class AttemptLogTests
         var log = new AttemptLog();
         var consumer = new OrderConsumer();
         ObserveAttempt(log, consumer, failure: new InvalidOperationException("declined"));
-        log.MarkRead(static _ => true);
+        log.MarkRead(AttemptKind.Failed, static _ => true);
         ObserveAttempt(log, consumer, failure: null);
 
         // act

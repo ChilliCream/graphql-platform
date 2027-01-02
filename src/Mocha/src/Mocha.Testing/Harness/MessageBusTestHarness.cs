@@ -509,6 +509,22 @@ public sealed class MessageBusTestHarness
             static message => message is T);
 
     /// <summary>
+    /// The messages that reached the host and matched no handler, one entry for each delivery. A
+    /// message that cannot be deserialized is only in <see cref="Skipped()"/>.
+    /// </summary>
+    /// <typeparam name="T">A type that the messages are assignable to.</typeparam>
+    /// <returns>A new list, in the order things happened.</returns>
+    /// <exception cref="MessageBusTestHarnessException">
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
+    /// </exception>
+    public IReadOnlyList<Skipped<T>> Skipped<T>()
+        => ReadSkipped<T>(
+            $"harness.Skipped<{MessageTypeName.Format(typeof(T))}>",
+            static message => message is T,
+            static skipped => skipped.Message);
+
+    /// <summary>
     /// The times a saga moved to another state. A step that stays in its state has no entry, and
     /// neither has one that was rolled back with its failed attempt.
     /// </summary>
@@ -632,6 +648,21 @@ public sealed class MessageBusTestHarness
     /// </exception>
     public IReadOnlyList<DeadLettered<object>> DeadLettered()
         => ReadDeadLettered<object>("harness.DeadLettered", static _ => true);
+
+    /// <summary>
+    /// The entries of <see cref="Skipped{T}"/> for every message type, and those of messages that
+    /// cannot be deserialized, which have their envelope as the message.
+    /// </summary>
+    /// <returns>A new list, in the order things happened.</returns>
+    /// <exception cref="MessageBusTestHarnessException">
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
+    /// </exception>
+    public IReadOnlyList<Skipped<object>> Skipped()
+        => ReadSkipped<object>(
+            "harness.Skipped",
+            static _ => true,
+            static skipped => skipped.Message ?? skipped.Envelope);
 
     /// <summary>
     /// Handles the message type with the answer, from the messages that arrive after this call.
@@ -894,7 +925,18 @@ public sealed class MessageBusTestHarness
             static (message, dead)
                 => new(message, dead.Envelope!, dead.Handler!, dead.Exception!));
 
-    // The messages whose failed attempts the call reads, or null when it reads no failures.
+    private Skipped<T>[] ReadSkipped<T>(
+        string call,
+        Predicate<object?> covers,
+        Func<AttemptEntry, object?> messageOf)
+        => Read<T, Skipped<T>>(
+            AttemptKind.Skipped,
+            call,
+            covers,
+            messageOf,
+            static (message, skipped) => new(message, skipped.Envelope!));
+
+    // The messages whose entries the call marks as read, or null when it marks none.
     private TEntry[] Read<T, TEntry>(
         AttemptKind kind,
         string call,
@@ -907,7 +949,7 @@ public sealed class MessageBusTestHarness
 
         var attempts = covers is null
             ? _recorder.Attempts(kind, call)
-            : _recorder.ReadFailures(kind, call, covers);
+            : _recorder.ReadAndMark(kind, call, covers);
 
         var entries = new List<TEntry>();
         foreach (var ended in attempts)

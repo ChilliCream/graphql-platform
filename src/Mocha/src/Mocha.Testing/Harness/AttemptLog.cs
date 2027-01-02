@@ -4,8 +4,9 @@ using Mocha.Sagas;
 namespace Mocha.Testing;
 
 /// <summary>
-/// Holds one entry for each ended attempt of a handler and for each message that went to an error
-/// queue, what was lost without a failed handler, and the saga steps to another state.
+/// Holds one entry for each ended attempt of a handler, for each message that went to an error
+/// queue and for each delivery that matched no handler, what was lost without a failed handler,
+/// and the saga steps to another state.
 /// </summary>
 internal sealed class AttemptLog
 {
@@ -14,6 +15,9 @@ internal sealed class AttemptLog
     // The failed attempts, and the dead letters of deliveries without a failed handler, that no
     // read of the test has covered yet.
     private readonly List<AttemptEntry> _unread = [];
+
+    // The skipped messages that no read of the test has covered yet.
+    private readonly List<AttemptEntry> _unreadSkipped = [];
 
     // The dead letters that no handler caused and the messages dropped with an exception, both
     // of deliveries without a failed handler. No read covers them.
@@ -81,6 +85,10 @@ internal sealed class AttemptLog
                 AddDeadLetter(item);
                 break;
 
+            case MessageDeliveryKind.NoConsumerMatched:
+                AddSkipped(item);
+                break;
+
             // A message that is dropped without an exception, as an expired one, is no failure.
             case MessageDeliveryKind.Discarded
                 when item.Exception is not null && !HasFailedHandler(item):
@@ -101,6 +109,7 @@ internal sealed class AttemptLog
     {
         _entries.Clear();
         _unread.Clear();
+        _unreadSkipped.Clear();
         _lost.Clear();
         _running.Clear();
         _ended.Clear();
@@ -135,20 +144,28 @@ internal sealed class AttemptLog
     public AttemptEntry[] Of(AttemptKind kind) => [.. _entries.Where(e => e.Kind == kind)];
 
     /// <summary>
-    /// The attempts and the dead letters, without the dropped messages.
+    /// The attempts, the dead letters and the skipped messages, without the dropped messages.
     /// </summary>
     public AttemptEntry[] All() => [.. _entries];
 
     /// <summary>
-    /// Reads the failures recorded so far whose message the read covers.
+    /// Reads the entries recorded so far whose message the read covers: the skipped messages for
+    /// a read of the skipped messages, and the failures for a read of another list.
     /// </summary>
-    public void MarkRead(Predicate<object?> covers) => _unread.RemoveAll(e => covers(e.Message));
+    public void MarkRead(AttemptKind kind, Predicate<object?> covers)
+        => (kind == AttemptKind.Skipped ? _unreadSkipped : _unread)
+            .RemoveAll(e => covers(e.Message));
 
     /// <summary>
     /// The failed attempts and the dead letters of deliveries without a failed handler that no
     /// read covered, and the dead letters and dropped messages that no read can cover.
     /// </summary>
     public AttemptEntry[] Unread() => [.. _unread, .. _lost];
+
+    /// <summary>
+    /// The skipped messages that no read covered.
+    /// </summary>
+    public AttemptEntry[] UnreadSkipped() => [.. _unreadSkipped];
 
     // Each step starts in the state that the step before it ended in. Where no step does, the
     // earliest reported one follows.
@@ -217,6 +234,20 @@ internal sealed class AttemptLog
         {
             _unread.Add(entry);
         }
+    }
+
+    private void AddSkipped(HarnessEvent item)
+    {
+        var entry = new AttemptEntry(
+            AttemptKind.Skipped,
+            item,
+            item.Message,
+            item.Envelope,
+            Handler: null,
+            Attempt: null,
+            Exception: null);
+        _entries.Add(entry);
+        _unreadSkipped.Add(entry);
     }
 
     private void AddDeadLetter(HarnessEvent item)
@@ -290,6 +321,7 @@ internal enum AttemptKind
     Consumed,
     Failed,
     DeadLettered,
+    Skipped,
 
     /// <summary>A dead letter that no handler caused. No list reads it.</summary>
     UnhandledDeadLetter,
@@ -302,8 +334,9 @@ internal enum AttemptKind
 
 /// <summary>
 /// One entry, with the event that created it. A null message cannot be deserialized, or a
-/// transport reported its dead letter without one. Only an unhandled dead letter and a dropped
-/// message can lack the envelope or the handler, and only the former the exception.
+/// transport reported its dead letter without one. An unhandled dead letter and a dropped message
+/// can lack the envelope or the handler, and the former the exception. A skipped message has no
+/// handler, attempt or exception.
 /// </summary>
 internal sealed record AttemptEntry(
     AttemptKind Kind,

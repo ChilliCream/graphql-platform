@@ -202,8 +202,9 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// The entries of one list of attempts or dead letters. Fails while the outcome of an outbox
-    /// row is unknown, and with the list of the pending work while the host has some.
+    /// The entries of one list of attempts, dead letters or skipped messages. Fails while the
+    /// outcome of an outbox row is unknown, and with the list of the pending work while the host
+    /// has some.
     /// </summary>
     public AttemptEntry[] Attempts(AttemptKind kind, string call)
     {
@@ -228,16 +229,17 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// The entries of a list of failures or dead letters. The call reads the failures recorded so
-    /// far whose message it covers. A call that fails reads nothing.
+    /// The entries of a list of failures, dead letters or skipped messages. The call reads what
+    /// was recorded so far and whose message it covers: a list of skipped messages reads those,
+    /// and the other lists read failures. A call that fails reads nothing.
     /// </summary>
-    public AttemptEntry[] ReadFailures(AttemptKind kind, string call, Predicate<object?> covers)
+    public AttemptEntry[] ReadAndMark(AttemptKind kind, string call, Predicate<object?> covers)
     {
-        // One lock, so that no failure is recorded between the list and the marks.
+        // One lock, so that nothing is recorded between the list and the marks.
         lock (_sync)
         {
             var entries = Attempts(kind, call);
-            _attempts.MarkRead(covers);
+            _attempts.MarkRead(kind, covers);
             return entries;
         }
     }

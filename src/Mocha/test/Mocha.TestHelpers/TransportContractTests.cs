@@ -16,7 +16,13 @@ public enum ContractTopology
     UnconsumedErrorQueue,
     ConsumedErrorQueue,
     ReturningHandlerErrorQueue,
-    SharedQueue
+    SharedQueue,
+
+    /// <summary>
+    /// A published <see cref="OrderCreated"/> goes to the orders queue, which handles it, and to
+    /// a queue whose handler takes another type.
+    /// </summary>
+    UnhandledSubscription
 }
 
 public sealed record HandlerRun(
@@ -86,6 +92,8 @@ public abstract class TransportContractTests
     public const string OrdersErrorQueue = "contract-orders_error";
     public const string OrdersSkippedQueue = "contract-orders_skipped";
     public const string UnconsumedQueue = "contract-unconsumed";
+    public const string OrdersTopic = "contract-orders-topic";
+    public const string PaymentsQueue = "contract-payments";
 
     protected static CancellationToken TestToken => TestContext.Current.CancellationToken;
 

@@ -412,6 +412,18 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
                     .Consumer<OrderErrorConsumer>()
                     .Kind(ReceiveEndpointKind.Error);
                 break;
+
+            case ContractTopology.UnhandledSubscription:
+                transport.DeclareTopic(OrdersTopic);
+                transport.Queue(OrdersQueue).Handler<FirstOrderHandler>();
+                transport.Queue(PaymentsQueue).Handler<PaymentHandler>();
+                transport.DeclareBinding(OrdersTopic, OrdersQueue);
+                transport.DeclareBinding(OrdersTopic, PaymentsQueue);
+                transport
+                    .DispatchEndpoint("contract-orders-dispatch")
+                    .ToTopic(OrdersTopic)
+                    .Publish<OrderCreated>();
+                break;
         }
     }
 

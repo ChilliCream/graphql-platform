@@ -41,8 +41,8 @@ internal sealed record HarnessEvent
     public object? Call { get; init; }
 
     /// <summary>
-    /// The received message object, on the end of an attempt and on a dead letter, or null when
-    /// there is none or it cannot be deserialized.
+    /// The received message object, on the end of an attempt, on a dead letter and on a message
+    /// that no consumer matched, or null when there is none or it cannot be deserialized.
     /// </summary>
     public object? Message { get; init; }
 

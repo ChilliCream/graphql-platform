@@ -555,6 +555,10 @@ public abstract partial class HarnessContractTests
         _ = list switch
         {
             "Consumed" => (object)harness.Consumed(),
+            "Skipped" => harness.Skipped(),
+            "Skipped<object>" => harness.Skipped<object>(),
+            "Skipped<OrderPlaced>" => harness.Skipped<OrderPlaced>(),
+            "Skipped<OrderShipped>" => harness.Skipped<OrderShipped>(),
             "Failed" => harness.Failed(),
             "Failed<object>" => harness.Failed<object>(),
             "Failed<OrderPlaced>" => harness.Failed<OrderPlaced>(),
