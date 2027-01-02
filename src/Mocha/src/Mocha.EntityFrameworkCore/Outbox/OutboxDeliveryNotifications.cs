@@ -24,6 +24,7 @@ internal sealed class OutboxDeliveryNotifications
 
     // The scheduled rows that an ambient transaction stored or cancelled, by row id.
     private ConcurrentDictionary<Guid, Entry>? _ambientSchedules;
+
     private Guid _transactionId;
     private bool _isExternalTransaction;
     private bool _isAsking;
@@ -243,35 +244,37 @@ internal sealed class OutboxDeliveryNotifications
         return entry;
     }
 
+    /// <summary>
+    /// Ends the tracking that <see cref="BeginSchedule"/> started, once the statement ran or failed.
+    /// </summary>
     public void EndSchedule(DbContext context, Entry entry, bool changed)
     {
-        var tracked = FindSchedule(entry.RowId, entry.TransactionId);
-
-        if (tracked == entry)
+        if (!changed)
         {
-            if (!changed)
-            {
-                _written.Remove(entry);
-            }
-        }
-        else if (!changed)
-        {
+            // Removes only an entry that was tracked for this statement.
+            _written.Remove(entry);
             return;
         }
-        else if (tracked is not null)
+
+        var tracked = FindSchedule(entry.RowId, entry.TransactionId);
+
+        if (tracked is null)
+        {
+            if (context.Database.CurrentTransaction is null
+                && context.GetSystemTransaction() is { } ambient)
+            {
+                var schedules = _ambientSchedules ??= new();
+                schedules[entry.RowId] = entry;
+                ambient.TransactionCompleted +=
+                    (_, _) => schedules.TryRemove(new(entry.RowId, entry));
+                AfterSave(entry, ambient);
+            }
+        }
+        else if (tracked != entry)
         {
             tracked.IsCancelled |= tracked.Write == TrackedWrite.ScheduledRow
                 && entry.Write == TrackedWrite.CancelledRow;
             _asked.Remove(entry.RowId);
-        }
-        else if (context.Database.CurrentTransaction is null
-            && context.GetSystemTransaction() is { } ambient)
-        {
-            var schedules = _ambientSchedules ??= new();
-            schedules[entry.RowId] = entry;
-            ambient.TransactionCompleted +=
-                (_, _) => schedules.TryRemove(new(entry.RowId, entry));
-            AfterSave(entry, ambient);
         }
     }
 

@@ -100,6 +100,29 @@ public sealed class PostgresScheduleOutcomeTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task SchedulePublishAsync_Should_ReportNoOutcome_When_ContextHasNoExtension()
+    {
+        // arrange
+        await using var host = await StartAsync<ScheduleDbContext>(
+            static ef => ef.UsePostgresScheduling(),
+            configureServices: static (services, connectionString) => services.AddScoped(
+                _ => new ScheduleDbContext(
+                    new DbContextOptionsBuilder<ScheduleDbContext>()
+                        .UseTestNpgsql(connectionString)
+                        .Options)));
+        await using var scope = host.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+
+        // act
+        var token = await ScheduleAsync(bus);
+        await transaction.RollbackAsync(TestToken);
+
+        // assert
+        Assert.Equal([(Scheduled, null)], host.Observer.Of(token));
+    }
+
+    [Fact]
     public async Task SchedulePublishAsync_Should_ReportCommitted_When_TransactionCommits()
     {
         // arrange
@@ -883,7 +906,8 @@ public sealed class PostgresScheduleOutcomeTests(PostgresFixture fixture)
         Action<IEntityFrameworkCoreBuilder> configure,
         bool observe = true,
         ScriptedDispatch? dispatch = null,
-        Action<NpgsqlConnectionStringBuilder>? configureConnection = null)
+        Action<NpgsqlConnectionStringBuilder>? configureConnection = null,
+        Action<IServiceCollection, string>? configureServices = null)
         where TContext : DbContext
     {
         var connectionString = await fixture.CreateDatabaseAsync();
@@ -899,6 +923,7 @@ public sealed class PostgresScheduleOutcomeTests(PostgresFixture fixture)
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDbContext<TContext>(o => o.UseTestNpgsql(connectionString));
+        configureServices?.Invoke(services, connectionString);
 
         var builder = services.AddMessageBus();
         builder.AddEntityFramework<TContext>(configure);

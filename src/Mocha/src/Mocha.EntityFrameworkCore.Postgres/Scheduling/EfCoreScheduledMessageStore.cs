@@ -39,26 +39,17 @@ internal sealed class EfCoreScheduledMessageStore(
 
     private readonly SemaphoreSlim _semaphore = new(1, 1);
     private PooledArrayWriter? _arrayWriter;
-    private DbContextOutboxState? _detachedState;
 
     /// <inheritdoc />
     public Guid? TransactionId
-    {
-        get
-        {
-            if (originalDbContext.Database.CurrentTransaction is null
-                && !originalDbContext.HasSystemTransaction())
-            {
-                return null;
-            }
+        => State is { } state
+            && (originalDbContext.Database.CurrentTransaction is not null
+                || originalDbContext.HasSystemTransaction())
+                ? state.GetTransactionId(originalDbContext, Guid.Empty)
+                : null;
 
-            var state = State ?? (_detachedState ??= new DbContextOutboxState());
-
-            return state.GetTransactionId(originalDbContext, Guid.Empty);
-        }
-    }
-
-    // A context without the messaging extension has no state and no transaction interceptors.
+    // A context without the messaging extension has no state and no transaction interceptors, so
+    // nothing could follow a transaction id.
     private DbContextOutboxState? State
         => originalDbContext.GetInfrastructure().GetService<DbContextOutboxState>();
 
