@@ -1,7 +1,7 @@
 namespace Mocha.Sagas;
 
 /// <summary>The outcome of an individual saga delivery.</summary>
-public enum SagaOutcome
+internal enum SagaOutcome
 {
     /// <summary>No route selected the saga.</summary>
     NotMatched,
@@ -28,7 +28,7 @@ public enum SagaOutcome
 /// <param name="PreviousState">The loaded state name, or null for a new or missing instance.</param>
 /// <param name="State">The resulting state name, including the name of a removed final state.</param>
 /// <param name="Outcome">The outcome of the saga operation.</param>
-public readonly record struct SagaExecutionResult(
+internal readonly record struct SagaExecutionResult(
     string SagaName,
     Guid? SagaId,
     string? PreviousState,

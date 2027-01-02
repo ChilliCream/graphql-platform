@@ -368,13 +368,13 @@ public class SagaExecutionResultTests
         public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 
-    public sealed record Observation(
+    internal sealed record Observation(
         bool HasSagaFeature,
         SagaExecutionResult? Result,
         string? CapturedState,
         Exception? Error);
 
-    public sealed class Probe
+    internal sealed class Probe
     {
         private readonly Channel<Observation> _observations = Channel.CreateUnbounded<Observation>();
         private readonly Lock _lock = new();

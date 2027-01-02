@@ -44,7 +44,7 @@ public abstract partial class Saga : IFeatureProvider
     /// <summary>
     /// Returns a detached copy of the state using this saga's configured serializer.
     /// </summary>
-    public TState CopyState<TState>(TState state) where TState : SagaStateBase
+    internal TState CopyState<TState>(TState state) where TState : SagaStateBase
     {
         ArgumentNullException.ThrowIfNull(state);
         var serializer = StateSerializer ?? throw ThrowHelper.SagaNotInitialized();

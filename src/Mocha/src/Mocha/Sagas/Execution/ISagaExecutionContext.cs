@@ -17,7 +17,7 @@ public class SagaFeature : IPooledFeature
     /// <summary>
     /// The result of this attempt, or null while the store transaction is in progress.
     /// </summary>
-    public SagaExecutionResult? Result { get; private set; }
+    internal SagaExecutionResult? Result { get; private set; }
 
     internal SagaStateBase? State { get; set; }
     internal Guid? SagaId { get; set; }
@@ -43,7 +43,7 @@ public class SagaFeature : IPooledFeature
     /// Copies a saved or removed state using the configured serializer.
     /// Returns null if this attempt did not save or remove a state.
     /// </summary>
-    public TState? CaptureState<TState>() where TState : SagaStateBase
+    internal TState? CaptureState<TState>() where TState : SagaStateBase
         => Result?.Outcome is SagaOutcome.Saved or SagaOutcome.Removed && State is TState state
             ? _saga!.CopyState(state)
             : null;
