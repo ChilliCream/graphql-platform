@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mocha\Mocha.csproj" />
+    <ProjectReference Include="..\..\src\Mocha.EntityFrameworkCore.Postgres\Mocha.EntityFrameworkCore.Postgres.csproj" />
     <ProjectReference Include="..\..\src\Mocha.Hosting\Mocha.Hosting.csproj" />
     <ProjectReference Include="..\..\src\Mocha.Inbox\Mocha.Inbox.csproj" />
     <ProjectReference Include="..\..\src\Mocha.Testing\Mocha.Testing.csproj" />
@@ -40,6 +41,9 @@
     <ProjectReference
       Include="..\..\..\CookieCrumble\src\CookieCrumble.Analyzers\CookieCrumble.Analyzers.csproj"
       OutputItemType="Analyzer"
+    />
+    <ProjectReference
+      Include="..\..\..\CookieCrumble\src\CookieCrumble.Resources.PostgreSql\CookieCrumble.Resources.PostgreSql.csproj"
     />
     <ProjectReference
       Include="..\..\..\CookieCrumble\src\CookieCrumble.Resources.RabbitMQ\CookieCrumble.Resources.RabbitMQ.csproj"
