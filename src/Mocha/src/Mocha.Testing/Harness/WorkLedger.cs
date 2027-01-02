@@ -713,7 +713,9 @@ internal sealed class WorkLedger(TimeProvider clock)
                 AccountScheduleOutcome(item, token, transaction);
                 break;
 
-            case MessageDeliveryKind.Retrying or MessageDeliveryKind.CircuitOpen
+            case MessageDeliveryKind.Retrying
+                or MessageDeliveryKind.CircuitOpen
+                or MessageDeliveryKind.BatchWaiting
                 when item is { Parked: not null, Source: { } source, DeliveryId: { } id }
                 // On the system clock the wait ends by itself, so the delivery stays pending.
                 && clock != TimeProvider.System:

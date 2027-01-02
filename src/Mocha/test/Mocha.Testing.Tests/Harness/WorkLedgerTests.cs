@@ -1246,6 +1246,76 @@ public sealed class WorkLedgerTests
     }
 
     [Fact]
+    public void Pending_Should_ParkTheDelivery_When_ItWaitsForItsBatchOnATestClock()
+    {
+        // arrange
+        var clock = new FakeTimeProvider(s_now);
+        var ledger = Delivering(clock);
+
+        // act
+        ledger.Account(BatchWaiting());
+        var pending = Kinds(ledger);
+        var parked = Parked(ledger).Select(p => (p.Kind, p.Due, p.Queue)).ToArray();
+        clock.Advance(TimeSpan.FromHours(1));
+
+        // assert
+        Assert.Empty(pending);
+        Assert.Equal([(ParkedDeliveryKind.Batch, s_later, Orders)], parked);
+        Assert.Equal([PendingWorkKind.Receive, PendingWorkKind.QueuedCopy], Kinds(ledger));
+    }
+
+    [Fact]
+    public void Pending_Should_KeepTheDelivery_When_ABatchCollectsOnTheSystemClock()
+    {
+        // arrange
+        var ledger = Delivering(TimeProvider.System);
+
+        // act
+        ledger.Account(BatchWaiting());
+
+        // assert
+        Assert.Equal([PendingWorkKind.Receive, PendingWorkKind.QueuedCopy], Kinds(ledger));
+    }
+
+    [Fact]
+    public void Pending_Should_ListTheDeliveryAgain_When_TheAttemptOfItsBatchStarts()
+    {
+        // arrange
+        var ledger = Delivering(new FakeTimeProvider(s_now));
+        ledger.Account(BatchWaiting());
+
+        // act
+        ledger.Account(BatchWaiting() with { Delivery = MessageDeliveryKind.AttemptStarted });
+
+        // assert
+        Assert.Equal([PendingWorkKind.Receive, PendingWorkKind.QueuedCopy], Kinds(ledger));
+    }
+
+    // A waiting message that is cancelled has no event of its own.
+    [Theory]
+    [InlineData(MessageDeliveryKind.Retrying, ParkedDeliveryKind.Retry)]
+    [InlineData(MessageDeliveryKind.CircuitOpen, ParkedDeliveryKind.CircuitBreaker)]
+    [InlineData(MessageDeliveryKind.BatchWaiting, ParkedDeliveryKind.Batch)]
+    public void Parked_Should_BeEmpty_When_TheReceiveScopeOfAWaitingMessageCloses(
+        MessageDeliveryKind waiting,
+        ParkedDeliveryKind kind)
+    {
+        // arrange
+        var ledger = Consuming(new FakeTimeProvider(s_now), Orders);
+        var work = new object();
+        ledger.Account(Copy(MessageDeliveryKind.Enqueued, Orders));
+        ledger.Account(Receive(HarnessStage.ReceiveStarted, work));
+        ledger.Account(Retrying() with { Delivery = waiting, Parked = kind });
+
+        // act
+        ledger.Account(Receive(HarnessStage.ReceiveEnded, work));
+
+        // assert
+        Assert.Empty(Parked(ledger));
+        Assert.Equal([PendingWorkKind.QueuedCopy], Kinds(ledger));
+    }
+
+    [Fact]
     public void Parked_Should_ListEachWaitWithItsDueTime_When_WorkOfEveryKindWaits()
     {
         // arrange
@@ -2047,6 +2117,13 @@ public sealed class WorkLedgerTests
             DeliveryId = "d1",
             Parked = ParkedDeliveryKind.Retry,
             DueTime = s_later
+        };
+
+    private static HarnessEvent BatchWaiting()
+        => Retrying() with
+        {
+            Delivery = MessageDeliveryKind.BatchWaiting,
+            Parked = ParkedDeliveryKind.Batch
         };
 
     private static HarnessEvent CircuitOpen()
