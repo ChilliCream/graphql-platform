@@ -306,6 +306,67 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
             await scheduler.ExecuteAsync("""SELECT COUNT(*) FROM "app"."deferred";"""));
     }
 
+    [Theory]
+    [InlineData(1990)]
+    [InlineData(2050)]
+    public async Task ProcessAsync_Should_SendNewerMessageFirst_When_OlderOneKeepsFailing(int year)
+    {
+        // arrange
+        await using var scheduler = await CreateSchedulerAsync(StartOf(year));
+        scheduler.AlwaysFails = "A";
+        await scheduler.InsertAsync("A", StartOf(year) - TimeSpan.FromHours(2));
+        await scheduler.InsertAsync("B", StartOf(year) - TimeSpan.FromHours(1));
+        // Stands for a pause that lasts as long as the lease: it has ended at the next claim.
+        scheduler.AfterPass = () => scheduler.ExecuteAsync(
+            """
+            UPDATE "scheduled_messages" SET "leased_until" = NOW() - INTERVAL '1 second'
+            WHERE "leased_until" > NOW();
+            """);
+
+        // act
+        scheduler.Start();
+        var first = await scheduler.NextAttemptAsync();
+        var second = await scheduler.NextAttemptAsync();
+        var third = await scheduler.NextAttemptAsync();
+
+        // assert
+        Assert.Equal(("A", 1, 0), (first.Name, first.Number, first.Passes));
+        Assert.Equal(("B", 1, 1), (second.Name, second.Number, second.Passes));
+        Assert.Equal(("A", 2), (third.Name, third.Number));
+    }
+
+    [Theory]
+    [InlineData(1990)]
+    [InlineData(2050)]
+    public async Task ProcessAsync_Should_RetryInTheOrderOfTheLeases_When_TwoMessagesFailed(
+        int year)
+    {
+        // arrange
+        await using var scheduler = await CreateSchedulerAsync(StartOf(year));
+        await scheduler.InsertAsync("A", StartOf(year) - TimeSpan.FromHours(2));
+        await scheduler.InsertAsync("B", StartOf(year) - TimeSpan.FromHours(1));
+        // Both have failed, and the lease of A, which is due earlier, ended after the lease of B.
+        await scheduler.ExecuteAsync(
+            """
+            UPDATE "scheduled_messages"
+            SET "times_sent" = 1,
+                "leased_until" = NOW() - CASE
+                    WHEN "scheduled_time" =
+                        (SELECT MIN("scheduled_time") FROM "scheduled_messages")
+                    THEN INTERVAL '1 second'
+                    ELSE INTERVAL '2 seconds'
+                END;
+            """);
+
+        // act
+        scheduler.Start();
+        var first = await scheduler.NextAttemptAsync();
+        var second = await scheduler.NextAttemptAsync();
+
+        // assert
+        Assert.Equal(("B", "A"), (first.Name, second.Name));
+    }
+
     private static DateTimeOffset StartOf(int year)
         => new DateTimeOffset(year, 1, 1, 12, 0, 0, TimeSpan.Zero).AddTicks(1_234_565);
 
@@ -351,9 +412,9 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
         var scheduler = new Scheduler(connectionString, provider, options, clock, signal, logs);
         scheduler.Dispatch = new ScriptedDispatch(async attempt =>
         {
-            scheduler.Record(attempt);
+            var name = scheduler.Record(attempt);
 
-            if (failFirstSend && attempt.Number == 1)
+            if ((failFirstSend && attempt.Number == 1) || name == scheduler.AlwaysFails)
             {
                 throw new InvalidOperationException("The broker is unreachable.");
             }
@@ -436,6 +497,7 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
                     if (args.CurrentState == ConnectionState.Closed)
                     {
                         Interlocked.Increment(ref _passes);
+                        AfterPass?.Invoke().GetAwaiter().GetResult();
                     }
                 };
                 return connection;
@@ -453,6 +515,16 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
         public ScriptedDispatch Dispatch { get; set; } = null!;
 
         /// <summary>
+        /// Gets or sets the name of the message whose sends all fail.
+        /// </summary>
+        public string? AlwaysFails { get; set; }
+
+        /// <summary>
+        /// Runs when a pass has ended, before the dispatcher goes on.
+        /// </summary>
+        public Func<Task>? AfterPass { get; set; }
+
+        /// <summary>
         /// Gets the number of passes of the dispatcher that have ended.
         /// </summary>
         public int Passes => Volatile.Read(ref _passes);
@@ -462,7 +534,7 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
                 .GetRequiredService<ScheduledMessageDispatcher>()
                 .ProcessAsync(_cancellation.Token);
 
-        public void Record(DispatchAttempt attempt)
+        public string Record(DispatchAttempt attempt)
         {
             var message = JsonSerializer.Deserialize<ClockEvent>(
                 attempt.Envelope.Body.Span,
@@ -470,6 +542,8 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
 
             _attempts.Writer.TryWrite(
                 new Attempt(message.Name, attempt.Number, Clock.GetUtcNow(), Passes));
+
+            return message.Name;
         }
 
         public Task<Attempt> NextAttemptAsync() => ReadAsync(_attempts);

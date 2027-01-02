@@ -25,8 +25,8 @@ internal sealed class ScheduledMessageQueries
     public string NextWakeUp { get; set; } = null!;
 
     /// <summary>
-    /// Gets or sets the SQL statement that locks a single message that is due at <c>@now</c> and
-    /// has no running lease, leases it, counts the attempt, and returns the ID and envelope.
+    /// Gets or sets the SQL statement that leases and returns a single message that is due at
+    /// <c>@now</c>: one never tried, by due time, else the one whose lease ended first.
     /// </summary>
     public string ProcessMessage { get; set; } = null!;
 
@@ -79,13 +79,17 @@ internal sealed class ScheduledMessageQueries
                 UPDATE {t.QualifiedTableName}
                 SET "{t.TimesSent}" = "{t.TimesSent}" + 1,
                     "{t.LeasedUntil}" = NOW() + INTERVAL '{RetryDelaySeconds} seconds'
-                WHERE "{t.Id}" = (
-                    SELECT "{t.Id}" FROM {t.QualifiedTableName}
-                    WHERE "{t.ScheduledTime}" <= @now
-                      AND ("{t.LeasedUntil}" IS NULL OR "{t.LeasedUntil}" <= NOW())
+                WHERE "{t.Id}" = COALESCE(
+                    (SELECT "{t.Id}" FROM {t.QualifiedTableName}
+                    WHERE "{t.ScheduledTime}" <= @now AND "{t.LeasedUntil}" IS NULL
                     ORDER BY "{t.ScheduledTime}"
                     FOR UPDATE SKIP LOCKED
-                    LIMIT 1
+                    LIMIT 1),
+                    (SELECT "{t.Id}" FROM {t.QualifiedTableName}
+                    WHERE "{t.ScheduledTime}" <= @now AND "{t.LeasedUntil}" <= NOW()
+                    ORDER BY "{t.LeasedUntil}", "{t.ScheduledTime}"
+                    FOR UPDATE SKIP LOCKED
+                    LIMIT 1)
                 )
                 RETURNING
                     "{t.Id}",
