@@ -294,7 +294,13 @@ public abstract class DispatchEndpoint : IDispatchEndpoint
             throw;
         }
 
-        observers.Report(new(MessageDeliveryKind.TransportSent, context, context.Envelope));
+        var delivery = context.Features.Get<DispatchDeliveryFeature>();
+        observers.Report(
+            new(MessageDeliveryKind.TransportSent, context, context.Envelope)
+            {
+                Broker = delivery?.Broker,
+                DeliveryId = delivery?.DeliveryId
+            });
     }
 
     // TODO complete lifecycle

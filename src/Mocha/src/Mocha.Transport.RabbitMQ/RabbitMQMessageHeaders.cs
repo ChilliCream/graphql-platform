@@ -31,7 +31,13 @@ internal static class RabbitMQMessageHeaders
     public static readonly ContextDataKey<long> DeliverBy = new("x-deliver-by");
 
     /// <summary>
+    /// Header key for the id that the copies of one send share, written when somebody observes deliveries.
+    /// </summary>
+    public static readonly ContextDataKey<string> DeliveryId = new("x-mocha-delivery-id");
+
+    /// <summary>
     /// Returns whether the header carries an envelope property and is therefore not a message header.
     /// </summary>
-    public static bool IsEnvelopeProperty(string key) => key == SentAt.Key || key == DeliverBy.Key;
+    public static bool IsEnvelopeProperty(string key)
+        => key == SentAt.Key || key == DeliverBy.Key || key == DeliveryId.Key;
 }

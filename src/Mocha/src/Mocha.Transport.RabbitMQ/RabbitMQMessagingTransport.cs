@@ -43,6 +43,11 @@ public sealed class RabbitMQMessagingTransport : MessagingTransport
     public IRabbitMQConnectionProvider Connection { get; private set; } = null!;
 
     /// <summary>
+    /// Gets the observers of delivery events, or <c>null</c> when nobody observes.
+    /// </summary>
+    internal MessageDeliveryObservers? Observers { get; private set; }
+
+    /// <summary>
     /// Gets the broker of the delivery events: its host, port and virtual host, without credentials.
     /// </summary>
     internal string Broker { get; private set; } = null!;
@@ -69,6 +74,8 @@ public sealed class RabbitMQMessagingTransport : MessagingTransport
             configuration.ConnectionProvider?.Invoke(context.Services)
             ?? new ConnectionFactoryRabbitMQConnectionProvider(
                 context.Services.GetApplicationServices().GetRequiredService<IConnectionFactory>());
+
+        Observers = context.Services.GetService<MessageDeliveryObservers>();
 
         var builder = new UriBuilder
         {

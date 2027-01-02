@@ -51,14 +51,15 @@ public readonly record struct MessageDeliveryEvent(
     public int? Attempt { get; init; }
 
     /// <summary>
-    /// The id of one copy of a message in one queue, the same from its enqueue to its settlement,
-    /// or <c>null</c> when the event is not about one copy or the copy has no id.
+    /// The id of a copy of a message in a queue, the same from its enqueue to its settlement, or <c>null</c>
+    /// when there is none; <see cref="Broker"/>, <see cref="Address"/> and the id together name the copy.
+    /// On <see cref="MessageDeliveryKind.TransportSent"/> it is the id that the copies of the send share.
     /// </summary>
     public string? DeliveryId { get; init; }
 
     /// <summary>
-    /// The broker that holds the queue at <see cref="Address"/>, where two hosts that report the
-    /// same broker and address mean the same queue, or <c>null</c> when none is reported.
+    /// The broker that holds the queue at <see cref="Address"/> or that took the send, or <c>null</c> when
+    /// none is reported. Two hosts that report the same broker and address mean the same queue.
     /// </summary>
     public string? Broker { get; init; }
 

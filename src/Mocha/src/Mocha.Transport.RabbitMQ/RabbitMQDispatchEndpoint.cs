@@ -41,6 +41,10 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
         // scope while the publish is in flight.
         var timeProvider = context.Services.GetTimeProvider();
 
+        // Production messages carry no delivery id, and their dispatch works out no routing.
+        var observers = transport.Observers;
+        var deliveryId = observers is null ? null : Guid.NewGuid().ToString("D");
+
         // A request is published once its reply queue exists and is consumed, so the reply cannot be dropped.
         if (transport.ReplyReceiveEndpoint is RabbitMQReceiveEndpoint replyEndpoint
             && envelope.ResponseAddress == replyEndpoint.Source.Address.ToString())
@@ -56,12 +60,13 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
         {
             await EnsureProvisionedAsync(lease, cancellationToken).ConfigureAwait(false);
 
-            var properties = RabbitMQMessageEnvelopeFormatter.Format(envelope, timeProvider);
+            var properties = RabbitMQMessageEnvelopeFormatter.Format(envelope, timeProvider, deliveryId);
             properties.EnsureHeadersFit(lease.Connection);
+            var target = GetPublishTarget(envelope);
 
             try
             {
-                await PublishAsync(lease.Channel, envelope, properties, cancellationToken)
+                await PublishAsync(lease.Channel, target, envelope, properties, cancellationToken)
                     .ConfigureAwait(false);
             }
             catch (PublishException ex)
@@ -70,13 +75,20 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
                 // The queue of the endpoint does not exist. It is declared again with its bindings, and the
                 // message is sent once more.
                 await ProvisionQueueAsync(lease, queue, cancellationToken).ConfigureAwait(false);
-                await PublishAsync(lease.Channel, envelope, properties, cancellationToken)
+                await PublishAsync(lease.Channel, target, envelope, properties, cancellationToken)
                     .ConfigureAwait(false);
             }
 
             // The channel is used again only when the broker answered the publish. A late answer must not
             // arrive during the next publish on the channel.
             lease.IsReusable = true;
+
+            // The routing is read after the confirm. A binding that the broker had at the publish is in the
+            // topology by then.
+            if (observers is not null && deliveryId is not null)
+            {
+                ReportCopies(context, observers, target, properties.Headers, deliveryId);
+            }
         }
         catch (PublishException ex)
         {
@@ -168,11 +180,39 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
             .WaitOrAbandonAsync(cancellationToken);
     }
 
-    private ValueTask PublishAsync(
-        IChannel channel,
-        MessageEnvelope envelope,
-        BasicProperties properties,
-        CancellationToken cancellationToken)
+    private void ReportCopies(
+        IDispatchContext context,
+        MessageDeliveryObservers observers,
+        PublishTarget target,
+        IDictionary<string, object?>? headers,
+        string deliveryId)
+    {
+        var sent = context.Features.GetOrSet<DispatchDeliveryFeature>();
+        sent.Broker = transport.Broker;
+        sent.DeliveryId = deliveryId;
+
+        var topology = transport.Topology;
+        var queues = RabbitMQDeliveryRouting.GetQueues(
+            topology,
+            target.Exchange.Value,
+            target.RoutingKey.Value,
+            headers);
+
+        foreach (var queue in queues)
+        {
+            observers.Report(
+                new(
+                    MessageDeliveryKind.Enqueued,
+                    Envelope: context.Envelope,
+                    Address: RabbitMQQueue.CreateAddress(topology.Address, queue))
+                {
+                    DeliveryId = deliveryId,
+                    Broker = transport.Broker
+                });
+        }
+    }
+
+    private PublishTarget GetPublishTarget(MessageEnvelope envelope)
     {
         var exchangeName = CachedString.Empty;
         var routingKey = CachedString.Empty;
@@ -248,13 +288,23 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
             }
         }
 
+        return new PublishTarget(exchangeName, routingKey);
+    }
+
+    private ValueTask PublishAsync(
+        IChannel channel,
+        PublishTarget target,
+        MessageEnvelope envelope,
+        BasicProperties properties,
+        CancellationToken cancellationToken)
+    {
         // A message sent to a missing queue is confirmed and dropped unless the broker is asked to return it.
         // A reply whose requester is gone has no queue, and is dropped.
         var mandatory = Queue is not null && Kind != DispatchEndpointKind.Reply;
 
         return channel.BasicPublishAsync(
-            exchangeName,
-            routingKey,
+            target.Exchange,
+            target.RoutingKey,
             mandatory,
             properties,
             envelope.Body,
@@ -303,6 +353,8 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
             ?? Queue as TopologyResource
             ?? throw new InvalidOperationException("Destination is not set");
     }
+
+    private readonly record struct PublishTarget(CachedString Exchange, CachedString RoutingKey);
 }
 
 file static class Extensions

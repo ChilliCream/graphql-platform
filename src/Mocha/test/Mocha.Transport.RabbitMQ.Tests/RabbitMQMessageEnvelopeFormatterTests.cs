@@ -327,8 +327,11 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         Assert.Equal(new Dictionary<string, object?> { ["x-sent-at"] = s_now.ToUnixTimeMilliseconds() }, headers);
     }
 
-    [Fact]
-    public void Format_Should_LeaveRoomForOneMoreHeader_When_ClientAddsItsSequenceNumber()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("6f1b7b2e-0d6a-4f43-9d5c-1f0f5f0b9a21")]
+    public void Format_Should_LeaveRoomForOneMoreHeader_When_ClientAddsItsSequenceNumber(
+        string? deliveryId)
     {
         // arrange
         // the client adds a header to every message that it publishes with confirmation tracking
@@ -342,7 +345,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
                 Headers = new Headers(Enumerable.Range(0, count).Select(i => new HeaderValue { Key = $"x-{i}", Value = i }))
             };
             var headers = Assert.IsType<Dictionary<string, object?>>(
-                RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers);
+                RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId).Headers);
             var capacity = headers.EnsureCapacity(0);
             headers["x-dotnet-pub-seq-no"] = 1L;
             if (headers.EnsureCapacity(0) != capacity)

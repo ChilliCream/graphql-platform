@@ -6,10 +6,13 @@ namespace Mocha.Transport.RabbitMQ;
 
 internal static class RabbitMQMessageEnvelopeFormatter
 {
-    public static BasicProperties Format(MessageEnvelope envelope, TimeProvider timeProvider)
+    public static BasicProperties Format(
+        MessageEnvelope envelope,
+        TimeProvider timeProvider,
+        string? deliveryId = null)
     {
         var publishedAt = timeProvider.GetUtcNow();
-        var headers = FormatHeaders(envelope, envelope.SentAt ?? publishedAt);
+        var headers = FormatHeaders(envelope, envelope.SentAt ?? publishedAt, deliveryId);
         var messageType = envelope.MessageType ?? headers.Get(MessageHeaders.Transport.MessageType);
 
         return new BasicProperties
@@ -26,7 +29,10 @@ internal static class RabbitMQMessageEnvelopeFormatter
         };
     }
 
-    private static IDictionary<string, object?> FormatHeaders(MessageEnvelope envelope, DateTimeOffset sentAt)
+    private static IDictionary<string, object?> FormatHeaders(
+        MessageEnvelope envelope,
+        DateTimeOffset sentAt,
+        string? deliveryId)
     {
         // The client adds the sequence number of the publish as one more header, which must not make the
         // dictionary grow.
@@ -34,6 +40,7 @@ internal static class RabbitMQMessageEnvelopeFormatter
             1 // x-dotnet-pub-seq-no
             + 1 // x-sent-at
             + (envelope.DeliverBy is not null ? 1 : 0)
+            + (deliveryId is not null ? 1 : 0)
             + (envelope.ConversationId is not null ? 1 : 0)
             + (envelope.CausationId is not null ? 1 : 0)
             + (envelope.SourceAddress is not null ? 1 : 0)
@@ -100,6 +107,11 @@ internal static class RabbitMQMessageEnvelopeFormatter
         if (envelope.DeliverBy is { } deliverBy)
         {
             headers.Set(RabbitMQMessageHeaders.DeliverBy, deliverBy.ToUnixTimeMilliseconds());
+        }
+
+        if (deliveryId is not null)
+        {
+            headers.Set(RabbitMQMessageHeaders.DeliveryId, deliveryId);
         }
 
         return headers;

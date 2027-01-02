@@ -170,6 +170,27 @@ public sealed class RabbitMQMessageEnvelopeParserTests
     }
 
     [Fact]
+    public void Parse_Should_HideOnlyTheDeliveryIdOfMocha_When_HeadersPresent()
+    {
+        // arrange
+        // a forward of the parsed envelope gets a new id, and an application keeps a header of its own
+        var args = CreateDeliverEventArgs(props =>
+            props.Headers = new Dictionary<string, object?>
+            {
+                ["x-mocha-delivery-id"] = "6f1b7b2e"u8.ToArray(),
+                ["x-delivery-id"] = "acme"u8.ToArray()
+            });
+
+        // act
+        var envelope = _parser.Parse(args, TimeProvider.System);
+
+        // assert
+        var header = Assert.Single(envelope.Headers!);
+        Assert.Equal("x-delivery-id", header.Key);
+        Assert.Equal("acme", header.Value);
+    }
+
+    [Fact]
     public void Parse_Should_RestoreExactTimes_When_PublishedLaterThanSent()
     {
         // arrange

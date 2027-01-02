@@ -65,9 +65,17 @@ public sealed class RabbitMQQueue : TopologyResource<RabbitMQQueueConfiguration>
 
     protected override void OnComplete(RabbitMQQueueConfiguration configuration)
     {
-        var address = new UriBuilder(Topology.Address);
-        address.Path = Path.Combine(address.Path, "q", configuration.Name!);
-        Address = address.Uri;
+        Address = CreateAddress(Topology.Address, configuration.Name!);
+    }
+
+    /// <summary>
+    /// Gets the address of a queue of a topology, whether the topology knows the queue or not.
+    /// </summary>
+    internal static Uri CreateAddress(Uri topologyAddress, string name)
+    {
+        var address = new UriBuilder(topologyAddress);
+        address.Path = Path.Combine(address.Path, "q", name);
+        return address.Uri;
     }
 
     internal void AddBinding(RabbitMQBinding binding)
