@@ -9,6 +9,14 @@ public abstract partial class HarnessContractTests
 {
     private const string UnknownMessageType = "urn:message:unknown";
 
+    private const string SkippedNotRead =
+        "No handler matched a message and the test never read harness.Skipped<T>().\n\n";
+
+    private const string SkippedPlacedOrder =
+        SkippedNotRead
+        + "  HarnessContractTests.OrderPlaced  sent outside a handler\n"
+        + "  └─ skipped, no handler matched";
+
     [Fact]
     public async Task Skipped_Should_HoldOneEntry_When_TheQueueHasNoHandlerForTheMessage()
     {
@@ -259,6 +267,211 @@ public abstract partial class HarnessContractTests
 
         // assert
         Assert.Empty(host.Harness.Skipped());
+    }
+
+    [Fact]
+    public async Task Verify_Should_PrintTheSkippedMessage_When_NobodyReadIt()
+    {
+        // arrange
+        var host = await StartShippingHostAsync().ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        await SendToShippingAsync(host, new OrderPlaced("o1")).ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // act
+        var unread = Assert.Throws<MessageBusTestHarnessException>(host.Harness.Verify);
+        Assert.Single(host.Harness.Skipped<OrderPlaced>());
+        var read = Record.Exception(host.Harness.Verify);
+
+        // assert
+        Assert.Equal(SkippedPlacedOrder, unread.Message);
+        Assert.Null(read);
+    }
+
+    [Fact]
+    public async Task Verify_Should_PrintThePublishedMessage_When_OneQueueHasNoHandler()
+    {
+        // arrange
+        var host = await StartUnhandledSubscriptionHostAsync().ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        await PublishCreatedOrderAsync(host, "o1").ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // act
+        var error = Assert.Throws<MessageBusTestHarnessException>(host.Harness.Verify);
+
+        // assert
+        Assert.Equal(
+            SkippedNotRead
+            + "  OrderCreated  published outside a handler\n"
+            + "  └─ skipped, no handler matched",
+            error.Message);
+    }
+
+    [Theory]
+    [InlineData("Skipped")]
+    [InlineData("Skipped<object>")]
+    public async Task Verify_Should_Pass_When_TheSkippedMessageWasRead(string read)
+    {
+        // arrange
+        var host = await StartShippingHostAsync().ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        await SendToShippingAsync(host, new OrderPlaced("o1")).ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+        Read(host.Harness, read);
+
+        // act
+        var error = Record.Exception(host.Harness.Verify);
+
+        // assert
+        Assert.Null(error);
+    }
+
+    [Theory]
+    [InlineData("Skipped<OrderShipped>")]
+    [InlineData("Failed<OrderPlaced>")]
+    [InlineData("Failed")]
+    [InlineData("DeadLettered")]
+    [InlineData("Consumed")]
+    public async Task Verify_Should_Throw_When_TheReadDoesNotCoverTheSkippedMessage(string read)
+    {
+        // arrange
+        var host = await StartShippingHostAsync().ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        await SendToShippingAsync(host, new OrderPlaced("o1")).ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+        Read(host.Harness, read);
+
+        // act
+        var error = Assert.Throws<MessageBusTestHarnessException>(host.Harness.Verify);
+
+        // assert
+        Assert.Equal(SkippedPlacedOrder, error.Message);
+    }
+
+    [Fact]
+    public async Task Verify_Should_PrintTheLaterSkippedMessageOnly_When_TheListWasReadBeforeIt()
+    {
+        // arrange
+        var host = await StartShippingHostAsync().ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        await SendToShippingAsync(host, new OrderCancelled("o1")).ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+        Assert.Single(host.Harness.Skipped());
+        await SendToShippingAsync(host, new OrderPlaced("o2")).ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // act
+        var error = Assert.Throws<MessageBusTestHarnessException>(host.Harness.Verify);
+
+        // assert
+        Assert.Equal(SkippedPlacedOrder, error.Message);
+    }
+
+    [Theory]
+    [InlineData(null, true, true)]
+    [InlineData("Failed", false, true)]
+    [InlineData("Skipped", true, false)]
+    public async Task Verify_Should_PrintTheUnreadBlocks_When_AFailureAndASkippedMessageExist(
+        string? read,
+        bool printsFailure,
+        bool printsSkipped)
+    {
+        // arrange
+        var host = await StartHostAsync(
+                ContractTopology.Conventions,
+                builder =>
+                {
+                    builder.Services.AddSingleton(new Gates());
+                    builder.AddEventHandler<FailingPlacedOrderHandler>();
+                    builder.AddEventHandler<ShipOrderHandler>();
+                })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        // The skipped message comes first, but the failures are printed first.
+        await SendToShippingAsync(host, new OrderCancelled("o2")).ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+        await PublishOrderAsync(host, "o1").ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+        if (read is not null)
+        {
+            Read(host.Harness, read);
+        }
+
+        const string skipped =
+            SkippedNotRead
+            + "  HarnessContractTests.OrderCancelled  sent outside a handler\n"
+            + "  └─ skipped, no handler matched";
+        string?[] blocks =
+            [printsFailure ? FailedPlacedOrder : null, printsSkipped ? skipped : null];
+
+        // act
+        var error = Assert.Throws<MessageBusTestHarnessException>(host.Harness.Verify);
+
+        // assert
+        Assert.Equal(
+            string.Join("\n\n", blocks.OfType<string>()),
+            WithoutStackTraces(error.Message));
+    }
+
+    [Fact]
+    public async Task Verify_Should_Pass_When_UnreadSkippedMessagesAreAllowed()
+    {
+        // arrange
+        var host = await StartShippingHostAsync(
+                builder => builder.Services.AddMessageBusTestHarness(o => o.AllowUnreadFailures()))
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        await SendToShippingAsync(host, new OrderPlaced("o1")).ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // act
+        var error = Record.Exception(host.Harness.Verify);
+
+        // assert
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public async Task Verify_Should_PrintTheTypeOfTheEnvelope_When_TheSkippedMessageIsUnreadable()
+    {
+        // arrange
+        var host = await StartShippingHostAsync(UseUnknownMessageType).ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        await SendToShippingAsync(host, new OrderPlaced("o1")).ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // act
+        // A read with a type argument does not cover a message that has no type.
+        Assert.Empty(host.Harness.Skipped<object>());
+        var unread = Assert.Throws<MessageBusTestHarnessException>(host.Harness.Verify);
+        Assert.Single(host.Harness.Skipped());
+        var read = Record.Exception(host.Harness.Verify);
+
+        // assert
+        Assert.Equal(
+            SkippedNotRead
+            + "  urn:message:unknown  sent outside a handler\n"
+            + "  └─ skipped, no handler matched",
+            unread.Message);
+        Assert.Null(read);
+    }
+
+    [Fact]
+    public async Task Verify_Should_Pass_When_TheSkippedMessageWasReset()
+    {
+        // arrange
+        var host = await StartShippingHostAsync().ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        await SendToShippingAsync(host, new OrderPlaced("o1")).ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+        await host.Harness.ResetAsync(TestToken).ConfigureAwait(false);
+
+        // act
+        var error = Record.Exception(host.Harness.Verify);
+
+        // assert
+        Assert.Null(error);
     }
 
     /// <summary>

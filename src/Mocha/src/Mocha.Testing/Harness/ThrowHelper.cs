@@ -182,17 +182,23 @@ internal static class ThrowHelper
     public static MessageBusTestHarnessException EndedWhileBusy(string busy)
         => new(string.Format(MochaTestingResources.HarnessRecorder_Verify_EndedWhileBusy, busy));
 
-    public static MessageBusTestHarnessException FailuresNotRead(string failures)
-        => new(
-            string.Format(
-                MochaTestingResources.HarnessRecorder_Verify_FailuresNotRead,
-                failures));
+    public static MessageBusTestHarnessException NotRead(IEnumerable<string> blocks)
+        => new(string.Join("\n\n", blocks));
 
-    public static MessageBusTestHarnessException LostWithoutFailure(string messages)
-        => new(
-            string.Format(
-                MochaTestingResources.HarnessRecorder_Verify_LostWithoutFailure,
-                messages));
+    public static string FailuresNotRead(string failures)
+        => string.Format(
+            MochaTestingResources.HarnessRecorder_Verify_FailuresNotRead,
+            failures);
+
+    public static string LostWithoutFailure(string messages)
+        => string.Format(
+            MochaTestingResources.HarnessRecorder_Verify_LostWithoutFailure,
+            messages);
+
+    public static string SkippedNotRead(string messages)
+        => string.Format(
+            MochaTestingResources.HarnessRecorder_Verify_SkippedNotRead,
+            messages);
 
     public static OperationCanceledException WaitCancelled(
         string busy,

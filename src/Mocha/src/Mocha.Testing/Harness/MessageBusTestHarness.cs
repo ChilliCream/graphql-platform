@@ -249,8 +249,9 @@ public sealed class MessageBusTestHarness
 
     /// <summary>
     /// The check at the end of a test: throws while the host still has messaging work, when a
-    /// handler failed and the test did not read it, when a message was lost without a failed
-    /// handler, or when a redelivery failed. It does not wait and changes nothing.
+    /// handler failed or no handler matched a message and the test did not read it, when a
+    /// message was lost without a failed handler, or when a redelivery failed. It does not wait
+    /// and changes nothing.
     /// </summary>
     /// <remarks>
     /// A failed attempt is read once <see cref="Failed{T}"/> or <see cref="DeadLettered{T}"/> was
@@ -259,12 +260,16 @@ public sealed class MessageBusTestHarness
     /// with an exception, and the last attempt of no handler for that delivery failed.
     /// Its <see cref="DeadLettered{T}"/> entry is read by the same rule. A lost message without
     /// such an entry cannot be read.
-    /// <see cref="MessageBusTestHarnessOptions.AllowUnreadFailures"/> turns off these checks only.
+    /// A skipped message is read once <see cref="Skipped{T}"/> was called after it, by the same
+    /// rule as a failed attempt. A read of skipped messages reads no failure, and a read of
+    /// failures no skipped message.
+    /// <see cref="MessageBusTestHarnessOptions.AllowUnreadFailures"/> turns off the checks of
+    /// failures, lost messages and skipped messages only.
     /// </remarks>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, a failure was not read, a message was lost without a failed handler, a
-    /// redelivery failed, the outcome of an outbox transaction is unknown, or a transport does
-    /// not report its queue deliveries.
+    /// The host is busy, a failure or a skipped message was not read, a message was lost without
+    /// a failed handler, a redelivery failed, the outcome of an outbox transaction is unknown, or
+    /// a transport does not report its queue deliveries.
     /// </exception>
     public void Verify()
     {

@@ -84,6 +84,28 @@ public sealed class SagaAloneTests
     }
 
     [Fact]
+    public async Task Verify_Should_PrintTheFaultReply_When_TheSagaHasNoOnFault()
+    {
+        // arrange
+        await using var provider = await StartAsync(bus => bus.AddSaga<ChargingSaga>());
+        var harness = HarnessOf(provider);
+        harness.On<ChargeCardRequest>().Fail(new InvalidOperationException("down"));
+        await SendAsync(provider, bus => bus.SendAsync(new PlaceOrderRequest(s_orderId), CT));
+        await harness.WaitUntilIdleAsync(CT);
+
+        // act
+        var error = Assert.Throws<MessageBusTestHarnessException>(harness.Verify);
+
+        // assert
+        Assert.Equal(
+            "No handler matched a message and the test never read harness.Skipped<T>().\n\n"
+            + "  NotAcknowledgedEvent  replied outside a handler\n"
+            + "  └─ skipped, no handler matched",
+            error.Message);
+        Assert.Single(harness.Skipped<NotAcknowledgedEvent>());
+    }
+
+    [Fact]
     public async Task WaitUntilIdleAsync_Should_Return_When_ARequestOfTheSagaIsNeverAnswered()
     {
         // arrange
@@ -452,6 +474,29 @@ public sealed class SagaAloneTests
         public Guid OrderId { get; set; }
 
         public string? Reason { get; set; }
+    }
+
+    /// <summary>
+    /// A saga without <c>OnFault</c>, which waits for ever when its request fails.
+    /// </summary>
+    public sealed class ChargingSaga : Saga<OrderState>
+    {
+        protected override void Configure(ISagaDescriptor<OrderState> descriptor)
+        {
+            descriptor
+                .Initially()
+                .OnRequest<PlaceOrderRequest>()
+                .StateFactory(r => new OrderState { Id = r.OrderId, OrderId = r.OrderId })
+                .Send(state => new ChargeCardRequest(state.OrderId))
+                .TransitionTo("Charging");
+
+            descriptor
+                .During("Charging")
+                .OnReply<ChargeCardResponse.Accepted>()
+                .TransitionTo("Placed");
+
+            descriptor.Finally("Placed").Respond(_ => new PlaceOrderResponse.Accepted());
+        }
     }
 
     public sealed class OrderSaga : Saga<OrderState>

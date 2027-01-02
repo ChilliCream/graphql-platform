@@ -1072,7 +1072,7 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
                 .Select(f => $"{f.Kind} {f.Queue}")
         ];
 
-    private static Task InsertExhaustedMessageAsync(DatabaseContext db, string messageId)
+    internal static Task InsertExhaustedMessageAsync(DatabaseContext db, string messageId)
     {
         return ExecuteAsync(
             db,

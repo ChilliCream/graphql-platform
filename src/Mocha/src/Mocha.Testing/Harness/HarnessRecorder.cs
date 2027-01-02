@@ -246,8 +246,8 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
 
     /// <summary>
     /// Fails while the outcome of an outbox row is unknown or the host has pending work, then for
-    /// a failed redelivery, and then, unless unread failures are allowed, for the failures that
-    /// were not read. Changes nothing.
+    /// a failed redelivery, and then, unless unread failures are allowed, for the failures and
+    /// the skipped messages that were not read. Changes nothing.
     /// </summary>
     public void Verify(bool unreadFailuresAllowed)
     {
@@ -263,12 +263,9 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
 
             ThrowIfRedeliveryFailed();
 
-            if (!unreadFailuresAllowed && _attempts.Unread() is { Length: > 0 } unread)
+            if (!unreadFailuresAllowed)
             {
-                var failures = _tree.Render(unread);
-                throw Array.Exists(unread, e => e.Kind == AttemptKind.Failed)
-                    ? ThrowHelper.FailuresNotRead(failures)
-                    : ThrowHelper.LostWithoutFailure(failures);
+                ThrowIfNotRead();
             }
         }
     }
@@ -285,6 +282,31 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
     }
 
     private IReadOnlyList<PendingWork> PendingCore() => WorkLedger.Pending([_ledger]);
+
+    // The failures come first, and each of the two has its own text.
+    private void ThrowIfNotRead()
+    {
+        var blocks = new List<string>();
+
+        if (_attempts.Unread() is { Length: > 0 } failed)
+        {
+            var failures = _tree.Render(failed);
+            blocks.Add(
+                Array.Exists(failed, e => e.Kind == AttemptKind.Failed)
+                    ? ThrowHelper.FailuresNotRead(failures)
+                    : ThrowHelper.LostWithoutFailure(failures));
+        }
+
+        if (_attempts.UnreadSkipped() is { Length: > 0 } skipped)
+        {
+            blocks.Add(ThrowHelper.SkippedNotRead(_tree.Render(skipped)));
+        }
+
+        if (blocks.Count > 0)
+        {
+            throw ThrowHelper.NotRead(blocks);
+        }
+    }
 
     private void ThrowIfRedeliveryFailed()
     {

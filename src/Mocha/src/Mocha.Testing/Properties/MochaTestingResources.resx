@@ -103,6 +103,11 @@ Await harness.WaitUntilIdleAsync first.
 
 {0}</value>
   </data>
+  <data name="HarnessRecorder_Verify_SkippedNotRead" xml:space="preserve">
+    <value>No handler matched a message and the test never read harness.Skipped&lt;T&gt;().
+
+{0}</value>
+  </data>
   <data name="HarnessRecorder_WaitUntilIdleAsync_Cancelled" xml:space="preserve">
     <value>The wait was cancelled while the host was still busy.
 

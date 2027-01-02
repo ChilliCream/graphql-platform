@@ -8,6 +8,8 @@ namespace Mocha.Transport.Postgres.Tests.Behaviors;
 [Collection("Postgres")]
 public sealed class PostgresHarnessContractTests(PostgresFixture fixture) : HarnessContractTests
 {
+    private DatabaseContext? _database;
+
     protected override Type TransportType => typeof(PostgresMessagingTransport);
 
     protected override async Task<HarnessHost> CreateHostAsync(
@@ -15,6 +17,7 @@ public sealed class PostgresHarnessContractTests(PostgresFixture fixture) : Harn
         Action<IMessageBusHostBuilder> configure)
     {
         var db = await fixture.CreateDatabaseAsync($"harness_{Guid.NewGuid():N}");
+        _database = db;
         var builder = new ServiceCollection().AddMessageBusTestHarness().AddMessageBus();
         configure(builder);
         builder.AddPostgres(
@@ -25,6 +28,44 @@ public sealed class PostgresHarnessContractTests(PostgresFixture fixture) : Harn
             });
 
         return new HarnessHost(builder.Services.BuildServiceProvider(), db.DisposeAsync);
+    }
+
+    [Fact]
+    public async Task Verify_Should_PrintBothBlocks_When_TheTransportMovesAMessageWithoutAType()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var host = await StartHostAsync(
+            ContractTopology.ConsumedErrorQueue,
+            builder =>
+            {
+                builder.AddDiagnosticEventListener(recorder);
+                builder.AddEventHandler<TransportContractTests.FailingOrderHandler>();
+                builder.AddConsumer<TransportContractTests.OrderErrorConsumer>();
+            });
+        await using var hostDisposal = host;
+
+        // act
+        await PostgresTransportContractTests.InsertExhaustedMessageAsync(_database!, "m1");
+        await recorder.WaitAsync(
+            MessageDeliveryKind.Acknowledged,
+            $"/q/{TransportContractTests.OrdersErrorQueue}",
+            1,
+            TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        var unread = Assert.Throws<MessageBusTestHarnessException>(host.Harness.Verify);
+        var skipped = Assert.Single(host.Harness.Skipped());
+        Assert.Same(skipped.Envelope, skipped.Message);
+        Assert.Equal(
+            "A message was moved to an error queue or dropped, although no failed handler "
+            + "attempt was recorded.\n\n"
+            + "  unknown message  sent outside a handler\n\n"
+            + "No handler matched a message and the test never read harness.Skipped<T>().\n\n"
+            + "  unknown message  sent outside a handler\n"
+            + "  └─ skipped, no handler matched",
+            unread.Message);
     }
 
     [Fact]

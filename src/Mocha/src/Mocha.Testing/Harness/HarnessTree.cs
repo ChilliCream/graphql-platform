@@ -172,40 +172,56 @@ internal sealed class HarnessTree
 
     /// <summary>
     /// Renders failed attempts, and dead letters and dropped messages without one, with their
-    /// exceptions.
+    /// exceptions, or the messages that matched no handler.
     /// </summary>
-    public string Render(IReadOnlyList<AttemptEntry> failures)
+    public string Render(IReadOnlyList<AttemptEntry> entries)
     {
-        var messages = failures
+        var messages = entries
             .GroupBy(f => KeyOf(f.Event))
             .OrderBy(g => MessageOf(g.First().Event).Order);
 
         var text = new StringBuilder();
 
-        foreach (var failed in messages)
+        foreach (var message in messages)
         {
-            AppendMessage(text, label: "", MessageOf(failed.First().Event));
+            AppendMessage(text, label: "", NamedMessageOf(message.First()));
+
+            var lines = message
+                .ToLookup(e => e.Kind is AttemptKind.Failed or AttemptKind.Skipped);
 
             // No attempt of a handler failed for a dead letter or a dropped message, so it has no
             // line of its own.
-            foreach (var lost in failed.Where(f => f.Kind != AttemptKind.Failed))
+            foreach (var lost in lines[false])
             {
                 AppendException(text, "     ", lost.Exception);
             }
 
-            var attempts = failed.Where(f => f.Kind == AttemptKind.Failed).ToList();
+            var own = lines[true].ToList();
 
-            for (var i = 0; i < attempts.Count; i++)
+            for (var i = 0; i < own.Count; i++)
             {
-                var isLast = i == attempts.Count - 1;
-                var attempt = attempts[i];
+                var isLast = i == own.Count - 1;
+                var entry = own[i];
                 text.Append(isLast ? "\n  └─ " : "\n  ├─ ")
-                    .Append($"{attempt.Event.Consumer!.Name}  failed, attempt {attempt.Attempt}");
-                AppendException(text, isLast ? "     " : "  │  ", attempt.Exception);
+                    .Append(
+                        entry.Kind == AttemptKind.Skipped
+                            ? HarnessText.SkippedLine
+                            : $"{entry.Event.Consumer!.Name}  failed, attempt {entry.Attempt}");
+                AppendException(text, isLast ? "     " : "  │  ", entry.Exception);
             }
         }
 
         return text.ToString().TrimStart('\n');
+    }
+
+    // A skipped message that cannot be read is named as its envelope says.
+    private Message NamedMessageOf(AttemptEntry entry)
+    {
+        var message = MessageOf(entry.Event);
+
+        return entry is { Kind: AttemptKind.Skipped, Message: null, Envelope.MessageType: { } type }
+            ? message with { Type = type }
+            : message;
     }
 
     private static void AppendMessage(StringBuilder text, string label, Message message)
