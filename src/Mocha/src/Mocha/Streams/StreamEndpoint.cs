@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
@@ -22,6 +23,10 @@ internal abstract class StreamEndpoint(MessagingTransport transport) : ReceiveEn
 
     private readonly ConcurrentDictionary<string, string> _inboxKeys = new(StringComparer.Ordinal);
     private ImmutableArray<ExceptionPolicyRule> _exceptionPolicyRules = [];
+    private IMessageTypeRegistry _messageTypes = null!;
+
+    // The tombstone types that the handlers of the endpoint take, by the identity of the deleted type.
+    private FrozenDictionary<string, MessageType> _tombstones = null!;
     private long _passedOver;
 
     public string StreamName { get; private set; } = null!;
@@ -29,6 +34,17 @@ internal abstract class StreamEndpoint(MessagingTransport transport) : ReceiveEn
     public string Group { get; private set; } = null!;
 
     public StreamPosition? StartFrom { get; private set; }
+
+    /// <summary>
+    /// The message type of a record that names none, or <c>null</c> when such a record is passed
+    /// over.
+    /// </summary>
+    public MessageType? DefaultMessageType { get; private set; }
+
+    /// <summary>
+    /// Whether a handler of the endpoint takes a tombstone.
+    /// </summary>
+    public bool HandlesTombstones => _tombstones.Count > 0;
 
     /// <summary>
     /// The number of partitions of this endpoint that are handled at the same time.
@@ -107,6 +123,65 @@ internal abstract class StreamEndpoint(MessagingTransport transport) : ReceiveEn
         => IsEndedBy(TerminalAction.DeadLetter, exception);
 
     /// <summary>
+    /// The message type of a record from the types that it names, or <c>null</c> when the endpoint
+    /// does not know it. A tombstone gets the tombstone type of the first named type that is taken.
+    /// </summary>
+    public MessageType? ResolveMessageType(
+        string? identity,
+        ImmutableArray<string>? enclosedIdentities,
+        bool isTombstone)
+    {
+        var enclosed = enclosedIdentities ?? [];
+
+        if (string.IsNullOrEmpty(identity)
+            && (enclosed.IsDefaultOrEmpty || enclosed.All(string.IsNullOrEmpty)))
+        {
+            if (DefaultMessageType is not { } defaultType)
+            {
+                return null;
+            }
+
+            identity = defaultType.Identity;
+            enclosed = defaultType.EnclosedMessageIdentities;
+        }
+
+        var messageType = FindMessageType(identity, isTombstone);
+
+        if (messageType is null && !enclosed.IsDefaultOrEmpty)
+        {
+            foreach (var enclosedIdentity in enclosed)
+            {
+                messageType = FindMessageType(enclosedIdentity, isTombstone);
+
+                if (messageType is not null)
+                {
+                    break;
+                }
+            }
+        }
+
+        return messageType;
+    }
+
+    private MessageType? FindMessageType(string? identity, bool isTombstone)
+    {
+        if (string.IsNullOrEmpty(identity))
+        {
+            return null;
+        }
+
+        if (isTombstone)
+        {
+            return _tombstones.GetValueOrDefault(identity);
+        }
+
+        // A record with a value must not run the handler of a delete.
+        return _messageTypes.GetMessageType(identity) is { TombstoneOf: null } messageType
+            ? messageType
+            : null;
+    }
+
+    /// <summary>
     /// The name under which the inbox records what a consumer of this endpoint has processed. Another
     /// group processes the same messages again.
     /// </summary>
@@ -137,6 +212,9 @@ internal abstract class StreamEndpoint(MessagingTransport transport) : ReceiveEn
         StreamName = stream.StreamName;
         Group = stream.Group;
         StartFrom = stream.StartFrom;
+        DefaultMessageType = stream.DefaultMessageType is { } defaultType
+            ? MessageType.Declare(context, defaultType)
+            : null;
         MaxConcurrency = stream.MaxConcurrency ?? ReceiveEndpointConfiguration.Defaults.MaxConcurrency;
         DeadLettersOnFailure = stream.DeadLettersOnFailure;
     }
@@ -149,6 +227,13 @@ internal abstract class StreamEndpoint(MessagingTransport transport) : ReceiveEn
         Logger = new NonThrowingLogger(context.Services.GetRequiredService<ILogger<StreamEndpoint>>());
         OffsetTagName = $"messaging.{MessagingSystem}.offset";
         OptionsMonitor = context.Services.GetApplicationServices().GetService<IOptionsMonitor<StreamOptions>>();
+        _messageTypes = context.Messages;
+        _tombstones = context.Router.GetInboundByEndpoint(this)
+            .Select(static route => route.MessageType)
+            .OfType<MessageType>()
+            .Where(static type => type.TombstoneOf is not null)
+            .Distinct()
+            .ToFrozenDictionary(static type => type.TombstoneOf!.Identity, StringComparer.Ordinal);
 
         var policy = ExceptionPolicyResolver.Resolve(context.Services, this);
         _exceptionPolicyRules = policy?.Rules.ToImmutableArray() ?? [];
@@ -190,6 +275,11 @@ internal abstract class StreamEndpoint<TRecord>(MessagingTransport transport) : 
     protected abstract void ConfigureContext(ReceiveContext context, TRecord record);
 
     /// <summary>
+    /// Whether the record says that its key was deleted.
+    /// </summary>
+    protected abstract bool IsTombstone(TRecord record);
+
+    /// <summary>
     /// Runs a record through the receive pipeline. The record is finished when this completes, and is not
     /// when it throws. Returns whether a handler has handled it.
     /// </summary>
@@ -203,6 +293,7 @@ internal abstract class StreamEndpoint<TRecord>(MessagingTransport transport) : 
                     static (context, run) =>
                     {
                         run.Endpoint.ConfigureContext(context, run.Record);
+                        run.IsTombstone = run.Endpoint.IsTombstone(run.Record);
                         context.Features.GetOrSet<StreamRecordFeature>().Run = run;
                     },
                     run,
@@ -231,6 +322,11 @@ internal abstract class StreamEndpoint<TRecord>(MessagingTransport transport) : 
 /// </summary>
 internal class StreamRecordRun
 {
+    /// <summary>
+    /// Whether the record says that its key was deleted.
+    /// </summary>
+    public bool IsTombstone { get; set; }
+
     /// <summary>
     /// Whether a handler has handled the record, and the policy has not discarded it.
     /// </summary>

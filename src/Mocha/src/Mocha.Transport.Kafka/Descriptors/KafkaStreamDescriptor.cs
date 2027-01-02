@@ -26,6 +26,12 @@ internal sealed class KafkaStreamDescriptor : IKafkaStreamDescriptor
         return this;
     }
 
+    public IKafkaStreamDescriptor DefaultMessageType<TMessage>() where TMessage : notnull
+    {
+        _configuration.DefaultMessageType = typeof(TMessage);
+        return this;
+    }
+
     public IKafkaStreamDescriptor StartFrom(StreamPosition position)
     {
         ArgumentNullException.ThrowIfNull(position);

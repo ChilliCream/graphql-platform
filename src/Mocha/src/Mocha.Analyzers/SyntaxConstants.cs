@@ -82,6 +82,11 @@ public static class SyntaxConstants
     public const string Saga = "Mocha.Sagas.Saga`1";
 
     /// <summary>
+    /// Gets the metadata name for the <c>Tombstone&lt;TMessage&gt;</c> record.
+    /// </summary>
+    public const string Tombstone = "Mocha.Tombstone`1";
+
+    /// <summary>
     /// Gets the metadata name for the <c>IEventRequest</c> marker interface (void return).
     /// </summary>
     public const string IEventRequest = "Mocha.IEventRequest";

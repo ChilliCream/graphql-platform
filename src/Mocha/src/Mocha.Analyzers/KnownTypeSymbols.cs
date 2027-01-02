@@ -36,6 +36,7 @@ public sealed class KnownTypeSymbols
     private Resolved<INamedTypeSymbol?>? _publisher;
     private Resolved<INamedTypeSymbol?>? _messageBusHostBuilderExtensions;
     private Resolved<INamedTypeSymbol?>? _messageBusBuilder;
+    private Resolved<INamedTypeSymbol?>? _tombstone;
 
     private KnownTypeSymbols(Compilation compilation)
     {
@@ -176,6 +177,22 @@ public sealed class KnownTypeSymbols
     /// </summary>
     public INamedTypeSymbol? IMessageBusBuilder
         => Resolve(SyntaxConstants.IMessageBusBuilder, ref _messageBusBuilder);
+
+    /// <summary>
+    /// Gets the symbol for the <c>Tombstone&lt;TMessage&gt;</c> record.
+    /// </summary>
+    public INamedTypeSymbol? Tombstone
+        => Resolve(SyntaxConstants.Tombstone, ref _tombstone);
+
+    /// <summary>
+    /// Gets the message type that <paramref name="type"/> deletes when it is a tombstone, and
+    /// <see langword="null"/> otherwise.
+    /// </summary>
+    public ITypeSymbol? GetDeletedType(ITypeSymbol type)
+        => type is INamedTypeSymbol { TypeArguments.Length: 1 } namedType
+            && SymbolEqualityComparer.Default.Equals(namedType.OriginalDefinition, Tombstone)
+                ? namedType.TypeArguments[0]
+                : null;
 
     private INamedTypeSymbol? Resolve(string metadataName, ref Resolved<INamedTypeSymbol?>? field)
     {

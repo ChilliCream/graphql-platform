@@ -672,7 +672,7 @@ public sealed class MessagingGenerator : IIncrementalGenerator
             {
                 if (syntaxInfo is MessagingHandlerInfo { Diagnostics.Count: 0 } handler)
                 {
-                    requiredTypes.Add(handler.MessageTypeName);
+                    requiredTypes.Add(handler.DeletedMessageTypeName ?? handler.MessageTypeName);
 
                     if (handler.ResponseTypeName is not null)
                     {
@@ -718,7 +718,7 @@ public sealed class MessagingGenerator : IIncrementalGenerator
         {
             if (syntaxInfo is MessagingHandlerInfo { Diagnostics.Count: 0 } handler)
             {
-                requiredMessageTypes.Add(handler.MessageTypeName);
+                requiredMessageTypes.Add(handler.DeletedMessageTypeName ?? handler.MessageTypeName);
 
                 if (handler.ResponseTypeName is not null)
                 {

@@ -12,7 +12,12 @@ internal sealed class DispatchPartitionKeyMiddleware
 
     public ValueTask InvokeAsync(IDispatchContext context, DispatchDelegate next)
     {
-        if (context.MessageType is not null
+        if (context.Message is ITombstone tombstone)
+        {
+            // The deleted key is the partition key, so the tombstone lands with the records of the key.
+            context.Headers.Set(MessageHeaders.PartitionKey, tombstone.Key);
+        }
+        else if (context.MessageType is not null
             && context.Message is not null
             && context.MessageType.Features.TryGet<PartitionKeyExtractor>(out var extractor)
             && extractor.Extract(context.Message) is { } partitionKey)

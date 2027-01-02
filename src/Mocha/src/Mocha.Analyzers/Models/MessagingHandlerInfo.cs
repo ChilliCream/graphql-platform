@@ -37,6 +37,10 @@ namespace Mocha.Analyzers;
 /// or <see langword="null"/> when the handler returns no response or the response type has no source
 /// declaration in this compilation.
 /// </param>
+/// <param name="DeletedMessageTypeName">
+/// The fully qualified type name of the message that a tombstone deletes, or
+/// <see langword="null"/> when the handler does not handle a tombstone.
+/// </param>
 public sealed record MessagingHandlerInfo(
     string HandlerTypeName,
     string HandlerNamespace,
@@ -50,7 +54,8 @@ public sealed record MessagingHandlerInfo(
     LocationInfo? Location,
     LocationInfo? DeclarationLocation,
     DeclaredTypeInfo? DeclaredMessageType,
-    DeclaredTypeInfo? DeclaredResponseType) : SyntaxInfo
+    DeclaredTypeInfo? DeclaredResponseType,
+    string? DeletedMessageTypeName) : SyntaxInfo
 {
     /// <inheritdoc />
     public override string OrderByKey => $"MsgHandler:{Kind}:{MessageTypeName}:{HandlerTypeName}";

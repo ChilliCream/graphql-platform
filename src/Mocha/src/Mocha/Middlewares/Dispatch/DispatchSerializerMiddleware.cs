@@ -28,25 +28,48 @@ internal sealed class DispatchSerializerMiddleware()
                 throw ThrowHelper.DispatchMessageTypeRequired();
             }
 
-            if (context.ContentType is null)
+            if (context.MessageType.TombstoneOf is { } deletedType)
             {
-                throw ThrowHelper.DispatchContentTypeRequired();
+                // Refused here, before an outbox or a scheduler stores the message.
+                if (!context.Transport.SupportsTombstones)
+                {
+                    throw ThrowHelper.TombstonesNotSupported(
+                        context.Transport.Name,
+                        deletedType.RuntimeType);
+                }
+
+                // There is no content. The content type says so, also in a stored envelope.
+                context.ContentType = MessageContentType.Tombstone;
             }
-
-            var serializer = context.MessageType.GetSerializer(context.ContentType);
-
-            if (serializer is null)
+            else
             {
-                throw ThrowHelper.DispatchSerializerNotFound(context.ContentType.Value, context.MessageType.Identity);
+                Serialize(context, context.Message, context.MessageType);
             }
-
-            serializer.Serialize(context.Message, context.Body);
 
             // Envelope is materialized after serialization so body metadata reflects final bytes.
             context.Envelope = context.CreateEnvelope();
         }
 
         await next(context).ConfigureAwait(false);
+    }
+
+    private static void Serialize(IDispatchContext context, object message, MessageType messageType)
+    {
+        if (context.ContentType is null)
+        {
+            throw ThrowHelper.DispatchContentTypeRequired();
+        }
+
+        var serializer = messageType.GetSerializer(context.ContentType);
+
+        if (serializer is null)
+        {
+            throw ThrowHelper.DispatchSerializerNotFound(
+                context.ContentType.Value,
+                messageType.Identity);
+        }
+
+        serializer.Serialize(message, context.Body);
     }
 
     public static DispatchMiddlewareConfiguration Create()
@@ -71,6 +94,9 @@ public static class DispatchContextExtensions
     /// <returns>A new message envelope populated from the context.</returns>
     public static MessageEnvelope CreateEnvelope(this IDispatchContext context)
     {
+        // A tombstone names the type it deletes.
+        var messageType = context.MessageType?.TombstoneOf ?? context.MessageType;
+
         return new MessageEnvelope
         {
             MessageId = context.MessageId,
@@ -82,8 +108,8 @@ public static class DispatchContextExtensions
             ResponseAddress = context.ResponseAddress?.ToString(),
             FaultAddress = context.FaultAddress?.ToString(),
             ContentType = context.ContentType?.Value,
-            MessageType = context.MessageType?.Identity,
-            EnclosedMessageTypes = context.MessageType?.EnclosedMessageIdentities,
+            MessageType = messageType?.Identity,
+            EnclosedMessageTypes = messageType?.EnclosedMessageIdentities,
             Host = context.Host,
             SentAt = context.SentAt,
             DeliverBy = context.DeliverBy,

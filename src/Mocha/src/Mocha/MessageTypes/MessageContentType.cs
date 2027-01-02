@@ -24,6 +24,11 @@ public sealed record MessageContentType(string Value)
     public static readonly MessageContentType Protobuf = new("application/protobuf");
 
     /// <summary>
+    /// The content type of a tombstone in an envelope. A broker never gets it.
+    /// </summary>
+    internal static MessageContentType Tombstone { get; } = new("application/x-mocha-tombstone");
+
+    /// <summary>
     /// Parses a MIME type string into a <see cref="MessageContentType"/>, returning a well-known instance for standard types.
     /// </summary>
     /// <param name="value">The MIME type string to parse, or <c>null</c>.</param>

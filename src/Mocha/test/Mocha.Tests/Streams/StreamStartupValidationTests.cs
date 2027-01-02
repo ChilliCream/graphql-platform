@@ -190,6 +190,28 @@ public sealed class StreamStartupValidationTests
     }
 
     [Fact]
+    public async Task StartAsync_Should_Fail_When_HandlersOverlapThroughATombstoneOfAnotherStream()
+    {
+        // act
+        var error = await StartAsync(
+            t => t
+                .Stream("orders", "billing", Bind(typeof(BaseHandler), typeof(InterfaceHandler)))
+                .Stream("deletions", "billing", Bind(typeof(PlacedDeletedHandler))),
+            b =>
+            {
+                b.AddEventHandler<BaseHandler>();
+                b.AddEventHandler<InterfaceHandler>();
+                b.AddEventHandler<PlacedDeletedHandler>();
+            });
+
+        // assert
+        Assert.Equal(
+            "The handlers 'BaseHandler' and 'InterfaceHandler' both take the message "
+            + $"'{typeof(Placed).FullName}' from the stream 'orders' of the group 'billing'.",
+            error);
+    }
+
+    [Fact]
     public async Task StartAsync_Should_Fail_When_StreamAndGroupAreConfiguredTwice()
     {
         // act
@@ -221,6 +243,127 @@ public sealed class StreamStartupValidationTests
             + "'Stream(name, group).Handler<T>()'.",
             error);
     }
+
+    [Fact]
+    public async Task StartAsync_Should_Fail_When_NoHandlerTakesTheDefaultType()
+    {
+        // act
+        var error = await StartAsync(
+            t => t.Stream("orders", "billing", BindWithDefault(typeof(Shipped), typeof(PlacedHandler))),
+            b => b.AddEventHandler<PlacedHandler>());
+
+        // assert
+        Assert.Equal(
+            $"The stream 'orders' of the group 'billing' has the default message type '{typeof(Shipped).FullName}', "
+            + "but no handler takes it or its tombstone.",
+            error);
+    }
+
+    [Fact]
+    public async Task StartAsync_Should_Fail_When_TheDefaultTypeIsATombstone()
+    {
+        // act
+        var error = await StartAsync(
+            t => t.Stream(
+                "orders",
+                "billing",
+                BindWithDefault(typeof(Tombstone<Placed>), typeof(PlacedDeletedHandler))),
+            b => b.AddEventHandler<PlacedDeletedHandler>());
+
+        // assert
+        Assert.Equal(
+            "The default message type of the stream 'orders' of the group 'billing' must not be a tombstone. "
+            + "Set the message type that is deleted.",
+            error);
+    }
+
+    [Theory]
+    [InlineData(typeof(PlacedDeletedHandler), true)]
+    [InlineData(typeof(BaseHandler), false)]
+    public async Task StartAsync_Should_TakeTheDefaultType_When_AHandlerTakesItIndirectly(
+        Type handler,
+        bool isTombstone)
+    {
+        // arrange
+        await using var app = await FakeStreamBus.StartAsync(
+            t => t.Stream("orders", "billing", BindWithDefault(typeof(Placed), handler)),
+            b =>
+            {
+                if (handler == typeof(BaseHandler))
+                {
+                    b.AddEventHandler<BaseHandler>();
+                }
+                else
+                {
+                    b.AddEventHandler<PlacedDeletedHandler>();
+                }
+            });
+        var record = new FakeRecord(0, 0, isTombstone ? null : "{}"u8.ToArray()) { Key = "a"u8.ToArray() };
+
+        // act
+        var isHandled = await app.Endpoint.RunAsync(record, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.True(isHandled);
+    }
+
+    [Theory]
+    [InlineData(MessagingBindMode.Implicit)]
+    [InlineData(MessagingBindMode.Explicit)]
+    public async Task StartAsync_Should_Fail_When_ATombstoneHandlerIsBoundToAQueue(MessagingBindMode mode)
+    {
+        // act
+        var error = await StartAsync(
+            t => t.Stream("orders", "billing", Bind(typeof(PlacedHandler))),
+            b =>
+            {
+                b.AddEventHandler<PlacedHandler>();
+                b.AddEventHandler<PlacedDeletedHandler>();
+                b.AddInMemory(t =>
+                {
+                    if (mode is MessagingBindMode.Explicit)
+                    {
+                        t.BindExplicitly();
+                        t.Endpoint("deleted").Handler<PlacedDeletedHandler>();
+                    }
+                });
+            });
+
+        // assert
+        Assert.Equal(
+            "The handler 'PlacedDeletedHandler' takes a tombstone and cannot consume a queue. Bind it to "
+            + "a stream with 'Handler<T>()' or 'Consumer<T>()'.",
+            error);
+    }
+
+    [Fact]
+    public async Task StartAsync_Should_Fail_When_ATombstoneTypeHasNoSerializer()
+    {
+        // act
+        var error = await StartAsync(
+            t => t.Stream("orders", "billing", Bind(typeof(PlacedDeletedHandler))),
+            b =>
+            {
+                // What an application without the source generator registers in AOT mode.
+                b.ModifyOptions(o => o.IsAotCompatible = true);
+                b.AddMessage<Placed>(m => m.Extend().Configuration.EnclosedTypes = [typeof(Placed)]);
+                b.AddEventHandler<PlacedDeletedHandler>();
+            });
+
+        // assert
+        Assert.Equal(
+            $"The handler 'PlacedDeletedHandler' takes a tombstone of '{typeof(Placed).FullName}', which "
+            + "has no serializer. Call 'AddSerializer(new TombstoneSerializer<Placed>())' in "
+            + "'AddMessage<Tombstone<Placed>>'.",
+            error);
+    }
+
+    private static Action<StreamEndpointConfiguration> BindWithDefault(Type defaultType, Type handler)
+        => stream =>
+        {
+            stream.DefaultMessageType = defaultType;
+            Bind(handler)(stream);
+        };
 
     private static Action<StreamEndpointConfiguration> Bind(params Type[] handlers)
         => stream =>
@@ -265,6 +408,11 @@ public sealed class StreamStartupValidationTests
     public sealed class OtherPlacedHandler : IEventHandler<Placed>
     {
         public ValueTask HandleAsync(Placed message, CancellationToken cancellationToken) => default;
+    }
+
+    public sealed class PlacedDeletedHandler : IEventHandler<Tombstone<Placed>>
+    {
+        public ValueTask HandleAsync(Tombstone<Placed> message, CancellationToken cancellationToken) => default;
     }
 
     public sealed class BaseHandler : IEventHandler<PlacedBase>

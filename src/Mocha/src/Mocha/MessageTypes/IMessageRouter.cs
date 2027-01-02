@@ -151,6 +151,14 @@ public sealed class MessageRouter : IMessageRouter
     {
         lock (_lock)
         {
+            // A tombstone without a destination of its own goes where the type it deletes goes.
+            if (messageType.TombstoneOf is { } deletedType
+                && !(_outboundByType.TryGetValue(messageType, out var own)
+                    && own.Any(r => r.Kind == kind)))
+            {
+                return GetEndpoint(context, deletedType, kind);
+            }
+
             OutboundRoute route;
             // AddMessage(...).Send/Publish registers a route before an endpoint exists.
             // Runtime lookup must materialize that same route instead of returning a null endpoint.

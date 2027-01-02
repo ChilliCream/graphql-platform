@@ -150,6 +150,30 @@ internal sealed class KafkaStreamEndpoint(KafkaMessagingTransport transport)
                     : DateTimeOffset.FromUnixTimeMilliseconds(record.Message.Timestamp.UnixTimestampMs));
     }
 
+    protected override bool IsTombstone(ConsumeResult<byte[]?, byte[]> record)
+        => record.Message.Value is null;
+
+    /// <summary>
+    /// The message type that a record has when it runs, or <c>null</c> when the endpoint does not
+    /// know it.
+    /// </summary>
+    /// <exception cref="Exception">A header that names a type cannot be read.</exception>
+    public MessageType? ResolveMessageType(ConsumeResult<byte[]?, byte[]> record)
+    {
+        var isTombstone = IsTombstone(record);
+
+        // Without a handler or without a key there is no tombstone, and no header has to be read.
+        if (isTombstone && (!HandlesTombstones || record.Message.Key is null))
+        {
+            return null;
+        }
+
+        var (messageType, enclosedMessageTypes) =
+            KafkaMessageEnvelopeParser.ParseMessageTypes(record);
+
+        return ResolveMessageType(messageType, enclosedMessageTypes, isTombstone);
+    }
+
     /// <summary>
     /// Makes sure that the error topic of the group can be used. Throws when it cannot and the
     /// configuration can dead-letter a record. Every other endpoint only warns, because only a
@@ -240,14 +264,27 @@ internal sealed class KafkaStreamEndpoint(KafkaMessagingTransport transport)
         ConsumeResult<byte[]?, byte[]> record,
         CancellationToken cancellationToken)
     {
-        // A record without a value deletes its key. There is nothing to handle.
-        if (record.Message.Value is null)
+        // A record without a value deletes its key. It runs only when a handler takes its tombstone.
+        if (IsTombstone(record) && !IsTaken(record))
         {
             RecordPassedOver(record.Partition.Value);
             return new ValueTask<bool>(false);
         }
 
         return ProcessAsync(record, cancellationToken);
+    }
+
+    private bool IsTaken(ConsumeResult<byte[]?, byte[]> record)
+    {
+        try
+        {
+            return ResolveMessageType(record) is not null;
+        }
+        catch (Exception)
+        {
+            // The pipeline fails on the same header and reports the record as unreadable.
+            return true;
+        }
     }
 
     // Written to the broker directly: the outbox stores a body as JSON, which an unreadable record may

@@ -131,7 +131,9 @@ public sealed class MessagingHandlerInspector : ISyntaxInspector
                 locationInfo,
                 declarationLocation,
                 declaredMessageType,
-                declaredResponseType);
+                declaredResponseType,
+                knownSymbols.GetDeletedType(messageSymbol)
+                    ?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
             return true;
         }
 

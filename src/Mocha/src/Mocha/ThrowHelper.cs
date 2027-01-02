@@ -381,6 +381,43 @@ internal static class ThrowHelper
                 stream,
                 group));
 
+    public static Exception StreamDefaultMessageTypeIsTombstone(string stream, string group)
+        => new InvalidOperationException(
+            Format(MochaResources.ThrowHelper_StreamDefaultMessageTypeIsTombstone, stream, group));
+
+    public static Exception StreamDefaultMessageTypeNotHandled(
+        Type messageType,
+        string stream,
+        string group)
+        => new InvalidOperationException(
+            Format(
+                MochaResources.ThrowHelper_StreamDefaultMessageTypeNotHandled,
+                messageType.FullName,
+                stream,
+                group));
+
+    public static Exception TombstoneHandlerNeedsStream(string consumerName)
+        => new InvalidOperationException(
+            Format(MochaResources.ThrowHelper_TombstoneHandlerNeedsStream, consumerName));
+
+    public static Exception TombstoneKeyRequired()
+        => new ArgumentNullException("Key", MochaResources.ThrowHelper_TombstoneKeyRequired);
+
+    public static Exception TombstoneSerializerRequired(string consumerName, Type messageType)
+        => new InvalidOperationException(
+            Format(
+                MochaResources.ThrowHelper_TombstoneSerializerRequired,
+                consumerName,
+                messageType.FullName,
+                messageType.Name));
+
+    public static Exception TombstonesNotSupported(string transportName, Type messageType)
+        => new NotSupportedException(
+            Format(
+                MochaResources.ThrowHelper_TombstonesNotSupported,
+                transportName,
+                messageType.FullName));
+
     private static string Format(string format, params ReadOnlySpan<object?> arguments)
         => string.Format(CultureInfo.CurrentCulture, format, arguments);
 

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -104,11 +105,18 @@ internal sealed class FakeStreamRoutingStrategy : RoutingStrategy<FakeStreamTran
 }
 
 /// <summary>
-/// A record of the fake stream. A record with a message type identity has a JSON body.
+/// A record of the fake stream. A record with a message type identity has a JSON body, and a record
+/// without a body is a tombstone.
 /// </summary>
-internal sealed record FakeRecord(int Partition, long Offset, byte[] Body)
+internal sealed record FakeRecord(int Partition, long Offset, byte[]? Body)
 {
+    public byte[]? Key { get; init; }
+
     public string? MessageType { get; init; }
+
+    public ImmutableArray<string>? EnclosedMessageTypes { get; init; }
+
+    public string? ContentType { get; init; } = "application/json";
 
     public string? MessageId { get; init; }
 
@@ -135,16 +143,19 @@ internal sealed class FakeStreamEndpoint(FakeStreamTransport transport)
         CancellationToken cancellationToken)
         => default;
 
+    protected override bool IsTombstone(FakeRecord record) => record.Body is null;
+
     protected override void ConfigureContext(ReceiveContext context, FakeRecord record)
     {
         context.SetEnvelope(
             new MessageEnvelope
             {
                 MessageId = record.MessageId ?? $"{StreamName}/{record.Partition}/{record.Offset}",
-                ContentType = "application/json",
+                ContentType = IsTombstone(record) ? MessageContentType.Tombstone.Value : record.ContentType,
                 MessageType = record.MessageType,
+                EnclosedMessageTypes = record.EnclosedMessageTypes,
                 DeliverBy = record.DeliverBy,
-                Body = record.Body
+                Body = record.Body ?? record.Key
             });
         context.Features
             .GetOrSet<StreamRecordFeature>()
@@ -176,7 +187,8 @@ internal sealed class FakeStreamBus : IAsyncDisposable
     public static async Task<FakeStreamBus> StartAsync(
         Action<FakeStreamTransportDescriptor> configureTransport,
         Action<IMessageBusHostBuilder>? configureBus = null,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null,
+        Action<IMessageBusHostBuilder>? configureLaterTransports = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -184,6 +196,7 @@ internal sealed class FakeStreamBus : IAsyncDisposable
         var builder = services.AddMessageBus();
         configureBus?.Invoke(builder);
         builder.ConfigureMessageBus(b => b.AddTransport(new FakeStreamTransport(configureTransport)));
+        configureLaterTransports?.Invoke(builder);
 
         var bus = new FakeStreamBus(services.BuildServiceProvider());
         try
@@ -207,6 +220,23 @@ internal sealed class FakeStreamBus : IAsyncDisposable
         {
             MessageType = Runtime.Messages.GetMessageType(typeof(TMessage))!.Identity
         };
+
+    /// <summary>
+    /// Creates the record that deletes a key of a message type.
+    /// </summary>
+    public FakeRecord CreateTombstoneRecord<TMessage>(byte[] key)
+    {
+        var messageType = Runtime.Messages.GetMessageType(typeof(TMessage))!;
+
+        return new(0, 0, Body: null)
+        {
+            Key = key,
+            MessageType = messageType.Identity,
+            EnclosedMessageTypes = messageType.EnclosedMessageIdentities
+        };
+    }
+
+    public AsyncServiceScope CreateScope() => _provider.CreateAsyncScope();
 
     public ValueTask DisposeAsync() => _provider.DisposeAsync();
 }

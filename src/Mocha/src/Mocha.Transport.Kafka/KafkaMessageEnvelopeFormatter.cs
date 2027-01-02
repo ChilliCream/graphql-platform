@@ -12,7 +12,7 @@ namespace Mocha.Transport.Kafka;
 
 /// <summary>
 /// Maps a <see cref="MessageEnvelope"/> to a record: the partition key becomes the record key, the body
-/// the record value, and everything else record headers.
+/// the record value, and everything else record headers. A tombstone has no value.
 /// </summary>
 internal static class KafkaMessageEnvelopeFormatter
 {
@@ -23,9 +23,12 @@ internal static class KafkaMessageEnvelopeFormatter
         => new()
         {
             Key = FormatKey(envelope),
-            Value = envelope.Body.ToArray(),
+            Value = IsTombstone(envelope) ? null! : envelope.Body.ToArray(),
             Headers = FormatHeaders(envelope, messageType)
         };
+
+    private static bool IsTombstone(MessageEnvelope envelope)
+        => envelope.ContentType == MessageContentType.Tombstone.Value;
 
     private static byte[]? FormatKey(MessageEnvelope envelope)
         => envelope.Headers is { } headers
@@ -45,7 +48,9 @@ internal static class KafkaMessageEnvelopeFormatter
         headers.AddText(MessageHeaders.Transport.DestinationAddress.Key, envelope.DestinationAddress);
         headers.AddText(KafkaMessageHeaders.ResponseAddress.Key, envelope.ResponseAddress);
         headers.AddText(MessageHeaders.Transport.FaultAddress.Key, envelope.FaultAddress);
-        headers.AddText(KafkaMessageHeaders.ContentType.Key, envelope.ContentType);
+        headers.AddText(
+            KafkaMessageHeaders.ContentType.Key,
+            IsTombstone(envelope) ? null : envelope.ContentType);
         headers.AddText(MessageHeaders.Transport.MessageType.Key, envelope.MessageType);
 
         if (envelope.EnclosedMessageTypes is { Length: > 0 } enclosedMessageTypes)

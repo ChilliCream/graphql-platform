@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 using Microsoft.Extensions.DependencyInjection;
@@ -110,6 +111,58 @@ public sealed class KafkaStreamTests(KafkaFixture kafka)
         Assert.Equal(1, delivery.Offset);
         Assert.Equal(1, passedOver);
         Assert.Equal(2, kafka.GetCommitted(topic, topic));
+    }
+
+    [Fact]
+    public async Task Consume_Should_UseTheDefaultType_When_APlainProducerSendsNoHeader()
+    {
+        // arrange
+        var topic = KafkaFixture.CreateTopicName();
+        var recorder = new StreamRecorder();
+        await using var bus = await StreamBus.StartAsync(
+            kafka.BootstrapServers,
+            topic,
+            topic,
+            recorder,
+            stream => stream.DefaultMessageType<StreamEvent>());
+        var body = JsonSerializer.SerializeToUtf8Bytes(new StreamEvent("plain"));
+
+        // act
+        await kafka.ProduceAsync(topic, 0, new Message<byte[]?, byte[]> { Value = body });
+        var delivery = await recorder.NextAsync();
+
+        // assert
+        Assert.Equal("plain", delivery.Name);
+    }
+
+    [Fact]
+    public async Task Consume_Should_UseTheDefaultType_When_TheTypeHeadersHaveZeroBytes()
+    {
+        // arrange
+        var topic = KafkaFixture.CreateTopicName();
+        var recorder = new StreamRecorder();
+        await using var bus = await StreamBus.StartAsync(
+            kafka.BootstrapServers,
+            topic,
+            topic,
+            recorder,
+            stream => stream.DefaultMessageType<StreamEvent>());
+        var record = new Message<byte[]?, byte[]>
+        {
+            Value = JsonSerializer.SerializeToUtf8Bytes(new StreamEvent("plain")),
+            Headers =
+            [
+                new Header(MessageHeaders.Transport.MessageType.Key, []),
+                new Header(MessageHeaders.Transport.EnclosedMessageTypes.Key, [])
+            ]
+        };
+
+        // act
+        await kafka.ProduceAsync(topic, 0, record);
+        var delivery = await recorder.NextAsync();
+
+        // assert
+        Assert.Equal("plain", delivery.Name);
     }
 
     [Fact]

@@ -19,7 +19,10 @@ public sealed class KafkaDispatchEndpoint(KafkaMessagingTransport transport)
     {
         var envelope = context.Envelope ?? throw ThrowHelper.EnvelopeRequired();
         var cancellationToken = context.CancellationToken;
-        var message = KafkaMessageEnvelopeFormatter.Format(envelope, context.MessageType);
+        // A tombstone names the types of the message that it deletes.
+        var message = KafkaMessageEnvelopeFormatter.Format(
+            envelope,
+            context.MessageType?.TombstoneOf ?? context.MessageType);
         var dispatcher = transport.Dispatcher;
 
         // A topic of an endpoint that was created after the start is created on the first dispatch.

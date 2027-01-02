@@ -64,7 +64,8 @@ public sealed class MessageTypeRegistry(
             return messageType;
         }
 
-        if (options.IsAotCompatible)
+        // Mocha provides the tombstone types. Only the type that is deleted has to be registered.
+        if (options.IsAotCompatible && !MessageType.IsTombstone(type))
         {
             throw ThrowHelper.MessageTypeNotRegistered(type);
         }
