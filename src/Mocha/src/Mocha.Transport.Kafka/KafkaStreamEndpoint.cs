@@ -153,12 +153,7 @@ internal sealed class KafkaStreamEndpoint(KafkaMessagingTransport transport)
     protected override bool IsTombstone(ConsumeResult<byte[]?, byte[]> record)
         => record.Message.Value is null;
 
-    /// <summary>
-    /// The message type that a record has when it runs, or <c>null</c> when the endpoint does not
-    /// know it.
-    /// </summary>
-    /// <exception cref="Exception">A header that names a type cannot be read.</exception>
-    public MessageType? ResolveMessageType(ConsumeResult<byte[]?, byte[]> record)
+    public override MessageType? ResolveMessageType(ConsumeResult<byte[]?, byte[]> record)
     {
         var isTombstone = IsTombstone(record);
 
@@ -168,10 +163,14 @@ internal sealed class KafkaStreamEndpoint(KafkaMessagingTransport transport)
             return null;
         }
 
-        var (messageType, enclosedMessageTypes) =
-            KafkaMessageEnvelopeParser.ParseMessageTypes(record);
+        var identity = KafkaMessageEnvelopeParser.ParseMessageType(record);
 
-        return ResolveMessageType(messageType, enclosedMessageTypes, isTombstone);
+        // The enclosed types are JSON, and are only needed when the first name is not known.
+        return FindMessageType(identity, isTombstone)
+            ?? ResolveMessageType(
+                identity,
+                KafkaMessageEnvelopeParser.ParseEnclosedMessageTypes(record),
+                isTombstone);
     }
 
     /// <summary>
@@ -262,6 +261,7 @@ internal sealed class KafkaStreamEndpoint(KafkaMessagingTransport transport)
 
     private ValueTask<bool> ExecuteRecordAsync(
         ConsumeResult<byte[]?, byte[]> record,
+        StreamBatch? batch,
         CancellationToken cancellationToken)
     {
         // A record without a value deletes its key. It runs only when a handler takes its tombstone.
@@ -271,7 +271,7 @@ internal sealed class KafkaStreamEndpoint(KafkaMessagingTransport transport)
             return new ValueTask<bool>(false);
         }
 
-        return ProcessAsync(record, cancellationToken);
+        return ProcessAsync(record, batch, cancellationToken);
     }
 
     private bool IsTaken(ConsumeResult<byte[]?, byte[]> record)

@@ -172,15 +172,13 @@ public abstract class Consumer
 
     // The end of the pipeline, where the brake of a stream endpoint learns that a record was handled.
     private ValueTask HandleAsync(IConsumeContext context)
-        => context is IReceiveContext { Endpoint: StreamEndpoint }
-            ? HandleRecordAsync(context)
-            : ConsumeAsync(context);
+        => context.Endpoint is StreamEndpoint ? HandleStreamAsync(context) : ConsumeAsync(context);
 
-    private async ValueTask HandleRecordAsync(IConsumeContext context)
+    private async ValueTask HandleStreamAsync(IConsumeContext context)
     {
         await ConsumeAsync(context).ConfigureAwait(false);
 
-        if (context.Features.Get<StreamRecordFeature>() is { Run: { } run })
+        if (StreamHandlerRun.Find(context) is { } run)
         {
             run.IsHandled = true;
         }

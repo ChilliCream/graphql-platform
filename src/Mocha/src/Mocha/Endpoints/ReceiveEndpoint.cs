@@ -373,18 +373,52 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
         return new ReceiveEndpointDescription(Urn, Name, Kind, Address?.ToString(), Source?.Address?.ToString());
     }
 
-    private static async ValueTask DefaultPipeline(IReceiveContext context)
+    private static ValueTask DefaultPipeline(IReceiveContext context)
     {
         // The parsing feature has to live on the receive context so consumer attempts, which run
         // on clones that fall back to the receive context's features, share one lazily deserialized message.
         context.Features.GetOrSet<MessageParsingFeature>();
 
         var feature = context.Features.GetOrSet<ReceiveConsumerFeature>();
+
+        return context.Endpoint is StreamEndpoint stream
+            ? ConsumeRecordAsync(context, feature, stream)
+            : ConsumeMessageAsync(context, feature);
+    }
+
+    private static async ValueTask ConsumeMessageAsync(
+        IReceiveContext context,
+        ReceiveConsumerFeature feature)
+    {
         var consumers = feature.Consumers;
 
-        if (consumers.Count == 0 && context.Endpoint is StreamEndpoint stream)
+        foreach (var consumer in consumers)
         {
-            stream.RecordPassedOver(context.Features.GetOrSet<StreamRecordFeature>().Partition);
+            try
+            {
+                feature.CurrentConsumer = consumer;
+                await consumer.ProcessAsync(context).ConfigureAwait(false);
+                feature.MessageConsumed = true;
+            }
+            finally
+            {
+                feature.CurrentConsumer = null;
+            }
+        }
+    }
+
+    private static async ValueTask ConsumeRecordAsync(
+        IReceiveContext context,
+        ReceiveConsumerFeature feature,
+        StreamEndpoint stream)
+    {
+        var consumers = feature.Consumers;
+        var record = context.Features.GetOrSet<StreamRecordFeature>();
+        var run = record.Run;
+
+        if (consumers.Count == 0)
+        {
+            stream.RecordPassedOver(record.Partition);
         }
 
         foreach (var consumer in consumers)
@@ -392,6 +426,23 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
             try
             {
                 feature.CurrentConsumer = consumer;
+
+                if (run is { Batch: { } batch })
+                {
+                    // The batch in front of a record has to run before another handler gets it.
+                    if (!run.HasArrived && batch.Consumer != consumer)
+                    {
+                        run.HasArrived = true;
+                        await batch.WaitForTurnAsync().ConfigureAwait(false);
+                    }
+
+                    // Also when a receive middleware calls the rest of the pipeline a second time.
+                    if (batch.RunsAgain)
+                    {
+                        throw ThrowHelper.RecordRunsAgain();
+                    }
+                }
+
                 await consumer.ProcessAsync(context).ConfigureAwait(false);
                 feature.MessageConsumed = true;
             }

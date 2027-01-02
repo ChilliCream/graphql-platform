@@ -277,9 +277,7 @@ info: MyApp.Handlers.ReserveInventoryCommandHandler[0]
 
 # Batch handler
 
-A batch handler receives groups of messages at once instead of one at a time. Use batch handlers for high-throughput scenarios where processing messages in bulk is more efficient - bulk database writes, aggregations, or analytics pipelines.
-
-Batch handlers require a queue transport and cannot bind to a [Kafka stream](./transports/kafka.md).
+Inserting 500 rows in one database call can cost much less than making 500 separate calls. A batch handler receives a group of messages in one call to `HandleAsync`. You can use the same handler on a queue or [read a Kafka partition in batches](#read-a-kafka-partition-in-batches) without changing the order of its records.
 
 ## Implement the handler
 
@@ -325,7 +323,7 @@ public class OrderPlacedBatchHandler(
 }
 ```
 
-`IMessageBatch<T>` implements `IReadOnlyList<T>`, so you can iterate, index, and check `.Count`. The `CompletionMode` property tells you why the batch was dispatched: `Size` (reached the configured maximum), `Time` (timeout expired), or `Forced` (endpoint shutting down).
+`IMessageBatch<T>` implements `IReadOnlyList<T>`, so you can iterate, index and check `Count`. `CompletionMode` tells you why Mocha dispatched the batch: it reached the maximum size (`Size`), the timeout expired (`Time`), or the batch ended early (`Forced`). For example, a queue endpoint flushes its remaining messages at shutdown.
 
 To access envelope metadata for a specific message in the batch, call `batch.GetContext(index)` to get an `IConsumeContext<T>` with headers, correlation IDs, and timestamps.
 
@@ -359,7 +357,7 @@ for (var i = 0; i < 100; i++)
 }
 ```
 
-With `MaxBatchSize = 50`, the 100 messages arrive as two batches of 50. Expected output:
+If each batch fills before the timeout, the handler receives two batches of 50:
 
 ```text
 info: MyApp.Handlers.OrderPlacedBatchHandler[0]
@@ -371,6 +369,59 @@ info: MyApp.Handlers.OrderPlacedBatchHandler[0]
 info: MyApp.Handlers.OrderPlacedBatchHandler[0]
       Revenue summary created: 50 orders, $4,999.50 total
 ```
+
+## Read a Kafka partition in batches
+
+Suppose you publish the `OrderPlaced` events above to an `orders` topic. To process them in a reporting service, give the service its own [consumer group](./transports/kafka.md#share-the-work-or-read-a-second-copy) and bind the batch handler to the stream:
+
+```csharp
+builder.Services
+    .AddMessageBus()
+    .AddBatchHandler<OrderPlacedBatchHandler>(options =>
+    {
+        options.MaxBatchSize = 500;
+        options.BatchTimeout = TimeSpan.FromSeconds(2);
+    })
+    .AddKafka(kafka =>
+    {
+        kafka.BootstrapServers("localhost:9092");
+        kafka.Stream("orders", group: "reporting")
+            .Handler<OrderPlacedBatchHandler>()
+            .StartFrom(StreamPosition.Earliest);
+    });
+```
+
+Each batch contains consecutive records from **one partition** that go to the same handler. Suppose two orders are followed by a cancellation for another handler, then a third order. Mocha gives the first two orders to the batch handler, waits for it to finish, then processes the cancellation. The third order starts a new batch.
+
+Here, a batch is ready when it reaches 500 orders (`Size`) or two seconds have passed since Mocha read the first record (`Time`). Time spent waiting for a previous batch counts toward those two seconds.
+
+A batch can also end early (`Forced`) if the next record goes to another handler or no handler, or if the partition fills its share of the buffer. Each instance has 64 MB per stream endpoint, split evenly among the partitions it owns. With many partitions or large records, you may see smaller batches even when plenty of orders are waiting.
+
+A batch waiting to fill uses no concurrency slot. A running batch takes one slot, just like a single record. To run more partitions in parallel, set `MaxConcurrency` on the stream. Leave `MaxConcurrentBatches` at `1`. A higher value prevents startup on a stream.
+
+To find the partition, offset and key of a record, use `batch.GetContext(index).Features.Get<StreamRecordFeature>()`. These belong to the individual record, not to the batch context.
+
+Unlike a queue endpoint, a stream does not flush a batch still waiting to fill at [shutdown](./transports/kafka.md#allow-time-to-stop). Mocha leaves those records uncommitted, and the next owner of the partition reads them again. A running batch gets up to 20 seconds to finish. If large batches regularly take longer, reduce `MaxBatchSize`.
+
+### When a batch fails
+
+If the handler throws, any retries in the exception policy apply to the whole batch. If a batch of several records still fails, Mocha logs a warning with the range of offsets: `Its records run again one at a time.`
+
+Mocha calls the same handler for each record in order, with a batch of one. Each record gets the full set of retries again. Only a record that fails alone can be discarded, copied to the error topic or [block its partition](./transports/kafka.md#decide-what-happens-when-a-record-fails).
+
+For example, if the second of three orders fails alone and is dead-lettered, the first and third are still handled. If the second blocks instead, the third waits. Mocha resumes collecting full batches after it finishes the individual records.
+
+Make the handler safe to run again or use the [transactional inbox](./reliability.md#deduplicate-messages-with-the-transactional-inbox). With the inbox, the handler receives only messages it has not already recorded.
+
+### Receive middleware and batch size
+
+`BatchTimeout` limits how long Mocha waits to collect records, not how long they spend in [receive middleware](./middleware-and-pipelines.md#receive-middleware). Each record enters middleware in turn, and its pipeline stays open until the batch finishes.
+
+After the first record reaches the batch handler, Mocha waits up to five seconds **for each subsequent record** to reach it. Even two seconds per record can delay a batch far beyond `BatchTimeout` without a warning.
+
+If that wait expires, look for `The batch runs without it. Records in the batch:` in the warning log. Mocha runs the batch with the records that arrived, then runs the delayed record on its own. The next batch starts with the records behind it.
+
+If you see small batches and repeated five-second delays, check whether middleware limits the number of records in flight or holds a database connection per record. Reduce `MaxBatchSize`, or open the connection in consumer middleware or the handler, which run once per batch. If you raise the middleware limit instead, allow at least `MaxBatchSize` records at once for each running batch.
 
 # Advanced: accessing the envelope
 
@@ -452,9 +503,9 @@ Singleton services are resolved from the root container as usual. If you inject 
 
 When `HandleAsync` throws, the behavior depends on the handler type and the middleware pipeline:
 
-- **Event handlers and send handlers:** The exception is caught by the pipeline. By default, Mocha retries the message according to the configured retry policy, then moves it to the dead-letter queue if retries are exhausted. See [Reliability](./reliability.md) for retry and fault configuration.
+- **Event handlers and send handlers:** On a queue, Mocha retries according to the configured policy and routes failures to the error endpoint. On a [Kafka stream](./transports/kafka.md#decide-what-happens-when-a-record-fails), a failed event blocks its partition by default. See [Reliability](./reliability.md) for retry and fault configuration.
 - **Request handlers:** The exception propagates back to the caller as a fault. If you use `RequestAsync`, it throws on the caller side. The caller receives the error, not a timeout.
-- **Batch handlers:** If the handler throws, all messages in the batch fault together. The pipeline treats the entire batch as a failed unit.
+- **Batch handlers:** On a queue, all messages in the batch fault together. On a [Kafka stream](#when-a-batch-fails), Mocha isolates the failed records after retrying the batch.
 
 When a message arrives, it passes through middleware before reaching your handler. The pipeline handles fault routing, dead-letter delivery, observability, and concurrency limits - without any code in your handler. See [Middleware and Pipelines](./middleware-and-pipelines.md) for details on writing custom pipeline middleware.
 

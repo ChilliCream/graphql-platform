@@ -77,7 +77,7 @@ TransportCircuitBreaker
 
 Each middleware can intercept failures from downstream, transform them, or short-circuit the pipeline. The reliability middlewares - dead-letter, fault, circuit breaker, expiry, inbox, and concurrency limiter - are all enabled by default with sensible defaults. You tune them when the defaults do not match your workload.
 
-A [Kafka stream endpoint](./transports/kafka.md#decide-what-happens-when-a-record-fails) retries in place and ignores delayed redelivery. A failed record blocks its partition by default. A discard lets later records run without saving a copy. A dead letter lets them run only after Kafka confirms the copy in the group's error topic.
+A [Kafka stream endpoint](./transports/kafka.md#decide-what-happens-when-a-record-fails) retries in place and ignores delayed redelivery. After a [batch exhausts its retries](./handlers-and-consumers.md#when-a-batch-fails), Mocha tries the records one at a time. A record that fails on its own blocks the partition by default. A discard lets later records run without saving a copy. A dead letter lets them run only after Kafka confirms the copy in the group's error topic.
 
 # Handle faults
 

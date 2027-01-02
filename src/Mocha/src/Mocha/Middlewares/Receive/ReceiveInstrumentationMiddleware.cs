@@ -25,7 +25,11 @@ internal sealed class ReceiveInstrumentationMiddleware(IMessagingDiagnosticEvent
         }
         catch (Exception ex)
         {
-            events.ReceiveError(context, ex);
+            // A record of a stream that runs again has not failed.
+            if (context.Features.Get<StreamRecordFeature>() is not { Run.Batch.RunsAgain: true })
+            {
+                events.ReceiveError(context, ex);
+            }
 
             throw;
         }

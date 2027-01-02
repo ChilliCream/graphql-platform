@@ -8,22 +8,35 @@ using Mocha.Threading;
 namespace Mocha;
 
 /// <summary>
+/// The part of a batch consumer that does not depend on its message type.
+/// </summary>
+internal abstract class BatchConsumer(Type identity) : Consumer(identity)
+{
+    public BatchOptions Options { get; private protected set; } = null!;
+
+    /// <summary>
+    /// Creates a batch that the records of a stream endpoint join.
+    /// </summary>
+    public abstract StreamBatch CreateStreamBatch();
+}
+
+/// <summary>
 /// Consumer adapter for batch event handlers (<see cref="IBatchEventHandler{TEvent}"/>).
 /// </summary>
 /// <remarks>
 /// Uses a TCS-based pattern to hold each per-message pipeline open until the batch handler
-/// completes. This preserves existing middleware semantics (ACK, fault, circuit breaker)
-/// without any modifications to the middleware chain.
-/// Each receive endpoint collects and processes its own batches.
+/// completes. This preserves existing middleware semantics (ACK, fault, circuit breaker) without
+/// any modifications to the middleware chain. Each queue endpoint collects and processes its own
+/// batches. On a stream endpoint the batches are built from the records of a partition by the
+/// endpoint.
 /// </remarks>
-internal sealed class BatchConsumer<THandler, TEvent> : Consumer
+internal sealed class BatchConsumer<THandler, TEvent> : BatchConsumer
     where THandler : class, IBatchEventHandler<TEvent>
 {
     public BatchConsumer() : base(typeof(THandler)) { }
 
     private readonly Lock _sync = new();
     private readonly ConcurrentDictionary<ReceiveEndpoint, EndpointBatches> _endpoints = new();
-    private BatchOptions _options = null!;
     private TimeProvider _timeProvider = null!;
     private IServiceProvider _applicationServices = null!;
     private ILogger _logger = null!;
@@ -43,7 +56,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 
         var options = Configuration!.Features.Get<BatchOptions>() ?? new BatchOptions();
         options.Validate();
-        _options = options;
+        Options = options;
 
         _applicationServices = context.Services.GetRequiredService<IRootServiceProviderAccessor>().ServiceProvider;
         _logger = context.Services.GetRequiredService<ILogger<BatchConsumer<THandler, TEvent>>>();
@@ -60,16 +73,16 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
             .ConfigureAwait(false);
     }
 
-    public override async ValueTask ProcessAsync(IReceiveContext context)
-    {
-        if (context is not IConsumeContext consumeContext)
-        {
-            throw ThrowHelper.InvalidHandlerContext();
-        }
+    public override ValueTask ProcessAsync(IReceiveContext context)
+        => context.Endpoint is StreamEndpoint
+            ? ProcessRecordAsync(context)
+            : ProcessMessageAsync(context);
 
+    private async ValueTask ProcessMessageAsync(IReceiveContext context)
+    {
         // we dispose the consume context so the reference is free as soon as we leave consume
         // as then the context will be returned to the pool
-        using var batchContext = new ConsumeContext<TEvent>(consumeContext);
+        using var batchContext = CreateItemContext(context);
 
         // force deserialization to keep the work outside of the batch and also verify that
         // the message can be deserialized before adding to the batch
@@ -95,6 +108,84 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
         }
     }
 
+    public override StreamBatch CreateStreamBatch()
+        => new StreamBatch<TEvent>(this, RunStreamBatchAsync);
+
+    private async ValueTask ProcessRecordAsync(IReceiveContext context)
+    {
+        using var recordContext = CreateItemContext(context);
+
+        // A record that cannot be deserialized fails on its own, before it can join a batch.
+        _ = recordContext.Message;
+
+        var run = context.Features.GetOrSet<StreamRecordFeature>().Run!;
+
+        if (run is { Batch: StreamBatch<TEvent> batch, HasArrived: false })
+        {
+            run.HasArrived = true;
+
+            if (batch.TryJoin(recordContext, out var continuation))
+            {
+                await continuation.ConfigureAwait(false);
+                return;
+            }
+
+            // It was not waited for, so it runs after the batch.
+            await batch.WaitForTurnAsync().ConfigureAwait(false);
+        }
+
+        // A record that joins no batch is a batch of its own.
+        var single = new MessageBatch<TEvent>(
+            [new BufferedEntry<TEvent>(recordContext)],
+            Options.MaxBatchSize == 1 ? BatchCompletionMode.Size : BatchCompletionMode.Forced);
+
+        await RunStreamBatchAsync(single, run, context.CancellationToken).ConfigureAwait(false);
+    }
+
+    // Throws what the handler threw: the exception policy of a stream sees the failure of the
+    // handler.
+    private async Task RunStreamBatchAsync(
+        MessageBatch<TEvent> batch,
+        StreamHandlerRun run,
+        CancellationToken cancellationToken)
+    {
+        using var cancellation = batch.LinkCancellation(cancellationToken);
+        cancellation.Token.ThrowIfCancellationRequested();
+
+        _logger.DispatchingBatch(batch.Count, batch.CompletionMode);
+
+        var scope = _applicationServices.CreateAsyncScope();
+
+        try
+        {
+            var batchContext = CreateBatchContext(batch, scope.ServiceProvider, cancellation.Token);
+            batchContext.Features.Set(run);
+
+            await Pipeline(batchContext).ConfigureAwait(false);
+        }
+        finally
+        {
+            await scope.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private static ConsumeContext<TEvent> CreateItemContext(IReceiveContext context)
+        => context is IConsumeContext consumeContext
+            ? new ConsumeContext<TEvent>(consumeContext)
+            : throw ThrowHelper.InvalidHandlerContext();
+
+    private BatchConsumeContext<TEvent> CreateBatchContext(
+        MessageBatch<TEvent> batch,
+        IServiceProvider services,
+        CancellationToken cancellationToken)
+        => new(
+            batch,
+            services,
+            batch.GetContext(0),
+            Guid.NewGuid().ToString(),
+            _itemMessageType,
+            cancellationToken);
+
     private EndpointBatches GetEndpointBatches(ReceiveEndpoint endpoint)
     {
         if (_endpoints.TryGetValue(endpoint, out var batches))
@@ -108,7 +199,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 
             if (!_endpoints.TryGetValue(endpoint, out batches))
             {
-                batches = new EndpointBatches(_options, _timeProvider, ProcessBatchAsync);
+                batches = new EndpointBatches(Options, _timeProvider, ProcessBatchAsync);
                 _endpoints[endpoint] = batches;
             }
 
@@ -133,13 +224,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 
             try
             {
-                var batchContext = new BatchConsumeContext<TEvent>(
-                    batch,
-                    scope.ServiceProvider,
-                    batch.GetContext(0),
-                    Guid.NewGuid().ToString(),
-                    _itemMessageType,
-                    batchToken);
+                var batchContext = CreateBatchContext(batch, scope.ServiceProvider, batchToken);
 
                 await Pipeline(batchContext).ConfigureAwait(false);
 

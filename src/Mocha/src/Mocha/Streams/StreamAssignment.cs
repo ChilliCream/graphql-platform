@@ -7,17 +7,22 @@ namespace Mocha;
 /// assignment, so nothing that belongs to an earlier one has an effect.
 /// </summary>
 /// <remarks>
-/// The thread that reads the stream adds records and ends the assignment. The first record of the buffer
-/// is run, or its dead-letter copy written, by one task at a time, and leaves the buffer only when it is
-/// finished. Other threads read <see cref="GetStatus"/>.
+/// The thread that reads the stream adds records and ends the assignment. The first record of the
+/// buffer, or the batch that starts with it, is run, or its dead-letter copy written, by one task
+/// at a time. A record leaves the buffer only when it and those before it are finished. Other
+/// threads read <see cref="GetStatus"/>.
 /// </remarks>
 internal sealed class StreamAssignment<TRecord>
 {
     private static readonly TimeSpan s_firstPause = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan s_longestPause = TimeSpan.FromSeconds(30);
 
+    // Below the longest time that a timer can wait.
+    private static readonly TimeSpan s_longestTimer = TimeSpan.FromDays(1);
+
     private readonly Lock _lock = new();
-    private readonly Queue<(long Offset, TRecord Record, int Size, long? Timestamp)> _records = [];
+    private readonly Queue<Entry> _records = [];
+    private readonly TimeProvider _timeProvider;
     private readonly ChannelWriter<StreamAssignment<TRecord>> _ready;
     private readonly CancellationTokenSource _abort = new();
     private readonly CancellationTokenSource _stop = new();
@@ -36,6 +41,25 @@ internal sealed class StreamAssignment<TRecord>
     // The number of the current pause, so that the end of an earlier one has no effect.
     private int _pause;
 
+    // The part of the buffer of the endpoint that the partition can fill.
+    private long _share = long.MaxValue;
+
+    // The number of buffered records that another batch handler takes than the record before them.
+    private int _changes;
+    private BatchConsumer? _lastConsumer;
+
+    // The finished records that are behind an unfinished one.
+    private HashSet<long>? _finishedAhead;
+
+    // The records before this offset are handled one at a time.
+    private long _aloneBefore;
+
+    // Ends the wait for more records of a batch.
+    private ITimer? _timer;
+
+    // The offset of the first record of the batch that the timer waits for.
+    private long _timerOffset = -1;
+
     private long _startOffset;
     private long _nextOffset;
     private long _reachedEnd;
@@ -48,10 +72,14 @@ internal sealed class StreamAssignment<TRecord>
     private volatile Exception? _lookupFailure;
     private volatile Exception? _readFailure;
 
-    public StreamAssignment(int partition, ChannelWriter<StreamAssignment<TRecord>> ready)
+    public StreamAssignment(
+        int partition,
+        ChannelWriter<StreamAssignment<TRecord>> ready,
+        TimeProvider timeProvider)
     {
         Partition = partition;
         _ready = ready;
+        _timeProvider = timeProvider;
         Stopping = _stop.Token;
     }
 
@@ -148,6 +176,15 @@ internal sealed class StreamAssignment<TRecord>
         {
             _isPaused = value;
             ForgetUnread();
+
+            // A batch does not wait for records that are not read.
+            if (value)
+            {
+                lock (_lock)
+                {
+                    Schedule(RunState.Idle);
+                }
+            }
         }
     }
 
@@ -223,17 +260,46 @@ internal sealed class StreamAssignment<TRecord>
     /// <summary>
     /// Appends a record and returns the size of the records in the buffer.
     /// </summary>
-    public long Add(long offset, TRecord record, int size, long? timestamp)
+    /// <param name="offset">The offset of the record.</param>
+    /// <param name="record">The record.</param>
+    /// <param name="size">The memory that the record takes, in bytes.</param>
+    /// <param name="timestamp">
+    /// The timestamp of the record, or <c>null</c> when it has none.
+    /// </param>
+    /// <param name="consumer">
+    /// The batch handler that is expected to take the record, or <c>null</c> when the record runs on
+    /// its own.
+    /// </param>
+    public long Add(long offset, TRecord record, int size, long? timestamp, BatchConsumer? consumer)
     {
         ForgetUnread();
 
         lock (_lock)
         {
-            _records.Enqueue((offset, record, size, timestamp));
+            if (_records.Count > 0 && !ReferenceEquals(consumer, _lastConsumer))
+            {
+                _changes++;
+            }
+
+            _lastConsumer = consumer;
+            var bufferedAt = consumer is null ? 0 : _timeProvider.GetTimestamp();
+            _records.Enqueue(new Entry(offset, record, size, timestamp, consumer, bufferedAt));
             _bufferedBytes += size;
             Schedule(RunState.Idle);
 
             return _bufferedBytes;
+        }
+    }
+
+    /// <summary>
+    /// Sets the part of the buffer of the endpoint that the partition can fill.
+    /// </summary>
+    public void SetShare(long share)
+    {
+        lock (_lock)
+        {
+            _share = share;
+            Schedule(RunState.Idle);
         }
     }
 
@@ -331,24 +397,62 @@ internal sealed class StreamAssignment<TRecord>
     }
 
     /// <summary>
-    /// Takes the first record of the buffer to run it. The record stays in the buffer.
+    /// Takes the first record of the buffer, or the batch that starts with it, to run it. The
+    /// records stay in the buffer until they are finished.
     /// </summary>
-    public bool TryBeginRun(out long offset, out TRecord record, out CancellationToken cancellationToken)
+    public bool TryBeginRun(out StreamWork<TRecord> work)
     {
         lock (_lock)
         {
             if (_state != RunState.Queued)
             {
-                offset = 0;
-                record = default!;
-                cancellationToken = default;
+                work = default;
                 return false;
             }
 
             _state = RunState.Running;
-            (offset, record, _, _) = _records.Peek();
-            cancellationToken = _abort.Token;
+            var first = _records.Peek();
+            var batch = first.Consumer is { } consumer ? CollectBatch(consumer) : null;
+            work = new StreamWork<TRecord>(first.Record, batch, _abort.Token);
             return true;
+        }
+    }
+
+    /// <summary>
+    /// Marks a record of the running batch as finished, unless the assignment has ended.
+    /// </summary>
+    public void Finish(long offset)
+    {
+        lock (_lock)
+        {
+            if (!_isClosed)
+            {
+                FinishRecord(offset);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Handles the records before the offset one at a time.
+    /// </summary>
+    public void RunAlone(long before)
+    {
+        lock (_lock)
+        {
+            _aloneBefore = Math.Max(_aloneBefore, before);
+        }
+    }
+
+    /// <summary>
+    /// Ends a run. The records that are not finished run again.
+    /// </summary>
+    public void EndRun()
+    {
+        lock (_lock)
+        {
+            _state = RunState.Idle;
+            Schedule(RunState.Idle);
+            SignalStopped();
         }
     }
 
@@ -361,14 +465,7 @@ internal sealed class StreamAssignment<TRecord>
         {
             if (!_isClosed)
             {
-                var (offset, _, size, _) = _records.Dequeue();
-                _bufferedBytes -= size;
-                _finished = offset + 1;
-                Failures = 0;
-                _blockedSince = null;
-                Failure = null;
-                _isCopyPending = false;
-                _copyFailure = null;
+                FinishRecord(_records.Peek().Offset);
             }
 
             _state = RunState.Idle;
@@ -399,6 +496,7 @@ internal sealed class StreamAssignment<TRecord>
                 return null;
             }
 
+            // The records before the failed one are finished, so it is the first of the buffer.
             var offset = _records.Peek().Offset;
             var action = decide(offset);
 
@@ -495,6 +593,8 @@ internal sealed class StreamAssignment<TRecord>
         lock (_lock)
         {
             _isStopping = true;
+            _timer?.Dispose();
+            _timer = null;
 
             if (_state != RunState.Running)
             {
@@ -542,6 +642,150 @@ internal sealed class StreamAssignment<TRecord>
     {
         _records.Clear();
         _bufferedBytes = 0;
+        _changes = 0;
+        _finishedAhead?.Clear();
+    }
+
+    // Removes the first record, together with the finished ones behind it. A record behind an
+    // unfinished one is only noted.
+    private void FinishRecord(long offset)
+    {
+        if (_records.Peek().Offset != offset)
+        {
+            (_finishedAhead ??= []).Add(offset);
+            return;
+        }
+
+        do
+        {
+            var first = _records.Dequeue();
+            _bufferedBytes -= first.Size;
+            _finished = first.Offset + 1;
+
+            if (_records.TryPeek(out var second)
+                && !ReferenceEquals(second.Consumer, first.Consumer))
+            {
+                _changes--;
+            }
+        }
+        while (_records.TryPeek(out var next) && _finishedAhead?.Remove(next.Offset) == true);
+
+        Failures = 0;
+        _blockedSince = null;
+        Failure = null;
+        _isCopyPending = false;
+        _copyFailure = null;
+    }
+
+    // A record that has failed, or was part of a batch that failed, is handled on its own.
+    private bool RunsAlone(long offset) => Failure is not null || offset < _aloneBefore;
+
+    // Whether nothing more is read before a record of the buffer is finished.
+    private bool IsFull => _bufferedBytes >= _share || (_isPaused && _bufferedBytes > _share / 2);
+
+    // Whether the first record waits for more records of its batch. Starts the timer that ends the
+    // wait.
+    private bool IsCollecting()
+    {
+        var first = _records.Peek();
+
+        if (first.Consumer is not { } consumer
+            || RunsAlone(first.Offset)
+            || _changes > 0
+            || _records.Count >= consumer.Options.MaxBatchSize
+            || IsFull)
+        {
+            return false;
+        }
+
+        var remaining =
+            consumer.Options.BatchTimeout - _timeProvider.GetElapsedTime(first.BufferedAt);
+
+        if (remaining <= TimeSpan.Zero)
+        {
+            return false;
+        }
+
+        if (_timerOffset != first.Offset)
+        {
+            _timerOffset = first.Offset;
+            StartTimer(remaining);
+        }
+
+        return true;
+    }
+
+    private void StartTimer(TimeSpan remaining)
+    {
+        // Rounded up, because a timer drops the part of a millisecond.
+        var wait = remaining < s_longestTimer
+            ? TimeSpan.FromMilliseconds(Math.Ceiling(remaining.TotalMilliseconds))
+            : s_longestTimer;
+
+        if (_timer is null)
+        {
+            _timer = _timeProvider.CreateTimer(
+                static state => ((StreamAssignment<TRecord>)state!).OnTimer(),
+                this,
+                wait,
+                Timeout.InfiniteTimeSpan);
+        }
+        else
+        {
+            _timer.Change(wait, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private void OnTimer()
+    {
+        lock (_lock)
+        {
+            // The timer can be early, or belong to a batch that has run, so the time is checked
+            // again.
+            _timerOffset = -1;
+            Schedule(RunState.Idle);
+        }
+    }
+
+    // The records of one batch: consecutive ones that the same batch handler takes.
+    private StreamBatchWork<TRecord> CollectBatch(BatchConsumer consumer)
+    {
+        var maxBatchSize = consumer.Options.MaxBatchSize;
+        var first = _records.Peek();
+        var runsAlone = RunsAlone(first.Offset);
+        var records = new List<(long Offset, TRecord Record)>();
+        var isFollowed = false;
+
+        foreach (var entry in _records)
+        {
+            if (_finishedAhead?.Contains(entry.Offset) == true)
+            {
+                continue;
+            }
+
+            if (!ReferenceEquals(entry.Consumer, consumer))
+            {
+                isFollowed = true;
+                break;
+            }
+
+            records.Add((entry.Offset, entry.Record));
+
+            if (records.Count == (runsAlone ? 1 : maxBatchSize))
+            {
+                break;
+            }
+        }
+
+        var isTimedOut = !runsAlone
+            && !isFollowed
+            && !IsFull
+            && _timeProvider.GetElapsedTime(first.BufferedAt) >= consumer.Options.BatchTimeout;
+        var mode = records.Count == maxBatchSize ? BatchCompletionMode.Size
+            : isTimedOut ? BatchCompletionMode.Time
+            : BatchCompletionMode.Forced;
+
+        return new StreamBatchWork<TRecord>(consumer, records, mode);
     }
 
     private void ForgetUnread() => Volatile.Write(ref _unreadSince, 0);
@@ -558,14 +802,15 @@ internal sealed class StreamAssignment<TRecord>
     private StreamCopy<TRecord> TakeCopy()
     {
         _state = RunState.Running;
-        var (offset, record, _, _) = _records.Peek();
+        var first = _records.Peek();
 
-        return new StreamCopy<TRecord>(offset, record, Failure!, _abort.Token);
+        return new StreamCopy<TRecord>(first.Offset, first.Record, Failure!, _abort.Token);
     }
 
+    // A partition that waits for more records of a batch is not queued, so it takes no concurrency.
     private void Schedule(RunState from)
     {
-        if (_state == from && IsConfirmed && !_isStopping && _records.Count > 0)
+        if (_state == from && IsConfirmed && !_isStopping && _records.Count > 0 && !IsCollecting())
         {
             _state = RunState.Queued;
             _ready.TryWrite(this);
@@ -587,4 +832,32 @@ internal sealed class StreamAssignment<TRecord>
         Running,
         Waiting
     }
+
+    private readonly record struct Entry(
+        long Offset,
+        TRecord Record,
+        int Size,
+        long? Timestamp,
+        BatchConsumer? Consumer,
+        long BufferedAt);
 }
+
+/// <summary>
+/// What runs next on a partition: one record, or the records of one batch.
+/// </summary>
+/// <param name="Record">The first record of the buffer.</param>
+/// <param name="Batch">The batch that the record starts, or <c>null</c> when it runs on its
+/// own.</param>
+/// <param name="CancellationToken">Cancelled when the assignment has ended.</param>
+internal readonly record struct StreamWork<TRecord>(
+    TRecord Record,
+    StreamBatchWork<TRecord>? Batch,
+    CancellationToken CancellationToken);
+
+/// <summary>
+/// The records of one batch, in offset order.
+/// </summary>
+internal sealed record StreamBatchWork<TRecord>(
+    BatchConsumer Consumer,
+    IReadOnlyList<(long Offset, TRecord Record)> Records,
+    BatchCompletionMode Mode);

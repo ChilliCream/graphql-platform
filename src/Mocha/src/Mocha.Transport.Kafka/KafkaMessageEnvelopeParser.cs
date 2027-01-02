@@ -21,20 +21,18 @@ internal static class KafkaMessageEnvelopeParser
     private static readonly long s_maxUnixTimeMilliseconds = DateTimeOffset.MaxValue.ToUnixTimeMilliseconds();
 
     /// <summary>
-    /// Reads the message types that a record names, without the rest of its envelope.
+    /// Reads the message type that a record names, without the rest of its envelope.
     /// </summary>
-    public static (string? MessageType, ImmutableArray<string> EnclosedMessageTypes) ParseMessageTypes(
-        ConsumeResult<byte[]?, byte[]> record)
-    {
-        if (record.Message.Headers is not { } headers)
-        {
-            return (null, []);
-        }
+    public static string? ParseMessageType(ConsumeResult<byte[]?, byte[]> record)
+        => record.Message.Headers?.GetText(MessageHeaders.Transport.MessageType.Key);
 
-        return (
-            headers.GetText(MessageHeaders.Transport.MessageType.Key),
-            headers.GetStringArray(MessageHeaders.Transport.EnclosedMessageTypes.Key));
-    }
+    /// <summary>
+    /// Reads the enclosed message types that a record names, without the rest of its envelope.
+    /// </summary>
+    public static ImmutableArray<string> ParseEnclosedMessageTypes(
+        ConsumeResult<byte[]?, byte[]> record)
+        => record.Message.Headers?.GetStringArray(MessageHeaders.Transport.EnclosedMessageTypes.Key)
+            ?? [];
 
     /// <summary>
     /// Maps a record to an envelope. The body of a record without a value is its key, which its tombstone

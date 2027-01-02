@@ -58,15 +58,17 @@ To subscribe only to bus spans or only to bus metrics, call `AddMochaInstrumenta
 
 # What you will see
 
-After publishing a message, open your tracing backend (Aspire Dashboard, Jaeger, or an OTLP collector). For each message flow you should see three linked spans:
+After publishing a message, open your tracing backend (Aspire Dashboard, Jaeger, or an OTLP collector). Look for three kinds of spans:
 
 1. **`publish {destination}`** - Created by the dispatch pipeline when the message is sent. This span belongs to the publishing service. When the outbox or scheduling stores the message, the span is created when the message is stored. For `dbContext.Outbox(bus)` that is when `PublishAsync` or `SendAsync` runs, also when the context is never saved or its transaction rolls back.
 2. **`receive {endpoint}`** - Created by the receive pipeline when the message arrives at an endpoint. This span belongs to the consuming service and links back to the publish span.
-3. **`consume {handler}`** - Created as a child of the receive span when your handler processes the message.
+3. **`consume {handler}`** - Covers the handler's work on a single message or a batch.
 
 When the outbox or the scheduler delivers a stored message, it records an `outbox send` or `scheduler send` span as a child of the stored trace context. The span is marked as an error and carries the exception when the delivery fails.
 
-In the Aspire Dashboard, you will see the `publish` span from the publishing service linked to the `receive` span in the consumer service, with a child `consume` span for the handler execution. The three spans appear as a single distributed trace that crosses service boundaries.
+In the Aspire Dashboard, follow a single message from `publish` to `receive`. For a handler that processes one message at a time, `consume` is a child of `receive`.
+
+For a batch handler on a queue or a stream, one `consume` span covers the whole batch. It starts a separate trace and links to each message's `receive` span. When Mocha [splits a failed stream batch](./handlers-and-consumers.md#when-a-batch-fails), look for the error on that `consume` span. The individual `receive` spans are not marked as failed.
 
 ## Monitor stream endpoints
 
@@ -82,7 +84,7 @@ The `Mocha` meter reports these metrics with `messaging.system`, `messaging.dest
 | `messaging.stream.passed_over.messages`   | Counter | Records with no matching handler, including unhandled tombstones, and null values without a key.        |
 | `messaging.stream.dead_lettered.messages` | Counter | Dead-letter copies confirmed by Kafka.                                                                  |
 
-If lag grows, check [how to recover a blocked partition](./transports/kafka.md#recover-a-blocked-partition). If the partition is not blocked but the oldest unfinished record keeps getting older, check for a handler that never returns.
+If lag grows, check [how to recover a blocked partition](./transports/kafka.md#recover-a-blocked-partition). If the partition is not blocked but the oldest unfinished record keeps getting older, check whether a [batch](./handlers-and-consumers.md#read-a-kafka-partition-in-batches) is waiting to fill. A long `BatchTimeout` can increase the age even before the handler starts. Otherwise, look for a handler that never returns.
 
 # How trace context propagates
 

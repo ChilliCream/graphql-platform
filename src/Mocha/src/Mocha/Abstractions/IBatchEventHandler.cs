@@ -3,6 +3,10 @@ namespace Mocha;
 /// <summary>
 /// Handler that receives a batch of events for efficient bulk processing.
 /// </summary>
+/// <remarks>
+/// On a stream endpoint a batch holds consecutive records of one partition. The records of a batch
+/// of several that still fails after its retries are handled again, one in each batch.
+/// </remarks>
 /// <typeparam name="TEvent">The type of event in the batch.</typeparam>
 public interface IBatchEventHandler<in TEvent> : IBatchEventHandler
 {

@@ -1025,7 +1025,7 @@ public sealed class StreamDeadLetterTests
     /// <summary>
     /// The released records of a configuration that a test reloads.
     /// </summary>
-    private sealed class ReleaseSettings
+    internal sealed class ReleaseSettings
     {
         private readonly IConfigurationRoot _configuration =
             new ConfigurationBuilder().AddInMemoryCollection().Build();

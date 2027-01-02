@@ -27,6 +27,7 @@ internal abstract class StreamEndpoint(MessagingTransport transport) : ReceiveEn
 
     // The tombstone types that the handlers of the endpoint take, by the identity of the deleted type.
     private FrozenDictionary<string, MessageType> _tombstones = null!;
+    private (MessageType MessageType, BatchConsumer Consumer)[] _batchRoutes = [];
     private long _passedOver;
 
     public string StreamName { get; private set; } = null!;
@@ -45,6 +46,11 @@ internal abstract class StreamEndpoint(MessagingTransport transport) : ReceiveEn
     /// Whether a handler of the endpoint takes a tombstone.
     /// </summary>
     public bool HandlesTombstones => _tombstones.Count > 0;
+
+    /// <summary>
+    /// Whether a handler of the endpoint takes batches.
+    /// </summary>
+    public bool HasBatchHandlers => _batchRoutes.Length > 0;
 
     /// <summary>
     /// The number of partitions of this endpoint that are handled at the same time.
@@ -163,7 +169,27 @@ internal abstract class StreamEndpoint(MessagingTransport transport) : ReceiveEn
         return messageType;
     }
 
-    private MessageType? FindMessageType(string? identity, bool isTombstone)
+    /// <summary>
+    /// The batch handler that takes a message type, or <c>null</c> when none does.
+    /// </summary>
+    public BatchConsumer? FindBatchConsumer(MessageType messageType)
+    {
+        foreach (var (handled, consumer) in _batchRoutes)
+        {
+            if (handled == messageType || messageType.EnclosedMessageTypes.Contains(handled))
+            {
+                return consumer;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The message type that a record with the identity has, or <c>null</c> when the endpoint does
+    /// not know the identity.
+    /// </summary>
+    protected MessageType? FindMessageType(string? identity, bool isTombstone)
     {
         if (string.IsNullOrEmpty(identity))
         {
@@ -228,7 +254,14 @@ internal abstract class StreamEndpoint(MessagingTransport transport) : ReceiveEn
         OffsetTagName = $"messaging.{MessagingSystem}.offset";
         OptionsMonitor = context.Services.GetApplicationServices().GetService<IOptionsMonitor<StreamOptions>>();
         _messageTypes = context.Messages;
-        _tombstones = context.Router.GetInboundByEndpoint(this)
+        var routes = context.Router.GetInboundByEndpoint(this);
+        _batchRoutes =
+        [
+            .. from route in routes
+               where route.MessageType is not null && route.Consumer is BatchConsumer
+               select (route.MessageType!, (BatchConsumer)route.Consumer!)
+        ];
+        _tombstones = routes
             .Select(static route => route.MessageType)
             .OfType<MessageType>()
             .Where(static type => type.TombstoneOf is not null)
@@ -280,12 +313,50 @@ internal abstract class StreamEndpoint<TRecord>(MessagingTransport transport) : 
     protected abstract bool IsTombstone(TRecord record);
 
     /// <summary>
-    /// Runs a record through the receive pipeline. The record is finished when this completes, and is not
-    /// when it throws. Returns whether a handler has handled it.
+    /// The message type that a record has when it runs, or <c>null</c> when the endpoint does not
+    /// know it.
     /// </summary>
-    protected async ValueTask<bool> ProcessAsync(TRecord record, CancellationToken cancellationToken)
+    /// <exception cref="Exception">A header that names a type cannot be read.</exception>
+    public abstract MessageType? ResolveMessageType(TRecord record);
+
+    /// <summary>
+    /// The batch handler that is expected to take a record, or <c>null</c> when the record runs on
+    /// its own. A receive middleware can send the record to another handler.
+    /// </summary>
+    public BatchConsumer? PlanBatch(TRecord record)
     {
-        var run = new Run(this, record);
+        // Resolving the type reads headers, which only an endpoint with a batch handler pays for.
+        if (!HasBatchHandlers)
+        {
+            return null;
+        }
+
+        MessageType? messageType;
+
+        try
+        {
+            messageType = ResolveMessageType(record);
+        }
+        catch (Exception)
+        {
+            // The pipeline fails on the same header and reports the record as unreadable.
+            return null;
+        }
+
+        return messageType is null ? null : FindBatchConsumer(messageType);
+    }
+
+    /// <summary>
+    /// Runs a record through the receive pipeline, on its own or as part of a batch. A record that
+    /// runs on its own is finished when this completes, and is not when it throws. Returns whether
+    /// a handler has handled it, which the batch tells for its records.
+    /// </summary>
+    protected async ValueTask<bool> ProcessAsync(
+        TRecord record,
+        StreamBatch? batch,
+        CancellationToken cancellationToken)
+    {
+        var run = new Run(this, record) { Batch = batch };
 
         try
         {
@@ -300,7 +371,9 @@ internal abstract class StreamEndpoint<TRecord>(MessagingTransport transport) : 
                     cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested && IsDiscarded(ex))
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested
+            && run.Batch is not { RunsAgain: true }
+            && IsDiscarded(ex))
         {
             Logger.RecordDiscarded(ex, StreamName, Group);
             return false;
@@ -318,9 +391,28 @@ internal abstract class StreamEndpoint<TRecord>(MessagingTransport transport) : 
 }
 
 /// <summary>
+/// One run of a handler on a stream, of one record or of a batch.
+/// </summary>
+internal class StreamHandlerRun
+{
+    /// <summary>
+    /// Whether the handler has handled what it was given, and the policy has not discarded it.
+    /// </summary>
+    public bool IsHandled { get; set; }
+
+    /// <summary>
+    /// The run of the handler that consumes the context, or <c>null</c> when it is not one of a
+    /// stream.
+    /// </summary>
+    public static StreamHandlerRun? Find(IConsumeContext context)
+        => context.Features.Get<StreamRecordFeature>()?.Run
+            ?? context.Features.Get<StreamHandlerRun>();
+}
+
+/// <summary>
 /// One run of a record through the receive pipeline.
 /// </summary>
-internal class StreamRecordRun
+internal class StreamRecordRun : StreamHandlerRun
 {
     /// <summary>
     /// Whether the record says that its key was deleted.
@@ -328,9 +420,14 @@ internal class StreamRecordRun
     public bool IsTombstone { get; set; }
 
     /// <summary>
-    /// Whether a handler has handled the record, and the policy has not discarded it.
+    /// The batch that the record was planned for, or <c>null</c> when it runs on its own.
     /// </summary>
-    public bool IsHandled { get; set; }
+    public StreamBatch? Batch { get; set; }
+
+    /// <summary>
+    /// Whether the pipeline has arrived at a handler, after which its batch no longer waits for it.
+    /// </summary>
+    public bool HasArrived { get; set; }
 }
 
 internal static partial class StreamEndpointLogs
