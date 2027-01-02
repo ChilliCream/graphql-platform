@@ -288,15 +288,16 @@ public abstract partial class HarnessContractTests
         // act
         await host.Harness.ResetAsync(TestToken).ConfigureAwait(false);
         await host.Harness.AdvanceAsync(TimeSpan.FromHours(2), TestToken).ConfigureAwait(false);
-        var afterTheReset = gates.Handled;
-
-        // assert
-        Assert.Empty(afterTheReset);
-        Assert.Empty(host.Harness.Consumed());
-        // The next batch does not hold the removed message.
+        var handledAfterTheReset = gates.Handled;
+        var consumedAfterTheReset = host.Harness.Consumed().Count;
+        // The next batch must not hold the removed message.
         await PublishOrderAsync(host, "o2").ConfigureAwait(false);
         await PublishOrderAsync(host, "o3").ConfigureAwait(false);
         await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // assert
+        Assert.Empty(handledAfterTheReset);
+        Assert.Equal(0, consumedAfterTheReset);
         Assert.Equal(["billed o2 o3"], gates.Handled);
     }
 
