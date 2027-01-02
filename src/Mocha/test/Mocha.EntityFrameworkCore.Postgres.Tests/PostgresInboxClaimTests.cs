@@ -141,6 +141,134 @@ public sealed class PostgresInboxClaimTests(PostgresFixture fixture) : IClassFix
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task Inbox_Should_PassOnlyNewMessagesToEveryAttempt_When_BatchPartlyKnown(
+        bool useTransaction)
+    {
+        // arrange
+        var probe = new Probe();
+        await using var host = await StartBatchHostAsync(probe, useTransaction);
+        var known = Guid.NewGuid();
+        var added = Guid.NewGuid();
+        await PublishBatchAndWaitAsync(host, probe, known, Guid.NewGuid());
+        probe.HandlerFailures = 1;
+
+        // act
+        await PublishBatchAndWaitAsync(host, probe, known, added);
+
+        // assert
+        Assert.Equal([[added], [added]], probe.HandledOrders.Skip(1));
+        Assert.Equal(3, await CountClaimsAsync(host));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Inbox_Should_PassMessageOnceToEveryAttempt_When_SameMessageTwiceInBatch(
+        bool useTransaction)
+    {
+        // arrange
+        var probe = new Probe { HandlerFailures = 1 };
+        await using var host = await StartBatchHostAsync(probe, useTransaction);
+        var twice = Guid.NewGuid();
+
+        // act
+        await PublishBatchAndWaitAsync(host, probe, twice, twice);
+
+        // assert
+        Assert.Equal([[twice], [twice]], probe.HandledOrders);
+        Assert.Equal(1, await CountClaimsAsync(host));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Inbox_Should_SkipBatchHandler_When_EveryMessageOfBatchKnown(
+        bool useTransaction)
+    {
+        // arrange
+        var probe = new Probe();
+        await using var host = await StartBatchHostAsync(probe, useTransaction);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        await PublishBatchAndWaitAsync(host, probe, first, second);
+
+        // act
+        await PublishBatchAndWaitAsync(host, probe, first, second);
+
+        // assert
+        Assert.Single(probe.HandledOrders);
+        Assert.Equal(2, await CountClaimsAsync(host));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Inbox_Should_ClaimTheIdOfTheContext_When_SetByReceiveMiddleware(
+        bool batch,
+        bool useTransaction)
+    {
+        // arrange
+        var probe = new Probe();
+        var assignedIds = new ConcurrentQueue<string>();
+        await using var host = await StartHostAsync(
+            probe,
+            builder =>
+            {
+                AddInbox(builder, useTransaction);
+                // the producer sends no ID, so the envelope has none
+                builder.ConfigureMessageBus(h => h.UseDispatch(
+                    CreateMissingMessageId(),
+                    before: "Serialization"));
+                builder.ConfigureMessageBus(h => h.UseReceive(
+                    CreateAssignedMessageId(assignedIds)));
+            },
+            batch: batch,
+            batchSize: 2);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+
+        // act
+        if (batch)
+        {
+            await PublishBatchAndWaitAsync(host, probe, first, second);
+        }
+        else
+        {
+            await PublishAndWaitAsync(host, probe, new StockReserved(first));
+            await PublishAndWaitAsync(host, probe, new StockReserved(second));
+        }
+
+        // assert
+        Assert.Equal(
+            new[] { first, second }.Order(),
+            probe.HandledOrders.SelectMany(static o => o).Order());
+        Assert.Equal(assignedIds.Order(), await GetClaimedIdsAsync(host));
+    }
+
+    [Fact]
+    public async Task Inbox_Should_PassFullBatchToNextAttempt_When_ClaimFailsInTransaction()
+    {
+        // arrange
+        var probe = new Probe();
+        await using var host = await StartBatchHostAsync(probe, useTransaction: true);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        await FailFirstInsertAsync(host);
+
+        // act
+        await PublishBatchAndWaitAsync(host, probe, first, second);
+
+        // assert
+        Assert.Equal(2, probe.HandledOrders.Count);
+        Assert.Equal(new[] { first, second }.Order(), probe.HandledOrders.Last().Order());
+        Assert.Equal(2, await CountClaimsAsync(host));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Inbox_Should_SkipHandler_When_CompletedWithoutTransaction(bool batch)
     {
         // arrange
@@ -711,6 +839,49 @@ public sealed class PostgresInboxClaimTests(PostgresFixture fixture) : IClassFix
         where TContext : DbContext
         => context.Services.GetRequiredService<TContext>().Database.CurrentTransaction is not null;
 
+    private static DispatchMiddlewareConfiguration CreateMissingMessageId()
+        => new(
+            static (_, next) => context =>
+            {
+                context.MessageId = null;
+                return next(context);
+            },
+            "MissingMessageId");
+
+    private static ReceiveMiddlewareConfiguration CreateAssignedMessageId(
+        ConcurrentQueue<string> assignedIds)
+        => new(
+            (_, next) => context =>
+            {
+                context.MessageId = Guid.NewGuid().ToString();
+                assignedIds.Enqueue(context.MessageId);
+                return next(context);
+            },
+            "AssignedMessageId");
+
+    private static void AddInbox(IMessageBusHostBuilder builder, bool useTransaction)
+        => builder.AddEntityFramework<TestDbContext>(ef =>
+        {
+            if (useTransaction)
+            {
+                ef.UseTransaction();
+            }
+
+            ef.UsePostgresInbox();
+        });
+
+    private static async Task<List<string>> GetClaimedIdsAsync(MessagingTestHost host)
+    {
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
+
+        var ids = await db.Set<InboxMessage>()
+            .Select(static m => m.MessageId)
+            .ToListAsync(TestContext.Current.CancellationToken);
+
+        return [.. ids.Order()];
+    }
+
     private static DispatchMiddlewareConfiguration CreateFixedMessageId()
         => new(
             static (_, next) => context =>
@@ -770,6 +941,47 @@ public sealed class PostgresInboxClaimTests(PostgresFixture fixture) : IClassFix
         await WaitForCompletionAsync(probe);
     }
 
+    private static async Task PublishBatchAndWaitAsync(
+        MessagingTestHost host,
+        Probe probe,
+        params Guid[] orderIds)
+    {
+        using var scope = host.Services.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        foreach (var orderId in orderIds)
+        {
+            await bus.PublishAsync(
+                new StockReserved(orderId),
+                TestContext.Current.CancellationToken);
+        }
+
+        await WaitForCompletionAsync(probe);
+    }
+
+    /// <summary>
+    /// Starts a host that handles batches of two messages, whose message ID is their order ID.
+    /// </summary>
+    private Task<MessagingTestHost> StartBatchHostAsync(Probe probe, bool useTransaction)
+        => StartHostAsync(
+            probe,
+            builder =>
+            {
+                AddInbox(builder, useTransaction);
+                builder.ConfigureMessageBus(h => h.UseDispatch(
+                    new DispatchMiddlewareConfiguration(
+                        static (_, next) => context =>
+                        {
+                            var order = (StockReserved)context.Message!;
+                            context.MessageId = order.OrderId.ToString();
+                            return next(context);
+                        },
+                        "MessageIdFromOrder"),
+                    before: "Serialization"));
+            },
+            batch: true,
+            batchSize: 2);
+
     private static async Task WaitForCompletionAsync(Probe probe)
         => Assert.True(
             await probe.Completed.WaitAsync(s_timeout, TestContext.Current.CancellationToken),
@@ -820,7 +1032,8 @@ public sealed class PostgresInboxClaimTests(PostgresFixture fixture) : IClassFix
         Action<IMessageBusHostBuilder> configure,
         bool retryOnFailure = false,
         bool batch = false,
-        bool enlist = true)
+        bool enlist = true,
+        int batchSize = 1)
     {
         var connectionString = await fixture.CreateDatabaseAsync();
 
@@ -848,7 +1061,11 @@ public sealed class PostgresInboxClaimTests(PostgresFixture fixture) : IClassFix
 
         if (batch)
         {
-            builder.AddBatchHandler<StockReservedBatchHandler>(o => o.MaxBatchSize = 1);
+            builder.AddBatchHandler<StockReservedBatchHandler>(o =>
+            {
+                o.MaxBatchSize = batchSize;
+                o.BatchTimeout = s_timeout;
+            });
         }
         else
         {
@@ -939,6 +1156,8 @@ public sealed class PostgresInboxClaimTests(PostgresFixture fixture) : IClassFix
         public ConcurrentQueue<Attempt> Attempts { get; } = new();
 
         public ConcurrentQueue<Guid> TransactionIds { get; } = new();
+
+        public ConcurrentQueue<Guid[]> HandledOrders { get; } = new();
 
         public SemaphoreSlim Completed { get; } = new(0);
 
@@ -1080,7 +1299,10 @@ public sealed class PostgresInboxClaimTests(PostgresFixture fixture) : IClassFix
         : IEventHandler<StockReserved>
     {
         public async ValueTask HandleAsync(StockReserved message, CancellationToken cancellationToken)
-            => await probe.HandleAsync(services, cancellationToken);
+        {
+            probe.HandledOrders.Enqueue([message.OrderId]);
+            await probe.HandleAsync(services, cancellationToken);
+        }
     }
 
     private sealed class OrderShippedHandler(Probe probe, TestDbContext db)
@@ -1096,6 +1318,9 @@ public sealed class PostgresInboxClaimTests(PostgresFixture fixture) : IClassFix
         public async ValueTask HandleAsync(
             IMessageBatch<StockReserved> batch,
             CancellationToken cancellationToken)
-            => await probe.HandleAsync(services, cancellationToken);
+        {
+            probe.HandledOrders.Enqueue([.. batch.Select(static e => e.OrderId)]);
+            await probe.HandleAsync(services, cancellationToken);
+        }
     }
 }
