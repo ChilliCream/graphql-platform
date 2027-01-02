@@ -487,7 +487,7 @@ public sealed partial class HarnessWaitTests
 
         // act
         payments.Record(
-            Event(MessageDeliveryKind.Skipped, "m1") with
+            Event(MessageDeliveryKind.NoConsumerMatched, "m1") with
             {
                 Envelope = envelope,
                 Host = host.Runtime.Host
@@ -525,7 +525,7 @@ public sealed partial class HarnessWaitTests
 
         // act
         payments.Record(
-            Event(MessageDeliveryKind.Skipped, "m1") with
+            Event(MessageDeliveryKind.NoConsumerMatched, "m1") with
             {
                 Envelope = envelope,
                 Host = host.Runtime.Host

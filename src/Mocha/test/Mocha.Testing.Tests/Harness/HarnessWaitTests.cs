@@ -1,5 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.Middlewares;
+using Mocha.Transport.InMemory;
 
 namespace Mocha.Testing.Tests.Harness;
 
@@ -353,6 +355,68 @@ public sealed partial class HarnessWaitTests
             });
     }
 
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public async Task WaitUntilIdleAsync_Should_Return_When_AFailedRequestIsMovedToTheErrorQueue(
+        bool consumesTheErrorQueue,
+        int skipped)
+    {
+        // arrange
+        var signals = new DeliverySignals();
+        var builder = new ServiceCollection().AddMessageBusTestHarness().AddMessageBus();
+        builder.AddDiagnosticEventListener(signals);
+        builder.AddRequestHandler<FailingQuoteHandler>();
+        builder.AddConsumer<QuoteErrorConsumer>();
+        // The reply that tells the caller of the failure cannot be sent.
+        builder.UseDispatch(
+            new DispatchMiddlewareConfiguration(
+                static (_, next) => context =>
+                    context.Headers.GetMessageKind() == MessageKind.Fault
+                        ? throw new InvalidOperationException("The reply cannot be sent.")
+                        : next(context),
+                "BrokenFaultReply"),
+            before: "Serialization");
+        builder.AddInMemory(
+            transport =>
+            {
+                transport
+                    .Queue("quotes")
+                    .Handler<FailingQuoteHandler>()
+                    .FaultEndpoint(new Uri("memory:///q/quotes_error"));
+
+                if (consumesTheErrorQueue)
+                {
+                    transport
+                        .Queue("quotes_error")
+                        .Consumer<QuoteErrorConsumer>()
+                        .Kind(ReceiveEndpointKind.Error);
+                }
+            });
+        await using var provider = builder.Services.BuildServiceProvider();
+        var harness = provider.GetRequiredService<MessageBusTestHarness>();
+        await harness.StartAsync(CT);
+        await using var scope = provider.CreateAsyncScope();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(CT);
+        var request = scope.ServiceProvider
+            .GetRequiredService<IMessageBus>()
+            .RequestAsync(
+                new QuoteRequest("o1"),
+                new SendOptions { Endpoint = new Uri("memory:///q/quotes") },
+                cancellation.Token)
+            .AsTask();
+        await signals.SeenAsync(MessageDeliveryKind.Skipped, CT);
+
+        // act
+        await harness.WaitUntilIdleAsync(CT);
+
+        // assert
+        Assert.Single(harness.Failed<QuoteRequest>());
+        Assert.Equal(skipped, harness.Skipped().Count);
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+    }
+
     private static HarnessEvent Event(
         MessageDeliveryKind kind,
         string? messageId = null,
@@ -396,6 +460,23 @@ public sealed partial class HarnessWaitTests
     }
 
     public sealed record ShipOrder(string Id);
+
+    public sealed record QuoteRequest(string Id) : IEventRequest<Quote>;
+
+    public sealed record Quote(string Id);
+
+    public sealed class FailingQuoteHandler : IEventRequestHandler<QuoteRequest, Quote>
+    {
+        public ValueTask<Quote> HandleAsync(
+            QuoteRequest request,
+            CancellationToken cancellationToken)
+            => throw new InvalidOperationException("No quote.");
+    }
+
+    public sealed class QuoteErrorConsumer : IConsumer<OrderPlaced>
+    {
+        public ValueTask ConsumeAsync(IConsumeContext<OrderPlaced> context) => default;
+    }
 
     public sealed class ShipOrderHandler(IMessageBus bus) : IEventHandler<ShipOrder>
     {

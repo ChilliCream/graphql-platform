@@ -144,6 +144,50 @@ public abstract partial class HarnessContractTests
     }
 
     [Fact]
+    public async Task WaitUntilIdleAsync_Should_Fail_When_ARequestMatchesNoHandlerOfItsQueue()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var host = await StartShippingHostAsync(
+                builder =>
+                {
+                    builder.Host(info => info.ServiceName("orders"));
+                    builder.AddDiagnosticEventListener(recorder);
+                })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        var request = host.RunAsync(
+            async bus => await bus
+                .RequestAsync(
+                    new ChargeCardRequest("o1"),
+                    new SendOptions { Endpoint = QueueOf<ShipOrderHandler>(host) },
+                    cancellation.Token)
+                .ConfigureAwait(false));
+
+        // act
+        var error = await Assert
+            .ThrowsAsync<MessageBusTestHarnessException>(
+                () => host.Harness.WaitUntilIdleAsync(TestToken))
+            .ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(UnansweredOutsideAHandler, error.Message);
+        // The list waits for the send of the request, which has ended with the request, and for
+        // the delivery.
+        await cancellation.CancelAsync().ConfigureAwait(false);
+        await Assert
+            .ThrowsAnyAsync<OperationCanceledException>(() => request)
+            .ConfigureAwait(false);
+        await recorder
+            .WaitAsync(MessageDeliveryKind.Acknowledged, 1, TestToken)
+            .ConfigureAwait(false);
+        Assert.Equal(
+            [new ChargeCardRequest("o1")],
+            host.Harness.Skipped<ChargeCardRequest>().Select(s => s.Message));
+    }
+
+    [Fact]
     public async Task Skipped_Should_BeEmpty_When_AHandlerTookTheMessage()
     {
         // arrange

@@ -346,8 +346,13 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
 
     private void JudgeRequest(HarnessEvent item)
     {
+        // A copy that was moved to an error or skipped queue waits for no reply there.
+        var isUnmatched = item.Delivery == MessageDeliveryKind.NoConsumerMatched
+            && item.Endpoint?.Kind
+                is not (ReceiveEndpointKind.Error or ReceiveEndpointKind.Skipped);
+
         // A host does not know that every message it skips is a request, but the sender does.
-        if (item.Delivery == MessageDeliveryKind.Skipped)
+        if (isUnmatched)
         {
             _skipped.Add(item.MessageId);
         }
@@ -361,7 +366,7 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
 
         switch (item.Delivery)
         {
-            case MessageDeliveryKind.Skipped:
+            case MessageDeliveryKind.NoConsumerMatched when isUnmatched:
                 _unanswered ??= Unanswered(item);
                 break;
 
