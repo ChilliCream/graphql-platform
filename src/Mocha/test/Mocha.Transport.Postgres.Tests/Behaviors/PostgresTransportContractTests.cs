@@ -71,7 +71,12 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         var messageId = recorder.Of(TransportSending).Single().MessageId!;
         var moved = recorder.Of(DeadLettered).Single();
         Assert.Equal(
-            [$"Acknowledged {Queue}", $"DeadLettered {ErrorQueue}", $"Enqueued {Queue}"],
+            [
+                $"Acknowledged {Queue}",
+                $"DeadLettered {ErrorQueue}",
+                $"Enqueued {Queue}",
+                $"Enqueued {ErrorQueue}"
+            ],
             QueueFacts(recorder, messageId));
         Assert.IsType<InvalidOperationException>(moved.Exception);
         Assert.True(moved.Sequence < recorder.Of(Acknowledged).Single().Sequence);
@@ -123,7 +128,7 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         // assert
         var facts = recorder.Facts.Where(f => f.MessageId == "swept").ToArray();
         Assert.Equal(
-            [$"DeadLettered {ErrorQueue}", $"Acknowledged {Queue}"],
+            [$"Enqueued {ErrorQueue}", $"DeadLettered {ErrorQueue}", $"Acknowledged {Queue}"],
             facts.Select(f => $"{f.Kind} {f.Queue}"));
         Assert.All(facts, f => Assert.Null(f.Exception));
         Assert.Equal([(OrdersErrorQueue, 0)], await ReadQueuedAsync(db));

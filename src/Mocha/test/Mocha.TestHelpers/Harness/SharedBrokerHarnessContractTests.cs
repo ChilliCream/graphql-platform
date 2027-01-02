@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.Testing;
@@ -19,15 +20,21 @@ public abstract class SharedBrokerHarnessContractTests
     /// </summary>
     protected abstract Task<ContractBroker> CreateBrokerAsync();
 
-    protected static async Task<HarnessHost> StartHostAsync(
+    protected static Task<HarnessHost> StartHostAsync(
         ContractBroker broker,
         string service,
         Action<IMessageBusHostBuilder> configure)
+        => StartHostAsync(service, configure, broker.AddTransport);
+
+    private static async Task<HarnessHost> StartHostAsync(
+        string service,
+        Action<IMessageBusHostBuilder> configure,
+        Action<IMessageBusHostBuilder> addTransport)
     {
         var builder = new ServiceCollection().AddMessageBusTestHarness().AddMessageBus();
         builder.Host(info => info.ServiceName(service));
         configure(builder);
-        broker.AddTransport(builder);
+        addTransport(builder);
         var host = new HarnessHost(builder.Services.BuildServiceProvider(), static () => default);
 
         try
@@ -437,10 +444,139 @@ public abstract class SharedBrokerHarnessContractTests
         Assert.Contains(consumed.Of(MessageDeliveryKind.ReceiverStarted), f => f.Address == queue);
     }
 
+    [Theory]
+    [InlineData("_error")]
+    [InlineData("_skipped")]
+    public async Task WaitUntilIdleAsync_Should_CoverTheMovedMessage_When_OnlyTheOtherHostReadsIt(
+        string suffix)
+    {
+        // arrange
+        var isSkipped = suffix == "_skipped";
+        var moved = new ConcurrentQueue<string>();
+        var recorder = new DeliveryRecorder();
+        using var hold = new HoldFirstAcknowledgement();
+        var broker = await CreateBrokerAsync().ConfigureAwait(false);
+        await using var brokerDisposal = broker.ConfigureAwait(false);
+        var orders = await StartHostAsync(
+                broker,
+                "orders",
+                builder =>
+                {
+                    builder.AddDiagnosticEventListener(recorder);
+
+                    // The queue has a handler, but not one for a skipped order.
+                    if (isSkipped)
+                    {
+                        Handle<OrderShippedHandler>(builder, new Gates());
+                    }
+                    else
+                    {
+                        builder.AddEventHandler<RejectingOrderHandler>();
+                    }
+                })
+            .ConfigureAwait(false);
+        await using var ordersDisposal = orders.ConfigureAwait(false);
+        var queue = orders.Services
+            .GetRequiredService<IMessagingRuntime>()
+            .Transports
+            .Single()
+            .ReceiveEndpoints
+            .Single(e => e.Kind == ReceiveEndpointKind.Default)
+            .Source
+            .Address;
+        var billing = await StartHostAsync(
+                "billing",
+                builder =>
+                {
+                    builder.Services.AddSingleton(moved);
+                    builder.AddDiagnosticEventListener(hold);
+                    builder.AddConvention(new OneDeliveryAtATime());
+                    builder.AddConsumer<MovedOrderConsumer>();
+                },
+                builder => broker.AddTransportConsuming(builder, queue.Segments[^1] + suffix))
+            .ConfigureAwait(false);
+        await using var billingDisposal = billing.ConfigureAwait(false);
+
+        Task MoveOrderAsync(string orderId)
+            => isSkipped
+                ? orders.RunAsync(
+                    bus => bus.SendAsync(
+                        new OrderPlaced(orderId),
+                        new SendOptions { Endpoint = queue },
+                        TestToken))
+                : PublishOrderAsync(orders, orderId);
+
+        await MoveOrderAsync("o1").ConfigureAwait(false);
+        // The other host has handled the first one and takes no further message until released.
+        await hold.Held.ConfigureAwait(false);
+        await MoveOrderAsync("o2").ConfigureAwait(false);
+        await recorder
+            .WaitAsync(MessageDeliveryKind.Acknowledged, queue.AbsolutePath, 2, TestToken)
+            .ConfigureAwait(false);
+
+        // act
+        var wait = WaitForBothAsync(orders, billing);
+        var completedWithTheMovedMessageQueued = wait.IsCompleted;
+        hold.Release();
+        await wait.ConfigureAwait(false);
+
+        // assert
+        Assert.False(completedWithTheMovedMessageQueued);
+        Assert.Equal(["o1", "o2"], moved);
+    }
+
     private static void Handle<THandler>(IMessageBusHostBuilder builder, Gates gates)
         where THandler : class, IEventHandler
     {
         builder.Services.AddSingleton(gates);
         builder.AddEventHandler<THandler>();
+    }
+
+    public sealed class RejectingOrderHandler : IEventHandler<OrderPlaced>
+    {
+        public ValueTask HandleAsync(OrderPlaced message, CancellationToken cancellationToken)
+            => throw new InvalidOperationException("rejected");
+    }
+
+    public sealed class MovedOrderConsumer(ConcurrentQueue<string> moved) : IConsumer<OrderPlaced>
+    {
+        public ValueTask ConsumeAsync(IConsumeContext<OrderPlaced> context)
+        {
+            moved.Enqueue(context.Message.OrderId);
+            return default;
+        }
+    }
+
+    // Blocks the receive endpoint after its first acknowledgement, so that it reads no further.
+    private sealed class HoldFirstAcknowledgement
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver, IDisposable
+    {
+        private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
+
+        private readonly TaskCompletionSource _held =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private readonly ManualResetEventSlim _released = new();
+        private int _isHolding;
+
+        public Task Held => _held.Task.WaitAsync(s_timeout, TestToken);
+
+        public void Release() => _released.Set();
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.Acknowledged
+                && Interlocked.Exchange(ref _isHolding, 1) == 0)
+            {
+                _held.SetResult();
+                _released.Wait(s_timeout, TestToken);
+            }
+        }
+
+        public void Dispose()
+        {
+            _released.Set();
+            _released.Dispose();
+        }
     }
 }

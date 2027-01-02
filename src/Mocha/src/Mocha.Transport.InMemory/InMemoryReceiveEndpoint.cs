@@ -78,7 +78,6 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
                 ? errorEndpoint?.Queue
                 : null;
 
-        Queue.AddReceiver();
         _observers?.Report(
             new(MessageDeliveryKind.ReceiverStarted, Address: Queue.Address)
             {
@@ -167,7 +166,6 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
             _processor = null;
         }
 
-        Queue.RemoveReceiver();
         _observers?.Report(
             new(MessageDeliveryKind.ReceiverStopped, Address: Queue.Address)
             {

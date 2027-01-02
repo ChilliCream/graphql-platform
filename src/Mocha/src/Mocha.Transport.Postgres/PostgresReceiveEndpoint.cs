@@ -121,7 +121,6 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
             }
         });
 
-        transport.AddReceiver(Queue.Name);
         _observers?.Report(
             new(MessageDeliveryKind.ReceiverStarted, Address: Queue.Address)
             {
@@ -459,7 +458,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         // The move updates the row in place, so the copy in the error queue has the same id.
         var deliveryId = transportMessageId.ToString("D");
 
-        if (envelope is not null && transport.ReportsEnqueued(errorQueue.Name))
+        if (envelope is not null)
         {
             observers.Report(
                 new(MessageDeliveryKind.Enqueued, Envelope: envelope, Address: errorQueue.Address)
@@ -638,7 +637,6 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
             _pollingTask = null;
         }
 
-        transport.RemoveReceiver(Queue.Name);
         _observers?.Report(
             new(MessageDeliveryKind.ReceiverStopped, Address: Queue.Address)
             {

@@ -59,7 +59,7 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
     }
 
     [Fact]
-    public async Task Receive_Should_NotReportEnqueuedAtErrorQueue_When_PipelineThrowsAndErrorQueueIsNotConsumed()
+    public async Task Receive_Should_ReportEnqueuedAtErrorQueue_When_PipelineThrowsAndErrorQueueIsNotConsumed()
     {
         // arrange
         var recorder = new DeliveryRecorder();
@@ -74,20 +74,23 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
 
         // assert
         var messageId = recorder.Of(TransportSending).Single().MessageId!;
-        var copy = Assert.Single(recorder.Of(Enqueued));
+        var copies = recorder.Of(Enqueued);
+        var (source, moved) = (copies[0], copies[1]);
         Assert.Equal(
             [
                 $"Enqueued /q/{OrdersQueue}",
+                $"Enqueued /q/{OrdersErrorQueue}",
                 $"DeadLettered /q/{OrdersErrorQueue}",
                 $"Acknowledged /q/{OrdersQueue}"
             ],
             OrderedQueueFacts(recorder, messageId));
-        Assert.NotNull(copy.DeliveryId);
+        Assert.NotEqual(source.DeliveryId, moved.DeliveryId);
         Assert.Equal(
             [
-                (Enqueued, copy.DeliveryId, copy.Broker),
-                (DeadLettered, copy.DeliveryId, copy.Broker),
-                (Acknowledged, copy.DeliveryId, copy.Broker)
+                (Enqueued, source.DeliveryId, source.Broker),
+                (Enqueued, moved.DeliveryId, source.Broker),
+                (DeadLettered, source.DeliveryId, source.Broker),
+                (Acknowledged, source.DeliveryId, source.Broker)
             ],
             QueueReports(recorder));
     }
@@ -192,52 +195,22 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
     }
 
     [Fact]
-    public async Task DisposeAsync_Should_ReportSettlementSkipped_When_CopyIsStillQueued()
+    public async Task DisposeAsync_Should_ReportNothing_When_CopyIsStillQueued()
     {
         // arrange
         var recorder = new DeliveryRecorder();
         var bus = await StartBusAsync(recorder, ContractTopology.UnconsumedQueue, _ => { });
         await SendAsync(bus, "left");
         await bus.Runtime.StopAsync(TestToken);
-        var beforeDispose = recorder.Of(SettlementSkipped).Count;
 
         // act
         await bus.DisposeAsync();
 
         // assert
         var messageId = recorder.Of(TransportSending).Single().MessageId!;
-        Assert.Equal(0, beforeDispose);
         Assert.Equal(
-            [$"Enqueued /q/{UnconsumedQueue}", $"SettlementSkipped /q/{UnconsumedQueue}"],
+            [$"Enqueued /q/{UnconsumedQueue}"],
             OrderedQueueFacts(recorder, messageId));
-        var copy = Assert.Single(recorder.Of(Enqueued));
-        Assert.NotNull(copy.DeliveryId);
-        Assert.Equal(
-            [
-                (Enqueued, copy.DeliveryId, copy.Broker),
-                (SettlementSkipped, copy.DeliveryId, copy.Broker)
-            ],
-            QueueReports(recorder));
-    }
-
-    [Fact]
-    public async Task DisposeAsync_Should_ReportNothingAtErrorQueue_When_CopyWasNotReportedAsEnqueued()
-    {
-        // arrange
-        var recorder = new DeliveryRecorder();
-        var bus = await StartBusAsync(
-            recorder,
-            ContractTopology.UnconsumedErrorQueue,
-            b => b.AddEventHandler<FailingOrderHandler>());
-        await PublishAsync(bus, "fails");
-        await recorder.WaitAsync(Acknowledged, $"/q/{OrdersQueue}", 1, TestToken);
-
-        // act
-        await bus.DisposeAsync();
-
-        // assert
-        Assert.Equal(2, recorder.Of(TransportSent).Count);
-        Assert.DoesNotContain(recorder.Facts, f => f.Queue == $"/q/{OrdersErrorQueue}");
     }
 
     [Fact]
@@ -366,7 +339,10 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
                 break;
 
             case ContractTopology.UnhandledMessage:
-                transport.Queue(OrdersQueue).Handler<FirstOrderHandler>();
+                transport
+                    .Queue(OrdersQueue)
+                    .Handler<FirstOrderHandler>()
+                    .SkippedEndpoint(new Uri($"memory:///q/{OrdersSkippedQueue}"));
                 transport
                     .DispatchEndpoint("contract-unhandled-dispatch")
                     .ToQueue(OrdersQueue)

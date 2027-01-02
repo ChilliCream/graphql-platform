@@ -84,6 +84,7 @@ public abstract class TransportContractTests
 {
     public const string OrdersQueue = "contract-orders";
     public const string OrdersErrorQueue = "contract-orders_error";
+    public const string OrdersSkippedQueue = "contract-orders_skipped";
     public const string UnconsumedQueue = "contract-unconsumed";
 
     protected static CancellationToken TestToken => TestContext.Current.CancellationToken;
@@ -338,7 +339,11 @@ public abstract class TransportContractTests
         // assert
         var messageId = recorder.Of(TransportSending)[0].MessageId!;
         Assert.Equal(
-            [$"Acknowledged /q/{OrdersQueue}", $"Enqueued /q/{OrdersQueue}"],
+            [
+                $"Acknowledged /q/{OrdersQueue}",
+                $"Enqueued /q/{OrdersQueue}",
+                $"Enqueued /q/{OrdersSkippedQueue}"
+            ],
             QueueFacts(recorder, messageId));
     }
 
@@ -369,7 +374,7 @@ public abstract class TransportContractTests
     }
 
     [Fact]
-    public async Task PublishAsync_Should_NotReportEnqueuedAtErrorQueue_When_NoReceiveEndpointConsumesIt()
+    public async Task PublishAsync_Should_ReportEnqueuedAtErrorQueue_When_NoReceiveEndpointConsumesIt()
     {
         // arrange
         var recorder = new DeliveryRecorder();
@@ -387,7 +392,11 @@ public abstract class TransportContractTests
         var messageId = recorder.Of(TransportSending)[0].MessageId!;
         var deadLettered = Assert.Single(recorder.Of(DeadLettered));
         Assert.Equal(
-            [$"Acknowledged /q/{OrdersQueue}", $"Enqueued /q/{OrdersQueue}"],
+            [
+                $"Acknowledged /q/{OrdersQueue}",
+                $"Enqueued /q/{OrdersQueue}",
+                $"Enqueued /q/{OrdersErrorQueue}"
+            ],
             QueueFacts(recorder, messageId));
         Assert.Equal(2, recorder.Of(TransportSent).Count);
         Assert.True(deadLettered.HasContext);

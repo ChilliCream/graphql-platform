@@ -77,6 +77,14 @@ public sealed class PostgresSharedBrokerHarnessContractTests(PostgresFixture fix
     private static ContractBroker CreateBroker(DatabaseContext db)
         => new(
             builder => builder.AddPostgres(t => t.ConnectionString(db.ConnectionString)),
+            (builder, queueName) => builder.AddPostgres(
+                t =>
+                {
+                    t.ConnectionString(db.ConnectionString);
+                    t.Queue(queueName)
+                        .Kind(ReceiveEndpointKind.Error)
+                        .Consumer<MovedOrderConsumer>();
+                }),
             db.DisposeAsync);
 
     private static DbContextOptions<OutboxContext> Options(string connectionString)

@@ -17,7 +17,6 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
 
     private ImmutableArray<InMemoryBinding> _bindings = [];
     private InMemoryMessagingTransport? _transport;
-    private int _receivers;
 
     /// <summary>
     /// Gets the name that uniquely identifies this queue within the topology.
@@ -67,9 +66,8 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
 
         var item = InMemoryQueueItem.Create(envelope);
 
-        if (_transport is { Observers: { } observers } transport && transport.ReportsEnqueued(this))
+        if (_transport is { Observers: { } observers } transport)
         {
-            item.EnqueuedReported = true;
             observers.Report(
                 new(MessageDeliveryKind.Enqueued, Envelope: item.Envelope, Address: Address)
                 {
@@ -86,12 +84,6 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
             return _channel.Writer.WriteAsync(item, CancellationToken.None);
         }
     }
-
-    internal bool HasReceiver => Volatile.Read(ref _receivers) > 0;
-
-    internal void AddReceiver() => Interlocked.Increment(ref _receivers);
-
-    internal void RemoveReceiver() => Interlocked.Decrement(ref _receivers);
 
     /// <summary>
     /// Removes the queued items.
@@ -112,18 +104,15 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
         {
             using (item)
             {
-                if (item.EnqueuedReported)
-                {
-                    observers?.Report(
-                        new(
-                            MessageDeliveryKind.SettlementSkipped,
-                            Envelope: item.Envelope,
-                            Address: Address)
-                        {
-                            DeliveryId = item.DeliveryId,
-                            Broker = _transport?.Broker
-                        });
-                }
+                observers?.Report(
+                    new(
+                        MessageDeliveryKind.SettlementSkipped,
+                        Envelope: item.Envelope,
+                        Address: Address)
+                    {
+                        DeliveryId = item.DeliveryId,
+                        Broker = _transport?.Broker
+                    });
             }
         }
 
@@ -178,8 +167,6 @@ public class InMemoryQueueItem : IDisposable
     /// Gets the message envelope carried by this queue item.
     /// </summary>
     public MessageEnvelope Envelope => _envelope;
-
-    internal bool EnqueuedReported { get; set; }
 
     internal string DeliveryId { get; } = Guid.NewGuid().ToString("D");
 
