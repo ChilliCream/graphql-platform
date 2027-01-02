@@ -265,10 +265,11 @@ public sealed class BatchDeliveryEventTests
         await PublishAsync(provider);
         await PublishAsync(provider);
         await observer.WaitAsync(DeadLettered, count: 2);
+        await observer.WaitAsync(Redelivered, count: 2);
 
         // assert
         var events = observer.Of(AttemptStarted, AttemptFailed, Redelivered, DeadLettered);
-        var published = observer.Of(Enqueued).Take(2).Select(c => c.MessageId).ToArray();
+        var published = observer.Of(Enqueued).Select(c => c.MessageId).Distinct().ToArray();
         var handler = typeof(OrderPlacedHandler);
         var failure = typeof(InvalidOperationException);
         var wrapped = typeof(BatchProcessingException);
@@ -285,10 +286,12 @@ public sealed class BatchDeliveryEventTests
                 })
             .ToArray();
         Assert.Equal(12, events.Length);
+        // A redelivery is reported after its dispatch, so the next attempt can be observed first.
         Assert.Equal(
             expected,
             published
-                .SelectMany(message => events.Where(e => e.MessageId == message))
+                .SelectMany(
+                    message => events.Where(e => e.MessageId == message).OrderBy(e => e.Attempt))
                 .Select(e => (e.Kind, e.MessageId, e.Consumer, e.Attempt, e.Exception)));
     }
 
@@ -308,8 +311,10 @@ public sealed class BatchDeliveryEventTests
         // act
         await PublishAsync(provider);
         await observer.WaitAsync(DeadLettered);
+        await observer.WaitAsync(Redelivered);
 
         // assert
+        // A redelivery is reported after its dispatch, so the next attempt can be observed first.
         var audit = typeof(OrderAuditHandler);
         var handler = typeof(OrderPlacedHandler);
         Assert.Equal(
@@ -341,6 +346,7 @@ public sealed class BatchDeliveryEventTests
                     Redelivered,
                     RedeliveriesExhausted,
                     DeadLettered)
+                .OrderBy(e => e.Attempt)
                 .Select(e => (e.Kind, e.Consumer!, e.Attempt.GetValueOrDefault())));
     }
 
@@ -369,19 +375,21 @@ public sealed class BatchDeliveryEventTests
         // act
         await PublishAsync(provider);
         await observer.WaitAsync(DeadLettered);
+        await observer.WaitAsync(Redelivered);
 
         // assert
+        // A redelivery is reported after its dispatch, so the kinds have no order among each other.
         var audit = typeof(OrderAuditHandler);
         var handler = typeof(OrderPlacedHandler);
         Assert.Equal(
             [
                 (AttemptStarted, audit, 1),
-                (Redelivered, handler, null),
                 (AttemptStarted, audit, 1),
+                (Redelivered, handler, null),
                 (DeadLettered, handler, null)
             ],
-            observer
-                .Of(AttemptStarted, Redelivered, DeadLettered)
+            new[] { AttemptStarted, Redelivered, DeadLettered }
+                .SelectMany(kind => observer.Of(kind))
                 .Select(e => (e.Kind, e.Consumer!, e.Attempt)));
     }
 
