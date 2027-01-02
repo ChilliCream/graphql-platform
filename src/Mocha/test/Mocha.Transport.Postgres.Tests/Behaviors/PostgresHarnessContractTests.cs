@@ -200,6 +200,39 @@ public sealed class PostgresHarnessContractTests(PostgresFixture fixture) : Harn
             (dead.Message.OrderId, dead.Handler));
     }
 
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_Return_When_AMessageStaysAtTheDeliveryLimit()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var db = await fixture.CreateDatabaseAsync($"harness_{Guid.NewGuid():N}");
+        var host = await StartHostAsync(
+            db,
+            builder => builder
+                .AddDiagnosticEventListener(recorder)
+                .AddEventHandler<TransportContractTests.FailingOrderHandler>(),
+            t =>
+            {
+                t.UseReceive(FailFirstDelivery(), after: PostgresReceiveMiddlewares.Parsing.Key);
+                t.Endpoint("orders")
+                    .Handler<TransportContractTests.FailingOrderHandler>()
+                    .DisableFaultEndpoint();
+            });
+        await using var hostDisposal = host;
+        await SetMaxDeliveryCountAsync(db, 1);
+
+        // act
+        await host.RunAsync(
+            async bus => await bus.PublishAsync(new OrderCreated { OrderId = "o1" }, TestToken));
+        await recorder.WaitAsync(MessageDeliveryKind.DeliveryLimitReached, "/q/orders", 1, TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+        var kept = await CountMessagesAsync(db);
+        await host.Harness.ResetAsync(TestToken);
+
+        // assert
+        Assert.Equal((1, 0), (kept, await CountMessagesAsync(db)));
+    }
+
     // A host whose receive pipeline the test shapes itself.
     private static async Task<HarnessHost> StartHostAsync(
         DatabaseContext db,
@@ -236,6 +269,15 @@ public sealed class PostgresHarnessContractTests(PostgresFixture fixture) : Harn
         command.CommandText =
             $"ALTER TABLE mocha_message ALTER COLUMN max_delivery_count SET DEFAULT {maxDeliveryCount}";
         await command.ExecuteNonQueryAsync(TestToken);
+    }
+
+    private static async Task<int> CountMessagesAsync(DatabaseContext db)
+    {
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT count(*)::int FROM mocha_message";
+        return (int)(await command.ExecuteScalarAsync(TestToken))!;
     }
 
     private static ReceiveMiddlewareConfiguration FailFirstDelivery()

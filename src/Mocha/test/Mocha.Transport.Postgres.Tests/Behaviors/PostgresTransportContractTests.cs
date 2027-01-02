@@ -193,7 +193,7 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
     }
 
     [Fact]
-    public async Task Receive_Should_ReportReleasedWithoutTerminalFact_When_MessageIsKeptAfterMaxDeliveryCount()
+    public async Task Receive_Should_ReportDeliveryLimitReached_When_MessageIsKeptAfterMaxDeliveryCount()
     {
         // arrange
         await using var db = await CreateDatabaseAsync();
@@ -204,7 +204,7 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
 
         // act
         await PublishAsync(bus, Poison);
-        await recorder.WaitAsync(Released, Queue, 1, TestToken);
+        await recorder.WaitAsync(DeliveryLimitReached, Queue, 1, TestToken);
         await MakeMessagesDueAsync(db);
         await PublishAsync(bus, "handled");
         await recorder.WaitAsync(Acknowledged, Queue, 1, TestToken);
@@ -212,9 +212,11 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         // assert
         var poisonId = recorder.Of(TransportSending)[0].MessageId!;
         var handledId = recorder.Of(TransportSending)[1].MessageId!;
-        Assert.Equal([$"Enqueued {Queue}", $"Released {Queue}"], QueueFacts(recorder, poisonId));
+        Assert.Equal(
+            [$"DeliveryLimitReached {Queue}", $"Enqueued {Queue}"],
+            QueueFacts(recorder, poisonId));
         Assert.Equal([$"Acknowledged {Queue}", $"Enqueued {Queue}"], QueueFacts(recorder, handledId));
-        Assert.IsType<InvalidOperationException>(recorder.Of(Released).Single().Exception);
+        Assert.IsType<InvalidOperationException>(recorder.Of(DeliveryLimitReached).Single().Exception);
         Assert.Equal([(OrdersQueue, 1)], await ReadQueuedAsync(db));
     }
 
@@ -283,15 +285,23 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         Assert.Equal([$"Enqueued {Queue}"], QueueFacts(recorder, messageId));
     }
 
-    [Fact]
-    public async Task Receive_Should_LeaveTheLeaseOfAnother_When_AMessageFailsThatAnotherConsumerTook()
+    // With a limit of one delivery the held message fails at its limit.
+    [Theory]
+    [InlineData(10, true)]
+    [InlineData(1, true)]
+    [InlineData(1, false)]
+    public async Task Receive_Should_LeaveTheLeaseOfAnother_When_AMessageFailsThatAnotherConsumerTook(
+        int maxDeliveryCount,
+        bool hasErrorQueue)
     {
         // arrange
         await using var db = await CreateDatabaseAsync();
         var recorder = new DeliveryRecorder();
         var gate = new LeaseGate();
         var middleware = new PoisonMiddleware(gate: gate);
-        await using var bus = await StartAsync(db, recorder, middleware, ErrorQueueMode.Default);
+        var errorQueue = hasErrorQueue ? ErrorQueueMode.Default : ErrorQueueMode.Disabled;
+        await using var bus = await StartAsync(db, recorder, middleware, errorQueue);
+        await SetMaxDeliveryCountAsync(db, maxDeliveryCount);
         await PublishAsync(bus, "held poison");
         await gate.Entered.Task.WaitAsync(s_timeout, TestToken);
         var other = await GiveLeaseToAnotherConsumerAsync(db);

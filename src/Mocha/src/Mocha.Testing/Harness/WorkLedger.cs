@@ -672,7 +672,10 @@ internal sealed class WorkLedger(TimeProvider clock)
                 _opened[new(item.Broker, address, id)] = item;
                 break;
 
-            case MessageDeliveryKind.Acknowledged or MessageDeliveryKind.SettlementSkipped
+            // A copy at its delivery limit stays in its queue and is not delivered again.
+            case MessageDeliveryKind.Acknowledged
+                or MessageDeliveryKind.SettlementSkipped
+                or MessageDeliveryKind.DeliveryLimitReached
                 when item is { Address: { } address, DeliveryId: { } id }:
                 _closed.Add(new(item.Broker, address, id));
                 break;

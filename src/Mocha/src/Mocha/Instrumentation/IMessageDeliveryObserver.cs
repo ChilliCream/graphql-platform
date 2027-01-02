@@ -308,5 +308,11 @@ public enum MessageDeliveryKind
     /// A message waits in a batch that is still collecting. The batch runs when it is full, and at
     /// <see cref="MessageDeliveryEvent.DueTime"/> at the latest.
     /// </summary>
-    BatchWaiting
+    BatchWaiting,
+
+    /// <summary>
+    /// The last delivery that the transport allows failed and the message stays in its queue, from
+    /// which it is not delivered again.
+    /// </summary>
+    DeliveryLimitReached
 }

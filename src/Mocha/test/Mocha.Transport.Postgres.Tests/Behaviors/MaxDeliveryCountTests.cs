@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
@@ -94,13 +95,14 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         await PublishAsync(bus, "poison");
         var settlements = new List<MessageDeliveryKind> { (await observer.NextSettlementAsync()).Kind };
         await MakeMessagesDueAsync(db);
-        settlements.Add((await observer.NextSettlementAsync()).Kind);
+        var limit = await observer.NextSettlementAsync();
+        settlements.Add(limit.Kind);
         await MakeMessagesDueAsync(db);
         await PublishAsync(bus, "B");
         settlements.Add((await observer.NextSettlementAsync()).Kind);
 
         // assert
-        Assert.Equal([Released, Released, Acknowledged], settlements);
+        Assert.Equal([Released, DeliveryLimitReached, Acknowledged], settlements);
         var message = Assert.Single(await ReadMessagesAsync(db));
         Assert.Equal(QueueName, message.Queue);
         Assert.False(message.Leased);
@@ -109,7 +111,14 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         Assert.False(message.Headers.TryGetProperty("fault-message", out _));
         Assert.Equal(2, middleware.PoisonAttempts);
         Assert.Equal(["B"], probe.Handled);
-        Assert.DoesNotContain(DeadLettered, observer.Kinds);
+        Assert.Equal(
+            (
+                MiddlewareFailure,
+                message.Headers.GetProperty("messageId").GetString(),
+                message.Headers.GetProperty("messageType").GetString(),
+                "{\"Id\":\"poison\"}"
+            ),
+            (limit.Exception?.Message, limit.MessageId, limit.MessageType, limit.Body));
         var store = bus.Transport.MessageStore;
         using var batch = await store.ReadMessagesAsync(10, QueueName, Guid.NewGuid(), TestToken);
         Assert.Empty(batch.Messages);
@@ -208,7 +217,11 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         // arrange
         await using var db = await CreateDatabaseAsync();
         var observer = new SettlementObserver();
-        await using var bus = await CreateFailingHandlerBusAsync(db, observer, ErrorQueue.Default);
+        await using var bus = await CreateFailingHandlerBusAsync<FailingHandler>(
+            db,
+            observer,
+            ErrorQueue.Default,
+            static b => b.AddEventHandler<FailingHandler>());
         await SetMaxDeliveryCountAsync(db, 2);
         await HoldReleasedMessagesAsync(db);
 
@@ -224,6 +237,52 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         Assert.Equal(
             [(Released, handler, 2), (DeadLettered, handler, 2), (Acknowledged, handler, 2)],
             new[] { released, deadLetter, source }.Select(s => (s.Kind, s.Handler, s.Attempt)));
+    }
+
+    [Fact]
+    public async Task Receive_Should_ReportTheFailedHandler_When_TheMessageStaysAtTheDeliveryLimit()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var observer = new SettlementObserver();
+        await using var bus = await CreateFailingHandlerBusAsync<FailingHandler>(
+            db,
+            observer,
+            ErrorQueue.Disabled,
+            static b => b.AddEventHandler<FailingHandler>());
+        await SetMaxDeliveryCountAsync(db, 1);
+
+        // act
+        await PublishAsync(bus, "A");
+        var limit = await observer.NextSettlementAsync();
+
+        // assert
+        Assert.Equal(
+            (DeliveryLimitReached, typeof(FailingHandler), 2),
+            (limit.Kind, limit.Handler, limit.Attempt));
+    }
+
+    [Fact]
+    public async Task Receive_Should_ReportTheBatchHandlerAndAttempt_When_ABatchFailsAtTheLimit()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var observer = new SettlementObserver();
+        await using var bus = await CreateFailingHandlerBusAsync<FailingBatchHandler>(
+            db,
+            observer,
+            ErrorQueue.Disabled,
+            static b => b.AddBatchHandler<FailingBatchHandler>(o => o.MaxBatchSize = 1));
+        await SetMaxDeliveryCountAsync(db, 1);
+
+        // act
+        await PublishAsync(bus, "A");
+        var limit = await observer.NextSettlementAsync();
+
+        // assert
+        Assert.Equal(
+            (DeliveryLimitReached, typeof(FailingBatchHandler), 2),
+            (limit.Kind, limit.Handler, limit.Attempt));
     }
 
     [Fact]
@@ -504,27 +563,30 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
     }
 
     // The handler always throws, and without the fault and dead letter middlewares its exception
-    // reaches the transport. One retry makes the last attempt of a delivery the second one.
-    private static Task<TestBus> CreateFailingHandlerBusAsync(
+    // reaches the transport. The policy retries once and does not redeliver, so the last attempt
+    // of a delivery is the second one.
+    private static Task<TestBus> CreateFailingHandlerBusAsync<THandler>(
         DatabaseContext db,
         SettlementObserver observer,
-        ErrorQueue errorQueue)
+        ErrorQueue errorQueue,
+        Action<IMessageBusHostBuilder> addHandler)
+        where THandler : class, IHandler
     {
         var builder = new ServiceCollection()
             .AddMessageBus()
             .AddDiagnosticEventListener(observer)
             .AddResilience(
                 policy => policy
-                    .On<InvalidOperationException>()
-                    .Retry(1, TimeSpan.Zero, RetryBackoffType.Constant))
-            .AddEventHandler<FailingHandler>();
+                    .On<Exception>()
+                    .Retry(1, TimeSpan.Zero, RetryBackoffType.Constant));
+        addHandler(builder);
 
         return builder
             .AddPostgres(t =>
             {
                 t.ConnectionString(db.ConnectionString);
                 RemoveFaultMiddlewares(t);
-                var endpoint = t.Endpoint(QueueName).Handler<FailingHandler>().MaxConcurrency(1);
+                var endpoint = t.Endpoint(QueueName).Handler<THandler>().MaxConcurrency(1);
 
                 if (errorQueue == ErrorQueue.Disabled)
                 {
@@ -644,6 +706,8 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
     private sealed record Settlement(
         MessageDeliveryKind Kind,
         string? MessageId,
+        string? MessageType,
+        string? Body,
         Exception? Exception,
         Uri? Address,
         Type? Handler,
@@ -675,6 +739,12 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
     public sealed class FailingHandler : IEventHandler<Work>
     {
         public ValueTask HandleAsync(Work message, CancellationToken cancellationToken)
+            => throw new InvalidOperationException(MiddlewareFailure);
+    }
+
+    public sealed class FailingBatchHandler : IBatchEventHandler<Work>
+    {
+        public ValueTask HandleAsync(IMessageBatch<Work> batch, CancellationToken cancellationToken)
             => throw new InvalidOperationException(MiddlewareFailure);
     }
 
@@ -729,12 +799,17 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         {
             Kinds.Enqueue(delivery.Kind);
 
-            if (delivery.Kind is Acknowledged or Released or DeadLettered or SettlementFailed or SettlementSkipped)
+            if (delivery.Kind is Acknowledged or Released or DeadLettered or SettlementFailed or SettlementSkipped
+                or DeliveryLimitReached)
             {
+                // The buffers of the envelope are reused after the report.
+                var envelope = delivery.Envelope;
                 _settlements.Writer.TryWrite(
                     new Settlement(
                         delivery.Kind,
-                        delivery.Envelope?.MessageId,
+                        envelope?.MessageId,
+                        envelope?.MessageType,
+                        envelope is null ? null : Encoding.UTF8.GetString(envelope.Body.Span),
                         delivery.Exception,
                         delivery.Address,
                         delivery.Consumer?.Identity,

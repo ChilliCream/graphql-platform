@@ -421,7 +421,9 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
             }
 
             ReportSettlement(
-                MessageDeliveryKind.Released,
+                message.ExceededMaxDelivery
+                    ? MessageDeliveryKind.DeliveryLimitReached
+                    : MessageDeliveryKind.Released,
                 message.TransportMessageId,
                 settlement,
                 exception);

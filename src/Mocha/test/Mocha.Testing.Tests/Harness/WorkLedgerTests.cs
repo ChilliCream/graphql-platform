@@ -39,6 +39,9 @@ public sealed class WorkLedgerTests
     [InlineData(MessageDeliveryKind.SettlementSkipped, true, true)]
     [InlineData(MessageDeliveryKind.Discarded, false, false)]
     [InlineData(MessageDeliveryKind.Discarded, true, true)]
+    [InlineData(MessageDeliveryKind.DeliveryLimitReached, false, false)]
+    [InlineData(MessageDeliveryKind.DeliveryLimitReached, true, false)]
+    [InlineData(MessageDeliveryKind.DeliveryLimitReached, true, true)]
     public void Pending_Should_BeEmpty_When_TheCopyIsClosed(
         MessageDeliveryKind closing,
         bool closeFirst,
