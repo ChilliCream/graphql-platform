@@ -62,6 +62,8 @@ Each exception policy rule targets a specific exception type and defines an esca
 
 Exception matching respects inheritance. A policy on `NpgsqlException` also matches any subclass. When multiple rules could match, the most specific type wins - the same precedence as C# `catch` blocks.
 
+For a [batch handler](handlers-and-consumers.md#batch-handler), the rules match the exception that the handler throws. Each message of a failed batch counts its own redeliveries.
+
 # Configure exception policies
 
 `AddResilience` is the single entry point for all exception handling configuration. There is no separate `AddRetry` or `AddRedelivery` call - retry and redelivery settings are configured per-exception within the policy.

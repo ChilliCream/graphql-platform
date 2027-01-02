@@ -531,6 +531,44 @@ public sealed class RedeliveryExecutorTests
     }
 
     [Fact]
+    public void Evaluate_Should_MatchHandlerException_When_BatchHandlerFails()
+    {
+        // arrange
+        var rules = BuildRules(p =>
+        {
+            p.On<Exception>().DeadLetter();
+            p.On<InvalidOperationException>().Discard();
+        });
+        var exception = new BatchProcessingException(
+            "Batch handler failed.",
+            new ObjectDisposedException("orders"));
+
+        // act
+        var decision = RedeliveryExecutor.Evaluate(rules, exception, 0);
+
+        // assert
+        Assert.Equal(RedeliveryAction.Discard, decision.Action);
+    }
+
+    [Fact]
+    public void Evaluate_Should_MatchOuterException_When_ExceptionHasInnerException()
+    {
+        // arrange
+        var rules = BuildRules(p =>
+        {
+            p.On<ArgumentException>().Discard();
+            p.On<InvalidOperationException>().Redeliver();
+        });
+        var exception = new InvalidOperationException("outer", new ArgumentException("inner"));
+
+        // act
+        var decision = RedeliveryExecutor.Evaluate(rules, exception, 0);
+
+        // assert
+        Assert.Equal(RedeliveryAction.Redeliver, decision.Action);
+    }
+
+    [Fact]
     public void Evaluate_Should_FollowChainBehaviorReference_When_RuleIsBuiltFromChain()
     {
         // arrange

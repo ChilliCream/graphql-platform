@@ -414,6 +414,17 @@ An event that starts a saga and carries a non-null `CorrelationId` never created
 
 See [Sagas](../sagas.md#events-for-a-missing-saga-instance) for details.
 
+## Redelivery rules see the exception of a batch handler
+
+In 16.7, the rules that apply after the retries matched an internal exception that wraps the exception of a batch handler, so a rule such as `On<InvalidOperationException>()` decided the retries of a failed batch but not its redelivery or its way to the error queue. In 16.8 redelivery, discard, and the error queue match the exception of the handler, and a predicate receives it, as for a handler of single messages.
+
+What you will observe:
+
+- A message of a failed batch that a general rule such as `Default()` redelivered can now go to the error queue or be discarded, when a more specific rule says so.
+- A message of a failed batch that a general rule sent to the error queue or discarded can now be redelivered, when a more specific rule says so.
+
+What to do: check the [exception policies](../exception-policies.md) of applications that have batch handlers. A predicate that reads `InnerException` to get the exception of a batch handler now gets that exception itself.
+
 # Health check, log, and trace changes
 
 ## The message bus health check is no longer tagged live

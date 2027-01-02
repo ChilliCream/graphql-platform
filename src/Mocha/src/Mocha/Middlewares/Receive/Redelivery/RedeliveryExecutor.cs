@@ -20,8 +20,13 @@ internal static class RedeliveryExecutor
         Exception exception,
         int delayedRetryCount)
     {
-        // Match exception against policy rules.
-        var rule = ExceptionPolicyMatcher.Match(rules, exception);
+        // A failed batch faults each message with a wrapper, and the rules are for the exception
+        // of the handler.
+        var rule = ExceptionPolicyMatcher.Match(
+            rules,
+            exception is BatchProcessingException { InnerException: { } failure }
+                ? failure
+                : exception);
 
         // No matching rule — no policy for this exception.
         if (rule is null)

@@ -159,7 +159,6 @@ public abstract partial class HarnessContractTests
     public async Task Failed_Should_HoldEveryAttemptOfEveryMessage_When_ABatchAlwaysFails()
     {
         // arrange
-        // The endpoint sees the failure of a batch wrapped, so the rule is for every exception.
         var host = await StartFailingBatchHostAsync(
                 builder => builder.AddResilience(
                     policy => policy
