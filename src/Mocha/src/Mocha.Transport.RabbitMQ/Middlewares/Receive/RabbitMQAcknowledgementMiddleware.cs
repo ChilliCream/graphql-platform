@@ -7,21 +7,24 @@ using RabbitMQ.Client.Exceptions;
 namespace Mocha.Transport.RabbitMQ.Middlewares;
 
 /// <summary>
-/// Receive middleware that sends a BasicAck on successful processing and a BasicNack (with requeue) on failure,
-/// ensuring messages are properly acknowledged or returned to the broker.
+/// Receive middleware that acknowledges a handled message and returns any other one to its queue.
+/// When the topology sets a delivery limit on the queue, the return of a failed message counts against it.
 /// </summary>
 /// <param name="logger">The logger for a settlement that was skipped.</param>
 /// <param name="queueName">The name of the queue the endpoint consumes.</param>
 /// <param name="queueAddress">The address of the queue the endpoint consumes.</param>
 /// <param name="broker">The broker that holds the queue.</param>
+/// <param name="hasDeliveryLimit">Whether the topology sets a delivery limit on the queue.</param>
 internal sealed class RabbitMQAcknowledgementMiddleware(
     RabbitMQConsumerLogger logger,
     string queueName,
     Uri queueAddress,
-    string broker)
+    string broker,
+    bool hasDeliveryLimit)
 {
     /// <summary>
-    /// Invokes the next middleware in the pipeline and acknowledges or negatively acknowledges the message based on the outcome.
+    /// Invokes the next middleware in the pipeline and acknowledges or returns the message based on the
+    /// outcome.
     /// </summary>
     /// <param name="context">The receive context containing the current message and features.</param>
     /// <param name="next">The next middleware delegate in the pipeline.</param>
@@ -58,6 +61,14 @@ internal sealed class RabbitMQAcknowledgementMiddleware(
                 {
                     await channel
                         .BasicAckAsync(eventArgs.DeliveryTag, false, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+                else if (hasDeliveryLimit && !context.CancellationToken.IsCancellationRequested)
+                {
+                    // RabbitMQ 4 counts a reject against the delivery limit, not a negative
+                    // acknowledgement. A cancelled delivery, for example by a stopping host, did not fail.
+                    await channel
+                        .BasicRejectAsync(eventArgs.DeliveryTag, true, CancellationToken.None)
                         .ConfigureAwait(false);
                 }
                 else
@@ -104,7 +115,8 @@ internal sealed class RabbitMQAcknowledgementMiddleware(
                     transport.ConsumerManager.Logger,
                     endpoint.Queue.Name,
                     endpoint.Queue.Address,
-                    transport.Broker);
+                    transport.Broker,
+                    endpoint.Queue.HasDeliveryLimit);
                 return ctx => middleware.InvokeAsync(ctx, next);
             },
             "RabbitMQAcknowledgement");

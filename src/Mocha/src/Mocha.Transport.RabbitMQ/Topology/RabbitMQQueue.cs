@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using RabbitMQ.Client;
 
 namespace Mocha.Transport.RabbitMQ;
@@ -50,6 +51,15 @@ public sealed class RabbitMQQueue : TopologyResource<RabbitMQQueueConfiguration>
     /// Gets the additional queue arguments for advanced configuration (e.g., x-message-ttl, x-max-length).
     /// </summary>
     public ImmutableDictionary<string, object?> Arguments { get; private set; } = [];
+
+    /// <summary>
+    /// Gets a value indicating whether the arguments set a delivery limit on this queue. A negative value,
+    /// such as <c>-1</c>, means no limit.
+    /// </summary>
+    internal bool HasDeliveryLimit
+        => Arguments.TryGetValue("x-delivery-limit", out var limit)
+            && limit is sbyte or byte or short or ushort or int or uint or long
+            && Convert.ToInt64(limit, CultureInfo.InvariantCulture) >= 0;
 
     protected override void OnInitialize(RabbitMQQueueConfiguration configuration)
     {

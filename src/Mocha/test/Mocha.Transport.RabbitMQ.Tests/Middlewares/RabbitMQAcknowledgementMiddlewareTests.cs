@@ -84,8 +84,11 @@ public sealed class RabbitMQAcknowledgementMiddlewareTests
         channel.Verify(c => c.BasicAckAsync(7, false, It.IsAny<CancellationToken>()), Times.Once());
     }
 
-    [Fact]
-    public async Task InvokeAsync_Should_RethrowHandlerException_When_NackFailsOnClosedChannel()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InvokeAsync_Should_RethrowHandlerException_When_ReturnFailsOnClosedChannel(
+        bool hasDeliveryLimit)
     {
         // arrange
         var channel = new Mock<IChannel>();
@@ -95,23 +98,58 @@ public sealed class RabbitMQAcknowledgementMiddlewareTests
                 c.BasicNackAsync(It.IsAny<ulong>(), It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<CancellationToken>())
             )
             .Returns(() => ValueTask.FromException(new AlreadyClosedException(s_connectionForced)));
-        var context = CreateContext(channel.Object, redelivered: false);
+        channel
+            .Setup(c =>
+                c.BasicRejectAsync(It.IsAny<ulong>(), It.IsAny<bool>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(() => ValueTask.FromException(new AlreadyClosedException(s_connectionForced)));
+        var recorder = new DeliveryRecorder();
+        var context = CreateContext(channel.Object, redelivered: false, recorder);
 
         // act
         var expected = new InvalidOperationException("handler failed");
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await CreateMiddleware().InvokeAsync(context, _ => throw expected)
+            await CreateMiddleware(hasDeliveryLimit).InvokeAsync(context, _ => throw expected)
         );
 
         // assert
         Assert.Same(expected, exception);
+        Assert.Equal([(MessageDeliveryKind.Released, s_queue, Broker)], Reports(recorder));
     }
 
     [Theory]
-    [InlineData(false, MessageDeliveryKind.Acknowledged)]
-    [InlineData(true, MessageDeliveryKind.Released)]
+    [InlineData(false, false, 0)]
+    [InlineData(true, false, 1)]
+    [InlineData(true, true, 0)]
+    public async Task InvokeAsync_Should_RejectOnlyUncancelledDeliveries_When_QueueHasDeliveryLimit(
+        bool hasDeliveryLimit,
+        bool cancelled,
+        int rejects)
+    {
+        // arrange
+        var channel = CreateOpenChannel();
+        var context = CreateContext(channel.Object, redelivered: false);
+        context.CancellationToken = new CancellationToken(cancelled);
+
+        // act
+        await SettleAsync(context, handlerFails: true, hasDeliveryLimit);
+
+        // assert
+        channel.Verify(
+            c => c.BasicRejectAsync(7, true, It.IsAny<CancellationToken>()),
+            Times.Exactly(rejects));
+        channel.Verify(
+            c => c.BasicNackAsync(7, false, true, It.IsAny<CancellationToken>()),
+            Times.Exactly(1 - rejects));
+    }
+
+    [Theory]
+    [InlineData(false, false, MessageDeliveryKind.Acknowledged)]
+    [InlineData(true, false, MessageDeliveryKind.Released)]
+    [InlineData(true, true, MessageDeliveryKind.Released)]
     public async Task InvokeAsync_Should_ReportTheSettlement_When_BrokerTakesIt(
         bool handlerFails,
+        bool hasDeliveryLimit,
         MessageDeliveryKind kind)
     {
         // arrange
@@ -120,16 +158,19 @@ public sealed class RabbitMQAcknowledgementMiddlewareTests
         var context = CreateContext(channel.Object, redelivered: false, recorder);
 
         // act
-        await SettleAsync(context, handlerFails);
+        await SettleAsync(context, handlerFails, hasDeliveryLimit);
 
         // assert
         Assert.Equal([(kind, s_queue, Broker)], Reports(recorder));
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task InvokeAsync_Should_ReportReleased_When_ChannelIsClosed(bool handlerFails)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task InvokeAsync_Should_ReportReleased_When_ChannelIsClosed(
+        bool handlerFails,
+        bool hasDeliveryLimit)
     {
         // arrange
         var recorder = new DeliveryRecorder();
@@ -138,7 +179,7 @@ public sealed class RabbitMQAcknowledgementMiddlewareTests
         var context = CreateContext(channel.Object, redelivered: false, recorder);
 
         // act
-        await SettleAsync(context, handlerFails);
+        await SettleAsync(context, handlerFails, hasDeliveryLimit);
 
         // assert
         Assert.Equal([(MessageDeliveryKind.Released, s_queue, Broker)], Reports(recorder));
@@ -184,11 +225,14 @@ public sealed class RabbitMQAcknowledgementMiddlewareTests
         Assert.Same(failure, Assert.Single(recorder.Facts).Exception);
     }
 
-    private static async Task SettleAsync(ReceiveContext context, bool handlerFails)
+    private static async Task SettleAsync(
+        ReceiveContext context,
+        bool handlerFails,
+        bool hasDeliveryLimit = false)
     {
         try
         {
-            await CreateMiddleware().InvokeAsync(
+            await CreateMiddleware(hasDeliveryLimit).InvokeAsync(
                 context,
                 _ => handlerFails
                     ? throw new InvalidOperationException("handler failed")
@@ -202,12 +246,13 @@ public sealed class RabbitMQAcknowledgementMiddlewareTests
     private static IEnumerable<(MessageDeliveryKind, Uri?, string?)> Reports(DeliveryRecorder recorder)
         => recorder.Facts.Select(f => (f.Kind, f.Address, f.Broker));
 
-    private static RabbitMQAcknowledgementMiddleware CreateMiddleware()
+    private static RabbitMQAcknowledgementMiddleware CreateMiddleware(bool hasDeliveryLimit = false)
         => new(
             new RabbitMQConsumerLogger(NullLogger.Instance, TimeProvider.System),
             "orders",
             s_queue,
-            Broker);
+            Broker,
+            hasDeliveryLimit);
 
     private static Mock<IChannel> CreateOpenChannel()
     {

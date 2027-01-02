@@ -280,7 +280,16 @@ When no queue type is configured, Mocha omits `x-queue-type` and RabbitMQ select
 
 Mocha leaves delivery limits to RabbitMQ unless you configure `x-delivery-limit` explicitly. RabbitMQ 4 defaults quorum queues to a delivery limit of 20; RabbitMQ 3 defaults to unlimited deliveries.
 
-A finite delivery limit can cause RabbitMQ to discard or dead-letter messages after repeated connection or channel failures. Without a configured dead-letter exchange, messages that exceed the limit are discarded. Mocha's fault queue does not automatically capture messages discarded by the broker. See [RabbitMQ's poison message handling](https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling) for how delivery limits apply.
+Mocha returns a message to its queue when an exception leaves the receive pipeline. A handler exception that Mocha handles inside the pipeline, for example by moving the message to the error queue, does not return it.
+
+Whether such a return counts against the limit depends on where the limit is set:
+
+- When Mocha sets `x-delivery-limit` on the queue, through `MaxDeliveryLimit`, a queue argument, or `ConfigureDefaults`, Mocha rejects the message with requeue. The return counts against the limit.
+- When Mocha sets no limit, or `-1`, Mocha negatively acknowledges the message with requeue. RabbitMQ 4 does not count this return, also when the broker default or a policy limits the queue, so a message that fails every time is delivered without end. RabbitMQ 3 counts it.
+
+A message also comes back when its channel or connection closes, and RabbitMQ counts that against any limit. This includes a message whose handler still runs when a stopping host closes the channel.
+
+A finite delivery limit can cause RabbitMQ to discard or dead-letter messages after repeated failures. Without a configured dead-letter exchange, messages that exceed the limit are discarded. Mocha's fault queue does not automatically capture messages discarded by the broker. See [RabbitMQ's poison message handling](https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling) for how delivery limits apply.
 
 To disable the limit for a quorum queue:
 
@@ -302,7 +311,7 @@ transport.ConfigureDefaults(defaults =>
 
 On RabbitMQ 3, an explicit `-1` is omitted from the declaration because that broker version already defaults to unlimited deliveries. Broker policies can also affect the effective delivery limit.
 
-When auto-provisioning is disabled, configure the queue type and delivery limit on the broker yourself. Mocha does not inspect existing queue settings through the management API.
+When auto-provisioning is disabled, configure the queue type and delivery limit on the broker yourself. Mocha does not inspect existing queue settings through the management API, so also set the limit in Mocha if returned messages are to count against it.
 
 ### Existing queues
 
