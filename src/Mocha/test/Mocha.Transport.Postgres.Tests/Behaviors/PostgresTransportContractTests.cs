@@ -403,14 +403,13 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
     }
 
     [Fact]
-    public async Task QueueOverflowCleanup_Should_ReportDiscardedForUnleasedMessages_When_QueueExceedsItsLimit()
+    public async Task QueueOverflowCleanup_Should_KeepTheNewestMessages_When_QueueExceedsItsLimit()
     {
         // arrange
         await using var db = await CreateDatabaseAsync();
-        var recorder = new DeliveryRecorder();
         await using var bus = CreateBus(
             db,
-            b => b.AddDiagnosticEventListener(recorder),
+            static _ => { },
             t => Configure(t, ContractTopology.UnconsumedQueue),
             static () => default);
         await bus.Runtime.StartAsync(TestToken);
@@ -420,34 +419,27 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
             ("oldest", "NULL", "NULL"),
             ("leased", "gen_random_uuid()", "NULL"),
             ("newest", "NULL", "NULL"));
-        var deliveryId = await ReadDeliveryIdAsync(db, "oldest");
         var task = new QueueOverflowCleanupTask(
             transport.ConnectionManager,
             new PostgresSchemaOptions(),
             NullLogger.Instance,
-            new PostgresDroppedMessageReporter(transport, transport.Observers!),
             messageLimit: 1);
 
         // act
         await RunAsync(task);
 
         // assert
-        var discarded = recorder.Of(Discarded).Single();
-        Assert.Equal("oldest", discarded.MessageId);
-        Assert.Equal($"/q/{UnconsumedQueue}", discarded.Queue);
-        Assert.Equal((deliveryId, Broker(db)), (discarded.DeliveryId, discarded.Broker));
-        Assert.Equal([(UnconsumedQueue, 0)], await ReadQueuedAsync(db));
+        Assert.Equal(["newest"], await ReadMessageIdsAsync(db));
     }
 
     [Fact]
-    public async Task MessageCleanup_Should_ReportDiscarded_When_MessageHasExpired()
+    public async Task MessageCleanup_Should_DeleteTheMessage_When_ItHasExpired()
     {
         // arrange
         await using var db = await CreateDatabaseAsync();
-        var recorder = new DeliveryRecorder();
         await using var bus = CreateBus(
             db,
-            b => b.AddDiagnosticEventListener(recorder),
+            static _ => { },
             t => Configure(t, ContractTopology.UnconsumedQueue),
             static () => default);
         await bus.Runtime.StartAsync(TestToken);
@@ -456,22 +448,16 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
             db,
             ("expired", "NULL", "now() - INTERVAL '1 hour'"),
             ("current", "NULL", "NULL"));
-        var deliveryId = await ReadDeliveryIdAsync(db, "expired");
         var task = new MessageCleanupTask(
             transport.ConnectionManager,
             new PostgresSchemaOptions(),
-            NullLogger.Instance,
-            new PostgresDroppedMessageReporter(transport, transport.Observers!));
+            NullLogger.Instance);
 
         // act
         await RunAsync(task);
 
         // assert
-        var discarded = recorder.Of(Discarded).Single();
-        Assert.Equal("expired", discarded.MessageId);
-        Assert.Equal($"/q/{UnconsumedQueue}", discarded.Queue);
-        Assert.Equal((deliveryId, Broker(db)), (discarded.DeliveryId, discarded.Broker));
-        Assert.Equal([(UnconsumedQueue, 0)], await ReadQueuedAsync(db));
+        Assert.Equal(["current"], await ReadMessageIdsAsync(db));
     }
 
     [Fact]
@@ -825,15 +811,21 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
             + "?schema=public&prefix=mocha_";
     }
 
-    private static async Task<string> ReadDeliveryIdAsync(DatabaseContext db, string messageId)
+    private static async Task<string[]> ReadMessageIdsAsync(DatabaseContext db)
     {
         await using var connection = new NpgsqlConnection(db.ConnectionString);
         await connection.OpenAsync(TestToken);
         await using var command = connection.CreateCommand();
         command.CommandText =
-            "SELECT transport_message_id FROM mocha_message WHERE headers ->> 'messageId' = @id";
-        command.Parameters.AddWithValue("id", messageId);
-        return ((Guid)(await command.ExecuteScalarAsync(TestToken))!).ToString("D");
+            "SELECT headers ->> 'messageId' FROM mocha_message ORDER BY sent_time";
+        await using var reader = await command.ExecuteReaderAsync(TestToken);
+        var messageIds = new List<string>();
+        while (await reader.ReadAsync(TestToken))
+        {
+            messageIds.Add(reader.GetString(0));
+        }
+
+        return [.. messageIds];
     }
 
     private static ContractBus CreateBus(

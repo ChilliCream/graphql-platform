@@ -209,10 +209,6 @@ public sealed class PostgresMessagingTransport : MessagingTransport
             }
         }
 
-        var reporter = Observers is null
-            ? null
-            : new PostgresDroppedMessageReporter(this, Observers);
-
         // Register and start background tasks
         _backgroundTasks.Add(
             new ConsumerHeartbeatTask(
@@ -236,8 +232,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
             new QueueOverflowCleanupTask(
                 ConnectionManager,
                 _schemaOptions,
-                context.Services.GetRequiredService<ILogger<QueueOverflowCleanupTask>>(),
-                reporter));
+                context.Services.GetRequiredService<ILogger<QueueOverflowCleanupTask>>()));
         _backgroundTasks.Add(
             new QueueMonitoringTask(
                 ConnectionManager,
@@ -252,8 +247,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
             new MessageCleanupTask(
                 ConnectionManager,
                 _schemaOptions,
-                context.Services.GetRequiredService<ILogger<MessageCleanupTask>>(),
-                reporter));
+                context.Services.GetRequiredService<ILogger<MessageCleanupTask>>()));
 
         _backgroundTasks.Start();
     }

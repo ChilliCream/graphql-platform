@@ -9,8 +9,7 @@ namespace Mocha.Transport.Postgres.Tasks;
 internal sealed class MessageCleanupTask(
     PostgresConnectionManager connectionManager,
     IReadOnlyPostgresSchemaOptions schemaOptions,
-    ILogger logger,
-    PostgresDroppedMessageReporter? reporter)
+    ILogger logger)
     : PostgresBackgroundTask(connectionManager, schemaOptions, logger)
 {
     /// <inheritdoc />
@@ -24,19 +23,14 @@ internal sealed class MessageCleanupTask(
         var command = connection.CreateCommand();
         await using var commandDisposal = command.ConfigureAwait(false);
 
-        command.CommandText = PostgresDroppedMessageReporter.Returning(
-            reporter,
-            SchemaOptions,
-            $"""
+        command.CommandText = $"""
             DELETE FROM {SchemaOptions.MessageTable}
             WHERE expiration_time IS NOT NULL
               AND expiration_time < now()
               AND consumer_id IS NULL
-            """);
+            """;
 
-        var deleted = await PostgresDroppedMessageReporter
-            .ExecuteAsync(reporter, command, ct)
-            .ConfigureAwait(false);
+        var deleted = await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
         if (deleted > 0)
         {

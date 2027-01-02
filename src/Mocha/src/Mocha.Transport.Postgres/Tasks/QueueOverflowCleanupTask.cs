@@ -11,7 +11,6 @@ internal sealed class QueueOverflowCleanupTask(
     PostgresConnectionManager connectionManager,
     IReadOnlyPostgresSchemaOptions schemaOptions,
     ILogger logger,
-    PostgresDroppedMessageReporter? reporter,
     int messageLimit = 100_000)
     : PostgresBackgroundTask(connectionManager, schemaOptions, logger)
 {
@@ -26,9 +25,7 @@ internal sealed class QueueOverflowCleanupTask(
         var command = connection.CreateCommand();
         await using var commandDisposal = command.ConfigureAwait(false);
 
-        command.CommandText = PostgresDroppedMessageReporter.Returning(
-            reporter,
-            SchemaOptions,
+        command.CommandText =
             $"""
             WITH ranked AS (
                 SELECT transport_message_id,
@@ -38,14 +35,12 @@ internal sealed class QueueOverflowCleanupTask(
             DELETE FROM {SchemaOptions.MessageTable}
             WHERE transport_message_id IN (
                 SELECT transport_message_id FROM ranked WHERE rn > @limit
-            )
-            """);
+            );
+            """;
 
         command.Parameters.Add(new("limit", NpgsqlDbType.Integer) { Value = messageLimit });
 
-        var deleted = await PostgresDroppedMessageReporter
-            .ExecuteAsync(reporter, command, ct)
-            .ConfigureAwait(false);
+        var deleted = await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
         if (deleted > 0)
         {
