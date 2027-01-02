@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using Mocha.Inbox;
-using Mocha.Tests.Inbox;
 using Mocha.Transport.InMemory;
 using static Mocha.MessageDeliveryKind;
 
@@ -130,40 +128,6 @@ public sealed class MessageDeliveryObserverTests
 
         // assert
         Assert.Equal([Discarded], observer.Kinds.Where(k => IsHandlerEvent(k) || k is Acknowledged or Discarded));
-    }
-
-    [Fact]
-    public async Task PublishAsync_Should_SkipHandler_When_InboxRecognizesDuplicate()
-    {
-        // arrange
-        var observer = new Observer();
-        await using var provider = await StartAsync(new FakeTimeProvider(), observer, b =>
-        {
-            b.Services.AddSingleton<IMessageInbox>(new InMemoryMessageInbox());
-            b.UseInboxCore();
-            b.ConfigureMessageBus(bus => bus.UseDispatch(
-                new DispatchMiddlewareConfiguration(
-                    static (_, next) => context =>
-                    {
-                        context.MessageId = "fixed";
-                        return next(context);
-                    },
-                    "FixedMessageId"),
-                before: DispatchMiddlewares.Serialization.Key));
-        });
-        await using var scope = provider.CreateAsyncScope();
-        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-        await bus.PublishAsync(new Ticket(7), TestToken);
-        await observer.WaitAsync(HandlerSucceeded);
-
-        // act
-        await bus.PublishAsync(new Ticket(7), TestToken);
-        await observer.WaitAsync(InboxDuplicate);
-
-        // assert
-        Assert.Equal(
-            [HandlerStarted, HandlerSucceeded, InboxDuplicate],
-            observer.Kinds.Where(k => IsHandlerEvent(k) || k == InboxDuplicate));
     }
 
     private static bool IsHandlerEvent(MessageDeliveryKind kind)

@@ -169,12 +169,6 @@ public enum MessageDeliveryKind
     /// <summary>A scheduling worker released the envelope for transport.</summary>
     ScheduleReleased,
 
-    /// <summary>The inbox recognized an earlier delivery to this consumer.</summary>
-    InboxDuplicate,
-
-    /// <summary>The consumer bypassed inbox deduplication.</summary>
-    InboxSkipped,
-
     /// <summary>The terminal consumer is about to run.</summary>
     HandlerStarted,
 

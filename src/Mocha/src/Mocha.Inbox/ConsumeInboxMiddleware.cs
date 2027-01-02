@@ -56,7 +56,6 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
 
         if (feature.SkipInbox)
         {
-            context.ReportDelivery(MessageDeliveryKind.InboxSkipped);
             activity?.SetTag("inbox.skipped", true);
 
             await next(context).ConfigureAwait(false);
@@ -74,7 +73,6 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
 
         if (messageId is null)
         {
-            context.ReportDelivery(MessageDeliveryKind.InboxSkipped);
             await next(context).ConfigureAwait(false);
 
             return;
@@ -94,14 +92,11 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
                     .ConfigureAwait(false))
                 {
                     logger.MessageSkippedDueToInboxExists(messageId, consumerType);
-                    context.ReportDelivery(MessageDeliveryKind.InboxDuplicate);
 
                     activity?.SetTag("inbox.claimed", false);
 
                     return;
                 }
-
-                context.ReportDelivery(MessageDeliveryKind.InboxSkipped);
             }
             catch (OperationCanceledException)
             {
@@ -110,7 +105,6 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
             catch (Exception ex)
             {
                 logger.InboxExistsCheckFailed(messageId, ex);
-                context.ReportDelivery(MessageDeliveryKind.InboxSkipped, ex);
             }
 
             activity?.SetTag("inbox.claimed", true);
@@ -144,7 +138,6 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
             // The claim failed (e.g. transient DB error). We pass through to the handler
             // rather than dropping the message, preferring at-least-once over at-most-once delivery.
             logger.InboxClaimFailed(messageId, ex);
-            context.ReportDelivery(MessageDeliveryKind.InboxSkipped, ex);
         }
 
         if (isDuplicate)
@@ -158,7 +151,6 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
 
             // This consumer type already claimed this message, skip.
             logger.MessageSkippedDueToInboxExists(messageId, consumerType);
-            context.ReportDelivery(MessageDeliveryKind.InboxDuplicate);
 
             activity?.SetTag("inbox.claimed", false);
             return;
@@ -189,7 +181,6 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
 
             if (messageId is null)
             {
-                itemContext.ReportDelivery(MessageDeliveryKind.InboxSkipped);
                 untracked++;
                 continue;
             }
@@ -203,12 +194,10 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
                         .ConfigureAwait(false))
                     {
                         logger.MessageSkippedDueToInboxExists(messageId, consumerType);
-                        itemContext.ReportDelivery(MessageDeliveryKind.InboxDuplicate);
                         skipped++;
                     }
                     else
                     {
-                        itemContext.ReportDelivery(MessageDeliveryKind.InboxSkipped);
                         untracked++;
                     }
                 }
@@ -219,7 +208,6 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
                 catch (Exception ex)
                 {
                     logger.InboxExistsCheckFailed(messageId, ex);
-                    itemContext.ReportDelivery(MessageDeliveryKind.InboxSkipped, ex);
                     untracked++;
                 }
 
@@ -237,7 +225,6 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
                 else
                 {
                     logger.MessageSkippedDueToInboxExists(messageId, consumerType);
-                    itemContext.ReportDelivery(MessageDeliveryKind.InboxDuplicate);
                     skipped++;
                 }
             }
@@ -248,7 +235,6 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
             catch (Exception ex)
             {
                 logger.InboxClaimFailed(messageId, ex);
-                itemContext.ReportDelivery(MessageDeliveryKind.InboxSkipped, ex);
                 untracked++;
             }
         }

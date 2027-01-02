@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Inbox;
@@ -1044,16 +1045,22 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
     {
         // arrange
         var runs = new Runs();
+        var recorder = new DeliveryRecorder();
+        var inboxLogs = FakeLogging.CreateProvider<ConsumeInboxMiddleware>();
         await using var provider = await StartAsync(
             StoreKind.Postgres,
             useTransaction: false,
             persistence: ef => ef.UsePostgresInbox(),
-            configure: bus => bus
-                .AddDiagnosticEventListener(runs)
-                .AddResilience(
-                    policy => policy
-                        .Default()
-                        .Retry(1, TimeSpan.Zero, RetryBackoffType.Constant)));
+            configure: bus =>
+            {
+                bus.Services.AddLogging(logging => logging.AddProvider(inboxLogs));
+                bus.AddDiagnosticEventListener(runs)
+                    .AddDiagnosticEventListener(recorder)
+                    .AddResilience(
+                        policy => policy
+                            .Default()
+                            .Retry(1, TimeSpan.Zero, RetryBackoffType.Constant));
+            });
         var harness = provider.GetRequiredService<MessageBusTestHarness>();
 
         // act
@@ -1069,10 +1076,15 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
                 (AttemptStarted, 1),
                 (AttemptFailed, 1),
                 (AttemptStarted, 2),
-                (InboxDuplicate, 2),
                 (AttemptSucceeded, 2)
             ],
             runs.OfTheConflictedMessage().Select(r => (r.Kind, r.Attempt!.Value)));
+        // The attempt of the policy ends well because the inbox skips the saga.
+        var messageId = runs.OfTheConflictedMessage().First().MessageId;
+        Assert.Single(recorder.Of(HandlerStarted), f => f.MessageId == messageId);
+        Assert.Equal(
+            [$"Message {messageId} skipped by inbox for consumer {typeof(ParallelSaga).FullName}."],
+            inboxLogs.Collector.GetSnapshot().Select(r => r.Message));
         Assert.Empty(harness.DeadLettered());
     }
 
@@ -1704,7 +1716,6 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         {
             if (delivery.Kind is AttemptStarted
                     or SagaConflict
-                    or InboxDuplicate
                     or AttemptSucceeded
                     or AttemptFailed
                 && delivery.Context is IConsumeContext context)
