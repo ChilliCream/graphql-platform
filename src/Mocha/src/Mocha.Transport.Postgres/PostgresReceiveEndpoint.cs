@@ -401,7 +401,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                         errorQueue.Name,
                         errorInfo,
                         exception.GetType().FullName ?? exception.GetType().Name,
-                        DateTimeOffset.UtcNow,
+                        transport.TimeProvider.GetUtcNow(),
                         CancellationToken.None)
                     .ConfigureAwait(false))
             {
@@ -534,7 +534,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 _maxBatchSize,
                 Queue.Name,
                 errorQueue.Name,
-                DateTimeOffset.UtcNow,
+                transport.TimeProvider.GetUtcNow(),
                 RunningIds(),
                 cancellationToken)
             .ConfigureAwait(false);

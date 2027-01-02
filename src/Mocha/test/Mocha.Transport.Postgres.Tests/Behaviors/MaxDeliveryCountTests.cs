@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Mocha.Transport.Postgres.Middlewares;
 using Mocha.Transport.Postgres.Tests.Helpers;
 using Npgsql;
@@ -29,7 +30,8 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         var observer = new SettlementObserver();
         var probe = new HandlerProbe();
         var middleware = new PoisonMiddleware();
-        await using var bus = await CreateBusAsync(db, observer, probe, middleware);
+        var clock = new FakeTimeProvider(s_faultedAt);
+        await using var bus = await CreateBusAsync(db, observer, probe, middleware, clock: clock);
         await SetMaxDeliveryCountAsync(db, 3);
         await HoldReleasedMessagesAsync(db);
 
@@ -67,7 +69,7 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
             message.Headers.GetProperty("fault-exception-type").GetString());
         Assert.Equal(MiddlewareFailure, message.Headers.GetProperty("fault-message").GetString());
         Assert.Contains(nameof(PoisonMiddleware), message.Headers.GetProperty("fault-stack-trace").GetString());
-        Assert.True(message.Headers.GetProperty("fault-timestamp").TryGetDateTimeOffset(out _));
+        Assert.Equal(s_faultedAt, message.Headers.GetProperty("fault-timestamp").GetDateTimeOffset());
         Assert.Equal(3, middleware.PoisonAttempts);
         Assert.Equal(["B"], probe.Handled);
         var store = bus.Transport.MessageStore;
@@ -155,7 +157,8 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         var observer = new SettlementObserver();
         var probe = new HandlerProbe();
         var middleware = new PoisonMiddleware();
-        await using var bus = await CreateBusAsync(db, observer, probe, middleware);
+        var clock = new FakeTimeProvider(s_faultedAt);
+        await using var bus = await CreateBusAsync(db, observer, probe, middleware, clock: clock);
 
         // act
         await ExecuteAsync(
@@ -194,6 +197,7 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         Assert.Equal("TimeoutException", message.Headers.GetProperty("fault-exception-type").GetString());
         Assert.Equal("earlier failure", message.Headers.GetProperty("fault-message").GetString());
         Assert.False(message.Headers.TryGetProperty("fault-stack-trace", out _));
+        Assert.Equal(s_faultedAt, message.Headers.GetProperty("fault-timestamp").GetDateTimeOffset());
         Assert.Equal(0, middleware.PoisonAttempts);
         Assert.Equal(["B"], probe.Handled);
     }
@@ -440,10 +444,12 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         SettlementObserver observer,
         HandlerProbe probe,
         PoisonMiddleware middleware,
-        ErrorQueue errorQueue = ErrorQueue.Default)
+        ErrorQueue errorQueue = ErrorQueue.Default,
+        TimeProvider? clock = null)
     {
         var builder = new ServiceCollection()
             .AddSingleton(probe)
+            .AddSingleton(clock ?? TimeProvider.System)
             .AddMessageBus()
             .AddDiagnosticEventListener(observer)
             .AddEventHandler<RecordingHandler>();
