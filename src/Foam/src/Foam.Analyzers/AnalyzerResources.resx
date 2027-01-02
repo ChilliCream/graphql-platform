@@ -2025,6 +2025,9 @@
   <data name="StepUsageAnalyzer_CheckSelect_What" xml:space="preserve">
     <value>'{0}' in '{1}' creates steps that never run.</value>
   </data>
+  <data name="StepUsageAnalyzer_CheckTaskProjection_Guide" xml:space="preserve">
+    <value>Return the step itself instead of wrapping it in a task. Run it with 'from' or 'Then'.</value>
+  </data>
   <data name="StepUsageAnalyzer_PrivateResultUsedAsData" xml:space="preserve">
     <value>'{0}' returns a result that '{1}' treats as data.</value>
   </data>

@@ -212,7 +212,11 @@ internal static partial class GuardedStepUse
     {
         if (UnwrapNullable(type) is not INamedTypeSymbol step
             || !StepRequirement.HasContract(step, context.Compilation, symbols)
-            || IsCompositionExecute(context, site, symbols)
+            || IsCompositionExecute(
+                context.Operation.SemanticModel ?? context.Compilation.GetSemanticModel(site.SyntaxTree),
+                site,
+                symbols,
+                context.CancellationToken)
             || context.IsGeneratedCode
                 && GeneratedTree.IsFromFoam(site.SyntaxTree, "Foam.PlanNodes.", context.CancellationToken)
             || context.IsGeneratedCode
@@ -237,7 +241,7 @@ internal static partial class GuardedStepUse
             }
             if (!IsInCompositionType(context.ContainingSymbol, symbols))
             {
-                hasAssumption = RemoveAssumed(context, value, missing, symbols);
+                hasAssumption = RemoveAssumed(value, missing, symbols, context.CancellationToken);
                 if (missing.Count == 0)
                 {
                     return;
@@ -249,18 +253,16 @@ internal static partial class GuardedStepUse
     }
 
     private static bool IsCompositionExecute(
-        OperationAnalysisContext context,
+        SemanticModel model,
         SyntaxNode site,
-        KnownTypeSymbols symbols)
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
         => site.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { Parent: RecordDeclarationSyntax } declaration
-        && (context.Operation.SemanticModel ?? context.Compilation.GetSemanticModel(site.SyntaxTree)).GetDeclaredSymbol(
-            declaration,
-            context.CancellationToken)
-            is IMethodSymbol method
+        && model.GetDeclaredSymbol(declaration, cancellationToken) is IMethodSymbol method
         && method.ContainingType.HasAttribute(symbols.StepAttribute)
         && (
             method.Name == "Execute" && method.ReturnType.IsDefinition(symbols.Step)
-            || StepExecution.IsPrivateComposition(method, symbols, context.CancellationToken, includeRejected: true));
+            || StepExecution.IsPrivateComposition(method, symbols, cancellationToken, includeRejected: true));
 
     private static bool IsOperandOfRejectedPrivateMethod(
         OperationAnalysisContext context,
@@ -467,8 +469,8 @@ internal static partial class GuardedStepUse
                 return replace is { Name: "Replace", IsStatic: true, Parameters.Length: 1 }
                     && SymbolEqualityComparer.Default.Equals(replace.ContainingType, reference.Type)
                     && IsReplacementMethod(replace, symbols)
-                    && !IsWritten(context, reference, reference.Parameter, lambda.Syntax)
-                    && !IsWritten(context, reference, fn.Parameters[1], lambda.Syntax);
+                    && !IsWritten(reference, reference.Parameter, lambda.Syntax, context.CancellationToken)
+                    && !IsWritten(reference, fn.Parameters[1], lambda.Syntax, context.CancellationToken);
             }
         }
         return false;
@@ -520,16 +522,16 @@ internal static partial class GuardedStepUse
     }
 
     private static bool RemoveAssumed(
-        OperationAnalysisContext context,
         IOperation value,
         List<StepRequirement> missing,
-        KnownTypeSymbols symbols)
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
     {
         var hasAssumption = false;
         while (true)
         {
             if (value is IInvocationOperation call
-                && CompositionOperations.IsAssumption(call.TargetMethod, symbols, context.CancellationToken))
+                && CompositionOperations.IsAssumption(call.TargetMethod, symbols, cancellationToken))
             {
                 hasAssumption = true;
                 var named = call.TargetMethod.TypeArguments[0];
@@ -574,7 +576,7 @@ internal static partial class GuardedStepUse
                 value = coalesce.Value;
             }
             else if (value is ILocalReferenceOperation local
-                && ReadLocalInitializer(context, local) is { } initializer)
+                && ReadLocalInitializer(local, cancellationToken) is { } initializer)
             {
                 value = initializer;
             }
@@ -587,11 +589,11 @@ internal static partial class GuardedStepUse
     }
 
     private static IOperation? ReadLocalInitializer(
-        OperationAnalysisContext context,
-        ILocalReferenceOperation reference)
+        ILocalReferenceOperation reference,
+        CancellationToken cancellationToken)
     {
         if (reference.Local.RefKind != RefKind.None
-            || reference.Local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(context.CancellationToken)
+            || reference.Local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken)
                 is not VariableDeclaratorSyntax { Initializer: { } initializer } declaration
             || initializer.Span.End > reference.Syntax.SpanStart)
         {
@@ -608,23 +610,23 @@ internal static partial class GuardedStepUse
                         or AccessorDeclarationSyntax
                         or CompilationUnitSyntax
             );
-        return IsWritten(context, reference, reference.Local, scope)
+        return IsWritten(reference, reference.Local, scope, cancellationToken)
             ? null
             : (
-                OperationBinding.Read(reference.SemanticModel!, initializer, context.CancellationToken)
+                OperationBinding.Read(reference.SemanticModel!, initializer, cancellationToken)
                 as IVariableInitializerOperation)?.Value;
     }
 
     private static bool IsWritten(
-        OperationAnalysisContext context,
         IOperation reference,
         ISymbol symbol,
-        SyntaxNode scope)
+        SyntaxNode scope,
+        CancellationToken cancellationToken)
     {
         var model = reference.SemanticModel!;
         foreach (var node in scope.DescendantNodes())
         {
-            context.CancellationToken.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
             if (node is not IdentifierNameSyntax name
                 || name.Identifier.ValueText != symbol.Name)
             {
@@ -635,17 +637,15 @@ internal static partial class GuardedStepUse
             var writable =
                 VariableUse.FindAssignment(place) is not null || place.Parent.IsKind(SyntaxKind.AddressOfExpression);
             if ((writable || place.Parent is ArgumentSyntax or MemberAccessExpressionSyntax)
-                && SymbolEqualityComparer.Default.Equals(
-                    symbol,
-                    model.GetSymbolInfo(name, context.CancellationToken).Symbol)
+                && SymbolEqualityComparer.Default.Equals(symbol, model.GetSymbolInfo(name, cancellationToken).Symbol)
                 && (
                     writable
                     || place.Parent is MemberAccessExpressionSyntax member
                         && member.Expression == place
-                        && model.GetSymbolInfo(member, context.CancellationToken).Symbol
+                        && model.GetSymbolInfo(member, cancellationToken).Symbol
                             is IMethodSymbol { ReducedFrom: { } extension }
                         && extension.Parameters[0].RefKind == RefKind.Ref
-                    || ReferenceFlow.Writes(place, model, isWrite: null, context.CancellationToken) != false))
+                    || ReferenceFlow.Writes(place, model, isWrite: null, cancellationToken) != false))
             {
                 return true;
             }

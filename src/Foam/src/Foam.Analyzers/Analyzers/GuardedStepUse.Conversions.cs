@@ -10,6 +10,42 @@ namespace Foam.Analyzers.Analyzers;
 
 internal static partial class GuardedStepUse
 {
+    public static bool HasGuardedConversion(
+        SemanticModel model,
+        ExpressionSyntax expression,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
+    {
+        if (IsCompositionExecute(model, expression, symbols, cancellationToken)
+            || OperationBinding.Read(model, expression, cancellationToken) is not { } operation)
+        {
+            return false;
+        }
+
+        var runnable = symbols.FindRunnableStepTypes();
+        foreach (var part in operation.DescendantsAndSelf())
+        {
+            var value = ReadRunnableOperand(part, runnable);
+            if (value is null or IThrowOperation or IConversionOperation { Operand: IThrowOperation }
+                || UnwrapNullable(value.Type) is not INamedTypeSymbol step
+                || StepRequirement.Read(step, model.Compilation, symbols, cancellationToken) is not { } missing)
+            {
+                continue;
+            }
+
+            if (model.GetEnclosingSymbol(expression.SpanStart, cancellationToken) is { } owner
+                && !IsInCompositionType(owner, symbols))
+            {
+                RemoveAssumed(value, missing, symbols, cancellationToken);
+            }
+            if (missing.Count > 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void RegisterConversions(
         CompilationStartAnalysisContext start,
         KnownTypeSymbols symbols,
@@ -37,14 +73,13 @@ internal static partial class GuardedStepUse
         ImmutableArray<INamedTypeSymbol> runnable)
     {
         var conversion = (IConversionOperation)context.Operation;
-        var operand = conversion.Operand;
-        if (IsRunnable(conversion.Type, runnable))
+        if (ReadRunnableOperand(conversion, runnable) is { } operand)
         {
             CheckRunnableValue(context, operand, symbols, direct: false);
         }
         else if (UnwrapNullable(conversion.Type) is INamedTypeSymbol { IsTupleType: true } target)
         {
-            CheckTupleBoundary(context, operand, target, symbols, runnable);
+            CheckTupleBoundary(context, conversion.Operand, target, symbols, runnable);
         }
     }
 
@@ -53,14 +88,21 @@ internal static partial class GuardedStepUse
         KnownTypeSymbols symbols,
         ImmutableArray<INamedTypeSymbol> runnable)
     {
-        // Roslyn stores the conversion of the left operand on the coalescing operation itself.
-        var coalesce = (ICoalesceOperation)context.Operation;
-        if (coalesce.ValueConversion is { Exists: true, IsIdentity: false, IsUserDefined: false }
-            && IsRunnable(coalesce.Type, runnable))
+        if (ReadRunnableOperand(context.Operation, runnable) is { } operand)
         {
-            CheckRunnableValue(context, coalesce.Value, symbols, direct: false);
+            CheckRunnableValue(context, operand, symbols, direct: false);
         }
     }
+
+    private static IOperation? ReadRunnableOperand(IOperation operation, ImmutableArray<INamedTypeSymbol> runnable)
+        => operation switch
+        {
+            IConversionOperation conversion when IsRunnable(conversion.Type, runnable) => conversion.Operand,
+            // Roslyn stores the conversion of the left operand on the coalescing operation itself.
+            ICoalesceOperation { ValueConversion: { Exists: true, IsIdentity: false, IsUserDefined: false } } coalesce
+                when IsRunnable(coalesce.Type, runnable) => coalesce.Value,
+            _ => null
+        };
 
     private static void CheckRunnableValue(
         OperationAnalysisContext context,
@@ -145,7 +187,7 @@ internal static partial class GuardedStepUse
 
         while (value is ILocalReferenceOperation local)
         {
-            value = ReadLocalInitializer(context, local);
+            value = ReadLocalInitializer(local, context.CancellationToken);
         }
 
         var tuple = value as ITupleOperation;

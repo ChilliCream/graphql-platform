@@ -188,7 +188,9 @@ public sealed partial record PreviewProject(int Id)
 
 Foam cannot check a step's `[Requires]` condition when you create it or pass it on as data. For example, passing a stored `Projects.Write.Rename` to a leaf passes on the step, not its result. The same rule applies to a delegate that returns `Projects.Write.Rename` and to a call or method group for a helper that declares `Projects.Write.Rename` as its return type. Reading an input such as `stored.Project`, testing the step, or formatting it does not pass it on.
 
-Foam does not look inside a container that already holds a step, a helper that returns it as `object` or `IStep<T>`, or a cast from `object` back to the step type.
+Foam does not recover a guarded step's contract from a helper that returns it as `object` or `IStep<T>`, or from a cast from `object` back to the step type.
+
+FOAM205 also reports a `Task<T>` or `ValueTask<T>` that directly carries a step as data. Return the step itself and run it with `from` or `Then`; awaiting the task only gives you the step, not its result. Foam does not check whether the steps in a collection are run, so run them with [`ForEach`](../composition/for-each.md).
 
 Establish the [condition](../conditions/index.md), call the step with `from` or `Then`, and pass on its returned value instead.
 

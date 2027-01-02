@@ -27,6 +27,7 @@ internal sealed class GuardedValueCheck(
     private PlanPositionCheck? _planPositions;
     private PlanPositionCheck? _planPositionsWithCompilerErrors;
     private List<Diagnostic>? _projections;
+    private List<Diagnostic>? _taskProjections;
     private List<Diagnostic>? _resultUses;
     private List<Diagnostic>? _privateUses;
     private HashSet<TextSpan>? _reported;
@@ -165,7 +166,10 @@ internal sealed class GuardedValueCheck(
             .BuildDiagnostic();
     }
 
-    public void RecordProjection(Diagnostic diagnostic) => (_projections ??= []).Add(diagnostic);
+    public void RecordProjection(Diagnostic diagnostic, bool isTask)
+    {
+        (isTask ? _taskProjections ??= [] : _projections ??= []).Add(diagnostic);
+    }
 
     public void RecordResultUse(SyntaxNode use, Diagnostic diagnostic)
     {
@@ -207,6 +211,22 @@ internal sealed class GuardedValueCheck(
             {
                 context.ReportDiagnostic(diagnostic);
                 reportedResultUse |= diagnostic.Id == Errors.UnexecutedStep.Id;
+            }
+        }
+
+        // Existing reports can name the step itself or its guard rather than the task that holds it.
+        foreach (var diagnostic in _taskProjections ?? [])
+        {
+            var span = diagnostic.Location.SourceSpan;
+            if (_reported?.Any(span.Contains) is not true
+                && _projections?.Any(projection =>
+                    projection.Id == Errors.UnexecutedStep.Id && projection.Location.SourceSpan.OverlapsWith(span)
+                )
+                    is not true)
+            {
+                context.ReportDiagnostic(diagnostic);
+                (_reported ??= []).Add(span);
+                reportedResultUse = true;
             }
         }
 

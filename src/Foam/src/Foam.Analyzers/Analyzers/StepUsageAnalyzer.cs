@@ -172,7 +172,8 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         SyntaxNodeAnalysisContext context,
         IEnumerable<BoundLeafOutcomes.Outcome> outcomes,
         KnownTypeSymbols symbols,
-        bool isLeaf = false)
+        bool isLeaf = false,
+        Action<Diagnostic, bool>? reportProjection = null)
     {
         foreach (var outcome in outcomes)
         {
@@ -183,8 +184,9 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                     payload,
                     outcome.Method!.Name,
                     symbols,
+                    reportProjection: reportProjection,
                     model: outcome.Site.Model,
-                    runnableType: ReadOkStepParameter(outcome, symbols),
+                    projectedType: ReadOkStepParameter(outcome, symbols),
                     inspectStoredValues: !isLeaf);
             }
         }
@@ -219,6 +221,16 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             owner,
             symbols,
             context.CancellationToken);
+        var guardedValues = new GuardedValueCheck(context, factories, marker, symbols);
+        var hints = factories.BranchHints;
+        BranchTypeCheck.Report(context, owner, hints);
+        Action<Diagnostic, bool> reportProjection = (diagnostic, isTask) =>
+        {
+            if (!BranchTypeCheck.Covers(hints, diagnostic.Location.SourceSpan))
+            {
+                guardedValues.RecordProjection(diagnostic, isTask);
+            }
+        };
         if (syntax.Identifier.ValueText == "Execute")
         {
             CheckOutcomePayloads(
@@ -229,18 +241,21 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                     owner,
                     symbols,
                     context.CancellationToken),
-                symbols);
+                symbols,
+                reportProjection: (diagnostic, isTask) =>
+                {
+                    if (isTask
+                        && syntax.SyntaxTree == diagnostic.Location.SourceTree
+                        && syntax.Span.Contains(diagnostic.Location.SourceSpan))
+                    {
+                        reportProjection(diagnostic, isTask);
+                    }
+                    else
+                    {
+                        context.ReportDiagnostic(diagnostic);
+                    }
+                });
         }
-        var guardedValues = new GuardedValueCheck(context, factories, marker, symbols);
-        var hints = factories.BranchHints;
-        BranchTypeCheck.Report(context, owner, hints);
-        Action<Diagnostic> reportProjection = diagnostic =>
-        {
-            if (!BranchTypeCheck.Covers(hints, diagnostic.Location.SourceSpan))
-            {
-                guardedValues.RecordProjection(diagnostic);
-            }
-        };
         SyntaxNode? acceptedUse = null;
         var severalAcceptedUses = false;
         if (OperationBinding.Read(context.SemanticModel, syntax, context.CancellationToken) is { } body)
@@ -803,7 +818,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         INamedTypeSymbol marker,
         KnownTypeSymbols symbols,
         bool hasPlan,
-        Action<Diagnostic> reportProjection)
+        Action<Diagnostic, bool> reportProjection)
     {
         var name = method.Name;
         if (name == "Select")
@@ -873,12 +888,9 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                 case SimpleNameSyntax
                 or MemberAccessExpressionSyntax
                     when hasPlan
-                        && CompositionOperations.ReadMapStepProjection(
-                            context.SemanticModel,
-                            selector,
-                            symbols,
-                            context.CancellationToken)
-                            is { } returned:
+                        && method.ContainingType.IsDefinition(symbols.StepExtensions)
+                        && context.SemanticModel.GetSymbolInfo(selector, context.CancellationToken).Symbol
+                            is IMethodSymbol { ReturnType: var returned }:
                     // The converted delegate type can widen the return to object.
                     CheckProjection(
                         context,
@@ -886,7 +898,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                         name,
                         symbols,
                         reportProjection: reportProjection,
-                        runnableType: returned);
+                        projectedType: returned);
                     break;
             }
         }
@@ -1057,11 +1069,30 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         SyntaxNodeAnalysisContext context,
         BlockSyntax block,
         KnownTypeSymbols symbols,
-        Action<Diagnostic> reportProjection)
+        Action<Diagnostic, bool> reportProjection)
     {
         foreach (var node in block.DescendantNodes())
         {
             context.CancellationToken.ThrowIfCancellationRequested();
+            if (node is ReturnStatementSyntax { Expression: { } returned }
+                && node.Ancestors()
+                    .FirstOrDefault(static ancestor =>
+                        ancestor is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax
+                    ) == block.Parent)
+            {
+                var expression = UnwrapProjection(returned, out _);
+                var model = context.SemanticModel;
+                var type = model.GetTypeInfo(expression, context.CancellationToken);
+                CheckTaskProjection(
+                    context,
+                    model,
+                    expression,
+                    "Map",
+                    type.Type ?? type.ConvertedType,
+                    symbols,
+                    reportProjection);
+            }
+
             switch (node)
             {
                 case ExpressionSyntax expression
@@ -1070,14 +1101,26 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                     if (expression.Parent
                         is not EqualsValueClauseSyntax { Parent.Parent.Parent: LocalDeclarationStatementSyntax })
                     {
-                        CheckProjection(context, expression, "Map", symbols, reportProjection: reportProjection);
+                        CheckProjection(
+                            context,
+                            expression,
+                            "Map",
+                            symbols,
+                            reportProjection: reportProjection,
+                            checkTask: false);
                     }
                     break;
                 case ReturnStatementSyntax
                 {
                     Expression: IdentifierNameSyntax or MemberAccessExpressionSyntax
                 } statement:
-                    CheckProjection(context, statement.Expression, "Map", symbols, reportProjection: reportProjection);
+                    CheckProjection(
+                        context,
+                        statement.Expression,
+                        "Map",
+                        symbols,
+                        reportProjection: reportProjection,
+                        checkTask: false);
                     break;
             }
         }
@@ -1155,10 +1198,11 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         string kind,
         KnownTypeSymbols symbols,
         bool allowResultAdvice = false,
-        Action<Diagnostic>? reportProjection = null,
+        Action<Diagnostic, bool>? reportProjection = null,
         SemanticModel? model = null,
-        ITypeSymbol? runnableType = null,
-        bool inspectStoredValues = false)
+        ITypeSymbol? projectedType = null,
+        bool inspectStoredValues = false,
+        bool checkTask = true)
     {
         var projectionModel = model ?? context.SemanticModel;
         expression = UnwrapProjection(expression, out var suppressed);
@@ -1186,7 +1230,12 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         var typeInfo = projectionModel.GetTypeInfo(expression, context.CancellationToken);
         var stepType =
             ReadProjectionType(projectionModel, expression, typeInfo, symbols, context.CancellationToken)
-            ?? runnableType;
+            ?? (
+                kind != "Map"
+                || CompositionOperations.IsComputation(projectedType, symbols)
+                || projectedType.IsDefinition(symbols.Failure)
+                    ? projectedType
+                    : null);
         if (stepType is not null)
         {
             if (model is not null
@@ -1195,8 +1244,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                 && StepRequirement.Read(concrete, context.Compilation, symbols, context.CancellationToken)
                     is { } requirements)
             {
-                (reportProjection ?? context.ReportDiagnostic)(
-                    GuardedValueCheck.CreateDiagnostic(expression, owner, requirements, stored: false));
+                Report(GuardedValueCheck.CreateDiagnostic(expression, owner, requirements, stored: false));
                 return;
             }
             var diagnostic = FoamDiagnosticBuilder
@@ -1220,7 +1268,21 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                     symbols,
                     allowResultAdvice && typeInfo.Type.IsDefinition(symbols.Result));
             }
-            (reportProjection ?? context.ReportDiagnostic)(diagnostic.BuildDiagnostic());
+            Report(diagnostic.BuildDiagnostic());
+            return;
+        }
+
+        if (checkTask
+            && kind is "Map" or "let" or "select" or "Ok" or "Provide"
+            && CheckTaskProjection(
+                context,
+                projectionModel,
+                expression,
+                kind,
+                projectedType ?? typeInfo.Type ?? typeInfo.ConvertedType,
+                symbols,
+                reportProjection))
+        {
             return;
         }
 
@@ -1234,7 +1296,8 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                 symbols,
                 reportProjection: reportProjection,
                 model: projectionModel,
-                inspectStoredValues: inspectStoredValues);
+                inspectStoredValues: inspectStoredValues,
+                checkTask: checkTask);
         }
 
         if (inspectStoredValues)
@@ -1242,6 +1305,18 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             foreach (var part in StoredValueParts(expression))
             {
                 CheckStoredValue(part);
+            }
+        }
+
+        void Report(Diagnostic diagnostic)
+        {
+            if (reportProjection is null)
+            {
+                context.ReportDiagnostic(diagnostic);
+            }
+            else
+            {
+                reportProjection(diagnostic, false);
             }
         }
 
@@ -1268,6 +1343,67 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                 CheckStoredValue(child);
             }
         }
+    }
+
+    private static bool CheckTaskProjection(
+        SyntaxNodeAnalysisContext context,
+        SemanticModel model,
+        ExpressionSyntax expression,
+        string kind,
+        ITypeSymbol? type,
+        KnownTypeSymbols symbols,
+        Action<Diagnostic, bool>? reportProjection)
+    {
+        if (type is not INamedTypeSymbol { TypeArguments.Length: 1 } task)
+        {
+            return false;
+        }
+
+        var definition = task.MetadataName switch
+        {
+            "Task`1" => symbols.Task?.ContainingAssembly.GetTypeByMetadataName(WellKnownTypes.Task + "`1"),
+            "ValueTask`1" => symbols.ValueTask?.ContainingAssembly.GetTypeByMetadataName(
+                WellKnownTypes.ValueTask + "`1"),
+            _ => null
+        };
+        if (!SymbolEqualityComparer.Default.Equals(task.OriginalDefinition, definition))
+        {
+            return false;
+        }
+
+        var payload = GetNullableUnderlyingType(task.TypeArguments[0]) ?? task.TypeArguments[0];
+        if (!CompositionOperations.IsComputation(payload, symbols)
+            && !(payload is INamedTypeSymbol named && StepRequirement.HasContract(named, context.Compilation, symbols)))
+        {
+            return false;
+        }
+
+        if (GuardedStepUse.HasGuardedConversion(model, expression, symbols, context.CancellationToken))
+        {
+            return true;
+        }
+
+        var owner = ((IMethodSymbol)context.ContainingSymbol!).ContainingType;
+        var diagnostic = FoamDiagnosticBuilder
+            .Create(Errors.UnexecutedStep, expression.GetLocation())
+            .Step(owner.TypeName())
+            .What(string.Format(StepUsageAnalyzer_CheckProjection_What, DiagnosticSource.Quote(expression), owner))
+            .Found(
+                string.Format(
+                    StepUsageAnalyzer_CheckProjection_Found,
+                    kind,
+                    task.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)))
+            .Guide(StepUsageAnalyzer_CheckTaskProjection_Guide)
+            .BuildDiagnostic();
+        if (reportProjection is null)
+        {
+            context.ReportDiagnostic(diagnostic);
+        }
+        else
+        {
+            reportProjection(diagnostic, true);
+        }
+        return true;
     }
 
     private static ExpressionSyntax UnwrapProjection(ExpressionSyntax expression, out bool suppressed)
