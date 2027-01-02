@@ -72,6 +72,55 @@ public sealed class PostgresHarnessContractTests(PostgresFixture fixture) : Harn
     }
 
     [Fact]
+    public async Task Verify_Should_PrintTheError_When_TheSweepMovesARowThatNoHandlerOfTheTestFailed()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var host = await StartHostAsync(
+            ContractTopology.UnconsumedErrorQueue,
+            builder =>
+            {
+                builder.AddDiagnosticEventListener(recorder);
+                builder.AddEventHandler<TransportContractTests.FailingOrderHandler>();
+            });
+        await using var hostDisposal = host;
+        await using var connection = new NpgsqlConnection(_database!.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $$"""
+            INSERT INTO mocha_message (body, queue_id, delivery_count, last_delivered, error_reason)
+            SELECT
+                '\x7b7d',
+                id,
+                10,
+                now() - INTERVAL '1 hour',
+                '[{"type":"TimeoutException","message":"earlier failure"}]'::jsonb
+            FROM mocha_queue
+            WHERE name = '{{TransportContractTests.OrdersQueue}}';
+            SELECT pg_notify('mocha_queue_changed', '{{TransportContractTests.OrdersQueue}}');
+            """;
+
+        // act
+        await command.ExecuteNonQueryAsync(TestToken);
+        await recorder.WaitAsync(
+            MessageDeliveryKind.Acknowledged,
+            $"/q/{TransportContractTests.OrdersQueue}",
+            1,
+            TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        var unread = Assert.Throws<MessageBusTestHarnessException>(host.Harness.Verify);
+        Assert.Equal(
+            "A message was moved to an error queue or dropped, although no failed handler "
+            + "attempt was recorded.\n\n"
+            + "  unknown message  sent outside a handler\n"
+            + "     Mocha.Events.RemoteErrorException: Remote error occurred: "
+            + "'TimeoutException' - earlier failure",
+            unread.Message);
+    }
+
+    [Fact]
     public async Task ScheduleSendAsync_Should_LeaveTheHostIdle_When_TheTargetIsAnUnreadErrorQueue()
     {
         // arrange

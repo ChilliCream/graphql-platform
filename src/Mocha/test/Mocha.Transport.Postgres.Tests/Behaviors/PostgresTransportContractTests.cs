@@ -137,6 +137,62 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
     }
 
     [Fact]
+    public async Task Receive_Should_ReportEnqueued_When_TheSweptRowHasNoMessageId()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        var middleware = new PoisonMiddleware();
+        await using var bus = await StartAsync(db, recorder, middleware, ErrorQueueMode.Default);
+
+        // act
+        var rows = await InsertExhaustedRowsAsync(db, ("{}", null));
+        await recorder.WaitAsync(Acknowledged, Queue, 1, TestToken);
+
+        // assert
+        Assert.Equal(
+            [$"Enqueued {ErrorQueue}", $"DeadLettered {ErrorQueue}", $"Acknowledged {Queue}"],
+            RowFacts(recorder, rows[0]));
+    }
+
+    [Fact]
+    public async Task Receive_Should_ReportEveryRowOfTheSweep_When_ARowCannotBeRead()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        var middleware = new PoisonMiddleware();
+        await using var bus = await StartAsync(db, recorder, middleware, ErrorQueueMode.Default);
+        const string error = """[{"type":"TimeoutException","message":"earlier failure"}]""";
+
+        // act
+        var rows = await InsertExhaustedRowsAsync(
+            db,
+            (UnreadableHeaders(""), null),
+            (UnreadableHeaders("\"messageId\":\"unreadable\","), error),
+            ("""{"messageId":"bad-error"}""", "[1]"),
+            ("""{"messageId":"readable"}""", error));
+        await recorder.WaitAsync(Acknowledged, Queue, 4, TestToken);
+
+        // assert
+        string[] moved =
+            [$"Enqueued {ErrorQueue}", $"DeadLettered {ErrorQueue}", $"Acknowledged {Queue}"];
+        Assert.All(rows, row => Assert.Equal(moved, RowFacts(recorder, row)));
+        Assert.Equal(
+            [
+                (null, null),
+                ("unreadable", "RemoteErrorException"),
+                ("bad-error", null),
+                ("readable", "RemoteErrorException")
+            ],
+            rows.Select(
+                row => recorder.Facts
+                    .Where(f => f.DeliveryId == row && f.Kind == DeadLettered)
+                    .Select(f => (f.MessageId, f.Exception?.GetType().Name))
+                    .Single()));
+    }
+
+    [Fact]
     public async Task Receive_Should_ReportEnqueuedAtErrorQueue_When_SweepMovesToAConsumedErrorQueue()
     {
         // arrange
@@ -1094,6 +1150,55 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
             SELECT pg_notify('mocha_queue_changed', '{{OrdersQueue}}');
             """);
     }
+
+    // Returns the delivery ids of the rows, which one sweep takes together.
+    private static async Task<string[]> InsertExhaustedRowsAsync(
+        DatabaseContext db,
+        params (string Headers, string? ErrorReason)[] rows)
+    {
+        var values = string.Join(
+            ", ",
+            rows.Select(
+                (row, i) =>
+                {
+                    var error = row.ErrorReason is null ? "NULL" : $"'{row.ErrorReason}'";
+                    return $"('{row.Headers}'::jsonb, {error}::jsonb, {i})";
+                }));
+
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            INSERT INTO mocha_message
+                (body, headers, queue_id, delivery_count, last_delivered, error_reason)
+            SELECT '\x7b7d', v.headers, q.id, 10, now() - INTERVAL '1 hour', v.error_reason
+            FROM (VALUES {values}) AS v(headers, error_reason, position)
+            JOIN mocha_queue q ON q.name = '{OrdersQueue}'
+            ORDER BY v.position
+            RETURNING transport_message_id;
+            SELECT pg_notify('mocha_queue_changed', '{OrdersQueue}');
+            """;
+        await using var reader = await command.ExecuteReaderAsync(TestToken);
+        var ids = new List<string>();
+        while (await reader.ReadAsync(TestToken))
+        {
+            ids.Add(reader.GetGuid(0).ToString("D"));
+        }
+
+        return [.. ids];
+    }
+
+    // The headers nest deeper than the parser reads them.
+    private static string UnreadableHeaders(string properties)
+        => "{" + properties + "\"nested\":" + new string('[', 100) + new string(']', 100) + "}";
+
+    private static string[] RowFacts(DeliveryRecorder recorder, string deliveryId)
+        =>
+        [
+            .. recorder.Facts
+                .Where(f => f.DeliveryId == deliveryId)
+                .Select(f => $"{f.Kind} {f.Queue}")
+        ];
 
     private static Task SetMaxDeliveryCountAsync(DatabaseContext db, int maxDeliveryCount)
         => ExecuteAsync(

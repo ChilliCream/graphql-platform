@@ -62,6 +62,19 @@ public sealed class WorkLedgerTests
         Assert.Empty(Pending(sender, receiver));
     }
 
+    [Fact]
+    public void HasCopy_Should_BeFalse_When_NeitherTheCopyNorTheMessageHasAnId()
+    {
+        // arrange
+        var ledger = Consuming(Orders);
+
+        // act
+        ledger.Account(Copy(MessageDeliveryKind.Enqueued, Orders));
+
+        // assert
+        Assert.Equal((false, false), (ledger.HasCopy(null), ledger.HasConsumedCopy(null)));
+    }
+
     // A removal of an added endpoint discards a delivery that a handler can still settle.
     [Fact]
     public void Pending_Should_BeEmpty_When_ADiscardedDeliveryIsAcknowledgedLater()

@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Mocha.Events;
 using Mocha.Features;
 using Mocha.Middlewares;
 using Mocha.Threading;
@@ -473,15 +475,12 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         var deliveryId = transportMessageId.ToString("D");
         var envelope = settlement?.Envelope;
 
-        if (envelope is not null)
-        {
-            observers.Report(
-                new(MessageDeliveryKind.Enqueued, Envelope: envelope, Address: errorQueue.Address)
-                {
-                    DeliveryId = deliveryId,
-                    Broker = transport.Broker
-                });
-        }
+        observers.Report(
+            new(MessageDeliveryKind.Enqueued, Envelope: envelope, Address: errorQueue.Address)
+            {
+                DeliveryId = deliveryId,
+                Broker = transport.Broker
+            });
 
         observers.Report(
             new(
@@ -546,19 +545,68 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
         foreach (var message in moved)
         {
-            var settlement = message.MessageId is null
-                ? null
-                : new PostgresSettlement
-                {
-                    Envelope = new MessageEnvelope { MessageId = message.MessageId }
-                };
-            ReportMoved(message.TransportMessageId, settlement, exception: null, errorQueue);
-            logger.MessageMovedToErrorQueue(message.TransportMessageId, Queue.Name, errorQueue.Name);
+            var transportMessageId = message.Item.TransportMessageId;
+
+            // The row is only parsed for the reports.
+            if (_observers is not null)
+            {
+                var envelope = ReadMovedEnvelope(message, logger);
+                var error = ReadMovedError(message, envelope, logger);
+                var settlement = new PostgresSettlement { Envelope = envelope };
+                ReportMoved(transportMessageId, settlement, error, errorQueue);
+            }
+
+            logger.MessageMovedToErrorQueue(transportMessageId, Queue.Name, errorQueue.Name);
         }
 
         if (moved.Count >= _maxBatchSize)
         {
             _signal!.Set();
+        }
+    }
+
+    // A row that cannot be read is reported with what is known of it.
+    private static MessageEnvelope? ReadMovedEnvelope(PostgresMovedMessage message, ILogger logger)
+    {
+        try
+        {
+            return PostgresMessageEnvelopeParser.Instance.Parse(message.Item);
+        }
+        catch (Exception ex)
+        {
+            logger.MovedMessageUnreadable(ex, message.Item.TransportMessageId);
+
+            return message.MessageId is null
+                ? null
+                : new MessageEnvelope { MessageId = message.MessageId };
+        }
+    }
+
+    private static RemoteErrorException? ReadMovedError(
+        PostgresMovedMessage message,
+        MessageEnvelope? envelope,
+        ILogger logger)
+    {
+        if (message.LastError is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<ErrorInfo>(message.LastError)
+                is { ExceptionType: { } type } error
+                    ? new RemoteErrorException(
+                        type,
+                        error.Message,
+                        envelope?.MessageId,
+                        envelope?.CorrelationId)
+                    : null;
+        }
+        catch (JsonException ex)
+        {
+            logger.MovedMessageUnreadable(ex, message.Item.TransportMessageId);
+            return null;
         }
     }
 
@@ -715,6 +763,15 @@ internal static partial class Logs
         this ILogger logger,
         Guid transportMessageId,
         string queueName);
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "Message {TransportMessageId} was moved to an error queue, but its row could not be read "
+            + "completely.")]
+    public static partial void MovedMessageUnreadable(
+        this ILogger logger,
+        Exception exception,
+        Guid transportMessageId);
 
     [LoggerMessage(LogLevel.Error, "Error releasing the leased messages of queue {QueueName} while stopping.")]
     public static partial void LeasedMessagesReleaseFailed(this ILogger logger, Exception exception, string queueName);

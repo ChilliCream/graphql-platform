@@ -776,8 +776,23 @@ public sealed class PostgresMessageStore
         await using var readerDisposal = reader.ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            var messageId = reader.IsDBNull(1) ? null : reader.GetString(1);
-            moved.Add(new PostgresMovedMessage(reader.GetGuid(0), messageId));
+            // Each column is read into its own memory, so an item stays valid after the read.
+            var item = new PostgresMessageItem(
+                TransportMessageId: reader.GetGuid(0),
+                Body: reader.GetFieldValue<ReadOnlyMemory<byte>>(1),
+                Headers: reader.IsDBNull(2)
+                    ? ReadOnlyMemory<byte>.Empty
+                    : reader.GetFieldValue<ReadOnlyMemory<byte>>(2),
+                QueueId: reader.GetInt64(3),
+                SentTime: reader.GetDateTime(4),
+                DeliveryCount: reader.GetInt32(5),
+                MaxDeliveryCount: reader.GetInt32(6),
+                ErrorReason: reader.IsDBNull(7) ? null : reader.GetString(7),
+                ExceededMaxDelivery: true);
+            var lastError = reader.IsDBNull(8) ? null : reader.GetString(8);
+            var messageId = reader.IsDBNull(9) ? null : reader.GetString(9);
+
+            moved.Add(new PostgresMovedMessage(item, messageId, lastError));
         }
 
         return moved;
@@ -789,7 +804,13 @@ public sealed class PostgresMessageStore
                 SELECT
                     m.transport_message_id,
                     eq.id AS error_queue_id,
+                    m.body,
                     m.headers,
+                    m.queue_id,
+                    m.sent_time,
+                    m.delivery_count,
+                    m.max_delivery_count,
+                    m.error_reason AS previous_error_reason,
                     COALESCE(m.error_reason, '[]'::jsonb)
                         || COALESCE(@error_entry::jsonb, '[]'::jsonb) AS error_reason
                 FROM {_schemaOptions.MessageTable} m
@@ -819,9 +840,27 @@ public sealed class PostgresMessageStore
                     END
                 FROM exhausted e
                 WHERE m.transport_message_id = e.transport_message_id
-                RETURNING m.transport_message_id, m.headers ->> '{s_messageIdHeader}' AS message_id
+                RETURNING
+                    m.transport_message_id,
+                    e.body,
+                    e.headers,
+                    e.queue_id,
+                    e.sent_time,
+                    e.delivery_count,
+                    e.max_delivery_count,
+                    e.previous_error_reason,
+                    e.error_reason -> -1 AS last_error,
+                    m.headers ->> '{s_messageIdHeader}' AS message_id
             )
             SELECT moved.transport_message_id,
+                   moved.body,
+                   moved.headers,
+                   moved.queue_id,
+                   moved.sent_time,
+                   moved.delivery_count,
+                   moved.max_delivery_count,
+                   moved.previous_error_reason,
+                   moved.last_error,
                    moved.message_id,
                    pg_notify('{_schemaOptions.NotificationChannel}', @error_queue_name)
             FROM moved;
@@ -922,7 +961,14 @@ public sealed record PostgresMessageItem(
 
 internal readonly record struct PostgresMessageCopy(Guid TransportMessageId, string QueueName);
 
-internal readonly record struct PostgresMovedMessage(Guid TransportMessageId, string? MessageId);
+/// <summary>
+/// A message that was moved to an error queue: its row as it was before the move, its message id,
+/// and the last entry of its error reason as JSON.
+/// </summary>
+internal readonly record struct PostgresMovedMessage(
+    PostgresMessageItem Item,
+    string? MessageId,
+    string? LastError);
 
 /// <summary>
 /// When a queue has to be read again. <paramref name="ScheduledTime"/> is a time on the clock of the

@@ -5,6 +5,7 @@ using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Mocha.Events;
 using Mocha.Transport.Postgres.Middlewares;
 using Mocha.Transport.Postgres.Tests.Helpers;
 using Npgsql;
@@ -116,9 +117,19 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
                 MiddlewareFailure,
                 message.Headers.GetProperty("messageId").GetString(),
                 message.Headers.GetProperty("messageType").GetString(),
-                "{\"Id\":\"poison\"}"
+                "{\"Id\":\"poison\"}",
+                // no consumer has run
+                null,
+                null
             ),
-            (limit.Exception?.Message, limit.MessageId, limit.MessageType, limit.Body));
+            (
+                limit.Exception?.Message,
+                limit.MessageId,
+                limit.MessageType,
+                limit.Body,
+                limit.Handler,
+                limit.Attempt
+            ));
         var store = bus.Transport.MessageStore;
         using var batch = await store.ReadMessagesAsync(10, QueueName, Guid.NewGuid(), TestToken);
         Assert.Empty(batch.Messages);
@@ -166,8 +177,7 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         var observer = new SettlementObserver();
         var probe = new HandlerProbe();
         var middleware = new PoisonMiddleware();
-        var clock = new FakeTimeProvider(s_faultedAt);
-        await using var bus = await CreateBusAsync(db, observer, probe, middleware, clock: clock);
+        await using var bus = await CreateBusAsync(db, observer, probe, middleware);
 
         // act
         await ExecuteAsync(
@@ -206,7 +216,6 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         Assert.Equal("TimeoutException", message.Headers.GetProperty("fault-exception-type").GetString());
         Assert.Equal("earlier failure", message.Headers.GetProperty("fault-message").GetString());
         Assert.False(message.Headers.TryGetProperty("fault-stack-trace", out _));
-        Assert.Equal(s_faultedAt, message.Headers.GetProperty("fault-timestamp").GetDateTimeOffset());
         Assert.Equal(0, middleware.PoisonAttempts);
         Assert.Equal(["B"], probe.Handled);
     }
@@ -283,6 +292,54 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         Assert.Equal(
             (DeliveryLimitReached, typeof(FailingBatchHandler), 2),
             (limit.Kind, limit.Handler, limit.Attempt));
+    }
+
+    [Fact]
+    public async Task Receive_Should_ReportTheContentAndErrorOfTheRow_When_TheSweepMovesIt()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var observer = new SettlementObserver();
+        var middleware = new PoisonMiddleware();
+        var clock = new FakeTimeProvider(s_faultedAt);
+        await using var bus = await CreateBusAsync(
+            db,
+            observer,
+            new HandlerProbe(),
+            middleware,
+            clock: clock);
+
+        // act
+        await ExecuteAsync(
+            db,
+            $$"""
+            INSERT INTO mocha_message (body, headers, queue_id, delivery_count, last_delivered, error_reason)
+            SELECT
+                '\x7b7d',
+                '{"messageId":"m-1","correlationId":"c-1","messageType":"urn:message:test","origin":"a"}',
+                id,
+                10,
+                now() - INTERVAL '1 hour',
+                '[{"type":"IOException","message":"first failure","stackTrace":null},
+                  {"type":"TimeoutException","message":"last failure","stackTrace":null}]'
+            FROM mocha_queue
+            WHERE name = '{{QueueName}}';
+            SELECT pg_notify('mocha_queue_changed', '{{QueueName}}');
+            """);
+        var deadLetter = await observer.NextSettlementAsync();
+
+        // assert
+        var exception = Assert.IsType<RemoteErrorException>(deadLetter.Exception);
+        Assert.Equal(
+            ("TimeoutException", "last failure", "m-1", "c-1"),
+            (exception.ErrorCode, exception.ErrorMessage, exception.MessageId, exception.CorrelationId));
+        Assert.Equal(
+            ("{}", "urn:message:test", null, null),
+            (deadLetter.Body, deadLetter.MessageType, deadLetter.Handler, deadLetter.Attempt));
+        // the headers of the row before the move added the fault headers
+        Assert.Equal(["origin"], deadLetter.HeaderKeys);
+        var moved = (await ReadMessagesAsync(db))[0];
+        Assert.Equal(s_faultedAt, moved.Headers.GetProperty("fault-timestamp").GetDateTimeOffset());
     }
 
     [Fact]
@@ -468,7 +525,9 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         // assert
         var messages = await ReadMessagesAsync(db);
         var exhausted = messages.Single(m => m.Headers.GetProperty("messageId").GetString() == "exhausted");
-        Assert.Equal([new PostgresMovedMessage(exhausted.Id, "exhausted")], moved);
+        Assert.Equal(
+            [(exhausted.Id, "exhausted")],
+            moved.Select(m => (m.Item.TransportMessageId, m.MessageId)));
         (string, string, int)[] expected =
         [
             ("elsewhere", "other", 10),
@@ -708,6 +767,7 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         string? MessageId,
         string? MessageType,
         string? Body,
+        string[] HeaderKeys,
         Exception? Exception,
         Uri? Address,
         Type? Handler,
@@ -810,6 +870,7 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
                         envelope?.MessageId,
                         envelope?.MessageType,
                         envelope is null ? null : Encoding.UTF8.GetString(envelope.Body.Span),
+                        envelope?.Headers?.Select(h => h.Key).ToArray() ?? [],
                         delivery.Exception,
                         delivery.Address,
                         delivery.Consumer?.Identity,

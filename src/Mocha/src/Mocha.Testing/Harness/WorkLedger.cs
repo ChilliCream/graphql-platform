@@ -145,10 +145,10 @@ internal sealed class WorkLedger(TimeProvider clock)
     }
 
     /// <summary>
-    /// Whether a copy of the message went to a queue.
+    /// Whether a copy of the message went to a queue. A message without an id has no copy.
     /// </summary>
     public bool HasCopy(string? messageId)
-        => _opened.Any(c => c.Value.MessageId == messageId);
+        => messageId is not null && _opened.Any(c => c.Value.MessageId == messageId);
 
     /// <summary>
     /// Whether a copy of the message went to a queue that the host consumes.
@@ -160,11 +160,12 @@ internal sealed class WorkLedger(TimeProvider clock)
     /// consumes.
     /// </summary>
     public static bool HasConsumedCopy(IReadOnlyList<WorkLedger> ledgers, string? messageId)
-        => ledgers
-            .SelectMany(l => l._opened)
-            .Any(
-                c => c.Value.MessageId == messageId
-                    && ledgers.Any(l => l.Consumes(c.Key.Broker, c.Key.Address)));
+        => messageId is not null
+            && ledgers
+                .SelectMany(l => l._opened)
+                .Any(
+                    c => c.Value.MessageId == messageId
+                        && ledgers.Any(l => l.Consumes(c.Key.Broker, c.Key.Address)));
 
     /// <summary>
     /// Whether the scheduled message of the token was cancelled.
