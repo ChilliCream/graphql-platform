@@ -280,7 +280,7 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
     }
 
     [Fact]
-    public async Task Receive_Should_LeaveTheLeaseOfAnother_When_TheHandledMessageFailsAfterItsLease()
+    public async Task Receive_Should_LeaveTheLeaseOfAnother_When_AMessageFailsThatAnotherConsumerTook()
     {
         // arrange
         await using var db = await CreateDatabaseAsync();
