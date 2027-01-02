@@ -31,7 +31,7 @@ ALTER TABLE "scheduled_messages" ADD COLUMN "endpoint_address" text NULL;
 - `scheduled_time` keeps the time a message was scheduled for. An attempt to dispatch the message sets `leased_until` instead.
 - A delayed redelivery now goes to the queue whose handler failed. Earlier versions sent the redelivery of a published message to every subscriber, so handlers that had succeeded ran again.
 - `endpoint_address` holds the address of the queue or exchange that a stored message is sent to. Dispatch middleware that changes only the `DestinationAddress` of the envelope no longer redirects a stored message, unless the message is a reply or a fault on its way to the requester.
-- The address names the host, port, and virtual host of the broker, so a message cannot be sent after one of them has changed.
+- The endpoint address names the host, port, and virtual host of the broker. After one of them has changed, or in an instance that names the broker differently, only a delayed redelivery cannot be sent, and it stays in the table. Any other message is then sent to the destination of its envelope, by an instance that has an endpoint for that destination.
 - A row that was stored before the update has no endpoint address and goes to the destination of its envelope.
 - Earlier versions ignore both columns, so migrate first and deploy second. During a rolling update a message that fails can be tried twice within 10 seconds, and a delayed redelivery that an instance of an earlier version sends still reaches every subscriber.
 - Applications that use `EnsureCreated` on an existing database must add the columns with the SQL above.
