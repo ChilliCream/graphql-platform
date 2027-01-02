@@ -282,6 +282,7 @@ public abstract class TransportContractTests
         Assert.Equal(
             [$"Acknowledged {replyQueue}", $"Enqueued {replyQueue}"],
             QueueFacts(recorder, sending[1].MessageId!));
+        Assert.Empty(recorder.Of(NoConsumerMatched));
     }
 
     [Fact]
@@ -338,6 +339,7 @@ public abstract class TransportContractTests
 
         // assert
         var messageId = recorder.Of(TransportSending)[0].MessageId!;
+        var acknowledged = Assert.Single(recorder.Of(Acknowledged));
         Assert.Equal(
             [
                 $"Acknowledged /q/{OrdersQueue}",
@@ -345,6 +347,14 @@ public abstract class TransportContractTests
                 $"Enqueued /q/{OrdersSkippedQueue}"
             ],
             QueueFacts(recorder, messageId));
+        Assert.Equal(
+            [
+                (NoConsumerMatched, messageId, acknowledged.DeliveryId, null),
+                (Skipped, messageId, acknowledged.DeliveryId, null),
+                (Acknowledged, messageId, acknowledged.DeliveryId, null)
+            ],
+            recorder.Of(NoConsumerMatched, Skipped, Acknowledged)
+                .Select(f => (f.Kind, f.MessageId, f.DeliveryId, f.Exception)));
     }
 
     [Fact]
@@ -429,6 +439,7 @@ public abstract class TransportContractTests
                 $"Enqueued /q/{OrdersErrorQueue}"
             ],
             QueueFacts(recorder, messageId));
+        Assert.Empty(recorder.Of(NoConsumerMatched));
     }
 
     [Fact]

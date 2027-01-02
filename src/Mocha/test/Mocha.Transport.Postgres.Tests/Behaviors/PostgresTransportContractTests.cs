@@ -17,6 +17,8 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
     private const string Queue = $"/q/{OrdersQueue}";
     private const string ErrorQueue = $"/q/{OrdersErrorQueue}";
     private const string Poison = "poison";
+    // The report has no queue address.
+    private const string Unmatched = "NoConsumerMatched ";
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
 
     protected override async Task<ContractBus> CreateBusAsync(
@@ -155,7 +157,8 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
             .ToArray();
         Assert.Equal(
             [$"Enqueued {ErrorQueue}", $"DeadLettered {ErrorQueue}", $"Acknowledged {Queue}"],
-            facts.Where(f => f != $"Acknowledged {ErrorQueue}"));
+            facts.Where(f => f != Unmatched && f != $"Acknowledged {ErrorQueue}"));
+        Assert.Single(facts, f => f == Unmatched);
         Assert.Single(facts, f => f == $"Acknowledged {ErrorQueue}");
     }
 
@@ -177,9 +180,10 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         await recorder.WaitAsync(Acknowledged, Queue, 1, TestToken);
 
         // assert
-        Assert.Equal([$"Acknowledged {ErrorQueue}"], held);
+        Assert.Equal([Unmatched, $"Acknowledged {ErrorQueue}"], held);
         Assert.Equal(
             [
+                Unmatched,
                 $"Acknowledged {ErrorQueue}",
                 $"Enqueued {ErrorQueue}",
                 $"DeadLettered {ErrorQueue}",

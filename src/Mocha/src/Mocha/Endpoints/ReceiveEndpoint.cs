@@ -610,6 +610,12 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
         var feature = context.Features.GetOrSet<ReceiveConsumerFeature>();
         var consumers = feature.Consumers;
 
+        // Only here is the set complete: a middleware behind the routing can still add a consumer.
+        if (consumers.Count == 0)
+        {
+            context.ReportDelivery(MessageDeliveryKind.NoConsumerMatched);
+        }
+
         foreach (var consumer in consumers)
         {
             try

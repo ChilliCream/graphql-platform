@@ -196,7 +196,10 @@ public enum MessageDeliveryKind
     /// <summary>The delivery deadline passed before processing.</summary>
     Expired,
 
-    /// <summary>The receive pipeline forwarded an unhandled message.</summary>
+    /// <summary>
+    /// The receive pipeline forwarded a message that nothing consumed, which also covers a failed
+    /// message whose dead-lettering failed.
+    /// </summary>
     Skipped,
 
     /// <summary>The receive pipeline forwarded a failed message to the error endpoint.</summary>
@@ -248,5 +251,10 @@ public enum MessageDeliveryKind
     /// It takes the place of <see cref="AttemptFailed"/>, and the next
     /// <see cref="AttemptStarted"/> has the same attempt number.
     /// </summary>
-    SagaConflict
+    SagaConflict,
+
+    /// <summary>
+    /// A delivery reached the end of the receive pipeline and no consumer matched its message.
+    /// </summary>
+    NoConsumerMatched
 }
