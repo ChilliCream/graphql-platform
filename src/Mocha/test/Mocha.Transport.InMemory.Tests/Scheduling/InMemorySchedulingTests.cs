@@ -384,12 +384,13 @@ public sealed class InMemorySchedulingTests
         var time = new FakeTimeProvider(s_start);
         var traceId = ActivityTraceId.CreateRandom().ToHexString();
         IMessagingHostedService? worker = null;
+        Task? stopped = null;
         using var listener = ListenToSchedulerSend(
             traceId,
             () =>
             {
                 // cancels the worker before the call returns, the stop itself completes later.
-                _ = worker!.StopAsync(CancellationToken.None);
+                stopped = worker!.StopAsync(CancellationToken.None);
                 throw new OperationCanceledException();
             });
         await using var env = await CreateBusAsync(
@@ -409,12 +410,53 @@ public sealed class InMemorySchedulingTests
         // act
         time.Advance(TimeSpan.FromMinutes(6));
         await recorder.WaitAsync(Discarded, 1, TestContext.Current.CancellationToken);
+        await stopped!;
 
         // assert
         var discarded = Assert.Single(recorder.Of(Discarded));
         Assert.Equal(Assert.Single(recorder.Of(Scheduled)).Token, discarded.Token);
         Assert.IsType<OperationCanceledException>(discarded.Exception);
-        Assert.Empty(recorder.Of(ScheduleReleased));
+        Assert.Empty(recorder.Of(ScheduleReleased, ScheduleRelayed));
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_ReportRelayed_When_WorkerStopsDuringTheSend()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var time = new FakeTimeProvider(s_start);
+        IMessagingHostedService? worker = null;
+        Task? stopped = null;
+        await using var env = await CreateBusAsync(
+            new MessageRecorder(),
+            time,
+            b =>
+            {
+                b.AddDiagnosticEventListener(recorder);
+                // cancels the worker before the send, the stop itself completes later.
+                b.AddDiagnosticEventListener(
+                    new OnTransportSending(
+                        () => stopped = worker!.StopAsync(CancellationToken.None)));
+            });
+        worker = env.Provider
+            .GetMessagingHostedServices()
+            .OfType<InMemoryScheduledMessageWorker>()
+            .Single();
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(5));
+
+        // act
+        time.Advance(TimeSpan.FromMinutes(6));
+        await recorder.WaitAsync(ScheduleRelayed, 1, TestContext.Current.CancellationToken);
+        await stopped!;
+
+        // assert
+        Assert.Equal(
+            Assert.Single(recorder.Of(Scheduled)).Token,
+            Assert.Single(recorder.Of(ScheduleRelayed)).Token);
+        Assert.IsType<OperationCanceledException>(
+            Assert.Single(recorder.Of(TransportFailed)).Exception,
+            exactMatch: false);
+        Assert.Empty(recorder.Of(Discarded));
     }
 
     [Fact]
@@ -810,6 +852,19 @@ public sealed class InMemorySchedulingTests
             ScheduledQuery request,
             CancellationToken cancellationToken)
             => throw new InvalidOperationException("The handler failed.");
+    }
+
+    private sealed class OnTransportSending(Action sending)
+        : MessagingDiagnosticEventListener
+        , IMessageDeliveryObserver
+    {
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == TransportSending)
+            {
+                sending();
+            }
+        }
     }
 
     private sealed class TestEnvironment(ServiceProvider provider, List<IHostedService> hostedServices)

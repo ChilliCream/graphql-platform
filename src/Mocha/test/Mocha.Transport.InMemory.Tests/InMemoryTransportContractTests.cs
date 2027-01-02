@@ -296,6 +296,146 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
         Assert.Matches("^in-memory:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", broker);
     }
 
+    [Fact]
+    public async Task ScheduledMessage_Should_ReportRelayed_When_Sent()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var clock = new FakeTimeProvider();
+        await using var bus = await StartSchedulingBusAsync(recorder, clock, _ => { });
+        await ScheduleAsync(bus, clock.GetUtcNow().AddMinutes(5));
+
+        // act
+        clock.Advance(TimeSpan.FromMinutes(6));
+        await recorder.WaitAsync(ScheduleRelayed, 1, TestToken);
+
+        // assert
+        var scheduled = Assert.Single(recorder.Of(Scheduled));
+        var relayed = Assert.Single(recorder.Of(ScheduleRelayed));
+        Assert.Equal(
+            [
+                (Scheduled, scheduled.Token),
+                (ScheduleReleased, scheduled.Token),
+                (TransportSending, null),
+                (TransportSent, null),
+                (ScheduleRelayed, scheduled.Token)
+            ],
+            ScheduleReports(recorder));
+        Assert.Equal(scheduled.MessageId, relayed.MessageId);
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_ReportDiscardedThenRelayed_When_DestinationIsUnresolved()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var clock = new FakeTimeProvider();
+        await using var bus = await StartSchedulingBusAsync(
+            recorder,
+            clock,
+            b => RedirectToReply(b, "unresolvable"));
+        await ScheduleAsync(bus, clock.GetUtcNow().AddMinutes(5));
+
+        // act
+        clock.Advance(TimeSpan.FromMinutes(6));
+        await recorder.WaitAsync(ScheduleRelayed, 1, TestToken);
+
+        // assert
+        var token = Assert.Single(recorder.Of(Scheduled)).Token;
+        Assert.NotNull(token);
+        Assert.Equal(
+            [(Scheduled, token), (Discarded, token), (ScheduleRelayed, token)],
+            ScheduleReports(recorder));
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_ReportRelayed_When_SendFails()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var clock = new FakeTimeProvider();
+        await using var bus = await StartSchedulingBusAsync(
+            recorder,
+            clock,
+            b => RedirectToReply(b, "memory://localhost/q/missing"));
+        await ScheduleAsync(bus, clock.GetUtcNow().AddMinutes(5));
+
+        // act
+        clock.Advance(TimeSpan.FromMinutes(6));
+        await recorder.WaitAsync(ScheduleRelayed, 1, TestToken);
+
+        // assert
+        var token = Assert.Single(recorder.Of(Scheduled)).Token;
+        Assert.Equal(
+            [
+                (Scheduled, token),
+                (ScheduleReleased, token),
+                (TransportSending, null),
+                (TransportFailed, null),
+                (ScheduleRelayed, token)
+            ],
+            ScheduleReports(recorder));
+    }
+
+    private Task<ContractBus> StartSchedulingBusAsync(
+        DeliveryRecorder recorder,
+        FakeTimeProvider clock,
+        Action<IMessageBusHostBuilder> configure)
+        => StartBusAsync(
+            recorder,
+            ContractTopology.Conventions,
+            b =>
+            {
+                b.Services.AddSingleton<TimeProvider>(clock);
+                b.AddEventHandler<FirstOrderHandler>();
+                configure(b);
+            });
+
+    private static async Task ScheduleAsync(ContractBus bus, DateTimeOffset scheduledTime)
+    {
+        await using var scope = bus.Services.CreateAsyncScope();
+
+        await scope.ServiceProvider
+            .GetRequiredService<IMessageBus>()
+            .PublishAsync(
+                new OrderCreated { OrderId = "scheduled" },
+                new PublishOptions { ScheduledTime = scheduledTime },
+                TestToken);
+    }
+
+    private static List<(MessageDeliveryKind, string?)> ScheduleReports(DeliveryRecorder recorder)
+        => recorder
+            .Of(
+                Scheduled,
+                ScheduleReleased,
+                TransportSending,
+                TransportSent,
+                TransportFailed,
+                Discarded,
+                ScheduleRelayed)
+            .Select(f => (f.Kind, f.Token))
+            .ToList();
+
+    // A reply endpoint takes its target from the destination address of the envelope.
+    private static void RedirectToReply(IMessageBusHostBuilder builder, string destinationAddress)
+        => builder.ConfigureMessageBus(bus =>
+            bus.UseDispatch(
+                new DispatchMiddlewareConfiguration(
+                    (_, next) => context =>
+                    {
+                        if (context.Message is OrderCreated)
+                        {
+                            context.Endpoint = context.Transport.ReplyDispatchEndpoint!;
+                            context.Envelope = new MessageEnvelope(context.Envelope!)
+                            {
+                                DestinationAddress = destinationAddress
+                            };
+                        }
+
+                        return next(context);
+                    },
+                    "RedirectToReply")));
+
     private async Task<ContractBus> StartWithBlockedHandlerAsync(DeliveryRecorder recorder)
     {
         var gate = new HandlerGate();

@@ -169,14 +169,23 @@ internal sealed class InMemoryScheduledMessageWorker(
         }
         finally
         {
+            var observers = runtime.GetDeliveryObservers();
+
             if (!isReleased)
             {
-                runtime.GetDeliveryObservers()?.Report(
+                observers?.Report(
                     new(
                         MessageDeliveryKind.Discarded,
                         Envelope: envelope,
                         Exception: failure,
                         Token: token));
+            }
+
+            // The message is not sent again, unless the worker stops before it dealt with it.
+            if (isReleased || !cancellationToken.IsCancellationRequested)
+            {
+                observers?.Report(
+                    new(MessageDeliveryKind.ScheduleRelayed, Envelope: envelope, Token: token));
             }
 
             if (context is not null)
