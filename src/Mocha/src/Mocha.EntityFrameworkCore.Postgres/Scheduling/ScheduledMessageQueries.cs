@@ -66,13 +66,15 @@ internal sealed class ScheduledMessageQueries
                 """,
 
             // A message is due by the clock of the host and leased by the clock of the database.
-            // GREATEST skips a null, so a due message without a lease gives zero.
+            // GREATEST skips a null, so a due message without a lease gives zero. Each value has its
+            // own WHERE, so that the index on the due time serves it.
             NextWakeUp = $"""
                 SELECT
-                    MIN("{t.ScheduledTime}") FILTER (WHERE "{t.ScheduledTime}" > @now),
-                    MIN(GREATEST(EXTRACT(EPOCH FROM "{t.LeasedUntil}" - NOW()), 0))
-                        FILTER (WHERE "{t.ScheduledTime}" <= @now)::double precision
-                FROM {t.QualifiedTableName};
+                    (SELECT MIN("{t.ScheduledTime}") FROM {t.QualifiedTableName}
+                    WHERE "{t.ScheduledTime}" > @now),
+                    (SELECT MIN(GREATEST(EXTRACT(EPOCH FROM "{t.LeasedUntil}" - NOW()), 0))::double precision
+                    FROM {t.QualifiedTableName}
+                    WHERE "{t.ScheduledTime}" <= @now);
                 """,
 
             ProcessMessage = $"""
