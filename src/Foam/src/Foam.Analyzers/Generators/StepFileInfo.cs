@@ -104,7 +104,7 @@ internal sealed class StepFileInfo
         ResultVisibility =
             contract.CanProjectMessageResponse || hasTypedResult && Visibility == "public" ? "public" : "internal";
         Handler =
-            shape.Message is { } message
+            shape.Message is { IsVisibleToAssembly: true } message
             && contract.CanProjectMessageResponse
             && (!message.HasResult || !useUntypedResult)
                 ? MochaHandlerInfo.Create(message, record, Type)

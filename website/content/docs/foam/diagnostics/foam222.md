@@ -178,6 +178,57 @@ public partial record Read
 }
 ```
 
+## Private Mocha message
+
+The generated Mocha registration must be able to name the message from elsewhere in the assembly. If the step or any containing type is not visible there, Foam keeps the step and its plan but generates no registration for it.
+
+A private message in a step group reports FOAM222 on `ReadDraftId`:
+
+```csharp
+using Foam;
+using Mocha.Mediator;
+
+public static partial class Projects
+{
+    [Step]
+    private sealed partial record ReadDraftId(int Id) : IQuery<int>
+    {
+        private int Execute() => Id;
+    }
+}
+```
+
+```text wrap
+The message 'ReadDraftId' is not visible to the generated Mocha registration. Declare it as 'internal' or 'public' in a partial class that is not a step, or remove the message interface and call it as a private step. See https://chillicream.com/docs/foam/diagnostics/foam222 or docs/diagnostics/foam222.md in the Foam package.
+```
+
+Make `ReadDraftId` `internal` or `public` to register it, and make sure all its containing types are visible to the assembly too.
+
+A private step inside an operation reports the same error on `FindDraft`:
+
+```csharp
+using Foam;
+using Mocha.Mediator;
+
+[Step]
+public sealed partial record ReadDraft(int Id)
+{
+    private IStep<int> Execute() => new FindDraft(Id);
+
+    [Step]
+    private sealed partial record FindDraft(int Id) : IQuery<int>
+    {
+        private int Execute() => Id;
+    }
+}
+```
+
+```text wrap
+The message 'FindDraft' is not visible to the generated Mocha registration. Declare it as 'internal' or 'public' in a partial class that is not a step, or remove the message interface and call it as a private step. See https://chillicream.com/docs/foam/diagnostics/foam222 or docs/diagnostics/foam222.md in the Foam package.
+```
+
+A step inside an operation must stay `private` ([FOAM101](./foam101.md)). Move `FindDraft` out of `ReadDraft` to register it, or remove `IQuery<int>` and keep calling it with `new` inside `ReadDraft`.
+
 ## Private condition in a step group
 
 A condition can be a private type in a partial class that contains the steps that prove or require it. Other code can call those steps but cannot name the condition. Foam still checks that the proof runs before the guarded step, even though the factory signature does not mention the condition.

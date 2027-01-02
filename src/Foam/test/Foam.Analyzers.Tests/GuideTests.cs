@@ -213,6 +213,8 @@ public partial class GuideTests
     [InlineData("FOAM222", "internal partial record Read")]
     [InlineData("FOAM222", "let row = ")]
     [InlineData("FOAM222", "let d = ")]
+    [InlineData("FOAM222", "record ReadDraftId(int Id)", null, 0)]
+    [InlineData("FOAM222", "record FindDraft(int Id)", null, 0)]
     [InlineData("FOAM222", "sealed record Row;")]
     [InlineData("FOAM224", "public sealed record HandC(")]
     [InlineData("FOAM229", "public sealed partial record Job(string? Name)")]

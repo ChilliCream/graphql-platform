@@ -139,6 +139,18 @@ internal sealed class MochaMessageInspector(InspectionContext context, ITypeSymb
             message = new MediatorMessageInfo(query, kind, declaredResponse);
             firstInterface = implemented;
         }
+        if (message is not null && type.GetFactoryAccessibility() == Accessibility.Private)
+        {
+            diagnostics.Add(
+                FoamDiagnosticBuilder
+                    .Create(Errors.TypeCannotBeNamed, site)
+                    .Step(type.TypeName())
+                    .What(string.Format(MochaMessageInspector_InaccessibleMessage_What, type.Name))
+                    .Guide(MochaMessageInspector_InaccessibleMessage_Guide)
+                    .Build());
+            message = message with { IsVisibleToAssembly = false };
+        }
+
         info = message;
         return message is not null;
     }

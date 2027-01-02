@@ -1014,6 +1014,12 @@
   <data name="MisplacedProof_DescribeNonStepProof_WhatNamed" xml:space="preserve">
     <value>'{0}' is no step, and Foam reads 'return: Proves' only on a leaf.</value>
   </data>
+  <data name="MochaMessageInspector_InaccessibleMessage_Guide" xml:space="preserve">
+    <value>Declare it as 'internal' or 'public' in a partial class that is not a step, or remove the message interface and call it as a private step.</value>
+  </data>
+  <data name="MochaMessageInspector_InaccessibleMessage_What" xml:space="preserve">
+    <value>The message '{0}' is not visible to the generated Mocha registration.</value>
+  </data>
   <data name="MochaMessageInspector_TryHandle_Found" xml:space="preserve">
     <value>Found '{0}, {1}'.</value>
   </data>

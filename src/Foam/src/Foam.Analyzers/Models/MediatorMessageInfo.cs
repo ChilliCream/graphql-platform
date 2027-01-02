@@ -5,5 +5,7 @@ namespace Foam.Analyzers.Models;
 /// </summary>
 internal sealed record MediatorMessageInfo(bool IsQuery, ResponseKind Response, string DeclaredResponse) : SyntaxInfo
 {
+    public bool IsVisibleToAssembly { get; init; } = true;
+
     public bool HasResult => Response == ResponseKind.Result;
 }

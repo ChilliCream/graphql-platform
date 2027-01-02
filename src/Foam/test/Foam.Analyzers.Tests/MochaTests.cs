@@ -160,6 +160,192 @@ public class MochaTests
     }
 
     [Theory]
+    [InlineData("public", "private")]
+    [InlineData("private", "internal")]
+    [InlineData("private", "public")]
+    [InlineData("protected", "public")]
+    [InlineData("public", "protected")]
+    [InlineData("public", "private protected")]
+    public async Task Generate_Should_RejectRegistration_When_AGroupedMessageIsNotVisibleToTheAssembly(
+        string groupAccess,
+        string stepAccess)
+    {
+        // arrange
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            using Mocha.Mediator;
+
+            public partial class Steps
+            {
+                {{groupAccess}} partial class Reads
+                {
+                    [Step] {{stepAccess}} sealed partial record Run(int Id) : IQuery<int>
+                    {
+                        private int Execute() => Id;
+                    }
+                }
+            }
+            """,
+            withMocha: true,
+            withImplementationOutput: true);
+
+        // act
+        var run = test.Run();
+        var diagnostics = await run.AnalyzeAsync();
+
+        // assert
+        Assert.Empty(
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static issue => issue.Severity == DiagnosticSeverity.Error));
+        Assert.Equal("FOAM222", Assert.Single(diagnostics).Id);
+        Assert.Null(
+            run.Output.GetTypeByMetadataName(
+                "Microsoft.Extensions.DependencyInjection.FoamConsumerStepsMediatorExtensions"));
+        Assert.Single(run.Output.GetTypeByMetadataName("Steps+Reads+Run")!.GetMembers("Plan"));
+    }
+
+    [Theory]
+    [InlineData("int")]
+    [InlineData("Run.Result")]
+    public async Task Generate_Should_KeepTheCallersPlan_When_ItsPrivateStepIsAMessage(string response)
+    {
+        // arrange
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            using Mocha.Mediator;
+
+            [Step] public sealed partial record Read(int Id)
+            {
+                private IStep<int> Execute() => new Run(Id);
+
+                [Step] private sealed partial record Run(int Value) : IQuery<{{response}}>
+                {
+                    private int Execute() => Value;
+                }
+            }
+            """,
+            withMocha: true,
+            withImplementationOutput: true);
+
+        // act
+        var run = test.Run();
+        var diagnostics = await run.AnalyzeAsync();
+
+        // assert
+        Assert.Empty(
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static issue => issue.Severity == DiagnosticSeverity.Error));
+        var issue = Assert.Single(diagnostics);
+        var tree = run.Input.SyntaxTrees.Single();
+        var text = tree.GetText(TestContext.Current.CancellationToken);
+        Assert.Equal(
+            ("FOAM222", tree.FilePath, "Run"),
+            (issue.Id, issue.Location.GetLineSpan().Path, text.ToString(issue.Location.SourceSpan)));
+        Assert.Contains(run.Result.GeneratedSources, static source => source.HintName == "Foam.PlanNodes.Read.0.g.cs");
+        Assert.Single(run.Output.GetTypeByMetadataName("Read+Run")!.GetMembers("Plan"));
+    }
+
+    [Theory]
+    [InlineData("internal")]
+    [InlineData("protected internal")]
+    public async Task Generate_Should_RegisterOnlyTheVisibleMessage_When_AGroupAlsoContainsAPrivateMessage(
+        string access)
+    {
+        // arrange
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            using Mocha.Mediator;
+
+            public partial class Steps
+            {
+                {{access}} partial class Reads
+                {
+                    [Step] internal sealed partial record Read(int Id) : IQuery<int>
+                    {
+                        private int Execute() => Id;
+                    }
+                }
+            }
+            """,
+            withMocha: true);
+        var before = test.Run();
+        before.AssertValid();
+        var module = before.GetSource("Foam.Mocha.Module");
+
+        // act
+        test.Add(
+            """
+            using Foam;
+            using Mocha.Mediator;
+
+            public partial class Steps
+            {
+                [Step] private sealed partial record Run(int Id) : IQuery<int>
+                {
+                    private int Execute() => Id;
+                }
+            }
+            """,
+            "Run.cs");
+        var after = test.Run();
+        var issues = await after.AnalyzeAsync();
+
+        // assert
+        Assert.Empty(
+            after
+                .Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static issue => issue.Severity == DiagnosticSeverity.Error));
+        Assert.Equal("FOAM222", Assert.Single(issues).Id);
+        Assert.Contains("global::Steps.Reads.Read.Handler.Register(builder);", module, StringComparison.Ordinal);
+        Assert.Equal(module, after.GetSource("Foam.Mocha.Module"));
+    }
+
+    [Theory]
+    [InlineData("[Step]", "IQuery<string>", "Flow.Ok(Id)", "FOAM601")]
+    [InlineData("[Step]", "IQuery<int>, ICommand<int>", "Flow.Ok(Id)", "FOAM602")]
+    [InlineData("[Step]", "IQuery<int>", "Flow.Error(new Missing())", "FOAM222")]
+    [InlineData("[Step, Requires<Missing>]", "IQuery<int>", "Flow.Ok(Id)", "FOAM222")]
+    public async Task Generate_Should_ReportOneError_When_APrivateMessageHasAnInvalidContract(
+        string attributes,
+        string contract,
+        string body,
+        string expected)
+    {
+        // arrange
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            using Mocha.Mediator;
+
+            public sealed record Missing;
+
+            public static partial class Reads
+            {
+                {{attributes}} private sealed partial record Run(int Id) : {{contract}}
+                {
+                    private Result<int> Execute() => {{body}};
+                }
+            }
+            """,
+            withMocha: true,
+            withImplementationOutput: true);
+
+        // act
+        var run = test.Run();
+        var diagnostics = await run.AnalyzeAsync();
+
+        // assert
+        Assert.Empty(
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static issue => issue.Severity == DiagnosticSeverity.Error));
+        Assert.Equal(expected, Assert.Single(diagnostics).Id);
+        Assert.Null(run.Output.GetTypeByMetadataName("Reads+Run+Handler"));
+    }
+
+    [Theory]
     [InlineData("Sender", "M.ISender sender", "sender.SendAsync(request)")]
     [InlineData("Handler", "Save.Handler handler", "handler.HandleAsync(request, default)")]
     public async Task Analyze_Should_AllowDispatch_When_TheLeafReturnsItsOwnOutcome(

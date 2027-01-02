@@ -24,7 +24,10 @@ internal sealed class MochaModuleGenerator : ISyntaxGenerator<(ImmutableArray<st
                 static (batch, _) =>
                     batch
                         .Select(static item => item.Record)
-                        .Where(static step => step.Shape.Message is not null && step.Contract.CanProjectMessageResponse)
+                        .Where(static step =>
+                            step.Shape.Message is { IsVisibleToAssembly: true }
+                            && step.Contract.CanProjectMessageResponse
+                        )
                         .Select(static step =>
                             CSharpIdentifier.GetQualifiedName(step.Contract.Namespace, step.Contract.Name)
                         )

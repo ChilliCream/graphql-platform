@@ -34,7 +34,7 @@ internal static class MessageContractValidator
         List<DiagnosticInfo> diagnostics,
         string? unknownErrorCall = null)
     {
-        if (shape.Message is null)
+        if (shape.Message is not { IsVisibleToAssembly: true })
         {
             return;
         }
