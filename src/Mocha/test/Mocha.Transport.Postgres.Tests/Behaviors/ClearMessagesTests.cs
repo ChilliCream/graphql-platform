@@ -306,7 +306,7 @@ public sealed class ClearMessagesTests(PostgresFixture fixture)
         // assert
         Assert.Equal(0, free);
         Assert.Equal(
-            [DeadLettered, Acknowledged, Discarded],
+            [Enqueued, DeadLettered, Acknowledged, Discarded],
             host.Deliveries
                 .Facts
                 .Where(fact => fact.DeliveryId == id.ToString("D"))
