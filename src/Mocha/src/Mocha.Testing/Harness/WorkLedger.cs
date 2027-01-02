@@ -22,7 +22,9 @@ internal sealed class WorkLedger(TimeProvider clock)
     // report of the scheduler and the last failure.
     private readonly Dictionary<string, HarnessEvent> _released = [];
 
-    private readonly Dictionary<string, HarnessEvent> _unknownSchedules = [];
+    // The lost outcomes of what was scheduled or cancelled, by the token and the transaction.
+    private readonly Dictionary<(string Token, Guid TransactionId), HarnessEvent> _lostOutcomes =
+        [];
     private readonly HashSet<string> _endedTokens = [];
     private readonly HashSet<string> _cancelledTokens = [];
     private readonly HashSet<DeliveryKey> _startedDeliveries = [];
@@ -128,7 +130,7 @@ internal sealed class WorkLedger(TimeProvider clock)
         _uncommitted.Clear();
         _cancelling.Clear();
         _released.Clear();
-        _unknownSchedules.Clear();
+        _lostOutcomes.Clear();
         _endedTokens.Clear();
         _cancelledTokens.Clear();
         _startedDeliveries.Clear();
@@ -408,7 +410,11 @@ internal sealed class WorkLedger(TimeProvider clock)
                 ledger._scheduled.Remove(token);
                 ledger._uncommitted.Remove(token);
                 ledger._released.Remove(token);
-                ledger._unknownSchedules.Remove(token);
+
+                foreach (var key in ledger._lostOutcomes.Keys.Where(k => k.Token == token))
+                {
+                    ledger._lostOutcomes.Remove(key);
+                }
             }
 
             foreach (var row in relayed)
@@ -429,12 +435,14 @@ internal sealed class WorkLedger(TimeProvider clock)
 
     /// <summary>
     /// The outbox rows and scheduled messages of which nobody can tell whether they will be sent,
-    /// each with an event that describes its message and the failure that said so.
+    /// each with an event that describes its message and the failure that said so. The event of a
+    /// lost cancellation has the kind of a cancellation.
     /// </summary>
     public static IReadOnlyList<HarnessEvent> Unknown(IReadOnlyList<WorkLedger> ledgers)
     {
         var relayed = ledgers.SelectMany(l => l._relayed).ToHashSet();
         var endedTokens = ledgers.SelectMany(l => l._endedTokens).ToHashSet();
+        var cancelledTokens = ledgers.SelectMany(l => l._cancelledTokens).ToHashSet();
         var scheduleEvents = ScheduleEvents(ledgers);
 
         return
@@ -444,9 +452,25 @@ internal sealed class WorkLedger(TimeProvider clock)
                 .Where(u => !relayed.Contains(u.Key))
                 .Select(u => u.Value),
             .. ledgers
-                .SelectMany(l => l._unknownSchedules)
-                .Where(u => !endedTokens.Contains(u.Key))
-                .Select(u => Described(scheduleEvents, u.Key, u.Value))
+                .SelectMany(
+                    l => l._lostOutcomes.Select(
+                        o => (
+                            o.Key.Token,
+                            IsCancellation: l._cancelling.Contains(o.Key) && !l.Schedules(o.Key),
+                            Report: o.Value)))
+                .Where(
+                    o => !endedTokens.Contains(o.Token) && !cancelledTokens.Contains(o.Token))
+                // A token is listed once, and a lost scheduling comes before a lost cancellation.
+                .OrderBy(o => o.IsCancellation)
+                .DistinctBy(o => o.Token)
+                .Select(
+                    o =>
+                    {
+                        var described = Described(scheduleEvents, o.Token, o.Report);
+                        return o.IsCancellation
+                            ? described with { Delivery = MessageDeliveryKind.ScheduleCancelled }
+                            : described;
+                    })
         ];
     }
 
@@ -706,40 +730,37 @@ internal sealed class WorkLedger(TimeProvider clock)
     // it cancelled it too, and else that of the cancellation.
     private void AccountScheduleOutcome(HarnessEvent item, string token, Guid transaction)
     {
-        var isCancellation = _cancelling.Remove((token, transaction));
+        var key = (token, transaction);
 
         if (item.Delivery == MessageDeliveryKind.ScheduleOutcomeUnknown)
         {
-            _unknownSchedules[token] = item;
+            // A newer outcome of the transaction can follow, so what it did is kept.
+            _lostOutcomes[key] = item;
             return;
         }
 
+        _lostOutcomes.Remove(key);
+        var isCancellation = _cancelling.Remove(key);
         var isCommitted = item.Delivery == MessageDeliveryKind.ScheduleCommitted;
 
-        // Only the transaction whose outcome was lost can tell it, unless another one has taken
-        // the message back.
-        if ((isCancellation && isCommitted)
-            || (_unknownSchedules.TryGetValue(token, out var unknown)
-                && unknown.TransactionId == transaction))
+        if (Schedules(key))
         {
-            _unknownSchedules.Remove(token);
-        }
-
-        if (_uncommitted.TryGetValue(token, out var scheduling)
-            && scheduling.TransactionId == transaction)
-        {
-            _uncommitted.Remove(token);
-
             if (isCommitted)
             {
-                _scheduled[token] = scheduling;
+                _scheduled[token] = _uncommitted[token];
             }
+
+            _uncommitted.Remove(token);
         }
         else if (isCancellation && isCommitted)
         {
             _cancelledTokens.Add(token);
         }
     }
+
+    private bool Schedules((string Token, Guid TransactionId) key)
+        => _uncommitted.TryGetValue(key.Token, out var scheduling)
+            && scheduling.TransactionId == key.TransactionId;
 
     private void KeepReleased(HarnessEvent item)
     {

@@ -336,12 +336,17 @@ internal sealed partial class HarnessRecorder
                 .Select(e => (Described: HarnessTree.Describe(trees, e), Event: e))
                 .OrderBy(row => row.Described.Tree)
                 .ThenBy(row => row.Described.Message.Order)
-                // The transaction of a scheduled message scheduled it, whatever the call was.
+                // A message with a token is a scheduled one, which its transaction scheduled or
+                // only cancelled, whatever the call was.
                 .Select(
                     row => (
-                        row.Event.Token is null
-                            ? row.Described.Message
-                            : row.Described.Message with { Verb = HarnessTree.ScheduledVerb },
+                        row.Event switch
+                        {
+                            { Token: null } => row.Described.Message,
+                            { Delivery: MessageDeliveryKind.ScheduleCancelled } =>
+                                row.Described.Message with { Verb = HarnessTree.CancelledVerb },
+                            _ => row.Described.Message with { Verb = HarnessTree.ScheduledVerb }
+                        },
                         row.Event.Exception)),
             unknown.Count == 1 ? unknown[0].Exception : null);
     }

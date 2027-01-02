@@ -654,28 +654,184 @@ public sealed class WorkLedgerTests
             });
 
         // assert
-        Assert.Equal([scheduled with { Exception = failure }], Unknown(ledger));
+        var expected = scheduled with { Exception = failure };
+        Assert.Equal(
+            [
+                isCancellation
+                    ? expected with { Delivery = MessageDeliveryKind.ScheduleCancelled }
+                    : expected
+            ],
+            Unknown(ledger));
     }
 
     // Only a cancellation that took the message back answers what became of the scheduling.
     [Theory]
-    [InlineData(MessageDeliveryKind.ScheduleRolledBack, 1)]
-    [InlineData(MessageDeliveryKind.ScheduleCommitted, 0)]
-    public void Unknown_Should_FollowTheOutcome_When_ALaterTransactionCancels(
+    [InlineData(MessageDeliveryKind.ScheduleRolledBack, false, 1)]
+    [InlineData(MessageDeliveryKind.ScheduleRolledBack, true, 1)]
+    [InlineData(MessageDeliveryKind.ScheduleCommitted, false, 0)]
+    [InlineData(MessageDeliveryKind.ScheduleCommitted, true, 0)]
+    public void Unknown_Should_FollowTheOutcome_When_AnotherTransactionCancels(
         MessageDeliveryKind outcome,
+        bool cancelledFirst,
         int unknown)
     {
         // arrange
         var ledger = new WorkLedger(new FakeTimeProvider(s_later));
         ledger.Account(ScheduledInTransaction("t1", s_later));
-        ledger.Account(Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1"));
-        ledger.Account(CancelledInTransaction("t1", s_otherTransaction));
+        var lose = () => ledger.Account(
+            Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1"));
+        var cancel = () =>
+        {
+            ledger.Account(CancelledInTransaction("t1", s_otherTransaction));
+            ledger.Account(Outcome(outcome, "t1") with { TransactionId = s_otherTransaction });
+        };
+        var (first, second) = cancelledFirst ? (cancel, lose) : (lose, cancel);
+        first();
 
         // act
-        ledger.Account(Outcome(outcome, "t1") with { TransactionId = s_otherTransaction });
+        second();
 
         // assert
         Assert.Equal(unknown, Unknown(ledger).Count);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Unknown_Should_BeEmpty_When_TheMessageIsCancelledWithoutATransaction(
+        bool cancelledFirst,
+        bool otherLedger)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        var canceller = otherLedger ? new WorkLedger(TimeProvider.System) : ledger;
+        ledger.Account(ScheduledInTransaction("t1", s_later));
+        var lose = () => ledger.Account(
+            Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1"));
+        var cancel = () => canceller.Account(Cancelled("t1"));
+        var (first, second) = cancelledFirst ? (cancel, lose) : (lose, cancel);
+        first();
+
+        // act
+        second();
+
+        // assert
+        Assert.Empty(Unknown(ledger, canceller));
+        Assert.Empty(Pending(ledger, canceller));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Unknown_Should_StayEmpty_When_TheLedgerThatEndedTheMessageIsCleared(
+        bool isCancelled)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        var other = new WorkLedger(TimeProvider.System);
+        ledger.Account(ScheduledInTransaction("t1", s_later));
+        ledger.Account(Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1"));
+        other.Account(
+            isCancelled ? Cancelled("t1") : Outcome(MessageDeliveryKind.ScheduleRelayed, "t1"));
+        WorkLedger.Settle([ledger, other]);
+
+        // act
+        other.Clear();
+
+        // assert
+        Assert.Empty(Unknown(ledger, other));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Unknown_Should_ListTheScheduling_When_ACancellationIsUnknownToo(
+        bool cancellationFirst,
+        bool otherLedger)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        var canceller = otherLedger ? new WorkLedger(TimeProvider.System) : ledger;
+        var scheduled = ScheduledInTransaction("t1", s_later);
+        var failure = new InvalidOperationException("The scheduling was lost.");
+        ledger.Account(scheduled);
+        canceller.Account(CancelledInTransaction("t1", s_otherTransaction));
+        var loseScheduling = () => ledger.Account(
+            Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1") with
+            {
+                Exception = failure
+            });
+        var loseCancellation = () => canceller.Account(
+            Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1") with
+            {
+                TransactionId = s_otherTransaction
+            });
+        var (first, second) = cancellationFirst
+            ? (loseCancellation, loseScheduling)
+            : (loseScheduling, loseCancellation);
+        first();
+
+        // act
+        second();
+
+        // assert
+        Assert.Equal([scheduled with { Exception = failure }], Unknown(ledger, canceller));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Unknown_Should_KeepTheCancellation_When_TheSchedulingTurnsOutCommitted(
+        bool cancellationFirst)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        ledger.Account(ScheduledInTransaction("t1", s_later));
+        ledger.Account(CancelledInTransaction("t1", s_otherTransaction));
+        var loseScheduling = () => ledger.Account(
+            Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1"));
+        var loseCancellation = () => ledger.Account(
+            Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1") with
+            {
+                TransactionId = s_otherTransaction
+            });
+        var (first, second) = cancellationFirst
+            ? (loseCancellation, loseScheduling)
+            : (loseScheduling, loseCancellation);
+        first();
+        second();
+
+        // act
+        ledger.Account(Outcome(MessageDeliveryKind.ScheduleCommitted, "t1"));
+
+        // assert
+        var unknown = Assert.Single(Unknown(ledger));
+        Assert.Equal(MessageDeliveryKind.ScheduleCancelled, unknown.Delivery);
+    }
+
+    [Theory]
+    [InlineData(MessageDeliveryKind.ScheduleCommitted, 0)]
+    [InlineData(MessageDeliveryKind.ScheduleRolledBack, 1)]
+    public void Pending_Should_FollowTheCancellation_When_ItsOutcomeIsToldAfterAll(
+        MessageDeliveryKind outcome,
+        int pending)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        ledger.Account(Scheduled("t1", s_later));
+        ledger.Account(CancelledInTransaction("t1", s_transaction));
+        ledger.Account(Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1"));
+
+        // act
+        ledger.Account(Outcome(outcome, "t1"));
+
+        // assert
+        Assert.Empty(Unknown(ledger));
+        Assert.Equal(pending, Pending(ledger).Count);
     }
 
     [Theory]

@@ -88,10 +88,18 @@ internal sealed class OutgoingLog
 
                 break;
 
-            // A relayed message was stored, whatever is known about its transaction.
+            // A relayed message was stored, whatever is known about its transaction. A committed
+            // cancellation proves the same, so the token alone counts.
             case MessageDeliveryKind.ScheduleCommitted or MessageDeliveryKind.ScheduleRelayed
-                when item.Token is { } token && _uncommitted.Remove(token, out var committed):
-                Add(committed.Place, OutgoingKind.Scheduled, committed.Scheduled, viaOutbox: false);
+                when item.Token is { } token:
+                AddUncommitted(token);
+                break;
+
+            // Without a transaction, the bus reports a cancellation only when the store deleted
+            // the message.
+            case MessageDeliveryKind.ScheduleCancelled
+                when item is { TransactionId: null, Token: { } token }:
+                AddUncommitted(token);
                 break;
 
             // The rollback of another transaction, which cancelled the message, keeps the entry.
@@ -120,6 +128,14 @@ internal sealed class OutgoingLog
     /// The messages of every list, in the order of their places.
     /// </summary>
     public OutgoingMessage[] All() => [.. _entries.OrderBy(e => e.Place)];
+
+    private void AddUncommitted(string token)
+    {
+        if (_uncommitted.Remove(token, out var held))
+        {
+            Add(held.Place, OutgoingKind.Scheduled, held.Scheduled, viaOutbox: false);
+        }
+    }
 
     private void AddStored(Guid row)
     {

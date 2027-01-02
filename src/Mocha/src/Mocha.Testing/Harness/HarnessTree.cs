@@ -15,6 +15,11 @@ internal sealed class HarnessTree
     /// </summary>
     public const string ScheduledVerb = "scheduled";
 
+    /// <summary>
+    /// What the text says that was done with a message that a transaction only cancelled.
+    /// </summary>
+    public const string CancelledVerb = "cancelled";
+
     private const string BeingSent = "being sent";
 
     private readonly Dictionary<string, Message> _messages = [];

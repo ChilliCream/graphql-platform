@@ -68,29 +68,122 @@ public sealed class ScheduleRecordingTests
     }
 
     // An application-owned transaction can report its outcome after a later one did.
-    [Fact]
-    public void Outgoing_Should_HoldOneEntry_When_ALaterCancellationRollsBackBeforeTheCommit()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Outgoing_Should_HoldOneEntry_When_ALaterCancellationIsRolledBack(
+        bool rolledBackFirst)
     {
         // arrange
         var recorder = new HarnessRecorder(new FakeTimeProvider(s_due.AddHours(-1)));
+        Schedule(recorder, new OrderPlaced("o1"), s_transaction);
+        var commit = () => recorder.Record(Outcome(MessageDeliveryKind.ScheduleCommitted));
+        var rollBack = () =>
+        {
+            recorder.Record(
+                Outcome(MessageDeliveryKind.ScheduleCancelled) with
+                {
+                    TransactionId = s_otherTransaction
+                });
+            recorder.Record(
+                Outcome(MessageDeliveryKind.ScheduleRolledBack) with
+                {
+                    TransactionId = s_otherTransaction
+                });
+        };
+        var (first, second) = rolledBackFirst ? (rollBack, commit) : (commit, rollBack);
+        first();
+
+        // act
+        second();
+
+        // assert
+        var entry = Assert.Single(recorder.Outgoing(OutgoingKind.Scheduled, "harness.Scheduled"));
+        Assert.Equal(new OrderPlaced("o1"), entry.Message);
+    }
+
+    // A cancellation that took effect proves that the message was stored.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Outgoing_Should_HoldOneEntry_When_TheUnknownSchedulingIsCancelled(
+        bool isCancelledInTransaction,
+        bool cancelledFirst)
+    {
+        // arrange
+        var recorder = new HarnessRecorder(new FakeTimeProvider(s_due.AddHours(-1)));
+        Schedule(recorder, new OrderPlaced("o1"), s_transaction);
+        var lose = () => recorder.Record(Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown));
+        var cancel = () =>
+        {
+            recorder.Record(
+                Outcome(MessageDeliveryKind.ScheduleCancelled) with
+                {
+                    TransactionId = isCancelledInTransaction ? s_otherTransaction : null
+                });
+            if (isCancelledInTransaction)
+            {
+                recorder.Record(
+                    Outcome(MessageDeliveryKind.ScheduleCommitted) with
+                    {
+                        TransactionId = s_otherTransaction
+                    });
+            }
+        };
+        var (first, second) = cancelledFirst ? (cancel, lose) : (lose, cancel);
+        first();
+
+        // act
+        second();
+
+        // assert
+        var entry = Assert.Single(recorder.Outgoing(OutgoingKind.Scheduled, "harness.Scheduled"));
+        Assert.Equal(new OrderPlaced("o1"), entry.Message);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Verify_Should_SayScheduled_When_TheCancellationIsUnknownToo(
+        bool cancellationFirst)
+    {
+        // arrange
+        var recorder = new HarnessRecorder(new FakeTimeProvider(s_due));
         Schedule(recorder, new OrderPlaced("o1"), s_transaction);
         recorder.Record(
             Outcome(MessageDeliveryKind.ScheduleCancelled) with
             {
                 TransactionId = s_otherTransaction
             });
+        var loseScheduling = () => recorder.Record(
+            Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown) with
+            {
+                Exception = new InvalidOperationException("Timed out")
+            });
+        var loseCancellation = () => recorder.Record(
+            Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown) with
+            {
+                TransactionId = s_otherTransaction,
+                Exception = new InvalidOperationException("The connection was lost.")
+            });
+        var (first, second) = cancellationFirst
+            ? (loseCancellation, loseScheduling)
+            : (loseScheduling, loseCancellation);
+        first();
+        second();
 
         // act
-        recorder.Record(
-            Outcome(MessageDeliveryKind.ScheduleRolledBack) with
-            {
-                TransactionId = s_otherTransaction
-            });
-        recorder.Record(Outcome(MessageDeliveryKind.ScheduleCommitted));
+        var error = Assert.Throws<MessageBusTestHarnessException>(
+            () => recorder.Verify(unreadFailuresAllowed: false));
 
         // assert
-        var entry = Assert.Single(recorder.Outgoing(OutgoingKind.Scheduled, "harness.Scheduled"));
-        Assert.Equal(new OrderPlaced("o1"), entry.Message);
+        Assert.Equal(
+            "harness.Verify cannot tell whether the host is idle.\n"
+            + "The transaction that scheduled OrderPlaced ended without a known outcome "
+            + "(Timed out).",
+            error.Message);
     }
 
     [Fact]
@@ -137,9 +230,10 @@ public sealed class ScheduleRecordingTests
 
         // assert
         var error = await Assert.ThrowsAsync<MessageBusTestHarnessException>(() => wait);
+        var verb = isCancellation ? "cancelled" : "scheduled";
         Assert.Equal(
             "harness.WaitUntilIdleAsync cannot tell whether the host is idle.\n"
-            + "The transaction that scheduled OrderPlaced ended without a known outcome "
+            + $"The transaction that {verb} OrderPlaced ended without a known outcome "
             + "(The connection was lost).",
             error.Message);
         Assert.Same(cause, error.InnerException);

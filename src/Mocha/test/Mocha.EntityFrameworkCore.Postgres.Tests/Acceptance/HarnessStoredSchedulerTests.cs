@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
@@ -186,6 +187,44 @@ public sealed class HarnessStoredSchedulerTests(PostgresFixture fixture)
         Assert.Single(host.Harness.Scheduled<Reminder>());
         Assert.Empty(host.Harness.Consumed());
         host.Harness.Verify();
+    }
+
+    [Fact]
+    public async Task Scheduled_Should_ListTheMessage_When_ALaterCancellationRollsBackFirst()
+    {
+        // arrange
+        var clock = new FakeTimeProvider();
+        await using var host = await StartAsync(clock, HandleReminders(clock));
+        var cancelled = false;
+        // The application owns this transaction, so the bus reports its outcome only when the
+        // context is disposed.
+        await using (var joined = host.Services.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(joined);
+            await db.Database.OpenConnectionAsync(TestToken);
+            await using var external =
+                await db.Database.GetDbConnection().BeginTransactionAsync(TestToken);
+            await db.Database.UseTransactionAsync(external, TestToken);
+            var scheduling = await bus.SchedulePublishAsync(
+                new Reminder(1),
+                clock.GetUtcNow() + s_day,
+                TestToken);
+            await external.CommitAsync(TestToken);
+
+            await using var other = host.Services.CreateAsyncScope();
+            var (otherDb, otherBus) = Resolve(other);
+            await using var transaction = await otherDb.Database.BeginTransactionAsync(TestToken);
+            cancelled = await otherBus.CancelScheduledMessageAsync(scheduling.Token!, TestToken);
+            await transaction.RollbackAsync(TestToken);
+        }
+
+        // act
+        await host.Harness.AdvanceAsync(s_day, TestToken);
+
+        // assert
+        Assert.True(cancelled);
+        Assert.Single(host.Harness.Scheduled<Reminder>());
+        Assert.Single(host.Harness.Consumed<Reminder>());
     }
 
     [Fact]
