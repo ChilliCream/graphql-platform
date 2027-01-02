@@ -393,6 +393,53 @@ public sealed class BatchDeliveryEventTests
                 .Select(e => (e.Kind, e.Consumer!, e.Attempt)));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PublishAsync_Should_RedeliverWithBatchAttempt_When_OtherMessageIsCancelled(
+        bool withAudit)
+    {
+        // arrange
+        var observer = new Observer();
+        var runs = new FailingRuns(1) { WaitingRun = 2 };
+        using var lostChannel = new CancellationTokenSource();
+        var received = 0;
+        var cancelSecond = new ReceiveMiddlewareConfiguration(
+            (_, next) => context =>
+            {
+                if (Interlocked.Increment(ref received) == 2)
+                {
+                    context.CancellationToken = lostChannel.Token;
+                }
+
+                return next(context);
+            },
+            "CancelSecond");
+        await using var provider = await StartAsync(
+            observer,
+            runs,
+            b =>
+            {
+                b.AddResilience(
+                    p => p.On<Exception>().Retry([TimeSpan.Zero]).ThenRedeliver([TimeSpan.Zero]));
+                b.UseReceive(cancelSecond, after: "ConsumerSelection");
+            },
+            withAudit: withAudit);
+        await PublishAsync(provider);
+        await observer.WaitAsync(BatchWaiting);
+        await PublishAsync(provider);
+        await runs.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(10), TestToken);
+
+        // act
+        await lostChannel.CancelAsync();
+        await observer.WaitAsync(Redelivered);
+
+        // assert
+        var first = observer.Of(Enqueued)[0];
+        var redelivered = Assert.Single(observer.Of(Redelivered));
+        Assert.Equal((first.MessageId, 2), (redelivered.MessageId, redelivered.Attempt));
+    }
+
     private static async Task PublishAsync(IServiceProvider provider)
     {
         await using var scope = provider.CreateAsyncScope();
@@ -458,7 +505,24 @@ public sealed class BatchDeliveryEventTests
     {
         private int _runs;
 
-        public bool Next() => Interlocked.Increment(ref _runs) <= count;
+        // The run that lasts until it is cancelled, or 0 for none.
+        public int WaitingRun { get; init; }
+
+        public TaskCompletionSource Waiting { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public ValueTask RunAsync(CancellationToken cancellationToken)
+        {
+            var run = Interlocked.Increment(ref _runs);
+
+            if (run == WaitingRun)
+            {
+                Waiting.SetResult();
+                return new(Task.Delay(Timeout.Infinite, cancellationToken));
+            }
+
+            return run <= count ? throw new InvalidOperationException() : default;
+        }
     }
 
     public sealed class OrderAuditHandler : IEventHandler<OrderPlaced>
@@ -473,7 +537,7 @@ public sealed class BatchDeliveryEventTests
         public ValueTask HandleAsync(
             IMessageBatch<OrderPlaced> batch,
             CancellationToken cancellationToken)
-            => failingRuns.Next() ? throw new InvalidOperationException() : default;
+            => failingRuns.RunAsync(cancellationToken);
     }
 
     // An event is valid only while it is observed, so its values are copied here.

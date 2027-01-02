@@ -165,7 +165,12 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
         {
             foreach (var entry in batch.Entries)
             {
-                entry.Cancel();
+                // A completed entry is left alone, its context may have gone back to its pool.
+                if (!entry.Task.IsCompleted)
+                {
+                    SetMessageAttempt(entry.Context, retry.CurrentAttempt);
+                    entry.Cancel();
+                }
             }
         }
         catch (Exception ex)
@@ -183,10 +188,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 
                 try
                 {
-                    // The redelivery of a message reads the attempt number from its own context.
-                    // This replaces the number of a consumer that ran before on the same queue.
-                    entry.Context.Features.GetOrSet<RetryFeature>().CurrentAttempt =
-                        RedeliveryExecutor.GetMessageAttempt(entry.Context, retry.CurrentAttempt);
+                    SetMessageAttempt(entry.Context, retry.CurrentAttempt);
                     entry.Fault(new BatchProcessingException("Batch handler failed.", ex));
                 }
                 catch (Exception faultEx)
@@ -196,6 +198,14 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
             }
         }
     }
+
+    /// <summary>
+    /// Writes the attempt number of a message to its context, from which the redelivery reads it.
+    /// This replaces the number of a consumer that ran before on the same queue.
+    /// </summary>
+    private static void SetMessageAttempt(IConsumeContext context, int batchAttempt)
+        => context.Features.GetOrSet<RetryFeature>().CurrentAttempt =
+            RedeliveryExecutor.GetMessageAttempt(context, batchAttempt);
 
     public override ConsumerDescription Describe()
     {
