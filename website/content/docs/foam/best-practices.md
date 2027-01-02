@@ -491,11 +491,13 @@ Projects.GetById(Id)
 
 A larger calculation shared by several operations can still be worth its own step.
 
-## Use a private method for a part that only one operation needs
+## Choose a private method, a private step or a shared step
 
 A [private method on the operation](./writing-steps.md#name-a-part-with-a-private-method) gives a few lines of code a name without adding a step to the group. Use `Result<T>` for a calculation that can fail, such as parsing a project ID. Use `IStep<T>` to combine steps, such as checking write access and the length of the new project name.
 
-If a second operation needs the same code, move it to a `[Step]` in the group. Use a leaf if the work needs a service.
+If a lookup needs a service and only one operation uses it, make it a [private step inside that operation](./writing-steps.md#keep-a-lookup-inside-the-operation). Create it with `new`, as in `new FindDraftName(project)`.
+
+If a second operation needs the same code, move it to a `[Step]` in the group.
 
 # Name your steps
 
@@ -504,7 +506,7 @@ Good names let someone understand an operation without opening each of its steps
 | Name for                                                                   | <DoLabel />             | <DontLabel />          |
 | -------------------------------------------------------------------------- | ----------------------- | ---------------------- |
 | An operation: what the user wants                                          | `RenameProject`         | `ProjectRenamer`       |
-| A lookup: the group, `Get`, `By`, the key                                  | `Projects.GetById`      | `GetWritableProject`   |
+| A shared lookup: the group, `Get` or `Find`, `By`, the key                 | `Projects.GetById`      | `GetWritableProject`   |
 | A call to another service: `Fetch`                                         | `Projects.Fetch`        | `CallProjectApi`       |
 | A check that proves a condition: `Can` and a verb                          | `Projects.CanWrite`     | `CheckPermission`      |
 | An input check: `Check` and the condition                                  | `Projects.CheckName`    | `CanUseName`           |
@@ -512,7 +514,9 @@ Good names let someone understand an operation without opening each of its steps
 | An error: what happened                                                    | `ProjectNotFound`       | `ProjectNotFoundError` |
 | A [wrapper](./wrapping-steps.md), a step around another step: what it adds | `Operators.Transaction` | `StepRunner`           |
 
-Put a type such as the class that names a condition next to the steps that use it, not in the file of one operation.
+Use `Get` when the lookup returns the value or fails with its own error, such as `ProjectNotFound`. Use `Find` when it may return `null`.
+
+Put a shared condition type next to the steps that use it, not in the file of one operation.
 
 Put changes in a nested `Write` group. If every write needs a transaction, put `[Requires<TransactionScope>]` on that group. Put permissions on the inputs of the steps that need them. Keep the condition type private when only this group should decide what proves it.
 
@@ -775,9 +779,9 @@ Projects.GetById(Id)
 </Do>
 </DoDont>
 
-## Give a long branch its own step
+## Give a long branch a name
 
-If one arm of a branch takes several steps, give that work its own step. With one step per arm, you can read the alternatives side by side. If a branch needs a cast to `IStep<T>`, it is usually too big. Split it before adding the cast.
+If one arm of a branch takes several steps, put them in a private `IStep<T>` method. If other operations use the same branch, give it a step in the group, like `Projects.GetSummary` below. With one call per arm, you can read the alternatives side by side. If a branch needs a cast to `IStep<T>`, it is usually too big. Split it before adding the cast.
 
 Here external users see only the name. Internal users see the full summary.
 
@@ -1428,8 +1432,9 @@ Where a row compares LINQ with fluent syntax, the LINQ form comes first.
 
 | You want to                                         | Use                                                             |
 | --------------------------------------------------- | --------------------------------------------------------------- |
+| Name a calculation or part of a plan                | A private method returning `Result<T>` or `IStep<T>`            |
+| Use a service for a lookup in just one operation    | A private `[Step]` inside the operation, created with `new`     |
 | Call a shared step                                  | `Projects.GetById(id)`                                          |
-| Name work only one operation needs                  | A private method returning `Result<T>` or `IStep<T>`            |
 | Run a command or query                              | `await executor.ExecuteAsync(new RenameProject(id, name))`      |
 | Require a scope for every write                     | `[Requires<TransactionScope>]` on the `Write` group             |
 | Import shared wrappers                              | `global using static ProjectTracker.OperatorsExtensions;`       |

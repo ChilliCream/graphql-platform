@@ -12,7 +12,7 @@ Done when every route, field, message and worker is on the list, and every condi
 
 ## 2. Agree on the words
 
-Choose one name for each lookup, access check, change and error. Use the [naming table](SKILL.md#name-things) across entities: `Loans.GetById` and `Members.GetById`, not `FindMember` for the second. Use folders for entities. Keep operations and groups in one namespace such as `Library`, not `Loans`, which would hide the group.
+Choose one name for each lookup, access check, change and error. Use the [naming table](SKILL.md#name-things) across entities: `Loans.GetById` and `Members.GetById` return the record or their own error. Use `Find` when the lookup may return `null`. Use folders for entities. Keep operations and groups in one namespace such as `Library`, not `Loans`, which would hide the group.
 
 Done when every condition has [one home](SKILL.md#decide-what-is-a-step) and no two names mean the same thing.
 
@@ -66,7 +66,7 @@ public sealed class Loan(int id, string member, DateOnly dueOn)
 
 ## 4. Write the use cases
 
-When only one operation needs part of the handler, name it with a [private method](composition.md#private-methods) on that record. Return `Result<T>` for a calculation that can fail or `IStep<T>` for a sequence of steps. Move shared work to a `[Step]` in the group. Put service calls in a leaf.
+Use a [private method](composition.md#private-methods) for a calculation that can fail (`Result<T>`) or a sequence of steps (`IStep<T>`). If only this operation needs a lookup that calls a service, declare a private `[Step]` inside it and use `new`. Move shared work to a `[Step]` in the group.
 
 Keep the operation and its changes in the entity folder. The remaining blocks complete the `Library` project above. `Extend` has two rules and is one step, because it is one change:
 

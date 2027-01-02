@@ -2,13 +2,13 @@
 
 A [composition](../composition/index.md) returns one expression from `Execute`. The examples use the `ProjectTracker` model from [SKILL.md](SKILL.md).
 
-- Answer one question per line. Combine permission checks in `CanRename`. Use `Check<Condition>` for input validation alone. Keep condition types next to the steps that use them, not in one operation's file.
+- Answer one question per line. Combine permission checks in `CanRename`. Use `Check<Condition>` for input validation alone. Keep shared condition types next to the steps that use them, not in one operation's file.
 - Load a value used only once in the step that needs it. End with `select Projects.Write.Rename(project, Name)`. Name a result only if another line reads it.
-- Keep one step per arm inline. Give a longer branch its own step. Split a branch before casting to `IStep<T>`. Throw in a leaf, not in a branch of an operation ([FOAM201](../diagnostics/foam201.md)).
+- Keep one step per arm inline. Name a longer branch with a private `IStep<T>` method or a shared step. Split a branch before casting to `IStep<T>`. Throw in a leaf, not in a branch of an operation ([FOAM201](../diagnostics/foam201.md)).
 
 ## Private methods
 
-A [private method on the operation](../writing-steps.md#name-a-part-with-a-private-method) names work only that operation needs. Use a grouped `[Step]` for shared work and a leaf for services or `await`. A helper on another type cannot supply a plan ([FOAM212](../diagnostics/foam212.md)).
+Use a [private method](../writing-steps.md#name-a-part-with-a-private-method) for a calculation or part of the plan. For a lookup that needs a service or `await` in just one operation, [nest a private leaf](../writing-steps.md#keep-a-lookup-inside-the-operation) inside it and use `new`. Put shared steps in the group. A helper on another type cannot supply a plan ([FOAM212](../diagnostics/foam212.md)).
 
 - `Result<T>`: plain C# with statements, no step calls or proofs. Foam reads errors from `Error(...)`. Run the result with `from`; `let` would keep it as data ([FOAM214](../diagnostics/foam214.md)).
 - `IStep<T>`: one expression. Checks and scopes apply as if the body stood at the call. Declare no conditions. Call it only in the plan ([FOAM231](../diagnostics/foam231.md)). It cannot call itself or the operation. Write [recursive calls](../composition/for-each.md#recursion) in `Execute`.

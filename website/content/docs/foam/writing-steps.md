@@ -11,7 +11,7 @@ The values the caller chooses, such as an ID, are parameters of the record. The 
 
 # Group the steps of an entity
 
-Put the steps that work with one entity in a `partial` class named after it. For example, `Projects.GetById(id)` creates a lookup. Group the steps that change a project in a nested `Write` class, so you can call `Projects.Write.Rename(project, name)`.
+Put shared steps that work with one entity in a `partial` class named after it. For example, `Projects.GetById(id)` creates a lookup. Group the steps that change a project in a nested `Write` class, so you can call `Projects.Write.Rename(project, name)`.
 
 Use one namespace for operations and groups, such as `ProjectTracker`, not the name of an entity. C# can otherwise read `Projects` as a namespace instead of the group. Give nested groups names that don't hide a top-level group you use. The same applies to groups you import from another project.
 
@@ -19,7 +19,7 @@ The group can be `static`, but it doesn't have to be. Make each containing class
 
 Keep commands and queries such as `RenameProject` outside the group. Create them with `new RenameProject(id, name)`, even when another operation calls them.
 
-For example, `Projects.GetName` calls a private step to trim the name it reads. Create the private step with `new` inside the group:
+For example, several steps in `Projects` share a private lookup, `GetDisplayName`. The dictionary `names` holds a display name for each project. Create the private step with `new` inside the group:
 
 ```csharp
 public static partial class Projects
@@ -28,13 +28,14 @@ public static partial class Projects
     public sealed partial record GetName(int Id)
     {
         private IStep<string> Execute()
-            => Projects.GetById(Id).Then(project => new Trim(project.Name));
+            => Projects.GetById(Id).Then(project => new GetDisplayName(project));
     }
 
     [Step]
-    private readonly partial record struct Trim(string Name)
+    private readonly partial record struct GetDisplayName(Project Project)
     {
-        private string Execute() => Name.Trim();
+        private string Execute(IReadOnlyDictionary<Project, string> names)
+            => names[Project];
     }
 }
 ```
@@ -281,11 +282,12 @@ Do not run a step from inside another step. In an operation, calling the executo
 
 A private method on the operation's record gives a name to a calculation or a part of the plan. Use it when the name makes `Execute` easier to read and no other operation needs that code.
 
-| The code                                   | Write                                     |
-| ------------------------------------------ | ----------------------------------------- |
-| Used by one operation, only computes       | a private method that returns `Result<T>` |
-| Used by one operation, calls steps         | a private method that returns `IStep<T>`  |
-| Used by two operations, or needs a service | a `[Step]` in the group                   |
+| The code                               | Write                                     |
+| -------------------------------------- | ----------------------------------------- |
+| Used by one operation, only computes   | a private method that returns `Result<T>` |
+| Used by one operation, calls steps     | a private method that returns `IStep<T>`  |
+| Used by one operation, needs a service | a private `[Step]` inside the operation   |
+| Shared by several operations           | a `[Step]` in the group                   |
 
 ## Calculate a value or return an error
 
@@ -298,7 +300,7 @@ A private `Result<T>` method is plain C#. It can use statements. Here `ParseId` 
 public sealed record InvalidProjectId(string Text);
 
 [Step]
-public sealed partial record FindProject(string Text)
+public sealed partial record GetProject(string Text)
 {
     private IStep<Project> Execute()
         => from id in ParseId()
@@ -323,7 +325,7 @@ public sealed partial record FindProject(string Text)
 public sealed record InvalidProjectId(string Text);
 
 [Step]
-public sealed partial record FindProject(string Text)
+public sealed partial record GetProject(string Text)
 {
     private IStep<Project> Execute()
         => ParseId().Then(id => Projects.GetById(id));
@@ -397,3 +399,56 @@ A private `IStep<T>` method has these limits:
 - You can call it only as part of the plan ([FOAM231](./diagnostics/foam231.md)).
 - It cannot call itself, even through another private method.
 - It cannot call the operation itself. Write that call in `Execute`. See [Recursion](./composition/for-each.md#recursion).
+
+# Keep a lookup inside the operation
+
+If a lookup needs a service and only one operation uses it, declare the step inside that operation. It must be `private`. Create it with `new`.
+
+Here only users who can edit a project may see its draft name. Declare `Writable` outside the `Projects` group so the private step can name it. `FindDraftName` takes a dictionary of draft names by project ID as a service. It returns `null` if there is no draft.
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+[Step]
+public sealed partial record PreviewRename(int Id)
+{
+    private IStep<string?> Execute()
+        => from project in Projects.GetById(Id)
+           where Projects.CanWrite(project)
+           select new FindDraftName(project);
+
+    [Step]
+    private sealed partial record FindDraftName([Requires<Writable>] Project Project)
+    {
+        private string? Execute(IReadOnlyDictionary<int, string> drafts)
+            => drafts.GetValueOrDefault(Project.Id);
+    }
+}
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+[Step]
+public sealed partial record PreviewRename(int Id)
+{
+    private IStep<string?> Execute()
+        => Projects.GetById(Id)
+            .Do(project => Projects.CanWrite(project))
+            .Then(project => new FindDraftName(project));
+
+    [Step]
+    private sealed partial record FindDraftName([Requires<Writable>] Project Project)
+    {
+        private string? Execute(IReadOnlyDictionary<int, string> drafts)
+            => drafts.GetValueOrDefault(Project.Id);
+    }
+}
+```
+
+</Fluent>
+</SyntaxTabs>
+
+The private step has its own span in a trace. Foam checks its requirements like those of any other step. Without `Projects.CanWrite(project)`, the build fails because `[Requires<Writable>]` asks for that check on the same project.

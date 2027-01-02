@@ -14,7 +14,7 @@ Foam cuts a use case into **steps**. A step is a record marked `[Step]` that des
 
 - Put commands and queries at the top level. Create them with `new RenameProject(id, name)`, even in another operation.
 - Nest shared steps in a `partial` class such as `Projects`. Every containing class must be `partial`; `static` is optional. Give each step in a group a distinct name. No overloads. Split a group across files in one project only.
-- Call the generated factory as `Projects.GetById(id)`. It creates a step but runs nothing. A nested step is private by default. Create private steps with `new` inside the group. Use `internal` to share within the project or `public` across projects.
+- Call the generated factory as `Projects.GetById(id)`. It creates a step but runs nothing. A nested step is private by default. Create private steps with `new` inside their group or operation. Use `internal` to share within the project or `public` across projects.
 - Put changes in the innermost group `Write`. Put `[Requires<TransactionScope>]` on that class if every step inside needs the scope. No step can opt out. Keep permissions on step inputs.
 - Keep a condition private to its group if only that group may prove it. A `bool` method proves a private condition only inside the group. Outside, run the check step.
 - Use one namespace for operations and groups, not an entity name. A namespace called `Projects` hides the group. Avoid nested groups that hide top-level groups and local groups that hide imported ones.
@@ -80,7 +80,7 @@ Use `Error` for a failure that a caller can act on, and write `Error(new X(...))
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------- |
 | Use case                                       | A verb and the entity, in the caller’s words                                                                                                                              | `RenameProject`                        | `HandleRename`                                |
 | Change                                         | The verb of the model method, under the entity’s `Write` group                                                                                                            | `Projects.Write.Rename`                | `RenameLoadedProject`                         |
-| Lookup                                         | `<Group>.GetBy<Key>`, with no condition in the name, so that readers and writers share it                                                                                 | `Projects.GetById`                     | `GetWritableProject`                          |
+| Lookup                                         | `<Group>.GetBy<Key>` returns the value or its own error. `Find` may return `null`. Keep conditions out of the name.                                                       | `Projects.GetById`                     | `GetWritableProject`                          |
 | Check: a composition that ensures a condition  | `Can<Verb>`, returns `IStep<Unit>`, marks its input `[Ensures<...>]`                                                                                                      | `Projects.CanWrite`                    | `WritePermissionCheck`                        |
 | Input check                                    | `Check<Condition>`, returns an error without proving a condition                                                                                                          | `Projects.CheckName`                   | `ValidateName`                                |
 | Fact: the empty class that names the condition | An adjective                                                                                                                                                              | `Writable`, `Tracked`                  | `CanWriteMarker`                              |
@@ -90,7 +90,7 @@ Use `Error` for a failure that a caller can act on, and write `Error(new X(...))
 
 ## Cut steps for reuse
 
-Start a file with the use case. Follow it with the steps only it uses, in call order. Give shared steps their own files in the entity folder. Put common work like saving a unit of work in a shared folder. Here `Rename` writes immediately. With EF Core, change the model first and save once after the changes.
+Start a file with the use case. Use a private method for a calculation or part of the plan. For a lookup that needs a service and has only this caller, nest a private `[Step]` inside the operation and use `new`. Put shared steps in the entity group, in their own files in the entity folder. Put common work like saving a unit of work in a shared folder. Here `Rename` writes immediately. With EF Core, change the model first and save once after the changes.
 
 **Keep the lookup and the check as two steps, and combine them where the write happens.** Every reader can then share the lookup, and the check stays visible next to the write that it protects.
 
