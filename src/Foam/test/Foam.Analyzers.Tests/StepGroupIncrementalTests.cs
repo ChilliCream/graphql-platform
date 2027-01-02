@@ -49,6 +49,49 @@ public sealed class StepGroupIncrementalTests
     }
 
     [Fact]
+    public void Generate_Should_ReuseTheOtherPlans_When_APrivateStepBodyChanges()
+    {
+        // arrange
+        const string source = """
+            using Foam;
+            namespace Shop;
+            [Step] public sealed partial record Read(int Id)
+            {
+                private IStep<int> Execute() => new Find(Id);
+                [Step] private sealed partial record Find(int Id)
+                {
+                    private IStep<int> Execute() => Flow.Ok(Id).Map(value => value + 1);
+                }
+            }
+            [Step] public sealed partial record Other(int Id)
+            {
+                private IStep<int> Execute() => Flow.Ok(Id).Map(value => value + 2);
+            }
+            """;
+        var test = new CompilationTest(source, withImplementationOutput: true);
+        test.Run().AssertValid();
+
+        // act
+        test.Replace("Steps.cs", source.Replace("value + 1", "value - 1", StringComparison.Ordinal));
+        var edited = test.Run();
+
+        // assert
+        edited.AssertValid();
+        Assert.Equal(
+            [
+                ("Foam.PlanNodes.Shop.Other.0.g.cs", IncrementalStepRunReason.Cached),
+                ("Foam.PlanNodes.Shop.Read.0.g.cs", IncrementalStepRunReason.Cached),
+                ("Foam.PlanNodes.Shop.Read.Find.0.g.cs", IncrementalStepRunReason.Modified)
+            ],
+            edited
+                .Result.TrackedSteps["Foam.PlanFile"]
+                .SelectMany(step => step.Outputs)
+                .Select(output => (Hint: ((ValueTuple<PlanNodeEmissionInfo, string>)output.Value).Item2, output.Reason))
+                .OrderBy(output => output.Hint, StringComparer.Ordinal));
+        Assert.Equal(Sources(test.RunFresh()), Sources(edited));
+    }
+
+    [Fact]
     public void Generate_Should_ClearFOAM101_When_AContainerInAnotherFileBecomesPartial()
     {
         // arrange
@@ -75,6 +118,35 @@ public sealed class StepGroupIncrementalTests
         edited.AssertValid();
         edited.EmitReference();
         Assert.Equal(Sources(fresh), Sources(edited));
+    }
+
+    [Fact]
+    public void Generate_Should_UpdateVisibilityChecks_When_TheStepMarkerChangesInAnotherFile()
+    {
+        // arrange
+        var test = new CompilationTest(
+            """
+            using Foam;
+            public partial record Read
+            {
+                [Step] public sealed partial record Find { private int Execute() => 1; }
+            }
+            """,
+            withImplementationOutput: true);
+        const string container = "using Foam; {0} public partial record Read { private int Execute() => 1; }";
+        test.Add(container.Replace("{0}", "", StringComparison.Ordinal), "Read.cs");
+        test.Run().AssertValid();
+
+        // act
+        test.Replace("Read.cs", container.Replace("{0}", "[Step]", StringComparison.Ordinal));
+        var rejected = test.Run();
+        test.Replace("Read.cs", container.Replace("{0}", "", StringComparison.Ordinal));
+        var restored = test.Run();
+
+        // assert
+        Assert.Equal("FOAM101", Assert.Single(rejected.GeneratorDiagnostics).Id);
+        restored.AssertValid();
+        Assert.Equal(Sources(test.RunFresh()), Sources(restored));
     }
 
     [Theory]

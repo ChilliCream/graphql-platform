@@ -14,7 +14,7 @@ description: "Invalid step record declaration: what this Foam build error means 
 
 # Why it fires
 
-A `[Step]` must be a concrete, non-file-local `partial` record class or `readonly partial record struct`. Foam adds the step interface and execution members in a separate source file. A step can be declared directly in a namespace or inside a group. Every type that encloses a grouped step must be a non-generic `partial` class or record class and cannot be a step itself.
+A `[Step]` must be a concrete, non-file-local `partial` record class or `readonly partial record struct`. Foam adds the step interface and execution members in a separate source file. You can declare a step in a namespace, in a group, or inside another step. Every enclosing type must be a non-generic `partial` class or record class. A step inside another step must be `private`.
 
 # How to fix it
 
@@ -106,7 +106,11 @@ public static partial class ProjectQueries
 
 ## A containing type cannot hold steps
 
-A struct, interface, generic class or another step cannot serve as a group. Move the step into a non-generic partial class or record class, or declare it directly in a namespace.
+A struct, interface, or generic class cannot contain a step. Move the step into a non-generic partial class or record class, or declare it directly in a namespace.
+
+## A step inside another step is not private
+
+Declare the inner step as `private` and create it with `new` from the enclosing step. To share it with other operations, move it into a partial class that is not a step.
 
 ## The record is abstract
 

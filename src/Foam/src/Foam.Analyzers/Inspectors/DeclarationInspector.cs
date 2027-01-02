@@ -258,15 +258,28 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         var type = context.Type;
         for (var container = type.ContainingType; container is not null; container = container.ContainingType)
         {
+            foreach (var declaration in container.DeclaringSyntaxReferences)
+            {
+                if (declaration.SyntaxTree != context.Syntax.SyntaxTree)
+                {
+                    context.AddDependency(declaration.SyntaxTree);
+                }
+            }
+
             string what;
             string guide;
             var step = type.GetStepIdentity().DisplayName;
             var name = container.GetStepPath();
-            if (container is not { TypeKind: TypeKind.Class, Arity: 0, IsFileLocal: false }
-                || container.HasAttribute(context.Symbols.StepAttribute))
+            if (container is not { TypeKind: TypeKind.Class, Arity: 0, IsFileLocal: false })
             {
                 what = string.Format(DeclarationInspector_ValidateContainingTypes_WhatInvalid, step, name);
                 guide = DeclarationInspector_ValidateContainingTypes_GuideInvalid;
+            }
+            else if (type.DeclaredAccessibility != Accessibility.Private
+                && container.HasAttribute(context.Symbols.StepAttribute))
+            {
+                what = string.Format(DeclarationInspector_ValidateContainingTypes_WhatNotPrivate, step, name);
+                guide = DeclarationInspector_ValidateContainingTypes_GuideNotPrivate;
             }
             else if (FindNonPartialPart(container, context.CancellationToken) is { } part)
             {
@@ -694,17 +707,6 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
 
     private static EquatableArray<string> ReadScopeRequirements(InspectionContext context)
     {
-        for (var group = context.Type.ContainingType; group is not null; group = group.ContainingType)
-        {
-            foreach (var part in group.DeclaringSyntaxReferences)
-            {
-                if (part.SyntaxTree != context.Syntax.SyntaxTree)
-                {
-                    context.AddDependency(part.SyntaxTree);
-                }
-            }
-        }
-
         List<string>? names = null;
         foreach (var (owner, attribute) in StepScopeRequirements.Read(context.Type, context.Symbols))
         {

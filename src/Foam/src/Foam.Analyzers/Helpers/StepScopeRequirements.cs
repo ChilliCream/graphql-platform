@@ -12,6 +12,12 @@ internal static class StepScopeRequirements
         HashSet<ITypeSymbol>? seen = null;
         for (var owner = step; owner is not null; owner = owner.ContainingType)
         {
+            // Requirements on a step belong to its call contract, not to the types it contains.
+            if (!SymbolEqualityComparer.Default.Equals(owner, step) && owner.HasAttribute(symbols.StepAttribute))
+            {
+                continue;
+            }
+
             foreach (var attribute in owner.GetAttributes())
             {
                 if (attribute.AttributeClass is { } type

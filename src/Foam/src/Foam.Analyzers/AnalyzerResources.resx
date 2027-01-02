@@ -355,13 +355,19 @@
     <value>'{0}' declares reserved member '{1}'.</value>
   </data>
   <data name="DeclarationInspector_ValidateContainingTypes_GuideInvalid" xml:space="preserve">
-    <value>Put the step into a partial class or record class that has no type parameters and is not a step itself, or into a namespace.</value>
+    <value>Put the step into a partial class or record class that has no type parameters, or into a namespace.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateContainingTypes_GuideNotPrivate" xml:space="preserve">
+    <value>Declare it as 'private', or move it into a partial class that is not a step.</value>
   </data>
   <data name="DeclarationInspector_ValidateContainingTypes_GuidePartial" xml:space="preserve">
     <value>Declare it as '{0}'.</value>
   </data>
   <data name="DeclarationInspector_ValidateContainingTypes_WhatInvalid" xml:space="preserve">
     <value>'{0}' is inside '{1}', which cannot contain steps.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateContainingTypes_WhatNotPrivate" xml:space="preserve">
+    <value>'{0}' is inside the step '{1}' and is not private.</value>
   </data>
   <data name="DeclarationInspector_ValidateContainingTypes_WhatPartial" xml:space="preserve">
     <value>'{0}' is inside '{1}', which is not partial.</value>

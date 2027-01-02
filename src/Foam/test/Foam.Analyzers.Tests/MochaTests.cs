@@ -91,6 +91,74 @@ public class MochaTests
         await result.GetSnapshot(caseName).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
+    [Fact]
+    public async Task Generate_Should_RegisterOnlyTheCommand_When_TheCommandContainsAPrivateStep()
+    {
+        // arrange
+        var library = new CompilationTest(
+            """
+            using Foam;
+            using Mocha.Mediator;
+            namespace Library;
+
+            public sealed record Missing;
+
+            [Step] public sealed partial record Request(int Id) : ICommand<Request.Result>
+            {
+                private IStep<int> Execute() => new Find(Id);
+
+                [Step] private sealed partial record Find(int Id)
+                {
+                    private Result<int> Execute() => Id == 0 ? Flow.Error(new Missing()) : Flow.Ok(Id);
+                }
+            }
+            """,
+            "Library",
+            withMocha: true,
+            withImplementationOutput: true).Run();
+        library.AssertValid();
+        var test = new CompilationTest(
+            """
+            using Foam;
+            using Library;
+            using Mocha.Mediator;
+            using System.Threading;
+            using System.Threading.Tasks;
+
+            [Step] public sealed partial record Read(int Id)
+            {
+                private IStep<int> Execute() => new Request(Id);
+            }
+
+            public static class Dispatch
+            {
+                public static ValueTask<Request.Result> SendAsync(ISender sender, CancellationToken token)
+                    => sender.SendAsync(new Request(1), token);
+            }
+            """,
+            "Consumer",
+            library.EmitReference(metadataOnly: true),
+            withMocha: true,
+            withImplementationOutput: true);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        Assert.Empty(await run.AnalyzeAsync());
+        var handler = library.Output.GetTypeByMetadataName("Library.Request+Handler");
+        Assert.Equal("Library.Request.Handler", handler?.ToDisplayString());
+        Assert.Null(library.Output.GetTypeByMetadataName("Library.Request+Find+Handler"));
+        var error = run.Output.GetTypeByMetadataName("Read+Error")!;
+        Assert.Equal(
+            ["Library.Missing"],
+            error
+                .GetUnionCaseFactories()
+                .SelectMany(static factory => factory.Parameters)
+                .Select(static parameter => parameter.Type.ToDisplayString()));
+    }
+
     [Theory]
     [InlineData("Sender", "M.ISender sender", "sender.SendAsync(request)")]
     [InlineData("Handler", "Save.Handler handler", "handler.HandleAsync(request, default)")]
