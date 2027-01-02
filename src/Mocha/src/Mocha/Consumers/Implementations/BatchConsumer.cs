@@ -175,6 +175,12 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
             // Each entry gets its own wrapped exception to avoid shared mutation
             foreach (var entry in batch.Entries)
             {
+                // The disposal of the batch scope can fail after the entries were completed.
+                if (entry.Task.IsCompleted)
+                {
+                    continue;
+                }
+
                 try
                 {
                     // The redelivery of a message reads the attempt number from its own context.

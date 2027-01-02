@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Mocha.Tests.IntegrationTests;
 
 namespace Mocha.Tests.Consumers.Batching;
@@ -379,7 +381,129 @@ public sealed class BatchConsumerIntegrationTests : ConsumerIntegrationTestsBase
         Assert.Equal(published.BatchId, summary.CausationId);
     }
 
+    [Fact]
+    public async Task Runtime_Should_LogOnlyBatchFailure_When_BatchScopeThrowsAfterSuccess()
+    {
+        // arrange
+        var recorder = new BatchMessageRecorder();
+        var log = new ErrorLog();
+        var received = new SemaphoreSlim(0);
+        var disposal = new FailingDisposal(received, messages: 2);
+        var resolveInBatchScope = new ConsumerMiddlewareConfiguration(
+            static (_, next) => context =>
+            {
+                if (context is IBatchConsumeContext)
+                {
+                    context.Services.GetRequiredService<ScopeProbe>();
+                }
+
+                return next(context);
+            },
+            "ResolveInBatchScope");
+        var releaseAfterReceive = new ReceiveMiddlewareConfiguration(
+            (_, next) => async context =>
+            {
+                try
+                {
+                    await next(context);
+                }
+                finally
+                {
+                    received.Release();
+                }
+            },
+            "ReleaseAfterReceive");
+        await using var provider = await CreateBusAsync(b =>
+        {
+            b.Services.AddSingleton(recorder);
+            b.Services.AddSingleton(disposal);
+            b.Services.AddScoped<ScopeProbe>();
+            b.Services.AddLogging(l => l.AddProvider(log));
+            b.AddBatchHandler<TestBatchHandler>(opts =>
+            {
+                opts.MaxBatchSize = 2;
+                opts.BatchTimeout = TimeSpan.FromMinutes(5);
+            });
+            b.ConfigureMessageBus(bus => bus.UseConsume(resolveInBatchScope, before: "Retry"));
+            b.UseReceive(releaseAfterReceive, after: "ConsumerSelection");
+        });
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        // The handler runs for the second batch after the first batch has ended.
+        for (var i = 0; i < 2; i++)
+        {
+            await bus.PublishAsync(
+                new TestBatchEvent { Id = "1" },
+                TestContext.Current.CancellationToken);
+            await bus.PublishAsync(
+                new TestBatchEvent { Id = "2" },
+                TestContext.Current.CancellationToken);
+            Assert.True(await recorder.WaitAsync(Timeout), $"Batch {i + 1} was not handled");
+        }
+
+        // assert
+        Assert.Equal(["Batch handler failed for batch of 2 messages."], log.Errors);
+    }
+
     // --- Test types ---
+
+    // Throws at its first disposal, after the receive of every message of the batch has ended.
+    public sealed class FailingDisposal(SemaphoreSlim received, int messages)
+    {
+        private int _disposals;
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Interlocked.Increment(ref _disposals) > 1)
+            {
+                return;
+            }
+
+            for (var i = 0; i < messages; i++)
+            {
+                await received.WaitAsync(TestContext.Current.CancellationToken);
+            }
+
+            throw new InvalidOperationException();
+        }
+    }
+
+    public sealed class ScopeProbe(FailingDisposal disposal) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => disposal.DisposeAsync();
+    }
+
+    public sealed class ErrorLog : ILoggerProvider, ILogger
+    {
+        private readonly ConcurrentQueue<string> _errors = new();
+
+        public string[] Errors => [.. _errors];
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+            => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+            {
+                _errors.Enqueue(formatter(state, exception));
+            }
+        }
+
+        public void Dispose() { }
+    }
 
     public sealed class SplitEvent;
 
