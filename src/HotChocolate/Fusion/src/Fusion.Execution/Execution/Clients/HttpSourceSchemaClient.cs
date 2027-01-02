@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using HotChocolate.Fusion.Execution.Clients.AliasBatching;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Properties;
@@ -237,16 +238,13 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
     }
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+    public async ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
         OperationPlanContext context,
         SourceSchemaClientRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        // Each event is read through the active memory source, which hands out a fresh arena for
-        // every event so that each event document is backed by its own arena.
-        var arenaSource = context.MemorySource;
         ChunkedArrayWriter? buffer = null;
         GraphQLHttpResponse? httpResponse = null;
 
@@ -258,24 +256,117 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
             httpResponse = await _client.SendAsync(httpRequest, cancellationToken).ConfigureAwait(false);
             context.TrackTransport(request.Node, httpRequest.Uri, httpResponse.RawContentType);
 
-            // The read timeout bounds the wait for the next bytes of the event stream, keep-alives included.
-            var documents = httpResponse.ReadAsResultStreamAsync(
-                arenaSource,
-                requireStreaming: true,
-                _configuration.SubscriptionReadTimeout);
-
-            await foreach (var document in documents.WithCancellation(cancellationToken).ConfigureAwait(false))
+            switch (GetSubscriptionResponseKind(httpResponse.RawContentType))
             {
-                var result = new SourceSchemaResult(CompactPath.Root, document);
-                _configuration.OnSourceSchemaResult?.Invoke(context, request.Node, result);
-                yield return result;
+                case SubscriptionResponseKind.Stream when httpResponse.IsSuccessStatusCode:
+                    var subscription = new HttpSourceSchemaSubscription(
+                        context,
+                        request.Node,
+                        _configuration,
+                        httpResponse,
+                        buffer);
+
+                    // The subscription owns the response and the buffer from here on.
+                    httpResponse = null;
+                    buffer = null;
+                    return subscription;
+
+                case SubscriptionResponseKind.Result:
+                    throw await ReadStartFailureAsync(httpResponse, cancellationToken)
+                        .ConfigureAwait(false);
             }
+
+            httpResponse.EnsureSuccessStatusCode();
+            throw ThrowHelper.UnexpectedContentType();
         }
         finally
         {
             httpResponse?.Dispose();
             buffer?.Dispose();
         }
+    }
+
+    private static SubscriptionResponseKind GetSubscriptionResponseKind(string? rawContentType)
+    {
+        if (rawContentType is null)
+        {
+            return SubscriptionResponseKind.Other;
+        }
+
+        var mediaType = rawContentType.AsSpan();
+        var parametersStart = mediaType.IndexOf(';');
+
+        if (parametersStart >= 0)
+        {
+            mediaType = mediaType[..parametersStart];
+        }
+
+        mediaType = mediaType.Trim();
+
+        if (mediaType.Equals(ContentType.EventStream, StringComparison.OrdinalIgnoreCase)
+            || mediaType.Equals(ContentType.JsonLine, StringComparison.OrdinalIgnoreCase)
+            || mediaType.Equals(ContentType.GraphQLJsonLine, StringComparison.OrdinalIgnoreCase))
+        {
+            return SubscriptionResponseKind.Stream;
+        }
+
+        if (mediaType.Equals(ContentType.GraphQL, StringComparison.OrdinalIgnoreCase)
+            || mediaType.Equals(ContentType.Json, StringComparison.OrdinalIgnoreCase))
+        {
+            return SubscriptionResponseKind.Result;
+        }
+
+        return SubscriptionResponseKind.Other;
+    }
+
+    /// <summary>
+    /// Reads the single result that answered a subscription request instead of an event stream
+    /// and returns the exception that fails the start. A result with <c>errors</c> and no
+    /// <c>data</c> becomes a <see cref="GraphQLException"/> whatever the status code; any other
+    /// result becomes the status error, or the error for a response that is not a stream.
+    /// </summary>
+    private static async Task<Exception> ReadStartFailureAsync(
+        GraphQLHttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        // The arena belongs to this failed start. The pages of an arena that was not sealed are
+        // abandoned when it is disposed, so the errors built from the result stay valid.
+        using var arena = new MemoryArena();
+        SourceResultDocument document;
+
+        try
+        {
+            document = await response
+                .ReadAsResultIgnoringStatusAsync(arena, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception) when (!response.IsSuccessStatusCode
+            && !cancellationToken.IsCancellationRequested)
+        {
+            // A body that is not a GraphQL result does not say more than the status does.
+            response.EnsureSuccessStatusCode();
+            throw;
+        }
+
+        using (document)
+        {
+            var root = document.Root;
+
+            if (root.ValueKind is JsonValueKind.Object
+                && root.TryGetProperty("errors", out var errors)
+                && !root.TryGetProperty("data", out _))
+            {
+                var requestErrors = SourceSchemaErrors.CreateRequestErrors(errors);
+
+                if (!requestErrors.IsEmpty)
+                {
+                    return new GraphQLException(requestErrors);
+                }
+            }
+        }
+
+        response.EnsureSuccessStatusCode();
+        return ThrowHelper.SubscriptionRequiresStreamingResponse();
     }
 
     private async IAsyncEnumerable<SourceSchemaBatchResult> ExecuteBatchAsSingleRequestsAsync(
@@ -839,5 +930,12 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
             onSourceSchemaResult(context, node, sourceSchemaResult);
             yield return sourceSchemaResult;
         }
+    }
+
+    private enum SubscriptionResponseKind
+    {
+        Other,
+        Result,
+        Stream
     }
 }

@@ -1,50 +1,54 @@
-using Microsoft.Extensions.ObjectPool;
-
 namespace GreenDonut;
 
 /// <summary>
-/// Owner of <see cref="PromiseCache"/> that is responsible for returning the rented
-/// <see cref="PromiseCache"/> appropriately to the <see cref="ObjectPool{TaskCache}"/>.
+/// Owns the <see cref="PromiseCache"/> of one scope. Disposing the owner clears the cache.
 /// </summary>
 public sealed class PromiseCacheOwner : IDisposable
 {
-    private readonly ObjectPool<PromiseCache> _pool;
+    private const int DefaultCacheSize = 100_000;
     private readonly PromiseCache _cache;
     private bool _disposed;
 
     /// <summary>
-    /// Rents a new cache from <see cref="PromiseCachePool.Shared"/>.
+    /// Creates a cache that holds up to 100,000 entries.
     /// </summary>
+    /// <param name="interceptor">
+    /// The interceptor of the cache, or <c>null</c> for a cache without one.
+    /// </param>
     public PromiseCacheOwner(IPromiseCacheInterceptor? interceptor = null)
+        : this(DefaultCacheSize, interceptor)
     {
-        _pool = PromiseCachePool.Shared;
-        _cache = PromiseCachePool.Shared.Get();
-        _cache.Interceptor = interceptor;
     }
 
     /// <summary>
-    /// Rents a new cache from the given <paramref name="pool"/>.
+    /// Creates a cache of the given size.
     /// </summary>
-    public PromiseCacheOwner(ObjectPool<PromiseCache> pool, IPromiseCacheInterceptor? interceptor = null)
+    /// <param name="cacheSize">
+    /// The maximum number of entries in the cache. The minimum is 10.
+    /// </param>
+    /// <param name="interceptor">
+    /// The interceptor of the cache, or <c>null</c> for a cache without one.
+    /// </param>
+    public PromiseCacheOwner(int cacheSize, IPromiseCacheInterceptor? interceptor = null)
     {
-        _pool = pool ?? throw new ArgumentNullException(nameof(pool));
-        _cache = pool.Get();
-        _cache.Interceptor = interceptor;
+        _cache = new PromiseCache(cacheSize) { Interceptor = interceptor };
     }
 
     /// <summary>
-    /// Gets the rented cache.
+    /// Gets the owned cache.
     /// </summary>
     public IPromiseCache Cache => _cache;
 
     /// <summary>
-    /// Returns the rented cache back to the <see cref="ObjectPool{TaskCache}"/>.
+    /// Clears the cache, which ends its subscriptions and cancels its pending tasks, except those
+    /// that an interceptor provided.
     /// </summary>
     public void Dispose()
     {
         if (!_disposed)
         {
-            _pool.Return(_cache);
+            _cache.Interceptor = null;
+            _cache.Clear();
             _disposed = true;
         }
     }

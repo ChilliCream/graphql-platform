@@ -219,6 +219,7 @@ junie
 Kamil
 kamilkisiela
 kbytes
+keep-alives
 Kellner
 keyserver
 kibibytes
@@ -322,6 +323,7 @@ nstartsWith
 ntouches
 NUGETAPIKEY
 nullabilities
+NUMSUB
 nwithin
 ocation
 oncall
@@ -434,6 +436,8 @@ Ryzen
 safelisted
 SASL
 Satisfiability
+savepoint
+savepoints
 scanline
 Senn
 servicebus

@@ -22,13 +22,13 @@ internal sealed class PolicyTestClient(string data) : ISourceSchemaClient
 {
     private readonly ConcurrentQueue<string> _requests = [];
     private readonly Channel<string> _events = Channel.CreateUnbounded<string>();
-    private int _subscribeCalls;
+    private int _startCalls;
 
     public ImmutableArray<string> Requests => [.. _requests];
 
     public SourceSchemaClientCapabilities Capabilities => SourceSchemaClientCapabilities.None;
 
-    public int SubscribeCalls => Volatile.Read(ref _subscribeCalls);
+    public int StartCalls => Volatile.Read(ref _startCalls);
 
     public void Publish(string eventData)
         => _events.Writer.TryWrite(eventData);
@@ -49,17 +49,14 @@ internal sealed class PolicyTestClient(string data) : ISourceSchemaClient
         CancellationToken cancellationToken)
         => throw new NotSupportedException();
 
-    public async IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+    public ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
         OperationPlanContext context,
         SourceSchemaClientRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
-        Interlocked.Increment(ref _subscribeCalls);
+        Interlocked.Increment(ref _startCalls);
 
-        await foreach (var eventData in _events.Reader.ReadAllAsync(cancellationToken))
-        {
-            yield return CreateResult(context, request, eventData);
-        }
+        return new(new PolicyTestSubscription(this, context, request));
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -183,5 +180,22 @@ internal sealed class PolicyTestClient(string data) : ISourceSchemaClient
         }
 
         return false;
+    }
+
+    private sealed class PolicyTestSubscription(
+        PolicyTestClient client,
+        OperationPlanContext context,
+        SourceSchemaClientRequest request) : ISourceSchemaSubscription
+    {
+        public async IAsyncEnumerable<SourceSchemaResult> ReadEventsAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            await foreach (var eventData in client._events.Reader.ReadAllAsync(cancellationToken))
+            {
+                yield return client.CreateResult(context, request, eventData);
+            }
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

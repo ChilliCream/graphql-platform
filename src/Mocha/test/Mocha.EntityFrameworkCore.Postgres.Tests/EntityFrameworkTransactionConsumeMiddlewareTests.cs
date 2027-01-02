@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
+using Mocha.Inbox;
 using Mocha.Transport.InMemory;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests;
@@ -38,6 +39,71 @@ public sealed class EntityFrameworkTransactionConsumeMiddlewareTests(PostgresFix
 
         // assert
         Assert.Equal((true, false), transactions);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task UseTransaction_Should_InsertSavepointInsideReply_When_TheRequestHasHandlerMiddleware(
+        bool registerTransactionLast,
+        bool insertMiddlewareAfterReply)
+    {
+        // arrange
+        string?[] requestPipeline = [];
+        string?[] eventPipeline = [];
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var builder = services.AddMessageBus();
+        if (!registerTransactionLast)
+        {
+            builder.AddEntityFramework<FirstDbContext>(ef => ef.UseTransaction().UsePostgresInbox());
+        }
+
+        builder.AddFailureCheck<Reply>(static _ => true);
+        builder.AddRequestHandler<RequestHandler>(descriptor =>
+        {
+            descriptor.UseConsumer(new ConsumerMiddlewareConfiguration(static (_, next) => next, "HandlerMiddleware"));
+            if (insertMiddlewareAfterReply)
+            {
+                descriptor.UseConsumer(
+                    new ConsumerMiddlewareConfiguration(static (_, next) => next, "InsideReply"), after: "RequestReply");
+            }
+
+            descriptor.Extend().Configuration.ConsumerPipelineModifiers
+                .Add(pipeline => requestPipeline = pipeline.Select(m => m.Key).ToArray());
+        });
+        if (registerTransactionLast)
+        {
+            builder.AddEntityFramework<FirstDbContext>(ef => ef.UseTransaction().UsePostgresInbox());
+        }
+
+        builder.AddEventHandler<ContextEventHandler>(descriptor => descriptor.Extend().Configuration
+            .ConsumerPipelineModifiers.Add(pipeline => eventPipeline = pipeline.Select(m => m.Key).ToArray()));
+        builder.AddInMemory();
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+
+        // act
+        await ((MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>()).StartAsync(TestToken);
+
+        // assert
+        string[] expected = ["Retry", "Instrumentation", "EntityFrameworkTransaction", "Inbox", "HandlerMiddleware"];
+        expected = insertMiddlewareAfterReply
+            ? [.. expected, "RequestReply", "InsideReply", "EntityFrameworkSavepoint"]
+            : [.. expected, "RequestReply", "EntityFrameworkSavepoint"];
+        Assert.Equal(expected, requestPipeline);
+        Assert.Equal(
+            ["Retry", "Instrumentation", "EntityFrameworkTransaction", "Inbox", "RequestReply", "EntityFrameworkSavepoint"],
+            eventPipeline);
+    }
+
+    public sealed record Request : IEventRequest<Reply>;
+
+    public sealed record Reply;
+
+    public sealed class RequestHandler : IEventRequestHandler<Request, Reply>
+    {
+        public ValueTask<Reply> HandleAsync(Request request, CancellationToken cancellationToken) => new(new Reply());
     }
 
     public sealed record ContextEvent;

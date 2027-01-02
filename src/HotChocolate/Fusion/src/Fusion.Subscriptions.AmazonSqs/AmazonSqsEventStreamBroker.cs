@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Channels;
 using Amazon;
+using Amazon.Runtime;
 using Amazon.SimpleNotificationService;
 using Amazon.SimpleNotificationService.Model;
 using Amazon.SQS;
@@ -12,8 +13,9 @@ using Amazon.SQS.Model;
 
 namespace HotChocolate.Fusion.Subscriptions.AmazonSqs;
 
-internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions options)
-    : IEventStreamBroker
+internal sealed class AmazonSqsEventStreamBroker(
+    AmazonSqsEventStreamOptions options,
+    TimeProvider timeProvider) : IEventStreamBroker
 {
     private const string QueueArnAttribute = "QueueArn";
     private const string QueuePolicyAttribute = "Policy";
@@ -30,7 +32,7 @@ internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions opt
     private bool _clientsClosed;
     private bool _disposed;
 
-    public IAsyncEnumerable<EventMessage> SubscribeAsync(
+    public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
         ISubscriptionFieldContext context,
         string[] topics,
         string? cursor,
@@ -51,9 +53,7 @@ internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions opt
             throw new InvalidEventMessageCursorException();
         }
 
-        return topics.Length == 1
-            ? SubscribeSingleTopicAsync(topics[0], cancellationToken)
-            : SubscribeMultipleTopicsAsync(topics, cancellationToken);
+        return StartAsync(topics, cancellationToken);
     }
 
     public async ValueTask DisposeAsync()
@@ -84,8 +84,8 @@ internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions opt
 
         for (var i = 0; i < sessions.Length; i++)
         {
-            await DeleteSubscriptionsAsync(sessions[i].GetSubscriptionArns()).ConfigureAwait(false);
-            await DeleteQueuesAsync(sessions[i].GetQueueUrls()).ConfigureAwait(false);
+            using var teardown = CreateTeardownCancellation();
+            await DeleteResourcesAsync(sessions[i], teardown.Token).ConfigureAwait(false);
         }
 
         await CloseClientsAsync().ConfigureAwait(false);
@@ -101,109 +101,89 @@ internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions opt
         }
     }
 
-    private async IAsyncEnumerable<EventMessage> SubscribeSingleTopicAsync(
-        string topic,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+    private async ValueTask<IEventStreamSubscription> StartAsync(
+        string[] topics,
+        CancellationToken startToken)
     {
-        var session = CreateSession(cancellationToken);
+        var subscription = new SqsSubscription(
+            this,
+            CreateSession(),
+            topics,
+            options.CreateMessageChannel);
 
         try
         {
-            var queueUrl = await CreateQueueAsync(topic, session, session.Token).ConfigureAwait(false);
+            await subscription.StartAsync(startToken).ConfigureAwait(false);
 
-            while (!session.Token.IsCancellationRequested)
+            return subscription;
+        }
+        catch
+        {
+            try
             {
-                ReceiveMessageResponse response;
+                await subscription.DisposeAsync().ConfigureAwait(false);
+            }
+            catch
+            {
+                // The start failure is the error to report, not a failure of its teardown.
+            }
+
+            throw;
+        }
+    }
+
+    private async IAsyncEnumerable<EventMessage> ReadQueueAsync(
+        string queueUrl,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            ReceiveMessageResponse response;
+
+            try
+            {
+                using var clientCall = BeginClientCall();
+                response = await _client.ReceiveMessageAsync(
+                    CreateReceiveRequest(queueUrl),
+                    cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex) when (cancellationToken.IsCancellationRequested
+                && ex is ObjectDisposedException or AmazonSQSException)
+            {
+                break;
+            }
+
+            if (response.Messages is not { Count: > 0 } messages)
+            {
+                continue;
+            }
+
+            for (var i = 0; i < messages.Count; i++)
+            {
+                var message = messages[i];
+                var eventMessage = CreateMessage(message);
 
                 try
                 {
-                    using var clientCall = BeginClientCall();
-                    response = await _client.ReceiveMessageAsync(
-                        CreateReceiveRequest(queueUrl),
-                        session.Token)
+                    yield return eventMessage;
+                }
+                finally
+                {
+                    await DeleteMessageAsync(queueUrl, message, cancellationToken)
                         .ConfigureAwait(false);
                 }
-                catch (OperationCanceledException) when (session.Token.IsCancellationRequested)
-                {
-                    break;
-                }
-                catch (Exception ex) when (session.Token.IsCancellationRequested
-                    && ex is ObjectDisposedException or AmazonSQSException)
-                {
-                    break;
-                }
-
-                if (response.Messages is not { Count: > 0 } messages)
-                {
-                    continue;
-                }
-
-                for (var i = 0; i < messages.Count; i++)
-                {
-                    var message = messages[i];
-                    var eventMessage = CreateMessage(message);
-
-                    try
-                    {
-                        yield return eventMessage;
-                    }
-                    finally
-                    {
-                        await DeleteMessageAsync(queueUrl, message, session.Token).ConfigureAwait(false);
-                    }
-                }
             }
-        }
-        finally
-        {
-            session.Cancel();
-            await DeleteSubscriptionsAsync(session.GetSubscriptionArns()).ConfigureAwait(false);
-            await DeleteQueuesAsync(session.GetQueueUrls()).ConfigureAwait(false);
-            RemoveSession(session);
-            session.Dispose();
         }
     }
 
-    private async IAsyncEnumerable<EventMessage> SubscribeMultipleTopicsAsync(
-        string[] topics,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+    private SubscriptionSession CreateSession()
     {
-        var channel = options.CreateMessageChannel();
-        var session = CreateSession(cancellationToken);
-        var queueUrls = new string?[topics.Length];
-        var pumpTasks = new Task[topics.Length];
-
-        try
-        {
-            for (var i = 0; i < topics.Length; i++)
-            {
-                queueUrls[i] = await CreateQueueAsync(topics[i], session, session.Token)
-                    .ConfigureAwait(false);
-                pumpTasks[i] = PumpMessagesAsync(queueUrls[i]!, channel.Writer, session.Token);
-            }
-
-            await foreach (var message in ReadMessagesAsync(channel.Reader, session.Token)
-                .ConfigureAwait(false))
-            {
-                yield return message;
-            }
-        }
-        finally
-        {
-            session.Cancel();
-            await WaitForPumpsAsync(pumpTasks).ConfigureAwait(false);
-            await DeleteSubscriptionsAsync(session.GetSubscriptionArns()).ConfigureAwait(false);
-            await DeleteQueuesAsync(session.GetQueueUrls()).ConfigureAwait(false);
-            RemoveSession(session);
-            channel.Writer.TryComplete();
-            DisposeQueuedMessages(channel);
-            session.Dispose();
-        }
-    }
-
-    private SubscriptionSession CreateSession(CancellationToken cancellationToken)
-    {
-        var session = new SubscriptionSession(cancellationToken);
+        var session = new SubscriptionSession();
 
         lock (_sessions)
         {
@@ -273,6 +253,9 @@ internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions opt
         SubscriptionSession session,
         CancellationToken cancellationToken)
     {
+        var queueName = CreateQueueName(topic, options.QueueNamePrefix);
+        session.AddQueueName(queueName);
+
         CreateQueueResponse response;
 
         using (BeginClientCall())
@@ -280,7 +263,7 @@ internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions opt
             response = await _client.CreateQueueAsync(
                 new CreateQueueRequest
                 {
-                    QueueName = CreateQueueName(topic, options.QueueNamePrefix),
+                    QueueName = queueName,
                     Attributes = new Dictionary<string, string>
                     {
                         [VisibilityTimeoutAttribute] =
@@ -292,7 +275,7 @@ internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions opt
                 .ConfigureAwait(false);
         }
 
-        session.AddQueueUrl(response.QueueUrl);
+        session.SetQueueUrl(queueName, response.QueueUrl);
 
         await SubscribeQueueToTopicAsync(topic, response.QueueUrl, session, cancellationToken)
             .ConfigureAwait(false);
@@ -326,6 +309,8 @@ internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions opt
         await SetQueuePolicyAsync(queueUrl, queueArn, topicArn, cancellationToken)
             .ConfigureAwait(false);
 
+        var subscription = session.AddSubscription(topicArn, queueArn);
+
         using var clientCall = BeginClientCall();
         var response = await _notificationClient!.SubscribeAsync(
             new SubscribeRequest
@@ -341,7 +326,7 @@ internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions opt
             cancellationToken)
             .ConfigureAwait(false);
 
-        session.AddSubscriptionArn(response.SubscriptionArn);
+        subscription.Arn = response.SubscriptionArn;
     }
 
     private async Task<string> GetQueueArnAsync(
@@ -516,30 +501,67 @@ internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions opt
         }
     }
 
-    private async Task DeleteQueuesAsync(IEnumerable<string?> queueUrls)
+    private CancellationTokenSource CreateTeardownCancellation()
+        => new(options.TeardownTimeout, timeProvider);
+
+    private async Task DeleteResourcesAsync(
+        SubscriptionSession session,
+        CancellationToken cancellationToken)
     {
-        foreach (var queueUrl in queueUrls)
+        try
         {
-            await DeleteQueueAsync(queueUrl).ConfigureAwait(false);
+            await DeleteSubscriptionsAsync(session, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await DeleteQueuesAsync(session, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private async Task DeleteSubscriptionsAsync(IEnumerable<string?> subscriptionArns)
+    private async Task DeleteQueuesAsync(
+        SubscriptionSession session,
+        CancellationToken cancellationToken)
+    {
+        foreach (var queueUrl in session.GetQueueUrls())
+        {
+            await DeleteQueueAsync(queueUrl, cancellationToken).ConfigureAwait(false);
+        }
+
+        foreach (var queueName in session.GetUnresolvedQueueNames())
+        {
+            await DeleteQueueByNameAsync(queueName, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task DeleteSubscriptionsAsync(
+        SubscriptionSession session,
+        CancellationToken cancellationToken)
     {
         if (_notificationClient is null)
         {
             return;
         }
 
-        foreach (var subscriptionArn in subscriptionArns)
+        foreach (var subscription in session.GetSubscriptions())
         {
-            await DeleteSubscriptionAsync(subscriptionArn).ConfigureAwait(false);
+            if (subscription.Arn is { } subscriptionArn)
+            {
+                await DeleteSubscriptionAsync(subscriptionArn, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                await DeleteSubscriptionByQueueAsync(subscription, cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
     }
 
-    private async Task DeleteSubscriptionAsync(string? subscriptionArn)
+    private async Task DeleteSubscriptionAsync(
+        string subscriptionArn,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrEmpty(subscriptionArn) || subscriptionArn == "PendingConfirmation")
+        if (subscriptionArn == "PendingConfirmation")
         {
             return;
         }
@@ -547,42 +569,98 @@ internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions opt
         try
         {
             using var clientCall = BeginClientCall();
-            await _notificationClient!.UnsubscribeAsync(subscriptionArn, CancellationToken.None)
+            await _notificationClient!.UnsubscribeAsync(subscriptionArn, cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (NotFoundException)
-        {
-        }
-        catch (ObjectDisposedException)
-        {
-        }
-        catch (AmazonSimpleNotificationServiceException)
+        catch (Exception ex) when (IsTeardownFailure(ex))
         {
         }
     }
 
-    private async Task DeleteQueueAsync(string? queueUrl)
+    private async Task DeleteSubscriptionByQueueAsync(
+        SessionSubscription subscription,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrEmpty(queueUrl))
+        try
         {
-            return;
+            string? nextToken = null;
+
+            do
+            {
+                ListSubscriptionsByTopicResponse response;
+
+                using (BeginClientCall())
+                {
+                    response = await _notificationClient!.ListSubscriptionsByTopicAsync(
+                        new ListSubscriptionsByTopicRequest
+                        {
+                            TopicArn = subscription.TopicArn,
+                            NextToken = nextToken
+                        },
+                        cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                foreach (var topicSubscription in response.Subscriptions ?? [])
+                {
+                    if (topicSubscription.Endpoint == subscription.QueueArn)
+                    {
+                        await DeleteSubscriptionAsync(
+                            topicSubscription.SubscriptionArn,
+                            cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                }
+
+                nextToken = response.NextToken;
+            }
+            while (!string.IsNullOrEmpty(nextToken));
         }
+        catch (Exception ex) when (IsTeardownFailure(ex))
+        {
+        }
+    }
+
+    private async Task DeleteQueueAsync(string queueUrl, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var clientCall = BeginClientCall();
+            await _client.DeleteQueueAsync(queueUrl, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsTeardownFailure(ex))
+        {
+        }
+    }
+
+    private async Task DeleteQueueByNameAsync(
+        string queueName,
+        CancellationToken cancellationToken)
+    {
+        string queueUrl;
 
         try
         {
             using var clientCall = BeginClientCall();
-            await _client.DeleteQueueAsync(queueUrl, CancellationToken.None).ConfigureAwait(false);
+            var response = await _client.GetQueueUrlAsync(queueName, cancellationToken)
+                .ConfigureAwait(false);
+            queueUrl = response.QueueUrl;
         }
-        catch (QueueDoesNotExistException)
+        catch (Exception ex) when (IsTeardownFailure(ex))
         {
+            return;
         }
-        catch (ObjectDisposedException)
-        {
-        }
-        catch (AmazonSQSException)
-        {
-        }
+
+        await DeleteQueueAsync(queueUrl, cancellationToken).ConfigureAwait(false);
     }
+
+    private static bool IsTeardownFailure(Exception exception)
+        => exception is ObjectDisposedException
+            or OperationCanceledException
+            or TimeoutException
+            or HttpRequestException
+            or AmazonClientException
+            or AmazonServiceException;
 
     private static async ValueTask<bool> WriteMessageAsync(
         ChannelWriter<EventMessage> writer,
@@ -640,18 +718,20 @@ internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions opt
         }
     }
 
-    private static async Task WaitForPumpsAsync(Task[] pumpTasks)
+    private static async Task WaitForPumpsAsync(
+        Task?[] pumpTasks,
+        CancellationToken cancellationToken)
     {
         for (var i = 0; i < pumpTasks.Length; i++)
         {
-            if (pumpTasks[i] is null)
+            if (pumpTasks[i] is not { } pumpTask)
             {
                 continue;
             }
 
             try
             {
-                await pumpTasks[i].ConfigureAwait(false);
+                await pumpTask.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -874,50 +954,166 @@ internal sealed class AmazonSqsEventStreamBroker(AmazonSqsEventStreamOptions opt
         public void Dispose() => broker.EndClientCall();
     }
 
-    private sealed class SubscriptionSession(CancellationToken cancellationToken) : IDisposable
+    private sealed class SqsSubscription(
+        AmazonSqsEventStreamBroker broker,
+        SubscriptionSession session,
+        string[] topics,
+        Func<Channel<EventMessage>> createMessageChannel) : IEventStreamSubscription
     {
-        private readonly CancellationTokenSource _cts =
-            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        private readonly string?[] _queueUrls = new string?[topics.Length];
+        private readonly Task?[] _pumpTasks = new Task?[topics.Length];
+        private Channel<EventMessage>? _channel;
+        private int _disposed;
 
-        private readonly List<string> _queueUrls = [];
-        private readonly List<string> _subscriptionArns = [];
+        public async Task StartAsync(CancellationToken startToken)
+        {
+            using var startCts = CancellationTokenSource.CreateLinkedTokenSource(
+                startToken,
+                session.Token);
+
+            for (var i = 0; i < topics.Length; i++)
+            {
+                _queueUrls[i] = await broker
+                    .CreateQueueAsync(topics[i], session, startCts.Token)
+                    .ConfigureAwait(false);
+            }
+
+            if (topics.Length > 1)
+            {
+                _channel = createMessageChannel();
+
+                for (var i = 0; i < topics.Length; i++)
+                {
+                    _pumpTasks[i] = broker.PumpMessagesAsync(
+                        _queueUrls[i]!,
+                        _channel.Writer,
+                        session.Token);
+                }
+            }
+        }
+
+        public async IAsyncEnumerable<EventMessage> ReadEventsAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            ObjectDisposedException.ThrowIf(_disposed == 1, this);
+
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                session.Token);
+
+            var messages = _channel is null
+                ? broker.ReadQueueAsync(_queueUrls[0]!, linked.Token)
+                : ReadMessagesAsync(_channel.Reader, linked.Token);
+
+            await foreach (var message in messages.ConfigureAwait(false))
+            {
+                yield return message;
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 1)
+            {
+                return;
+            }
+
+            try
+            {
+                session.Cancel();
+
+                using var teardown = broker.CreateTeardownCancellation();
+                await broker.DeleteResourcesAsync(session, teardown.Token).ConfigureAwait(false);
+                await WaitForPumpsAsync(_pumpTasks, teardown.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                broker.RemoveSession(session);
+
+                if (_channel is not null)
+                {
+                    _channel.Writer.TryComplete();
+                    DisposeQueuedMessages(_channel);
+                }
+
+                session.Dispose();
+            }
+        }
+    }
+
+    private sealed class SessionSubscription(string topicArn, string queueArn)
+    {
+        private string? _arn;
+
+        public string TopicArn { get; } = topicArn;
+
+        public string QueueArn { get; } = queueArn;
+
+        public string? Arn
+        {
+            get => Volatile.Read(ref _arn);
+            set => Volatile.Write(ref _arn, string.IsNullOrWhiteSpace(value) ? null : value);
+        }
+    }
+
+    private sealed class SubscriptionSession : IDisposable
+    {
+        private readonly CancellationTokenSource _cts = new();
+
+        private readonly Dictionary<string, string?> _queues = [];
+        private readonly List<SessionSubscription> _subscriptions = [];
 
         public CancellationToken Token => _cts.Token;
 
-        public void AddQueueUrl(string queueUrl)
+        public void AddQueueName(string queueName)
         {
-            lock (_queueUrls)
+            lock (_queues)
             {
-                _queueUrls.Add(queueUrl);
+                _queues[queueName] = null;
+            }
+        }
+
+        public void SetQueueUrl(string queueName, string queueUrl)
+        {
+            lock (_queues)
+            {
+                _queues[queueName] = queueUrl;
             }
         }
 
         public string[] GetQueueUrls()
         {
-            lock (_queueUrls)
+            lock (_queues)
             {
-                return [.. _queueUrls];
+                return [.. _queues.Values.OfType<string>()];
             }
         }
 
-        public void AddSubscriptionArn(string? subscriptionArn)
+        public string[] GetUnresolvedQueueNames()
         {
-            if (string.IsNullOrWhiteSpace(subscriptionArn))
+            lock (_queues)
             {
-                return;
-            }
-
-            lock (_subscriptionArns)
-            {
-                _subscriptionArns.Add(subscriptionArn);
+                return [.. _queues.Where(q => q.Value is null).Select(q => q.Key)];
             }
         }
 
-        public string[] GetSubscriptionArns()
+        public SessionSubscription AddSubscription(string topicArn, string queueArn)
         {
-            lock (_subscriptionArns)
+            var subscription = new SessionSubscription(topicArn, queueArn);
+
+            lock (_subscriptions)
             {
-                return [.. _subscriptionArns];
+                _subscriptions.Add(subscription);
+            }
+
+            return subscription;
+        }
+
+        public SessionSubscription[] GetSubscriptions()
+        {
+            lock (_subscriptions)
+            {
+                return [.. _subscriptions];
             }
         }
 

@@ -61,6 +61,12 @@ public partial class MessageBusBuilder
     }
 
     /// <summary>
+    /// Adds a consumer middleware that stays last in the consume pipeline, after the middleware of each consumer.
+    /// </summary>
+    internal void UseConsumeLast(ConsumerMiddlewareConfiguration configuration)
+        => _handlerModifiers.Append(configuration, after: null);
+
+    /// <summary>
     /// Adds a receive middleware to the bus-level inbound pipeline, applied to all transports.
     /// When neither <paramref name="before"/> nor <paramref name="after"/> is specified, the
     /// middleware is appended to the end of the pipeline.

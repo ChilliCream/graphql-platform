@@ -52,40 +52,39 @@ internal sealed class DeleteApiKeyCommand : Command
             }
         }
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Deleting API key '{keyId.EscapeMarkup()}'",
-            "Failed to delete the API key."))
+            "Failed to delete the API key.");
+
+        var data = await client.DeleteApiKeyAsync(keyId, cancellationToken);
+
+        if (data.Errors?.Count > 0)
         {
-            var data = await client.DeleteApiKeyAsync(keyId, cancellationToken);
+            await activity.FailAllAsync();
 
-            if (data.Errors?.Count > 0)
+            foreach (var error in data.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in data.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        IApiKeyNotFoundError err => throw new NitroClientNotFoundException(err.Message),
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    IApiKeyNotFoundError err => throw new NitroClientNotFoundException(err.Message),
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                    return ExitCodes.Error;
-                }
+                console.Error.WriteErrorLine(errorMessage);
+                return ExitCodes.Error;
             }
-
-            if (data.ApiKey is not { } key)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            activity.Success($"Deleted API key '{keyId.EscapeMarkup()}'.");
-
-            resultHolder.SetResult(new ObjectResult(ApiKeyDetailPrompt.From(key).ToObject()));
-
-            return ExitCodes.Success;
         }
+
+        if (data.ApiKey is not { } key)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Success($"Deleted API key '{keyId.EscapeMarkup()}'.");
+
+        resultHolder.SetResult(new ObjectResult(ApiKeyDetailPrompt.From(key).ToObject()));
+
+        return ExitCodes.Success;
     }
 }

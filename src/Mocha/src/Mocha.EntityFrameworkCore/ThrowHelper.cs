@@ -25,6 +25,13 @@ internal static class ThrowHelper
             + "or construct it with options resolved from dependency injection; "
             + "options built by hand are not supported.");
 
+    public static InvalidOperationException SavepointsNotSupported(Type contextType)
+        => new(
+            $"The transaction of '{contextType.FullName}' does not support savepoints, so the message bus cannot "
+            + "undo the changes of a request handler that returns a failure. "
+            + $"Remove {nameof(Mocha.MessageBusHostBuilderExtensions.AddFailureCheck)} or "
+            + $"{nameof(EntityFrameworkCoreBuilderExtensions.UseTransaction)}, or use a provider with savepoints.");
+
     public static ObjectDisposedException OutboxContextDisposed()
         => new(
             nameof(DbContextOutbox),

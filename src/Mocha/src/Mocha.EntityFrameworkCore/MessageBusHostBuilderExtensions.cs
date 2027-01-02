@@ -84,16 +84,21 @@ public static class EntityFrameworkCoreBuilderExtensions
     }
 
     /// <summary>
-    /// Wraps each consumer invocation in a database transaction, committing on success
-    /// and rolling back on failure.
+    /// Wraps each consumer invocation in a database transaction, committing when it completes
+    /// and rolling back when it throws.
     /// </summary>
     /// <param name="builder">The Entity Framework Core builder to configure.</param>
     /// <returns>The same <paramref name="builder"/> instance for chaining.</returns>
     public static IEntityFrameworkCoreBuilder UseTransaction(this IEntityFrameworkCoreBuilder builder)
     {
-        builder.HostBuilder.ConfigureMessageBus(x =>
-            x.UseConsume(EntityFrameworkTransactionConsumeMiddleware.Create(builder.ContextType))
-        );
+        var contextType = builder.ContextType;
+        builder.HostBuilder.ConfigureMessageBus(bus =>
+        {
+            bus.UseConsume(EntityFrameworkTransactionConsumeMiddleware.Create(contextType));
+            bus.UseConsume(
+                EntityFrameworkSavepointConsumeMiddleware.Create(contextType),
+                after: RequestReplyMiddleware.Key);
+        });
         return builder;
     }
 }

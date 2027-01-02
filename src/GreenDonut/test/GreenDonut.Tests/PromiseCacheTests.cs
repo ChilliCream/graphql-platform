@@ -105,6 +105,44 @@ public sealed class PromiseCacheTests
         Assert.Equal(0, cache.Usage);
     }
 
+    [Fact]
+    public async Task GetOrAddTask_Should_CreateNewTask_When_CacheIsCleared()
+    {
+        // arrange
+        var cache = new PromiseCache(size: 10);
+        var key = new PromiseCacheKey("a", "Foo");
+        var pending = cache.GetOrAddTask(key, _ => Promise<string>.Create());
+
+        // act
+        cache.Clear();
+        var created = cache.GetOrAddTask(key, _ => new Promise<string>("Bar"));
+        var cached = cache.GetOrAddTask(key, _ => new Promise<string>("Baz"));
+
+        // assert
+        Assert.True(pending.IsCanceled);
+        Assert.Equal("Bar", await created);
+        Assert.Same(created, cached);
+    }
+
+    [Fact]
+    public void Subscribe_Should_NotReplayEntries_When_CacheIsCleared()
+    {
+        // arrange
+        var cache = new PromiseCache(size: 10);
+        var observed = new List<string>();
+        cache.TryAdd(new PromiseCacheKey("a", "Foo"), new Promise<string>("entry"));
+        cache.Publish("published");
+
+        // act
+        cache.Clear();
+        cache.Subscribe<string>(
+            (_, promise) => observed.Add(promise.Task.Result),
+            skipCacheKeyType: null);
+
+        // assert
+        Assert.Empty(observed);
+    }
+
     [Fact(DisplayName = "Remove: Should not throw any exception")]
     public void RemoveNoException()
     {

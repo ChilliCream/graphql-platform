@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Mocha.Features;
 using Mocha.Middlewares;
 using Mocha.Sagas;
 
@@ -13,6 +14,31 @@ namespace Mocha;
 /// </summary>
 public static class MessageBusHostBuilderExtensions
 {
+    /// <summary>
+    /// Adds a check for non-null request responses assignable to <typeparamref name="TResponse"/>; with
+    /// <c>UseTransaction()</c>, a failure reported by any check undoes the handler's changes and the reply is still
+    /// sent. A request whose declared response type could match a check fails before its handler runs if savepoints
+    /// are unavailable.
+    /// </summary>
+    /// <remarks>
+    /// An interface or <see cref="object"/> response or check can require a savepoint even if no response matches.
+    /// </remarks>
+    /// <typeparam name="TResponse">The response type the check applies to.</typeparam>
+    /// <param name="builder">The host builder.</param>
+    /// <param name="isFailure">Returns <see langword="true"/> when the response is a failure.</param>
+    /// <returns>The builder for method chaining.</returns>
+    public static IMessageBusHostBuilder AddFailureCheck<TResponse>(
+        this IMessageBusHostBuilder builder,
+        Func<TResponse, bool> isFailure)
+        where TResponse : notnull
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(isFailure);
+
+        builder.ConfigureMessageBus(b => b.ConfigureFeature(f => f.GetOrSet<FailureCheckFeature>().Add(isFailure)));
+        return builder;
+    }
+
     /// <summary>
     /// Registers an event handler with the message bus and adds it to the service collection.
     /// </summary>

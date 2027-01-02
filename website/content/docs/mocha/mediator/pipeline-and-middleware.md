@@ -441,9 +441,32 @@ The middleware (key: `"EntityFrameworkTransaction"`):
 2. Begins a database transaction
 3. Calls the next middleware or handler
 4. Commits the transaction on success
-5. Rolls back on any exception
+5. Rolls back on any exception or when a failure check rejects the response
 
 Your command handlers are responsible for calling `SaveChangesAsync` to persist their changes. The middleware handles the transaction lifecycle - your handlers do not need to call `BeginTransactionAsync`, `CommitAsync`, or `RollbackAsync`.
+
+## Roll back when a handler returns a failure
+
+Use `AddFailureCheck<TResponse>` on the mediator to roll back a command's transaction when the handler returns a failure instead of throwing. In this example, if `Success` is `false`, the transaction rolls back and `SendAsync` returns the `OrderResult` to the caller.
+
+```csharp
+builder.Services
+    .AddMediator()
+    .AddFailureCheck<OrderResult>(static result => !result.Success)
+    .UseEntityFrameworkTransactions<AppDbContext>();
+
+public sealed record OrderResult(bool Success);
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options);
+```
+
+The transaction middleware checks the final value of `context.Result` after the inner middleware returns. If inner middleware replaces the handler's response, the replacement counts. By the time outer middleware can change the response, the transaction has already committed or rolled back.
+
+You can register several checks. If any check returns `true`, the transaction rolls back. Otherwise it commits, even if no check matches the response type. A returned failure does not trigger a retry. Exceptions still roll back the transaction and propagate to the caller unless the execution strategy retries the command.
+
+After a rollback, unsaved changes stay in the `DbContext` change tracker, just as they do after an exception. Use a new scope for the next command so it cannot save those changes.
+
+The mediator and the [message bus](../reliability.md#undo-the-changes-of-a-rejected-request) do not share failure checks. Register them separately on each builder.
 
 ## Customizing transaction scope
 
@@ -529,7 +552,9 @@ public sealed class SlowMessageListener : MediatorDiagnosticEventListener
         {
             var elapsed = Stopwatch.GetElapsedTime(_start);
             if (elapsed > TimeSpan.FromSeconds(1))
+            {
                 Console.WriteLine($"Slow message: {messageType.Name} took {elapsed}");
+            }
         }
     }
 }

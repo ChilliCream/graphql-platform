@@ -4,22 +4,21 @@ namespace HotChocolate.AspNetCore;
 
 internal sealed class FileMapTrieNode
 {
-    private List<Entry>? _nodes;
+    private Dictionary<string, FileMapTrieNode>? _nodes;
     private bool _isBound;
 
     public string? FileKey { get; private set; }
 
     public FileMapTrieNode GetOrAddNode(string key)
     {
-        if (TryGetNode(key, out var node))
+        if (!TryGetNode(key, out var node))
         {
-            return node;
+            node = new FileMapTrieNode();
+            _nodes ??= [];
+            _nodes.Add(key, node);
         }
 
-        var entry = new Entry(key);
-        _nodes ??= [];
-        _nodes.Add(entry);
-        return entry.Node;
+        return node;
     }
 
     public bool TryGetNode(string key, [NotNullWhen(true)] out FileMapTrieNode? node)
@@ -32,31 +31,7 @@ internal sealed class FileMapTrieNode
             return false;
         }
 
-        if (_nodes.Count == 1)
-        {
-            var current = _nodes[0];
-
-            if (string.Equals(current.Key, key, StringComparison.Ordinal))
-            {
-                node = current.Node;
-                return true;
-            }
-
-            node = null;
-            return false;
-        }
-
-        foreach (var current in _nodes)
-        {
-            if (string.Equals(current.Key, key, StringComparison.Ordinal))
-            {
-                node = current.Node;
-                return true;
-            }
-        }
-
-        node = null;
-        return false;
+        return _nodes.TryGetValue(key, out node);
     }
 
     public void SetFileKey(string fileKey)
@@ -92,11 +67,5 @@ internal sealed class FileMapTrieNode
 
         _isBound = true;
         return true;
-    }
-
-    private readonly struct Entry(string key)
-    {
-        public readonly string Key = key;
-        public readonly FileMapTrieNode Node = new();
     }
 }
