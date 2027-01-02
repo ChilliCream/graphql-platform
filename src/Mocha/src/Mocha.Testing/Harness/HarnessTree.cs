@@ -186,17 +186,14 @@ internal sealed class HarnessTree
         {
             AppendMessage(text, label: "", NamedMessageOf(message.First()));
 
-            var lines = message
-                .ToLookup(e => e.Kind is AttemptKind.Failed or AttemptKind.Skipped);
-
             // No attempt of a handler failed for a dead letter or a dropped message, so it has no
             // line of its own.
-            foreach (var lost in lines[false])
+            foreach (var lost in message.Where(e => !HasOwnLine(e)))
             {
                 AppendException(text, "     ", lost.Exception);
             }
 
-            var own = lines[true].ToList();
+            var own = message.Where(HasOwnLine).ToList();
 
             for (var i = 0; i < own.Count; i++)
             {
@@ -213,6 +210,9 @@ internal sealed class HarnessTree
 
         return text.ToString().TrimStart('\n');
     }
+
+    private static bool HasOwnLine(AttemptEntry entry)
+        => entry.Kind is AttemptKind.Failed or AttemptKind.Skipped;
 
     // A skipped message that cannot be read is named as its envelope says.
     private Message NamedMessageOf(AttemptEntry entry)

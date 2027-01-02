@@ -83,6 +83,8 @@ public abstract partial class HarnessContractTests
         Assert.Equal("o1", Assert.Single(host.Harness.Skipped<ProcessPayment>()).Message.OrderId);
         Assert.Empty(host.Harness.Failed());
         Assert.Empty(host.Harness.DeadLettered());
+        // Nothing but the skipped message, which was read, can fail the check.
+        Assert.Null(Record.Exception(host.Harness.Verify));
     }
 
     [Fact]
