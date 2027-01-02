@@ -77,8 +77,6 @@ internal sealed class PostgresMessageOutboxQueries
     /// </summary>
     public string DeleteAllEvents { get; set; } = null!;
 
-    public string ReadEvents { get; set; } = null!;
-
     /// <summary>
     /// Creates a new <see cref="PostgresMessageOutboxQueries"/> instance with SQL queries built from the provided table metadata.
     /// </summary>
@@ -196,12 +194,6 @@ internal sealed class PostgresMessageOutboxQueries
             DeleteAllEvents = $"""
                 DELETE FROM {table}
                 WHERE "{t.Id}" IN (SELECT "{t.Id}" FROM {table} ORDER BY "{t.Id}" FOR UPDATE);
-                """,
-
-            ReadEvents = $"""
-                SELECT "{t.Id}", "{t.Envelope}", "{t.TimesSent}", "{t.TransactionId}"
-                FROM {table}
-                ORDER BY "{t.Id}";
                 """
         };
 
