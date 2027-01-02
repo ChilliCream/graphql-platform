@@ -71,7 +71,7 @@ public static class SchedulingServiceCollectionExtensions
 
         builder.Services.AddSingleton<ScheduledMessageWorker>();
 
-        builder.Services.AddMessagingHostedService<ScheduledMessageWorker>(MessagingWorkers.Scheduler);
+        builder.Services.AddMessagingHostedService<ScheduledMessageWorker>();
 
         // Unlike a repeated dispatcher, a repeated store would be cleared once per registration.
         if (!builder.Services.Any(descriptor =>

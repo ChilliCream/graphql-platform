@@ -50,7 +50,7 @@ public sealed class MessageBusTestHarness
             throw ThrowHelper.MessageBusAlreadyRunning();
         }
 
-        var workers = _services.GetMessagingHostedServices(MessagingWorkers.All).ToArray();
+        var workers = _services.GetMessagingHostedServices().ToArray();
 
         // Resolved after the workers, so the container disposes it first and it can stop them.
         var lifetime = _services.GetRequiredService<HarnessBusLifetime>();

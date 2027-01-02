@@ -109,9 +109,7 @@ public static class OutboxServiceCollectionExtensions
 
         builder.Services.AddKeyedSingleton(contextType, static (sp, key) =>
             new PostgresMessageBusOutboxWorker(sp.GetRequiredKeyedService<PostgresOutboxProcessor>(key)));
-        builder.Services.AddMessagingHostedService<PostgresMessageBusOutboxWorker>(
-            MessagingWorkers.Outbox,
-            contextType);
+        builder.Services.AddMessagingHostedService<PostgresMessageBusOutboxWorker>(contextType);
 
         builder.Services.AddSingleton<IPendingMessageStore>(sp =>
         {

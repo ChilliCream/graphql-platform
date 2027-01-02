@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.Events;
 using Mocha.Middlewares;
+using Mocha.Transport.InMemory.Scheduling;
 using static Mocha.MessageDeliveryKind;
 
 namespace Mocha.Transport.InMemory.Tests.Scheduling;
@@ -399,7 +400,10 @@ public sealed class InMemorySchedulingTests
                 b.AddDiagnosticEventListener(recorder);
                 AddTraceparent(b, traceId);
             });
-        worker = env.Provider.GetMessagingHostedServices(MessagingWorkers.Scheduler).Single();
+        worker = env.Provider
+            .GetMessagingHostedServices()
+            .OfType<InMemoryScheduledMessageWorker>()
+            .Single();
         await PublishScheduledAsync(env.Provider, s_start.AddMinutes(5));
 
         // act

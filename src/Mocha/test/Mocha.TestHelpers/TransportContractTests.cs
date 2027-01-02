@@ -114,9 +114,11 @@ public abstract class TransportContractTests
         {
             await bus.Runtime.StartAsync(TestToken).ConfigureAwait(false);
 
-            var schedulers = bus.Services.GetMessagingHostedServices(MessagingWorkers.Scheduler);
+            var workers = bus.Services
+                .GetMessagingHostedServices()
+                .Where(worker => worker is not MessagingRuntimeHostedService);
 
-            foreach (var worker in schedulers)
+            foreach (var worker in workers)
             {
                 await worker.StartAsync(TestToken).ConfigureAwait(false);
             }

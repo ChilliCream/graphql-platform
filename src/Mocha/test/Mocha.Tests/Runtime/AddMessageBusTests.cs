@@ -38,10 +38,14 @@ public sealed class AddMessageBusTests
 
         // act
         var hosted = provider.GetServices<IHostedService>().OfType<MessagingRuntimeHostedService>();
-        var workers = provider.GetMessagingHostedServices(MessagingWorkers.Runtime);
+        var workers = provider.GetMessagingHostedServices();
 
         // assert
-        Assert.Same(Assert.Single(hosted), Assert.Single(workers));
+        var runtime = Assert.Single(hosted);
+        Assert.Collection(
+            workers,
+            worker => Assert.Same(runtime, worker),
+            worker => Assert.Equal("InMemoryScheduledMessageWorker", worker.GetType().Name));
     }
 
     [Fact]
@@ -202,7 +206,10 @@ public sealed class AddMessageBusTests
         Assert.Equal(2, runtime.Transports.Length);
         Assert.Contains(runtime.Transports[0].ReceiveEndpoints, e => e.Kind == ReceiveEndpointKind.Default);
         Assert.DoesNotContain(runtime.Transports[1].ReceiveEndpoints, e => e.Kind == ReceiveEndpointKind.Default);
-        Assert.Single(provider.GetMessagingHostedServices(MessagingWorkers.Scheduler));
+        Assert.Collection(
+            provider.GetMessagingHostedServices(),
+            worker => Assert.IsType<MessagingRuntimeHostedService>(worker),
+            worker => Assert.Equal("InMemoryScheduledMessageWorker", worker.GetType().Name));
     }
 
     [Fact]

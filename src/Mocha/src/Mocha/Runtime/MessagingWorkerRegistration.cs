@@ -4,45 +4,18 @@ using Microsoft.Extensions.Hosting;
 namespace Mocha;
 
 /// <summary>
-/// Selects which messaging services to run when controlling their lifetime explicitly.
-/// </summary>
-[Flags]
-public enum MessagingWorkers
-{
-    /// <summary>No workers.</summary>
-    None = 0,
-
-    /// <summary>The bus runtime and its transports.</summary>
-    Runtime = 1,
-
-    /// <summary>Scheduled delivery workers.</summary>
-    Scheduler = 2,
-
-    /// <summary>Inbox cleanup workers.</summary>
-    Inbox = 4,
-
-    /// <summary>Outbox forwarding workers.</summary>
-    Outbox = 8,
-
-    /// <summary>All messaging services.</summary>
-    All = Runtime | Scheduler | Inbox | Outbox
-}
-
-/// <summary>
 /// Registers messaging workers for both the generic host and explicit lifecycle management.
 /// </summary>
 public static class MessagingWorkerServiceCollectionExtensions
 {
     /// <summary>
-    /// Resolves only the selected messaging workers, in registration order.
+    /// Resolves the messaging workers, in registration order.
     /// </summary>
     public static IEnumerable<IMessagingHostedService> GetMessagingHostedServices(
-        this IServiceProvider services,
-        MessagingWorkers workers)
+        this IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(services);
         return services.GetServices<MessagingWorkerRegistration>()
-            .Where(registration => (registration.Kind & workers) != 0)
             .Select(registration => registration.Resolve(services));
     }
 
@@ -52,7 +25,6 @@ public static class MessagingWorkerServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddMessagingHostedService<T>(
         this IServiceCollection services,
-        MessagingWorkers kind,
         object? serviceKey = null)
         where T : class, IMessagingHostedService
     {
@@ -71,7 +43,7 @@ public static class MessagingWorkerServiceCollectionExtensions
                 ? provider.GetRequiredService<T>()
                 : provider.GetRequiredKeyedService<T>(serviceKey);
 
-        services.AddSingleton(new MessagingWorkerRegistration(typeof(T), serviceKey, kind, Resolve));
+        services.AddSingleton(new MessagingWorkerRegistration(typeof(T), serviceKey, Resolve));
         services.AddSingleton<IHostedService>(provider =>
         {
             var worker = Resolve(provider);
@@ -96,5 +68,4 @@ public static class MessagingWorkerServiceCollectionExtensions
 internal sealed record MessagingWorkerRegistration(
     Type Type,
     object? Key,
-    MessagingWorkers Kind,
     Func<IServiceProvider, IMessagingHostedService> Resolve);

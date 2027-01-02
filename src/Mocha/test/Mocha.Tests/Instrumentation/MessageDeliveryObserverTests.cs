@@ -183,7 +183,7 @@ public sealed class MessageDeliveryObserverTests
             .AddInMemory();
         configure?.Invoke(builder);
         var provider = builder.Services.BuildServiceProvider(validateScopes: true);
-        foreach (var service in provider.GetMessagingHostedServices(MessagingWorkers.All))
+        foreach (var service in provider.GetMessagingHostedServices())
         {
             await service.StartAsync(TestToken);
         }

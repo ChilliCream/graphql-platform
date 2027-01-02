@@ -79,7 +79,7 @@ public sealed class MessageBusTestHarnessTests
         services.AddMessageBus().AddInMemory();
         services
             .AddKeyedSingleton("disposable", (_, _) => new DisposableWorker("one", calls))
-            .AddMessagingHostedService<DisposableWorker>(MessagingWorkers.Outbox, "disposable");
+            .AddMessagingHostedService<DisposableWorker>("disposable");
         AddWorker(services, new Worker("two", calls) { FailsToStop = true });
         var provider = services.BuildServiceProvider();
         await provider.GetRequiredService<MessageBusTestHarness>().StartAsync(CT);
@@ -180,7 +180,7 @@ public sealed class MessageBusTestHarnessTests
     private static void AddWorker(IServiceCollection services, Worker worker)
         => services
             .AddKeyedSingleton(worker.Name, worker)
-            .AddMessagingHostedService<Worker>(MessagingWorkers.Outbox, worker.Name);
+            .AddMessagingHostedService<Worker>(worker.Name);
 
     [Fact]
     public async Task WaitUntilIdleAsync_Should_Throw_When_NoHarnessIsGiven()

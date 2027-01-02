@@ -300,10 +300,11 @@ public sealed class ClearMessagesTests
             var runtime = (MessagingRuntime)services.GetRequiredService<IMessagingRuntime>();
             await runtime.StartAsync(TestToken);
 
-            foreach (var worker in services.GetMessagingHostedServices(MessagingWorkers.Scheduler))
-            {
-                await worker.StartAsync(TestToken);
-            }
+            await services
+                .GetMessagingHostedServices()
+                .OfType<InMemoryScheduledMessageWorker>()
+                .Single()
+                .StartAsync(TestToken);
 
             return new TestBus(services, probe, gate, deliveries, time, store);
         }

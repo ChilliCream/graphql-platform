@@ -333,7 +333,7 @@ public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
             deliveries,
             logs.Collector,
             deleteIsBlocked.Task);
-        await host.StartAsync(MessagingWorkers.Runtime);
+        await host.StartRuntimeAsync();
         return host;
     }
 
@@ -447,17 +447,12 @@ public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
         public MessagingRuntime Runtime
             => (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
 
-        public async Task StartAsync(MessagingWorkers workers)
-        {
-            foreach (var worker in provider.GetMessagingHostedServices(workers))
-            {
-                await worker.StartAsync(TestToken);
-                _workers.Add(worker);
-            }
-        }
+        public Task StartRuntimeAsync()
+            => StartAsync(worker => worker is MessagingRuntimeHostedService);
 
         public Task StartWorkersAsync()
-            => StartAsync(MessagingWorkers.Outbox | MessagingWorkers.Scheduler);
+            => StartAsync(
+                worker => worker is PostgresMessageBusOutboxWorker or ScheduledMessageWorker);
 
         public Task ClearAsync(CancellationToken cancellationToken)
             => Runtime
@@ -540,6 +535,15 @@ public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
 
         public IEnumerable<PostgresException> DatabaseErrors()
             => logs.GetSnapshot().Select(record => record.Exception).OfType<PostgresException>();
+
+        private async Task StartAsync(Func<IMessagingHostedService, bool> isSelected)
+        {
+            foreach (var worker in provider.GetMessagingHostedServices().Where(isSelected))
+            {
+                await worker.StartAsync(TestToken);
+                _workers.Add(worker);
+            }
+        }
 
         public async ValueTask DisposeAsync()
         {

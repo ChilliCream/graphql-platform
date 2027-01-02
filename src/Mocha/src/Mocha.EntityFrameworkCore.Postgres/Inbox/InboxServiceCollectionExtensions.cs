@@ -75,7 +75,7 @@ public static class InboxServiceCollectionExtensions
                 sp.GetRequiredService<ILogger<InboxCleanupProcessor>>(),
                 sp.GetRequiredService<ILogger<MessageBusInboxWorker>>()));
 
-        builder.Services.AddMessagingHostedService<MessageBusInboxWorker>(MessagingWorkers.Inbox);
+        builder.Services.AddMessagingHostedService<MessageBusInboxWorker>();
 
         builder.Services.TryAddScoped<IMessageInbox>(sp =>
             PostgresMessageInbox.Create(contextType, builder.Name, sp));

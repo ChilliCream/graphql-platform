@@ -57,7 +57,7 @@ public static class MessageBusServiceCollectionExtensions
         });
 
         services.AddSingleton<MessagingRuntimeHostedService>();
-        services.AddMessagingHostedService<MessagingRuntimeHostedService>(MessagingWorkers.Runtime);
+        services.AddMessagingHostedService<MessagingRuntimeHostedService>();
 
         return new MessageBusHostBuilder(services, string.Empty);
     }
