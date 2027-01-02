@@ -657,6 +657,27 @@ public sealed class WorkLedgerTests
         Assert.Equal([scheduled with { Exception = failure }], Unknown(ledger));
     }
 
+    // Only a cancellation that took the message back answers what became of the scheduling.
+    [Theory]
+    [InlineData(MessageDeliveryKind.ScheduleRolledBack, 1)]
+    [InlineData(MessageDeliveryKind.ScheduleCommitted, 0)]
+    public void Unknown_Should_FollowTheOutcome_When_ALaterTransactionCancels(
+        MessageDeliveryKind outcome,
+        int unknown)
+    {
+        // arrange
+        var ledger = new WorkLedger(new FakeTimeProvider(s_later));
+        ledger.Account(ScheduledInTransaction("t1", s_later));
+        ledger.Account(Outcome(MessageDeliveryKind.ScheduleOutcomeUnknown, "t1"));
+        ledger.Account(CancelledInTransaction("t1", s_otherTransaction));
+
+        // act
+        ledger.Account(Outcome(outcome, "t1") with { TransactionId = s_otherTransaction });
+
+        // assert
+        Assert.Equal(unknown, Unknown(ledger).Count);
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]

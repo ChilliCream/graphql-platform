@@ -714,8 +714,16 @@ internal sealed class WorkLedger(TimeProvider clock)
             return;
         }
 
-        _unknownSchedules.Remove(token);
         var isCommitted = item.Delivery == MessageDeliveryKind.ScheduleCommitted;
+
+        // Only the transaction whose outcome was lost can tell it, unless another one has taken
+        // the message back.
+        if ((isCancellation && isCommitted)
+            || (_unknownSchedules.TryGetValue(token, out var unknown)
+                && unknown.TransactionId == transaction))
+        {
+            _unknownSchedules.Remove(token);
+        }
 
         if (_uncommitted.TryGetValue(token, out var scheduling)
             && scheduling.TransactionId == transaction)

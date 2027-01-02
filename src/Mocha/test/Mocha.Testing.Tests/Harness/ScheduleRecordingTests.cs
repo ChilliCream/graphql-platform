@@ -8,6 +8,7 @@ public sealed class ScheduleRecordingTests
     private const string Token = "postgres-scheduler:t1";
 
     private static readonly Guid s_transaction = new("0199a000-0000-7000-8000-0000000000a1");
+    private static readonly Guid s_otherTransaction = new("0199a000-0000-7000-8000-0000000000a2");
     private static readonly DateTimeOffset s_due = new(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     private static CancellationToken CT => TestContext.Current.CancellationToken;
@@ -64,6 +65,32 @@ public sealed class ScheduleRecordingTests
 
         // assert
         Assert.Empty(recorder.Outgoing(OutgoingKind.Scheduled, "harness.Scheduled"));
+    }
+
+    // An application-owned transaction can report its outcome after a later one did.
+    [Fact]
+    public void Outgoing_Should_HoldOneEntry_When_ALaterCancellationRollsBackBeforeTheCommit()
+    {
+        // arrange
+        var recorder = new HarnessRecorder(new FakeTimeProvider(s_due.AddHours(-1)));
+        Schedule(recorder, new OrderPlaced("o1"), s_transaction);
+        recorder.Record(
+            Outcome(MessageDeliveryKind.ScheduleCancelled) with
+            {
+                TransactionId = s_otherTransaction
+            });
+
+        // act
+        recorder.Record(
+            Outcome(MessageDeliveryKind.ScheduleRolledBack) with
+            {
+                TransactionId = s_otherTransaction
+            });
+        recorder.Record(Outcome(MessageDeliveryKind.ScheduleCommitted));
+
+        // assert
+        var entry = Assert.Single(recorder.Outgoing(OutgoingKind.Scheduled, "harness.Scheduled"));
+        Assert.Equal(new OrderPlaced("o1"), entry.Message);
     }
 
     [Fact]

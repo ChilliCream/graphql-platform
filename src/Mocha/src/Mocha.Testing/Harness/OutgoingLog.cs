@@ -94,7 +94,11 @@ internal sealed class OutgoingLog
                 Add(committed.Place, OutgoingKind.Scheduled, committed.Scheduled, viaOutbox: false);
                 break;
 
-            case MessageDeliveryKind.ScheduleRolledBack when item.Token is { } token:
+            // The rollback of another transaction, which cancelled the message, keeps the entry.
+            case MessageDeliveryKind.ScheduleRolledBack
+                when item.Token is { } token
+                    && _uncommitted.TryGetValue(token, out var entry)
+                    && entry.Scheduled.TransactionId == item.TransactionId:
                 _uncommitted.Remove(token);
                 break;
         }
