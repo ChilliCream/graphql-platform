@@ -106,6 +106,17 @@ public abstract class TransportContractTests
     /// </summary>
     protected virtual FakeTimeProvider? CreateClock() => null;
 
+    /// <summary>
+    /// Gets whether the copies of one send share their delivery id, which the broker and the queue address
+    /// then tell apart.
+    /// </summary>
+    protected virtual bool CopiesShareDeliveryId => false;
+
+    /// <summary>
+    /// Gets what the transport lacks to deliver a message to one consumer again, or <c>null</c>.
+    /// </summary>
+    protected virtual string? MissingRedelivery => null;
+
     protected async Task<ContractBus> StartBusAsync(
         DeliveryRecorder recorder,
         ContractTopology topology,
@@ -240,7 +251,7 @@ public abstract class TransportContractTests
             ContractTopology.Conventions,
             b => b.AddRequestHandler<PaymentHandler>()).ConfigureAwait(false);
         await using var busDisposal = bus.ConfigureAwait(false);
-        var queue = bus.ConsumedQueues.Single(q => q != bus.ReplyQueue).AbsolutePath;
+        var queue = DeliveryFact.GetQueue(bus.ConsumedQueues.Single(q => q != bus.ReplyQueue));
 
         // act
         await SendAsync(bus, "send").ConfigureAwait(false);
@@ -268,8 +279,8 @@ public abstract class TransportContractTests
             ContractTopology.Conventions,
             b => b.AddRequestHandler<GetOrderStatusHandler>()).ConfigureAwait(false);
         await using var busDisposal = bus.ConfigureAwait(false);
-        var handlerQueue = bus.ConsumedQueues.Single(q => q != bus.ReplyQueue).AbsolutePath;
-        var replyQueue = bus.ReplyQueue.AbsolutePath;
+        var handlerQueue = DeliveryFact.GetQueue(bus.ConsumedQueues.Single(q => q != bus.ReplyQueue));
+        var replyQueue = DeliveryFact.GetQueue(bus.ReplyQueue);
 
         // act
         await bus
@@ -525,7 +536,12 @@ public abstract class TransportContractTests
 
         // assert
         var enqueued = recorder.Of(Enqueued);
-        var failedQueue = enqueued.Single(f => f.DeliveryId == redelivered.DeliveryId).Address!;
+        var failedQueue = bus.Transport.ReceiveEndpoints
+            .Single(
+                e => bus.Runtime.Router
+                    .GetInboundByEndpoint(e)
+                    .Any(route => route.Consumer == ConsumerOf<FlakyOrderHandler>(bus)))
+            .Source.Address;
         var subscribed = bus.ConsumedQueues.Where(q => q != bus.ReplyQueue);
         Assert.Equal(
             subscribed.Append(failedQueue).Order(ContractBus.AddressOrder),
@@ -533,6 +549,7 @@ public abstract class TransportContractTests
         Assert.Equal(
             enqueued.Select(f => f.DeliveryId).Order(),
             recorder.Of(HandlerStarted).Select(f => f.DeliveryId).Order());
+        Assert.Contains((failedQueue, redelivered.DeliveryId), enqueued.Select(f => (f.Address!, f.DeliveryId)));
     }
 
     [Fact]
@@ -555,13 +572,16 @@ public abstract class TransportContractTests
         var enqueued = recorder.Of(Enqueued);
         var copies = enqueued.Select(f => (f.Queue!, f.DeliveryId, f.Broker)).Order().ToArray();
         Assert.All(enqueued, f => Assert.True(Guid.TryParseExact(f.DeliveryId, "D", out _)));
-        Assert.Equal(2, enqueued.Select(f => f.DeliveryId).Distinct().Count());
+        Assert.Equal(
+            CopiesShareDeliveryId ? 1 : 2,
+            enqueued.Select(f => f.DeliveryId).Distinct().Count());
         Assert.Equal(
             copies,
             recorder.Of(Acknowledged).Select(f => (f.Queue!, f.DeliveryId, f.Broker)).Order());
         Assert.Equal(
             enqueued.Select(f => f.DeliveryId).Order(),
             recorder.Of(HandlerStarted).Select(f => f.DeliveryId).Order());
+        Assert.DoesNotContain(recorder.Facts, f => f.IsDeliveryIdCreatedOnReceive);
     }
 
     [Fact]
@@ -613,7 +633,7 @@ public abstract class TransportContractTests
         await secondBus.Runtime.StopAsync(TestToken).ConfigureAwait(false);
 
         // assert
-        Assert.Equal(first.Of(Enqueued).Single().Address, second.Of(Enqueued).Single().Address);
+        Assert.Equal(first.Of(Enqueued).Single().Queue, second.Of(Enqueued).Single().Queue);
         var firstBroker = Assert.Single(Brokers(first));
         var secondBroker = Assert.Single(Brokers(second));
         Assert.NotEqual(firstBroker, secondBroker);
@@ -627,6 +647,8 @@ public abstract class TransportContractTests
     [Fact]
     public async Task RedeliverAsync_Should_RunOnlyTheNamedHandler_When_TwoShareTheEndpoint()
     {
+        SkipWithoutRedelivery();
+
         // arrange
         var recorder = new DeliveryRecorder();
         var runs = new HandlerRuns();
@@ -649,6 +671,8 @@ public abstract class TransportContractTests
     [Fact]
     public async Task RedeliverAsync_Should_LeaveTheNextMessageToEveryHandler_When_ItReturned()
     {
+        SkipWithoutRedelivery();
+
         // arrange
         var recorder = new DeliveryRecorder();
         var runs = new HandlerRuns();
@@ -678,6 +702,8 @@ public abstract class TransportContractTests
     [Fact]
     public async Task RedeliverAsync_Should_ReportTheGivenDeliveryId_When_TheHandlerSucceeds()
     {
+        SkipWithoutRedelivery();
+
         // arrange
         var recorder = new DeliveryRecorder();
         var runs = new HandlerRuns();
@@ -702,6 +728,8 @@ public abstract class TransportContractTests
     [Fact]
     public async Task RedeliverAsync_Should_RetryAndMoveToTheErrorQueue_When_TheHandlerFails()
     {
+        SkipWithoutRedelivery();
+
         // arrange
         var recorder = new DeliveryRecorder();
         var runs = new HandlerRuns();
@@ -731,6 +759,8 @@ public abstract class TransportContractTests
     [Fact]
     public async Task RedeliverAsync_Should_NotChangeTheEnvelope_When_ThePipelineWritesHeaders()
     {
+        SkipWithoutRedelivery();
+
         // arrange
         var recorder = new DeliveryRecorder();
         var runs = new HandlerRuns();
@@ -756,6 +786,8 @@ public abstract class TransportContractTests
     [Fact]
     public async Task RedeliverAsync_Should_AnswerTheRequestAgain_When_TheMessageIsARequest()
     {
+        SkipWithoutRedelivery();
+
         // arrange
         var recorder = new DeliveryRecorder();
         var runs = new HandlerRuns();
@@ -767,7 +799,7 @@ public abstract class TransportContractTests
         await using var busDisposal = bus.ConfigureAwait(false);
         var endpoint = bus.Transport.ReceiveEndpoints
             .Single(e => e.Source.Address != bus.ReplyQueue);
-        var replyQueue = bus.ReplyQueue.AbsolutePath;
+        var replyQueue = DeliveryFact.GetQueue(bus.ReplyQueue);
         await RequestStatusAsync(bus, "first").ConfigureAwait(false);
         var envelope = runs.Of<GetOrderStatusHandler>()[0].Envelope;
 
@@ -786,6 +818,8 @@ public abstract class TransportContractTests
     [Fact]
     public async Task RedeliverAsync_Should_ThrowInvalidOperation_When_TheEndpointIsStopped()
     {
+        SkipWithoutRedelivery();
+
         // arrange
         var recorder = new DeliveryRecorder();
         var runs = new HandlerRuns();
@@ -810,6 +844,8 @@ public abstract class TransportContractTests
     [Fact]
     public async Task RedeliverAsync_Should_ThrowArgument_When_TheConsumerHasNoRouteAtTheEndpoint()
     {
+        SkipWithoutRedelivery();
+
         // arrange
         var recorder = new DeliveryRecorder();
         var runs = new HandlerRuns();
@@ -832,6 +868,14 @@ public abstract class TransportContractTests
             error.Message);
         Assert.Empty(runs.Of<OrderErrorConsumer>());
         Assert.Single(runs.Of<FirstOrderHandler>());
+    }
+
+    private void SkipWithoutRedelivery()
+    {
+        if (MissingRedelivery is { } missing)
+        {
+            Assert.Skip(missing);
+        }
     }
 
     private Task<ContractBus> StartSharedQueueAsync(
@@ -885,7 +929,7 @@ public abstract class TransportContractTests
 
     private static ReceiveEndpoint OrdersEndpoint(ContractBus bus)
         => bus.Transport.ReceiveEndpoints
-            .Single(e => e.Source.Address.AbsolutePath == $"/q/{OrdersQueue}");
+            .Single(e => DeliveryFact.GetQueue(e.Source.Address) == $"/q/{OrdersQueue}");
 
     private static Consumer ConsumerOf<THandler>(ContractBus bus)
         => bus.Runtime.Consumers.Single(c => c.Identity == typeof(THandler));

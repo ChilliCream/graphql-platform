@@ -21,7 +21,17 @@ public sealed record DeliveryFact(
 
     public bool IsDeliveryIdCreatedOnReceive { get; init; }
 
-    public string? Queue => Address?.AbsolutePath;
+    /// <summary>
+    /// Gets the path of a queue address from <c>/q/</c> on, without the virtual host before it.
+    /// </summary>
+    public static string GetQueue(Uri address)
+    {
+        var path = address.AbsolutePath;
+        var start = path.LastIndexOf("/q/", StringComparison.Ordinal);
+        return start < 0 ? path : path[start..];
+    }
+
+    public string? Queue => Address is null ? null : GetQueue(Address);
 
     public override string ToString()
         => $"#{Sequence} {Kind} message={MessageId} queue={Queue} token={Token} "

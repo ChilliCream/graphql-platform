@@ -5,18 +5,64 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Exceptions;
 using static Mocha.MessageDeliveryKind;
-using static Mocha.TestHelpers.TransportContractTests;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 
 [Collection(RabbitMQCollections.Messaging)]
-public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
+public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture) : TransportContractTests
 {
     private const string DeliveryIdHeader = "x-mocha-delivery-id";
-    private const string Queue = "contract-unconsumed";
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
+    private int _buses;
 
-    private static CancellationToken TestToken => TestContext.Current.CancellationToken;
+    protected override bool CopiesShareDeliveryId => true;
+
+    protected override string? MissingRedelivery
+        => "The RabbitMQ transport does not implement ReceiveEndpoint.RedeliverAsync.";
+
+    protected override async Task<ContractBus> CreateBusAsync(
+        ContractTopology topology,
+        Action<IMessageBusHostBuilder> configure)
+    {
+        // Each bus of a test has a virtual host of its own.
+        var vhost = await fixture.CreateVhostAsync($"contract{++_buses}");
+        var builder = new ServiceCollection()
+            .AddSingleton(vhost.ConnectionFactory)
+            .AddMessageBus();
+        configure(builder);
+        builder.AddRabbitMQ(t => Configure(t, topology));
+
+        return new ContractBus(builder.Services.BuildServiceProvider(), vhost.DisposeAsync);
+    }
+
+    [Theory]
+    [InlineData("x-consistent-hash", null)]
+    [InlineData(RabbitMQExchangeType.Topic, "unrouted")]
+    public void ReportsQueueDeliveries_Should_BeFalse_When_TheQueuesOfAnExchangeCannotBeTold(
+        string type,
+        string? alternateExchange)
+    {
+        // arrange
+        var builder = new ServiceCollection()
+            .AddMessageBus()
+            .AddRabbitMQ(
+                t =>
+                {
+                    t.ConnectionProvider(_ => new VirtualHostProvider("/"));
+                    var exchange = t.DeclareExchange("orders").Type(type);
+                    if (alternateExchange is not null)
+                    {
+                        exchange.AlternateExchange(alternateExchange);
+                    }
+                });
+
+        // act
+        var runtime = builder.BuildRuntime();
+
+        // assert
+        var transport = runtime.Transports.OfType<RabbitMQMessagingTransport>().Single();
+        Assert.False(transport.ReportsQueueDeliveries);
+    }
 
     [Fact]
     public async Task PublishAsync_Should_ReportOneIdAtTwoQueues_When_TwoQueuesSubscribe()
@@ -61,7 +107,7 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
 
         // assert
         var enqueued = Assert.Single(recorder.Of(Enqueued));
-        Assert.Equal($"/{vhost.VhostName}/q/{Queue}", enqueued.Queue);
+        Assert.Equal($"/q/{UnconsumedQueue}", enqueued.Queue);
         Assert.Equal(enqueued.DeliveryId, await TakeDeliveryIdAsync(vhost));
     }
 
@@ -91,7 +137,7 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
         {
             await using var channel = await connection.CreateChannelAsync(
                 cancellationToken: TestToken);
-            await channel.QueueDeleteAsync(Queue, cancellationToken: TestToken);
+            await channel.QueueDeleteAsync(UnconsumedQueue, cancellationToken: TestToken);
         }
 
         // act
@@ -241,7 +287,7 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
                 new ProcessPayment { OrderId = "large", Amount = 1 },
                 new SendOptions
                 {
-                    Endpoint = new Uri($"queue:{Queue}"),
+                    Endpoint = new Uri($"queue:{UnconsumedQueue}"),
                     Headers = new() { ["x-big"] = new string('x', 200_000) }
                 },
                 TestToken));
@@ -262,7 +308,7 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
             vhost,
             b => b.AddDiagnosticEventListener(recorder),
             t => t
-                .DeclareQueue(Queue)
+                .DeclareQueue(UnconsumedQueue)
                 .WithArgument("x-queue-type", "classic")
                 .WithArgument("x-max-length", 1)
                 .WithArgument("x-overflow", "reject-publish"));
@@ -366,6 +412,63 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
         Assert.Equal(expected, transport.Broker);
     }
 
+    private static void Configure(
+        IRabbitMQMessagingTransportDescriptor transport,
+        ContractTopology topology)
+    {
+        switch (topology)
+        {
+            case ContractTopology.Conventions:
+                break;
+
+            case ContractTopology.UnconsumedQueue:
+                transport.DeclareQueue(UnconsumedQueue);
+                transport
+                    .DispatchEndpoint("contract-unconsumed-dispatch")
+                    .ToQueue(UnconsumedQueue)
+                    .Send<ProcessPayment>();
+                break;
+
+            case ContractTopology.UnhandledMessage:
+                transport.Endpoint(OrdersQueue).Handler<FirstOrderHandler>();
+                transport
+                    .DispatchEndpoint("contract-unhandled-dispatch")
+                    .ToQueue(OrdersQueue)
+                    .Send<ProcessPayment>();
+                break;
+
+            case ContractTopology.NoErrorQueue:
+                transport.Endpoint(OrdersQueue).Handler<FailingOrderHandler>().DisableFaultEndpoint();
+                break;
+
+            case ContractTopology.UnconsumedErrorQueue:
+                transport.Endpoint(OrdersQueue).Handler<FailingOrderHandler>();
+                break;
+
+            case ContractTopology.ConsumedErrorQueue:
+                transport.Endpoint(OrdersQueue).Handler<FailingOrderHandler>();
+                transport
+                    .Queue(OrdersErrorQueue)
+                    .Kind(ReceiveEndpointKind.Error)
+                    .Consumer<OrderErrorConsumer>();
+                break;
+
+            case ContractTopology.SharedQueue:
+                transport
+                    .Endpoint(OrdersQueue)
+                    .Handler<FirstOrderHandler>()
+                    .Handler<OutageOrderHandler>();
+                transport
+                    .Queue(OrdersErrorQueue)
+                    .Kind(ReceiveEndpointKind.Error)
+                    .Consumer<OrderErrorConsumer>();
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(topology), topology, null);
+        }
+    }
+
     private static Task<TestBus> StartAsync(
         VhostContext vhost,
         Action<IMessageBusHostBuilder> configure,
@@ -405,7 +508,7 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
             bus,
             b => b.SendAsync(
                 new ProcessPayment { OrderId = "unconsumed", Amount = 1 },
-                new SendOptions { Endpoint = new Uri($"queue:{Queue}") },
+                new SendOptions { Endpoint = new Uri($"queue:{UnconsumedQueue}") },
                 TestToken));
 
     private static Task SendOrderAsync(TestBus bus, CancellationToken? cancellationToken = null)
@@ -421,7 +524,7 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
     {
         await using var connection = await vhost.ConnectionFactory.CreateConnectionAsync(TestToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: TestToken);
-        var message = await channel.BasicGetAsync(Queue, autoAck: true, TestToken);
+        var message = await channel.BasicGetAsync(UnconsumedQueue, autoAck: true, TestToken);
 
         return message!.BasicProperties.Headers!.TryGetValue(DeliveryIdHeader, out var id)
             ? Encoding.UTF8.GetString((byte[])id!)

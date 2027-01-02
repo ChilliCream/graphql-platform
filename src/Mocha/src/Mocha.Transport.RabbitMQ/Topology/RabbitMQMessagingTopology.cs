@@ -57,6 +57,21 @@ public sealed class RabbitMQMessagingTopology(
         }
     }
 
+    // Mocha cannot tell the queues of an exchange of another type, or of one with an alternate exchange.
+    internal bool CanTellReceivingQueues()
+    {
+        lock (_lock)
+        {
+            return _exchanges.TrueForAll(
+                e => e.Type
+                    is RabbitMQExchangeType.Direct
+                    or RabbitMQExchangeType.Fanout
+                    or RabbitMQExchangeType.Topic
+                    or RabbitMQExchangeType.Headers
+                    && !e.Arguments.ContainsKey("alternate-exchange"));
+        }
+    }
+
     internal RabbitMQQueue? FindQueue(string name)
     {
         lock (_lock)

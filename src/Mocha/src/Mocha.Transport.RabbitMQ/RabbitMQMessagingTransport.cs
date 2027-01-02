@@ -342,6 +342,9 @@ public sealed class RabbitMQMessagingTransport : MessagingTransport
     }
 
     /// <inheritdoc />
+    public override bool ReportsQueueDeliveries => _topology.CanTellReceivingQueues();
+
+    /// <inheritdoc />
     public override IReadOnlyList<Uri> GetReceivingQueues(Uri destination, MessageEnvelope envelope)
     {
         ArgumentNullException.ThrowIfNull(destination);

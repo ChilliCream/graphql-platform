@@ -16,7 +16,12 @@ public sealed class RabbitMQHarnessRefusalTests(RabbitMQFixture fixture)
         var services = new ServiceCollection()
             .AddSingleton(vhost.ConnectionFactory)
             .AddMessageBusTestHarness();
-        services.AddMessageBus().AddRabbitMQ();
+        // Mocha cannot tell the queues of an exchange with an alternate exchange.
+        services.AddMessageBus().AddRabbitMQ(t =>
+        {
+            t.DeclareExchange("unrouted");
+            t.DeclareExchange("orders").AlternateExchange("unrouted");
+        });
         await using var provider = services.BuildServiceProvider();
         var harness = provider.GetRequiredService<MessageBusTestHarness>();
         await harness.StartAsync(ct);
