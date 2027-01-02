@@ -191,7 +191,7 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 }
 ```
 
-This maps the `ScheduledMessage` entity to a `scheduled_messages` table with columns for the envelope, scheduled time, lease (`leased_until`), retry count, and error tracking.
+This maps the `ScheduledMessage` entity to a `scheduled_messages` table with columns for the envelope, endpoint address (`endpoint_address`), scheduled time, lease (`leased_until`), retry count, and error tracking.
 
 **3. Register the scheduling services.**
 
@@ -214,6 +214,8 @@ builder.Services
 `UsePostgresScheduling()` sets up everything needed to persist scheduled messages in Postgres and dispatch them at the right time. Outgoing messages with a `ScheduledTime` are intercepted and written to the `scheduled_messages` table instead of being sent to the transport. A background worker continuously polls for due messages and sends them to the transport. EF Core interceptors signal the worker when `SaveChanges` or a transaction commit occurs, enabling low-latency wake-up.
 
 A stored message is due by the clock of your application: the `TimeProvider` registered in the services, or the system clock.
+
+The `endpoint_address` column holds the address of the queue or exchange that a stored message is sent to. A delayed redelivery goes to the queue whose handler failed, and the other subscribers of the message do not receive it again. A reply or a fault has no endpoint address and goes to the destination in its stored envelope. The address names the host, port, and virtual host of the broker, so a message cannot be sent after one of them has changed.
 
 When `UsePostgresScheduling()` is configured, `SchedulePublishAsync` and `ScheduleSendAsync` return cancellable results with tokens you can pass to `CancelScheduledMessageAsync`.
 
@@ -373,13 +375,13 @@ Check that the background worker is running. Look for `Scheduler sleeping until 
 Messages scheduled for a time in the past are dispatched immediately. Verify that your `ScheduledTime` is in the future.
 
 **"The message will be retried" warnings in logs.**
-The Postgres-backed dispatcher logs at `Warning` level when it cannot read or route a scheduled message, and leaves the row in place for a later attempt by this or another instance. The log message names the cause: `Could not deserialize message body` means the stored envelope could not be parsed, and `Could not resolve a dispatch endpoint for the destination` means no transport in the dispatching instance can deliver to the stored destination address. A message whose type is not registered in the dispatching instance is delivered. The message is retried every 10 seconds. On every 10th attempt the dispatcher logs `failed on attempt ... The message is retried.` at `Critical` level.
+The Postgres-backed dispatcher logs at `Warning` level when it cannot read or route a scheduled message, and leaves the row in place for a later attempt by this or another instance. The log message names the cause: `Could not deserialize message body` means the stored envelope could not be parsed, and `Could not resolve a dispatch endpoint for the destination` means no transport in the dispatching instance can deliver to the address that the message names: its endpoint address, or the destination address of its envelope when the row has none. A message whose type is not registered in the dispatching instance is delivered. The message is retried after 10 seconds at the earliest. On every 10th attempt the dispatcher logs `failed on attempt ... The message is retried.` at `Critical` level.
 
 **Scheduled messages fail repeatedly (Postgres-backed scheduling).**
-The Postgres-backed dispatcher records each failure in the `last_error` column and retries every 10 seconds until the transport accepts the message. Query the `scheduled_messages` table and inspect the `last_error` column for diagnostics:
+The Postgres-backed dispatcher records each failure in the `last_error` column and retries after 10 seconds at the earliest, until the transport accepts the message. Query the `scheduled_messages` table and inspect the `last_error` column for diagnostics:
 
 ```sql
-SELECT id, scheduled_time, leased_until, times_sent, last_error
+SELECT id, endpoint_address, scheduled_time, leased_until, times_sent, last_error
 FROM scheduled_messages
 WHERE times_sent > 0;
 ```
