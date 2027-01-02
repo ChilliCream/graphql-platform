@@ -309,6 +309,38 @@ internal static class MessageRows
     }
 
     /// <summary>
+    /// Inserts a new scheduled row that is due at <paramref name="scheduledTime"/>.
+    /// </summary>
+    public static async Task<Guid> InsertScheduledAsync(
+        string connectionString,
+        MessageEnvelope envelope,
+        DateTimeOffset scheduledTime,
+        CancellationToken cancellationToken)
+    {
+        const string sql =
+            $"""
+             INSERT INTO "{ScheduledTable}" (
+                 "id", "envelope", "scheduled_time", "times_sent", "max_attempts", "created_at")
+             VALUES (@id, @envelope, @scheduledTime, 0, 10, NOW());
+             """;
+
+        var id = Guid.NewGuid();
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("@id", id);
+        command.Parameters.AddWithValue("@envelope", NpgsqlDbType.Json, Serialize(envelope));
+        command.Parameters.AddWithValue("@scheduledTime", scheduledTime.UtcDateTime);
+
+        await command.ExecuteNonQueryAsync(cancellationToken);
+
+        return id;
+    }
+
+    /// <summary>
     /// Waits until the outbox row was dispatched at least twice and returns its attempt count,
     /// or returns <c>null</c> once the row is gone.
     /// </summary>

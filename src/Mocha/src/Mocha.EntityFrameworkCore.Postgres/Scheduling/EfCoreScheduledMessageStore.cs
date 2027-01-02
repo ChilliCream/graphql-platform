@@ -21,11 +21,13 @@ namespace Mocha.Scheduling;
 /// </remarks>
 /// <param name="originalDbContext">The DbContext whose underlying Npgsql connection is used for operations.</param>
 /// <param name="signal">The signal used to wake the scheduler after a message is persisted.</param>
+/// <param name="timeProvider">The clock that tells when a message was stored.</param>
 /// <param name="insertSql">The parameterized SQL insert statement for the scheduled messages table.</param>
 /// <param name="cancelSql">The parameterized SQL delete statement for cancelling a scheduled message.</param>
 internal sealed class EfCoreScheduledMessageStore(
     DbContext originalDbContext,
     ISchedulerSignal signal,
+    TimeProvider timeProvider,
     string insertSql,
     string cancelSql) : IScheduledMessageStore, IDisposable
 {
@@ -87,6 +89,7 @@ internal sealed class EfCoreScheduledMessageStore(
             command.Parameters.Add(
                 new NpgsqlParameter("@envelope", NpgsqlDbType.Json) { Value = _arrayWriter.WrittenMemory });
             command.Parameters.AddWithValue("@scheduled_time", scheduledTime.UtcDateTime);
+            command.Parameters.AddWithValue("@created_at", timeProvider.GetUtcNow().UtcDateTime);
             await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -185,7 +188,12 @@ internal sealed class EfCoreScheduledMessageStore(
         var insertSql = options.Queries.InsertMessage;
         var cancelSql = options.Queries.CancelMessage;
 
-        return new EfCoreScheduledMessageStore(dbContext, signal, insertSql, cancelSql);
+        return new EfCoreScheduledMessageStore(
+            dbContext,
+            signal,
+            services.GetTimeProvider(),
+            insertSql,
+            cancelSql);
     }
 }
 

@@ -25,6 +25,12 @@ public sealed class ScheduledMessage(Guid id, JsonDocument envelope)
     public DateTime ScheduledTime { get; private set; }
 
     /// <summary>
+    /// Gets the UTC time of the database clock before which the message is not dispatched again, or
+    /// <c>null</c> when the scheduler has not attempted to dispatch it.
+    /// </summary>
+    public DateTime? LeasedUntil { get; private set; }
+
+    /// <summary>
     /// Gets the number of times the scheduler has attempted to dispatch this message.
     /// </summary>
     public int TimesSent { get; private set; }

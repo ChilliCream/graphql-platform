@@ -40,7 +40,7 @@ public sealed class PostgresScheduledMessageDispatcherTests(PostgresFixture fixt
     }
 
     [Fact]
-    public async Task ProcessAsync_Should_ScheduleRetryTenSecondsAhead_When_DispatchFails()
+    public async Task ProcessAsync_Should_LeaseMessageTenSecondsAhead_When_DispatchFails()
     {
         // arrange
         var connectionString = await fixture.CreateDatabaseAsync();
@@ -59,16 +59,16 @@ public sealed class PostgresScheduledMessageDispatcherTests(PostgresFixture fixt
                 static count => count is 1);
         }
 
-        var secondsUntilDue = await ExecuteScalarAsync(
+        var secondsLeased = await ExecuteScalarAsync(
             connectionString,
             """
-            SELECT (EXTRACT(EPOCH FROM "scheduled_time") - EXTRACT(EPOCH FROM NOW()))::double precision
+            SELECT EXTRACT(EPOCH FROM "leased_until" - NOW())::double precision
             FROM "scheduled_messages";
             """);
 
         // assert
         Assert.Equal(1, timesSent);
-        Assert.InRange(Assert.IsType<double>(secondsUntilDue), 5, 10);
+        Assert.InRange(Assert.IsType<double>(secondsLeased), 5, 10);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class PostgresScheduledMessageDispatcherTests(PostgresFixture fixt
     }
 
     [Fact]
-    public async Task NextWakeInterval_Should_ReturnNull_When_NoMessageIsScheduled()
+    public async Task NextWakeUp_Should_ReturnNothing_When_NoMessageIsScheduled()
     {
         // arrange
         var connectionString = await fixture.CreateDatabaseAsync();
@@ -111,50 +111,89 @@ public sealed class PostgresScheduledMessageDispatcherTests(PostgresFixture fixt
             new ScriptedDispatch(static attempt => attempt.SendAsync()));
 
         // act
-        var result = await ExecuteScalarAsync(connectionString, NextWakeInterval);
+        var result = await ReadNextWakeUpAsync(connectionString, DateTime.UtcNow);
 
         // assert
-        Assert.Null(result);
+        Assert.Equal((null, null), result);
     }
 
     [Fact]
-    public async Task NextWakeInterval_Should_ReturnSecondsUntilEarliestMessage_When_MessagesAreNotDue()
+    public async Task NextWakeUp_Should_ReturnEarliestDueTime_When_MessagesAreNotDue()
     {
         // arrange
         var connectionString = await fixture.CreateDatabaseAsync();
         await using var provider = await CreateProviderAsync(
             connectionString,
             new ScriptedDispatch(static attempt => attempt.SendAsync()));
-        await InsertRowAsync(connectionString, "NOW() + INTERVAL '60 seconds'", timesSent: 0);
-        await InsertRowAsync(connectionString, "NOW() + INTERVAL '30 seconds'", timesSent: 3);
+        var now = new DateTime(2050, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        await InsertRowAsync(connectionString, "'2050-01-01T12:01:00Z'", timesSent: 0);
+        await InsertRowAsync(connectionString, "'2050-01-01T12:00:30Z'", timesSent: 3);
 
         // act
-        var result = await ExecuteScalarAsync(connectionString, NextWakeInterval);
+        var result = await ReadNextWakeUpAsync(connectionString, now);
 
         // assert
-        Assert.InRange(Assert.IsType<double>(result), 25, 30);
+        Assert.Equal((now.AddSeconds(30), null), result);
     }
 
     [Fact]
-    public async Task NextWakeInterval_Should_ReturnNegativeSeconds_When_MessagePastFormerLimitIsDue()
+    public async Task NextWakeUp_Should_ReturnZeroLeaseWait_When_MessagePastFormerLimitIsDue()
     {
         // arrange
         var connectionString = await fixture.CreateDatabaseAsync();
         await using var provider = await CreateProviderAsync(
             connectionString,
             new ScriptedDispatch(static attempt => attempt.SendAsync()));
-        await InsertRowAsync(connectionString, "NOW() + INTERVAL '60 seconds'", timesSent: 0);
-        await InsertRowAsync(connectionString, "NOW() - INTERVAL '30 seconds'", timesSent: 10);
+        var now = new DateTime(2050, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        await InsertRowAsync(connectionString, "'2050-01-01T12:01:00Z'", timesSent: 0);
+        await InsertRowAsync(connectionString, "'2050-01-01T11:59:30Z'", timesSent: 10);
 
         // act
-        var result = await ExecuteScalarAsync(connectionString, NextWakeInterval);
+        var result = await ReadNextWakeUpAsync(connectionString, now);
 
         // assert
-        Assert.InRange(Assert.IsType<double>(result), -35, -25);
+        Assert.Equal((now.AddSeconds(60), 0d), result);
     }
 
-    private static string NextWakeInterval
-        => ScheduledMessageQueries.From(new ScheduledMessageTableInfo()).NextWakeInterval;
+    [Fact]
+    public async Task NextWakeUp_Should_ReturnSecondsUntilLeaseEnds_When_DueMessageIsLeased()
+    {
+        // arrange
+        var connectionString = await fixture.CreateDatabaseAsync();
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            new ScriptedDispatch(static attempt => attempt.SendAsync()));
+        await InsertRowAsync(connectionString, "'2000-01-01T00:00:00Z'", timesSent: 1);
+        await ExecuteAsync(
+            connectionString,
+            """UPDATE "scheduled_messages" SET "leased_until" = NOW() + INTERVAL '30 seconds';""");
+
+        // act
+        var (dueTime, leaseSeconds) = await ReadNextWakeUpAsync(connectionString, DateTime.UtcNow);
+
+        // assert
+        Assert.Null(dueTime);
+        Assert.InRange(Assert.IsType<double>(leaseSeconds), 25, 30);
+    }
+
+    private static async Task<(DateTime? DueTime, double? LeaseSeconds)> ReadNextWakeUpAsync(
+        string connectionString,
+        DateTime now)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(TestToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = ScheduledMessageQueries
+            .From(new ScheduledMessageTableInfo())
+            .NextWakeUp;
+        command.Parameters.AddWithValue("@now", now);
+        await using var reader = await command.ExecuteReaderAsync(TestToken);
+        await reader.ReadAsync(TestToken);
+
+        return (
+            reader.IsDBNull(0) ? null : reader.GetDateTime(0),
+            reader.IsDBNull(1) ? null : reader.GetDouble(1));
+    }
 
     private static Task InsertRowAsync(string connectionString, string scheduledTime, int timesSent)
         => ExecuteAsync(
@@ -164,7 +203,6 @@ public sealed class PostgresScheduledMessageDispatcherTests(PostgresFixture fixt
                  ("id", "envelope", "scheduled_time", "times_sent", "max_attempts", "created_at")
              VALUES (gen_random_uuid(), '{EmptyEnvelope}', {scheduledTime}, {timesSent}, 10, NOW());
              """);
-
     private static Task ExecuteAsync(string connectionString, string sql)
         => ExecuteScalarAsync(connectionString, sql);
 

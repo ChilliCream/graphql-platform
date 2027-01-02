@@ -31,6 +31,12 @@ public sealed class ScheduledMessageTableInfo
     public string ScheduledTime { get; set; } = "scheduled_time";
 
     /// <summary>
+    /// Gets or sets the column name for the time before which an attempted message is not
+    /// dispatched again. Defaults to <c>"leased_until"</c>.
+    /// </summary>
+    public string LeasedUntil { get; set; } = "leased_until";
+
+    /// <summary>
     /// Gets or sets the column name tracking how many times dispatch has been attempted. Defaults
     /// to <c>"times_sent"</c>.
     /// </summary>

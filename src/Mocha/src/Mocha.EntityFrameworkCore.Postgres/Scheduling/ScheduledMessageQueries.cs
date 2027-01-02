@@ -19,14 +19,14 @@ internal sealed class ScheduledMessageQueries
     public string InsertMessage { get; set; } = null!;
 
     /// <summary>
-    /// Gets or sets the SQL query that returns the seconds until the earliest pending message is due. The
-    /// result is not positive when a message is due, and null when no message is pending.
+    /// Gets or sets the SQL query that returns the earliest due time after <c>@now</c>, and the
+    /// seconds until the earliest lease of a due message ends. Each is null when there is none.
     /// </summary>
-    public string NextWakeInterval { get; set; } = null!;
+    public string NextWakeUp { get; set; } = null!;
 
     /// <summary>
-    /// Gets or sets the SQL statement that locks a single scheduled message row for processing,
-    /// increments the times-sent counter, and returns the ID and envelope.
+    /// Gets or sets the SQL statement that locks a single message that is due at <c>@now</c> and
+    /// has no running lease, leases it, counts the attempt, and returns the ID and envelope.
     /// </summary>
     public string ProcessMessage { get; set; } = null!;
 
@@ -62,22 +62,27 @@ internal sealed class ScheduledMessageQueries
         {
             InsertMessage = $"""
                 INSERT INTO {t.QualifiedTableName} ("{t.Id}", "{t.Envelope}", "{t.ScheduledTime}", "{t.TimesSent}", "{t.MaxAttempts}", "{t.CreatedAt}")
-                VALUES (@id, @envelope, @scheduled_time, 0, 10, NOW());
+                VALUES (@id, @envelope, @scheduled_time, 0, 10, @created_at);
                 """,
 
-            NextWakeInterval = $"""
-                SELECT (EXTRACT(EPOCH FROM MIN("{t.ScheduledTime}")) - EXTRACT(EPOCH FROM NOW()))::double precision
-                    AS "SecondsUntilDue"
+            // A message is due by the clock of the host and leased by the clock of the database.
+            // GREATEST skips a null, so a due message without a lease gives zero.
+            NextWakeUp = $"""
+                SELECT
+                    MIN("{t.ScheduledTime}") FILTER (WHERE "{t.ScheduledTime}" > @now),
+                    MIN(GREATEST(EXTRACT(EPOCH FROM "{t.LeasedUntil}" - NOW()), 0))
+                        FILTER (WHERE "{t.ScheduledTime}" <= @now)::double precision
                 FROM {t.QualifiedTableName};
                 """,
 
             ProcessMessage = $"""
                 UPDATE {t.QualifiedTableName}
                 SET "{t.TimesSent}" = "{t.TimesSent}" + 1,
-                    "{t.ScheduledTime}" = NOW() + INTERVAL '{RetryDelaySeconds} seconds'
+                    "{t.LeasedUntil}" = NOW() + INTERVAL '{RetryDelaySeconds} seconds'
                 WHERE "{t.Id}" = (
                     SELECT "{t.Id}" FROM {t.QualifiedTableName}
-                    WHERE "{t.ScheduledTime}" <= NOW()
+                    WHERE "{t.ScheduledTime}" <= @now
+                      AND ("{t.LeasedUntil}" IS NULL OR "{t.LeasedUntil}" <= NOW())
                     ORDER BY "{t.ScheduledTime}"
                     FOR UPDATE SKIP LOCKED
                     LIMIT 1

@@ -161,6 +161,16 @@ public static class SchedulingServiceCollectionExtensions
             }
         }
 
+        var leasedUntilProperty = entity.FindProperty(nameof(ScheduledMessage.LeasedUntil));
+        if (leasedUntilProperty is not null)
+        {
+            var columnName = leasedUntilProperty.GetColumnName(storeObject.Value);
+            if (columnName is not null)
+            {
+                scheduledMessage.LeasedUntil = columnName;
+            }
+        }
+
         var timesSentProperty = entity.FindProperty(nameof(ScheduledMessage.TimesSent));
         if (timesSentProperty is not null)
         {
