@@ -96,9 +96,9 @@ public sealed class ScheduleRecordingTests
         Schedule(recorder, new OrderPlaced("o1"), isCancellation ? null : s_transaction);
         if (isCancellation)
         {
-            recorder.Record(
-                Outcome(MessageDeliveryKind.ScheduleCancelled));
+            recorder.Record(Outcome(MessageDeliveryKind.ScheduleCancelled));
         }
+
         recorder.Record(
             new HarnessEvent { Stage = HarnessStage.DispatchStarted, Work = new object() });
         var wait = recorder.WaitUntilIdleAsync(CT);
