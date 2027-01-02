@@ -303,6 +303,31 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task ProcessAsync_Should_NameTheStoredAddress_When_SendFailsRepeatedly()
+    {
+        // arrange
+        await using var scheduler = await CreateSchedulerAsync(StartOf(2050));
+        scheduler.Options.CriticalAttemptInterval = 1;
+        scheduler.AlwaysFails = "A";
+        await scheduler.PublishAsync("A", StartOf(2050));
+        // The stored address of the queue differs from the destination of the envelope.
+        var entry = await scheduler.ExecuteAsync(
+            """
+            SELECT 'Scheduled message ' || "id" || ' (message ID ' || ("envelope" ->> 'messageId')
+                || ', type ' || ("envelope" ->> 'messageType') || ') to ' || "endpoint_address"
+                || ' failed on attempt 1. The message is retried.'
+            FROM "scheduled_messages";
+            """);
+
+        // act
+        scheduler.Start();
+        var critical = await scheduler.NextUnroutableAsync();
+
+        // assert
+        Assert.Equal(entry, critical);
+    }
+
+    [Fact]
     public async Task ProcessAsync_Should_SendDueMessage_When_AnotherIsScheduledForMaxValue()
     {
         // arrange
