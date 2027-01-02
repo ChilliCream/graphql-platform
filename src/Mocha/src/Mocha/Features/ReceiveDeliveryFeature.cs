@@ -13,15 +13,23 @@ public sealed class ReceiveDeliveryFeature : IPooledFeature
     /// </summary>
     public string? DeliveryId { get; set; }
 
+    /// <summary>
+    /// Gets or sets whether the delivery came without an id, so the transport created
+    /// <see cref="DeliveryId"/> on receive.
+    /// </summary>
+    internal bool IsDeliveryIdCreatedOnReceive { get; set; }
+
     /// <inheritdoc />
     public void Initialize(object state)
     {
         DeliveryId = null;
+        IsDeliveryIdCreatedOnReceive = false;
     }
 
     /// <inheritdoc />
     public void Reset()
     {
         DeliveryId = null;
+        IsDeliveryIdCreatedOnReceive = false;
     }
 }

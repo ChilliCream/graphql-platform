@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Transport.RabbitMQ.Tests.Helpers;
 using RabbitMQ.Client;
+using RabbitMQ.Client.Exceptions;
 using static Mocha.MessageDeliveryKind;
 using static Mocha.TestHelpers.TransportContractTests;
 
@@ -125,7 +126,7 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
 
         // assert
         await Assert.ThrowsAsync<InvalidOperationException>(send);
-        Assert.Single(recorder.Of(TransportFailed));
+        Assert.False(Assert.Single(recorder.Of(TransportFailed)).MayBeDelivered);
         Assert.Empty(recorder.Of(Enqueued, TransportSent));
     }
 
@@ -139,14 +140,8 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
         await using var proxy = new TcpProxy(
             vhost.ConnectionSettings.HostName,
             vhost.ConnectionSettings.Port);
-        await using var consumer = await StartAsync(
-            vhost,
-            b => b.AddDiagnosticEventListener(consumerFacts).AddEventHandler<FirstOrderHandler>(),
-            t => t.Endpoint(OrdersQueue).Handler<FirstOrderHandler>());
-        await using var publisher = await StartAsync(
-            vhost,
-            b => b.AddDiagnosticEventListener(publisherFacts),
-            t => t.ConnectionProvider(_ => new ProxiedConnectionProvider(vhost, proxy)));
+        await using var consumer = await StartConsumerAsync(vhost, consumerFacts);
+        await using var publisher = await StartProxiedAsync(vhost, proxy, publisherFacts);
         // The first send opens the channel and declares the queue, which need answers of the broker.
         await SendOrderAsync(publisher);
 
@@ -164,9 +159,13 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
         // assert
         var enqueued = publisherFacts.Of(Enqueued);
         Assert.Equal((2, 1, 1), whileRunning);
+        // The consumer can settle the second message before the first.
         Assert.Equal(
-            enqueued.Select(f => (f.Broker, f.Address, f.DeliveryId)),
-            consumerFacts.Of(Acknowledged).Select(f => (f.Broker, f.Address, f.DeliveryId)));
+            enqueued.OrderBy(f => f.DeliveryId).Select(f => (f.Broker, f.Address, f.DeliveryId)),
+            consumerFacts
+                .Of(Acknowledged)
+                .OrderBy(f => f.DeliveryId)
+                .Select(f => (f.Broker, f.Address, f.DeliveryId)));
         Assert.Contains(consumerFacts.Of(ReceiverStarted), f => f.Address == enqueued[0].Address);
     }
 
@@ -201,6 +200,147 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
             recorder.Of(Released, Acknowledged).Select(f => (f.Kind, f.Address, f.DeliveryId)));
         Assert.Equal(started, recorder.Of(ReceiverStarted).Count);
         Assert.Empty(recorder.Of(ReceiverStopped));
+    }
+
+    [Fact]
+    public async Task SendAsync_Should_SayTheMessageWasNotDelivered_When_TheExchangeIsMissing()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var vhost = await fixture.CreateVhostAsync();
+        await using var bus = await StartAsync(
+            vhost,
+            b => b.AddDiagnosticEventListener(recorder),
+            t => t.DeclareExchange("missing").AutoProvision(false));
+
+        // act
+        var send = () => DispatchAsync(
+            bus,
+            b => b.SendAsync(
+                new ProcessPayment { OrderId = "missing", Amount = 1 },
+                new SendOptions { Endpoint = new Uri("exchange:missing") },
+                TestToken));
+
+        // assert
+        await Assert.ThrowsAnyAsync<OperationInterruptedException>(send);
+        Assert.False(Assert.Single(recorder.Of(TransportFailed)).MayBeDelivered);
+    }
+
+    [Fact]
+    public async Task SendAsync_Should_SayTheMessageWasNotDelivered_When_ItsHeadersAreTooLarge()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var vhost = await fixture.CreateVhostAsync();
+        await using var bus = await StartAsync(vhost, b => b.AddDiagnosticEventListener(recorder));
+
+        // act
+        var send = () => DispatchAsync(
+            bus,
+            b => b.SendAsync(
+                new ProcessPayment { OrderId = "large", Amount = 1 },
+                new SendOptions
+                {
+                    Endpoint = new Uri($"queue:{Queue}"),
+                    Headers = new() { ["x-big"] = new string('x', 200_000) }
+                },
+                TestToken));
+
+        // assert
+        await Assert.ThrowsAsync<InvalidOperationException>(send);
+        Assert.False(Assert.Single(recorder.Of(TransportFailed)).MayBeDelivered);
+    }
+
+    [Fact]
+    public async Task SendAsync_Should_SayTheMessageMayBeDelivered_When_TheBrokerRefusesIt()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var vhost = await fixture.CreateVhostAsync();
+        // A full classic queue refuses the next publish.
+        await using var bus = await StartAsync(
+            vhost,
+            b => b.AddDiagnosticEventListener(recorder),
+            t => t
+                .DeclareQueue(Queue)
+                .WithArgument("x-queue-type", "classic")
+                .WithArgument("x-max-length", 1)
+                .WithArgument("x-overflow", "reject-publish"));
+        await SendAsync(bus);
+
+        // act
+        var send = () => SendAsync(bus);
+
+        // assert
+        await Assert.ThrowsAsync<PublishException>(send);
+        Assert.True(Assert.Single(recorder.Of(TransportFailed)).MayBeDelivered);
+        Assert.Single(recorder.Of(Enqueued));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SendAsync_Should_SayTheMessageMayBeDelivered_When_TheConfirmIsLost(
+        bool isCancelled)
+    {
+        // arrange
+        var publisherFacts = new DeliveryRecorder();
+        var consumerFacts = new DeliveryRecorder();
+        await using var vhost = await fixture.CreateVhostAsync();
+        await using var proxy = new TcpProxy(
+            vhost.ConnectionSettings.HostName,
+            vhost.ConnectionSettings.Port);
+        await using var consumer = await StartConsumerAsync(vhost, consumerFacts);
+        await using var publisher = await StartProxiedAsync(vhost, proxy, publisherFacts);
+        await SendOrderAsync(publisher);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+
+        // act
+        proxy.HoldReplies();
+        var send = SendOrderAsync(publisher, cancellation.Token);
+        await consumerFacts.WaitAsync(Acknowledged, 2, TestToken);
+        if (isCancelled)
+        {
+            await cancellation.CancelAsync();
+        }
+        else
+        {
+            proxy.DropConnections();
+        }
+
+        proxy.ReleaseReplies();
+        var error = await Record.ExceptionAsync(() => send);
+
+        // assert
+        Assert.NotNull(error);
+        Assert.True(Assert.Single(publisherFacts.Of(TransportFailed)).MayBeDelivered);
+    }
+
+    [Fact]
+    public async Task Receive_Should_SayTheIdWasCreatedOnReceive_When_TheMessageCameWithoutOne()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var vhost = await fixture.CreateVhostAsync();
+        await using var consumer = await StartConsumerAsync(vhost, recorder);
+        await using var unobserved = await StartAsync(vhost, _ => { });
+        await using var observed = await StartAsync(
+            vhost,
+            b => b.AddDiagnosticEventListener(new DeliveryRecorder()));
+
+        // act
+        await SendOrderAsync(unobserved);
+        await recorder.WaitAsync(Acknowledged, 1, TestToken);
+        await SendOrderAsync(observed);
+        await recorder.WaitAsync(Acknowledged, 2, TestToken);
+
+        // assert
+        var reports = recorder.Of(HandlerStarted, Acknowledged);
+        Assert.Equal(
+            [(HandlerStarted, true), (Acknowledged, true), (HandlerStarted, false), (Acknowledged, false)],
+            reports.Select(f => (f.Kind, f.IsDeliveryIdCreatedOnReceive)));
+        Assert.True(Guid.TryParseExact(reports[0].DeliveryId, "D", out _));
+        Assert.Equal(reports[0].DeliveryId, reports[1].DeliveryId);
     }
 
     [Theory]
@@ -239,6 +379,21 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
         return builder.AddRabbitMQ(configureTransport ?? (_ => { })).BuildTestBusAsync();
     }
 
+    private static Task<TestBus> StartConsumerAsync(VhostContext vhost, DeliveryRecorder recorder)
+        => StartAsync(
+            vhost,
+            b => b.AddDiagnosticEventListener(recorder).AddEventHandler<FirstOrderHandler>(),
+            t => t.Endpoint(OrdersQueue).Handler<FirstOrderHandler>());
+
+    private static Task<TestBus> StartProxiedAsync(
+        VhostContext vhost,
+        TcpProxy proxy,
+        DeliveryRecorder recorder)
+        => StartAsync(
+            vhost,
+            b => b.AddDiagnosticEventListener(recorder),
+            t => t.ConnectionProvider(_ => new ProxiedConnectionProvider(vhost, proxy)));
+
     private static async Task DispatchAsync(TestBus bus, Func<IMessageBus, ValueTask> dispatch)
     {
         await using var scope = bus.Provider.CreateAsyncScope();
@@ -253,13 +408,13 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
                 new SendOptions { Endpoint = new Uri($"queue:{Queue}") },
                 TestToken));
 
-    private static Task SendOrderAsync(TestBus bus)
+    private static Task SendOrderAsync(TestBus bus, CancellationToken? cancellationToken = null)
         => DispatchAsync(
             bus,
             b => b.SendAsync(
                 new OrderCreated { OrderId = "sent" },
                 new SendOptions { Endpoint = new Uri($"queue:{OrdersQueue}") },
-                TestToken));
+                cancellationToken ?? TestToken));
 
     // Takes one message off the queue that nobody consumes.
     private static async Task<string?> TakeDeliveryIdAsync(VhostContext vhost)

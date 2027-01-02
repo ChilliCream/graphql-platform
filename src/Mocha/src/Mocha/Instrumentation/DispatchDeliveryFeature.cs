@@ -18,11 +18,17 @@ internal sealed class DispatchDeliveryFeature : IPooledFeature
     /// </summary>
     public string? DeliveryId { get; set; }
 
+    /// <summary>
+    /// Gets or sets whether the broker may have delivered the message of a send that failed.
+    /// </summary>
+    public bool MayBeDelivered { get; set; }
+
     /// <inheritdoc />
     public void Initialize(object state)
     {
         Broker = null;
         DeliveryId = null;
+        MayBeDelivered = false;
     }
 
     /// <inheritdoc />
@@ -30,5 +36,6 @@ internal sealed class DispatchDeliveryFeature : IPooledFeature
     {
         Broker = null;
         DeliveryId = null;
+        MayBeDelivered = false;
     }
 }

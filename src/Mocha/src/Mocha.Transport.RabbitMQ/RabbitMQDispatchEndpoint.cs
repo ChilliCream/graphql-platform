@@ -66,7 +66,7 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
 
             try
             {
-                await PublishAsync(lease.Channel, target, envelope, properties, cancellationToken)
+                await PublishAsync(context, lease.Channel, target, properties, cancellationToken)
                     .ConfigureAwait(false);
             }
             catch (PublishException ex)
@@ -75,7 +75,7 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
                 // The queue of the endpoint does not exist. It is declared again with its bindings, and the
                 // message is sent once more.
                 await ProvisionQueueAsync(lease, queue, cancellationToken).ConfigureAwait(false);
-                await PublishAsync(lease.Channel, target, envelope, properties, cancellationToken)
+                await PublishAsync(context, lease.Channel, target, properties, cancellationToken)
                     .ConfigureAwait(false);
             }
 
@@ -291,10 +291,10 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
         return new PublishTarget(exchangeName, routingKey);
     }
 
-    private ValueTask PublishAsync(
+    private async ValueTask PublishAsync(
+        IDispatchContext context,
         IChannel channel,
         PublishTarget target,
-        MessageEnvelope envelope,
         BasicProperties properties,
         CancellationToken cancellationToken)
     {
@@ -302,14 +302,32 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
         // A reply whose requester is gone has no queue, and is dropped.
         var mandatory = Queue is not null && Kind != DispatchEndpointKind.Reply;
 
-        return channel.BasicPublishAsync(
-            target.Exchange,
-            target.RoutingKey,
-            mandatory,
-            properties,
-            envelope.Body,
-            cancellationToken);
+        try
+        {
+            await channel
+                .BasicPublishAsync(
+                    target.Exchange,
+                    target.RoutingKey,
+                    mandatory,
+                    properties,
+                    context.Envelope!.Body,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!IsRefusal(ex))
+        {
+            context.Features.GetOrSet<DispatchDeliveryFeature>().MayBeDelivered = true;
+            throw;
+        }
     }
+
+    // The broker says that it did not take a message when it returns it or has no exchange for it.
+    private static bool IsRefusal(Exception exception)
+        => exception is PublishException { IsReturn: true }
+            or OperationInterruptedException
+        {
+            ShutdownReason: { Initiator: ShutdownInitiator.Peer, ReplyCode: Constants.NotFound }
+        };
 
     /// <summary>
     /// Gets the routing key that a message published to the exchange of an endpoint carries.

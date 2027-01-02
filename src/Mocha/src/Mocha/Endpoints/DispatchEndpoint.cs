@@ -290,7 +290,11 @@ public abstract class DispatchEndpoint : IDispatchEndpoint
         }
         catch (Exception ex)
         {
-            observers.Report(new(MessageDeliveryKind.TransportFailed, context, context.Envelope, ex));
+            observers.Report(
+                new(MessageDeliveryKind.TransportFailed, context, context.Envelope, ex)
+                {
+                    MayBeDelivered = context.Features.Get<DispatchDeliveryFeature>()?.MayBeDelivered is true
+                });
             throw;
         }
 

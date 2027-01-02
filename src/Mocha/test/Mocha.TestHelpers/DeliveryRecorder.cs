@@ -17,6 +17,10 @@ public sealed record DeliveryFact(
     DateTimeOffset? DueTime,
     string? Consumer)
 {
+    public bool MayBeDelivered { get; init; }
+
+    public bool IsDeliveryIdCreatedOnReceive { get; init; }
+
     public string? Queue => Address?.AbsolutePath;
 
     public override string ToString()
@@ -61,7 +65,11 @@ public sealed class DeliveryRecorder : MessagingDiagnosticEventListener, IMessag
                     delivery.Broker,
                     delivery.Parked,
                     delivery.DueTime,
-                    delivery.Consumer?.Name));
+                    delivery.Consumer?.Name)
+                {
+                    MayBeDelivered = delivery.MayBeDelivered,
+                    IsDeliveryIdCreatedOnReceive = delivery.IsDeliveryIdCreatedOnReceive
+                });
 
             for (var i = _waiters.Count - 1; i >= 0; i--)
             {

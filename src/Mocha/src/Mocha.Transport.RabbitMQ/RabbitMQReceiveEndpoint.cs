@@ -103,8 +103,10 @@ public sealed class RabbitMQReceiveEndpoint(RabbitMQMessagingTransport transport
                         if (state.isObserved)
                         {
                             // A message that no observing dispatch wrote an id to is a copy of its own.
-                            context.Features.GetOrSet<ReceiveDeliveryFeature>().DeliveryId =
-                                ReadDeliveryId(state.eventArgs) ?? Guid.NewGuid().ToString("D");
+                            var delivery = context.Features.GetOrSet<ReceiveDeliveryFeature>();
+                            var sentId = ReadDeliveryId(state.eventArgs);
+                            delivery.DeliveryId = sentId ?? Guid.NewGuid().ToString("D");
+                            delivery.IsDeliveryIdCreatedOnReceive = sentId is null;
                         }
                     },
                     (channel, eventArgs, isObserved: transport.Observers is not null),

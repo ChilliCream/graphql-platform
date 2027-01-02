@@ -58,6 +58,18 @@ public readonly record struct MessageDeliveryEvent(
     public string? DeliveryId { get; init; }
 
     /// <summary>
+    /// <c>true</c> when the delivery came without an id, so <see cref="DeliveryId"/> was created on receive
+    /// and no <see cref="MessageDeliveryKind.Enqueued"/> report has it.
+    /// </summary>
+    public bool IsDeliveryIdCreatedOnReceive { get; init; }
+
+    /// <summary>
+    /// <c>true</c> on <see cref="MessageDeliveryKind.TransportFailed"/> when the broker may have delivered the
+    /// message although the send failed; only the RabbitMQ transport tells.
+    /// </summary>
+    public bool MayBeDelivered { get; init; }
+
+    /// <summary>
     /// The broker that holds the queue at <see cref="Address"/> or that took the send, or <c>null</c> when
     /// none is reported. Two hosts that report the same broker and address mean the same queue.
     /// </summary>
