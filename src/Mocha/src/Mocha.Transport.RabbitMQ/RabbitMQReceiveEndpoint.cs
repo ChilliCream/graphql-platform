@@ -1,3 +1,4 @@
+using System.Text;
 using Mocha.Transport.RabbitMQ.Features;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
@@ -79,6 +80,8 @@ public sealed class RabbitMQReceiveEndpoint(RabbitMQMessagingTransport transport
                 cancellationToken)
             .ConfigureAwait(false);
 
+        ReportReceiver(MessageDeliveryKind.ReceiverStarted);
+
         Task PrepareChannelAsync(IConnection connection, IChannel channel, CancellationToken ct)
             => new RabbitMQTopologyProvisioner(transport.Topology, connection).ProvisionQueueAsync(Queue, channel, ct);
     }
@@ -96,8 +99,15 @@ public sealed class RabbitMQReceiveEndpoint(RabbitMQMessagingTransport transport
                         var feature = context.Features.GetOrSet<RabbitMQReceiveFeature>();
                         feature.Channel = state.channel;
                         feature.EventArgs = state.eventArgs;
+
+                        if (state.isObserved)
+                        {
+                            // A message that no observing dispatch wrote an id to is a copy of its own.
+                            context.Features.GetOrSet<ReceiveDeliveryFeature>().DeliveryId =
+                                ReadDeliveryId(state.eventArgs) ?? Guid.NewGuid().ToString("D");
+                        }
                     },
-                    (channel, eventArgs),
+                    (channel, eventArgs, isObserved: transport.Observers is not null),
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -107,6 +117,16 @@ public sealed class RabbitMQReceiveEndpoint(RabbitMQMessagingTransport transport
         }
     }
 
+    private static string? ReadDeliveryId(BasicDeliverEventArgs eventArgs)
+        => eventArgs.BasicProperties.Headers is { } headers
+            && headers.TryGetValue(RabbitMQMessageHeaders.DeliveryId.Key, out var value)
+            && value is byte[] id
+                ? Encoding.UTF8.GetString(id)
+                : null;
+
+    private void ReportReceiver(MessageDeliveryKind kind)
+        => transport.Observers?.Report(new(kind, Address: Queue.Address) { Broker = transport.Broker });
+
     protected override async ValueTask OnStopAsync(
         IMessagingRuntimeContext context,
         CancellationToken cancellationToken)
@@ -114,6 +134,7 @@ public sealed class RabbitMQReceiveEndpoint(RabbitMQMessagingTransport transport
         if (_consumer is not null)
         {
             await _consumer.StopAsync(cancellationToken).ConfigureAwait(false);
+            ReportReceiver(MessageDeliveryKind.ReceiverStopped);
         }
 
         _consumer = null;

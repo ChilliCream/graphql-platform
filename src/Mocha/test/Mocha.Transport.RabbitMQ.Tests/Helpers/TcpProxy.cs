@@ -5,8 +5,8 @@ using System.Net.Sockets;
 namespace Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 /// <summary>
-/// A TCP proxy in front of the broker that can drop its connections, and can accept new connections
-/// without answering them.
+/// A TCP proxy in front of the broker that can drop its connections, can accept new connections without
+/// answering them, and can hold back what the broker sends.
 /// </summary>
 public sealed class TcpProxy : IAsyncDisposable
 {
@@ -17,6 +17,7 @@ public sealed class TcpProxy : IAsyncDisposable
     private readonly int _brokerPort;
     private readonly Task _accept;
     private int _unanswered;
+    private volatile TaskCompletionSource? _heldReplies;
 
     public TcpProxy(string brokerHost, int brokerPort)
     {
@@ -41,6 +42,22 @@ public sealed class TcpProxy : IAsyncDisposable
     /// Gets the number of connections that were accepted and not answered.
     /// </summary>
     public int UnansweredConnections => _unanswered;
+
+    /// <summary>
+    /// Holds back what the broker sends, while what the clients send still reaches it.
+    /// </summary>
+    public void HoldReplies()
+        => _heldReplies = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    /// Forwards what was held back, and everything after it.
+    /// </summary>
+    public void ReleaseReplies()
+    {
+        var held = _heldReplies;
+        _heldReplies = null;
+        held?.TrySetResult();
+    }
 
     /// <summary>
     /// Closes every connection through the proxy.
@@ -100,7 +117,7 @@ public sealed class TcpProxy : IAsyncDisposable
 
             await upstream.ConnectAsync(_brokerHost, _brokerPort, _stop.Token);
             var toBroker = client.GetStream().CopyToAsync(upstream.GetStream(), _stop.Token);
-            var toClient = upstream.GetStream().CopyToAsync(client.GetStream(), _stop.Token);
+            var toClient = ForwardRepliesAsync(upstream.GetStream(), client.GetStream());
             await Task.WhenAny(toBroker, toClient);
         }
         catch (Exception ex)
@@ -113,6 +130,21 @@ public sealed class TcpProxy : IAsyncDisposable
             _sessions.TryRemove(client, out _);
             client.Dispose();
             upstream.Dispose();
+        }
+    }
+
+    private async Task ForwardRepliesAsync(NetworkStream broker, NetworkStream client)
+    {
+        var buffer = new byte[8192];
+        int read;
+        while ((read = await broker.ReadAsync(buffer, _stop.Token)) > 0)
+        {
+            if (_heldReplies is { } held)
+            {
+                await held.Task.WaitAsync(_stop.Token);
+            }
+
+            await client.WriteAsync(buffer.AsMemory(0, read), _stop.Token);
         }
     }
 }

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Transport.RabbitMQ.Tests.Helpers;
@@ -12,6 +13,7 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
 {
     private const string DeliveryIdHeader = "x-mocha-delivery-id";
     private const string Queue = "contract-unconsumed";
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
@@ -127,6 +129,80 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
         Assert.Empty(recorder.Of(Enqueued, TransportSent));
     }
 
+    [Fact]
+    public async Task SendAsync_Should_NameOneCopyOnBothHosts_When_TheAckComesBeforeTheConfirm()
+    {
+        // arrange
+        var publisherFacts = new DeliveryRecorder();
+        var consumerFacts = new DeliveryRecorder();
+        await using var vhost = await fixture.CreateVhostAsync();
+        await using var proxy = new TcpProxy(
+            vhost.ConnectionSettings.HostName,
+            vhost.ConnectionSettings.Port);
+        await using var consumer = await StartAsync(
+            vhost,
+            b => b.AddDiagnosticEventListener(consumerFacts).AddEventHandler<FirstOrderHandler>(),
+            t => t.Endpoint(OrdersQueue).Handler<FirstOrderHandler>());
+        await using var publisher = await StartAsync(
+            vhost,
+            b => b.AddDiagnosticEventListener(publisherFacts),
+            t => t.ConnectionProvider(_ => new ProxiedConnectionProvider(vhost, proxy)));
+        // The first send opens the channel and declares the queue, which need answers of the broker.
+        await SendOrderAsync(publisher);
+
+        // act
+        proxy.HoldReplies();
+        var send = SendOrderAsync(publisher);
+        await consumerFacts.WaitAsync(Acknowledged, 2, TestToken);
+        var whileRunning = (
+            publisherFacts.Of(TransportSending).Count,
+            publisherFacts.Of(Enqueued).Count,
+            publisherFacts.Of(TransportSent).Count);
+        proxy.ReleaseReplies();
+        await send;
+
+        // assert
+        var enqueued = publisherFacts.Of(Enqueued);
+        Assert.Equal((2, 1, 1), whileRunning);
+        Assert.Equal(
+            enqueued.Select(f => (f.Broker, f.Address, f.DeliveryId)),
+            consumerFacts.Of(Acknowledged).Select(f => (f.Broker, f.Address, f.DeliveryId)));
+        Assert.Contains(consumerFacts.Of(ReceiverStarted), f => f.Address == enqueued[0].Address);
+    }
+
+    [Fact]
+    public async Task Receive_Should_ReportOneCopyTwice_When_TheConnectionClosesWhileTheHandlerRuns()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var held = new HeldHandler(recorder);
+        await using var vhost = await fixture.CreateVhostAsync();
+        await using var bus = await StartAsync(
+            vhost,
+            b =>
+            {
+                b.Services.AddSingleton(held);
+                b.AddDiagnosticEventListener(recorder).AddEventHandler<HeldOrderHandler>();
+            });
+        var started = recorder.Of(ReceiverStarted).Count;
+        await DispatchAsync(
+            bus,
+            b => b.PublishAsync(new OrderCreated { OrderId = "held" }, TestToken));
+        await held.Entered.Task.WaitAsync(s_timeout, TestToken);
+
+        // act
+        await vhost.Faults.CloseConnectionsAsync();
+        await recorder.WaitAsync(Acknowledged, 1, TestToken);
+
+        // assert
+        var copy = Assert.Single(recorder.Of(Enqueued));
+        Assert.Equal(
+            [(Released, copy.Address, copy.DeliveryId), (Acknowledged, copy.Address, copy.DeliveryId)],
+            recorder.Of(Released, Acknowledged).Select(f => (f.Kind, f.Address, f.DeliveryId)));
+        Assert.Equal(started, recorder.Of(ReceiverStarted).Count);
+        Assert.Empty(recorder.Of(ReceiverStopped));
+    }
+
     [Theory]
     [InlineData("/", "rabbitmq://localhost:5672/%2F")]
     [InlineData("orders", "rabbitmq://localhost:5672/orders")]
@@ -177,6 +253,14 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
                 new SendOptions { Endpoint = new Uri($"queue:{Queue}") },
                 TestToken));
 
+    private static Task SendOrderAsync(TestBus bus)
+        => DispatchAsync(
+            bus,
+            b => b.SendAsync(
+                new OrderCreated { OrderId = "sent" },
+                new SendOptions { Endpoint = new Uri($"queue:{OrdersQueue}") },
+                TestToken));
+
     // Takes one message off the queue that nobody consumes.
     private static async Task<string?> TakeDeliveryIdAsync(VhostContext vhost)
     {
@@ -187,6 +271,56 @@ public sealed class RabbitMQTransportContractTests(RabbitMQFixture fixture)
         return message!.BasicProperties.Headers!.TryGetValue(DeliveryIdHeader, out var id)
             ? Encoding.UTF8.GetString((byte[])id!)
             : null;
+    }
+
+    public sealed class HeldHandler(DeliveryRecorder recorder)
+    {
+        private int _runs;
+
+        public TaskCompletionSource Entered { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async ValueTask HandleAsync(CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref _runs) == 1)
+            {
+                // The token is cancelled when the channel of the delivery is lost.
+                Entered.TrySetResult();
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            await recorder.WaitAsync(Released, 1, cancellationToken);
+        }
+    }
+
+    public sealed class HeldOrderHandler(HeldHandler held) : IEventHandler<OrderCreated>
+    {
+        public ValueTask HandleAsync(OrderCreated message, CancellationToken cancellationToken)
+            => held.HandleAsync(cancellationToken);
+    }
+
+    // Connects through the proxy and names the broker itself, so that both hosts report the same broker.
+    private sealed class ProxiedConnectionProvider(VhostContext vhost, TcpProxy proxy)
+        : IRabbitMQConnectionProvider
+    {
+        public string Host => vhost.ConnectionSettings.HostName;
+
+        public string VirtualHost => vhost.VhostName;
+
+        public int Port => vhost.ConnectionSettings.Port;
+
+        public async ValueTask<IConnection> CreateAsync(CancellationToken cancellationToken)
+        {
+            var factory = new ConnectionFactory
+            {
+                Uri = vhost.ConnectionSettings.Uri,
+                VirtualHost = vhost.VhostName,
+                HostName = IPAddress.Loopback.ToString(),
+                Port = proxy.Port
+            };
+
+            return await factory.CreateConnectionAsync(cancellationToken);
+        }
     }
 
     private sealed class VirtualHostProvider(string virtualHost) : IRabbitMQConnectionProvider
