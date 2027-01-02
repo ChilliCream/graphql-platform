@@ -9,6 +9,20 @@ namespace Mocha.Tests.Instrumentation;
 
 public sealed class BatchDeliveryEventTests
 {
+    // The consumers of a queue have no order of their own, so a test that needs one sets it.
+    private static readonly ReceiveMiddlewareConfiguration s_auditFirst = new(
+        static (_, next) => context =>
+        {
+            var consumers = context.Features.GetOrSet<ReceiveConsumerFeature>().Consumers;
+            var ordered = consumers
+                .OrderBy(c => c.Identity != typeof(OrderAuditHandler))
+                .ToArray();
+            consumers.Clear();
+            consumers.UnionWith(ordered);
+            return next(context);
+        },
+        "AuditFirst");
+
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -117,6 +131,139 @@ public sealed class BatchDeliveryEventTests
                 .Order());
     }
 
+    [Fact]
+    public async Task PublishAsync_Should_CountAttemptsOn_When_FailingBatchIsRedelivered()
+    {
+        // arrange
+        var observer = new Observer();
+        await using var provider = await StartAsync(
+            observer,
+            new FailingRuns(int.MaxValue),
+            b => b.AddResilience(
+                p => p.On<Exception>().Redeliver([TimeSpan.Zero])));
+
+        // act
+        await PublishAsync(provider);
+        await PublishAsync(provider);
+        await observer.WaitAsync(DeadLettered, count: 2);
+
+        // assert
+        var events = observer.Of(AttemptStarted, AttemptFailed, Redelivered, DeadLettered);
+        var published = observer.Of(Enqueued).Take(2).Select(c => c.MessageId).ToArray();
+        var handler = typeof(OrderPlacedHandler);
+        var expected = published
+            .SelectMany(
+                message => new (MessageDeliveryKind, string?, Type?, int?)[]
+                {
+                    (AttemptStarted, message, handler, 1),
+                    (AttemptFailed, message, handler, 1),
+                    (Redelivered, message, handler, 1),
+                    (AttemptStarted, message, handler, 2),
+                    (AttemptFailed, message, handler, 2),
+                    (DeadLettered, message, handler, 2)
+                })
+            .ToArray();
+        Assert.Equal(12, events.Length);
+        Assert.Equal(
+            expected,
+            published
+                .SelectMany(message => events.Where(e => e.MessageId == message))
+                .Select(e => (e.Kind, e.MessageId, e.Consumer, e.Attempt)));
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_CountOwnAttempts_When_ConsumerRunsBeforeBatchHandler()
+    {
+        // arrange
+        var observer = new Observer();
+        await using var provider = await StartAsync(
+            observer,
+            new FailingRuns(int.MaxValue),
+            b => b.AddResilience(
+                p => p.On<Exception>().Retry([TimeSpan.Zero]).ThenRedeliver([TimeSpan.Zero])),
+            batchSize: 1,
+            withAudit: true);
+
+        // act
+        await PublishAsync(provider);
+        await observer.WaitAsync(DeadLettered);
+
+        // assert
+        var audit = typeof(OrderAuditHandler);
+        var handler = typeof(OrderPlacedHandler);
+        Assert.Equal(
+            [
+                (AttemptStarted, audit, 1),
+                (AttemptStarted, handler, 1),
+                (AttemptFailed, handler, 1),
+                (Retrying, handler, 1),
+                (AttemptStarted, handler, 2),
+                (AttemptFailed, handler, 2),
+                (RetriesExhausted, handler, 2),
+                (Redelivered, handler, 2),
+                (AttemptStarted, audit, 3),
+                (AttemptStarted, handler, 3),
+                (AttemptFailed, handler, 3),
+                (Retrying, handler, 3),
+                (AttemptStarted, handler, 4),
+                (AttemptFailed, handler, 4),
+                (RetriesExhausted, handler, 4),
+                (RedeliveriesExhausted, handler, 4),
+                (DeadLettered, handler, 4)
+            ],
+            observer
+                .Of(
+                    AttemptStarted,
+                    AttemptFailed,
+                    Retrying,
+                    RetriesExhausted,
+                    Redelivered,
+                    RedeliveriesExhausted,
+                    DeadLettered)
+                .Select(e => (e.Kind, e.Consumer!, e.Attempt.GetValueOrDefault())));
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_ReportNoAttempt_When_BatchFailsBeforeItsAttempt()
+    {
+        // arrange
+        var observer = new Observer();
+        var middleware = new ConsumerMiddlewareConfiguration(
+            static (_, next) => context => context is IBatchConsumeContext
+                ? throw new InvalidOperationException()
+                : next(context),
+            "ThrowBeforeAttempt");
+        await using var provider = await StartAsync(
+            observer,
+            new FailingRuns(0),
+            b =>
+            {
+                b.AddResilience(
+                    p => p.On<Exception>().Redeliver([TimeSpan.Zero]));
+                b.ConfigureMessageBus(bus => bus.UseConsume(middleware, before: "Retry"));
+            },
+            batchSize: 1,
+            withAudit: true);
+
+        // act
+        await PublishAsync(provider);
+        await observer.WaitAsync(DeadLettered);
+
+        // assert
+        var audit = typeof(OrderAuditHandler);
+        var handler = typeof(OrderPlacedHandler);
+        Assert.Equal(
+            [
+                (AttemptStarted, audit, 1),
+                (Redelivered, handler, null),
+                (AttemptStarted, audit, 1),
+                (DeadLettered, handler, null)
+            ],
+            observer
+                .Of(AttemptStarted, Redelivered, DeadLettered)
+                .Select(e => (e.Kind, e.Consumer!, e.Attempt)));
+    }
+
     private static async Task PublishAsync(IServiceProvider provider)
     {
         await using var scope = provider.CreateAsyncScope();
@@ -129,20 +276,38 @@ public sealed class BatchDeliveryEventTests
         FailingRuns failingRuns,
         Action<IMessageBusHostBuilder>? configure = null,
         int batchSize = 2,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        bool withAudit = false)
     {
         var builder = new ServiceCollection()
             .AddSingleton(clock ?? new FakeTimeProvider())
             .AddSingleton(failingRuns)
             .AddMessageBus()
-            .AddDiagnosticEventListener(observer)
-            .AddBatchHandler<OrderPlacedHandler>(o => o.MaxBatchSize = batchSize);
+            .AddDiagnosticEventListener(observer);
+
+        builder.AddBatchHandler<OrderPlacedHandler>(o => o.MaxBatchSize = batchSize);
+
+        if (withAudit)
+        {
+            builder.AddEventHandler<OrderAuditHandler>();
+            builder.UseReceive(s_auditFirst, after: "ConsumerSelection");
+        }
+
         builder.AddInMemory(
-            t => t
-                .Endpoint("orders")
-                .Handler<OrderPlacedHandler>()
-                .MaxConcurrency(4)
-                .FaultEndpoint(new Uri("memory:///q/orders_error")));
+            t =>
+            {
+                var endpoint = t
+                    .Endpoint("orders")
+                    .MaxConcurrency(4)
+                    .FaultEndpoint(new Uri("memory:///q/orders_error"));
+
+                if (withAudit)
+                {
+                    endpoint.Handler<OrderAuditHandler>();
+                }
+
+                endpoint.Handler<OrderPlacedHandler>();
+            });
         configure?.Invoke(builder);
         var provider = builder.Services.BuildServiceProvider(validateScopes: true);
         foreach (var service in provider.GetMessagingHostedServices())
@@ -160,6 +325,12 @@ public sealed class BatchDeliveryEventTests
         private int _runs;
 
         public bool Next() => Interlocked.Increment(ref _runs) <= count;
+    }
+
+    public sealed class OrderAuditHandler : IEventHandler<OrderPlaced>
+    {
+        public ValueTask HandleAsync(OrderPlaced message, CancellationToken cancellationToken)
+            => default;
     }
 
     public sealed class OrderPlacedHandler(FailingRuns failingRuns)

@@ -120,6 +120,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
     {
         using var cancellation = batch.LinkCancellation(cancellationToken);
         var batchToken = cancellation.Token;
+        var retry = new RetryFeature();
 
         try
         {
@@ -140,6 +141,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
                     Guid.NewGuid().ToString(),
                     _itemMessageType,
                     batchToken);
+                batchContext.Features.Set(retry);
 
                 await Pipeline(batchContext).ConfigureAwait(false);
 
@@ -169,6 +171,10 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
             {
                 try
                 {
+                    // The redelivery of a message reads the attempt number from its own context.
+                    // This replaces the number of a consumer that ran before on the same queue.
+                    entry.Context.Features.GetOrSet<RetryFeature>().CurrentAttempt =
+                        RedeliveryExecutor.GetMessageAttempt(entry.Context, retry.CurrentAttempt);
                     entry.Fault(new BatchProcessingException("Batch handler failed.", ex));
                 }
                 catch (Exception faultEx)
