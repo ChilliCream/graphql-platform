@@ -10,8 +10,10 @@ using Microsoft.Extensions.Time.Testing;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Middlewares;
 using Mocha.Scheduling;
+using Mocha.TestHelpers;
 using Mocha.Transport.InMemory;
 using Npgsql;
+using static Mocha.MessageDeliveryKind;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests;
 
@@ -234,31 +236,70 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
         Assert.Equal(StartOf(2050), scheduler.Clock.GetUtcNow());
     }
 
-    [Fact]
-    public async Task ProcessAsync_Should_KeepTheRow_When_StoredAddressCannotBeResolved()
+    [Theory]
+    // A redelivery does not fall back to the destination of its envelope, which can be resolved.
+    [InlineData(1, null)]
+    // Another message falls back, and the destination of its envelope cannot be resolved either.
+    [InlineData(0, "nowhere://host/other")]
+    public async Task ProcessAsync_Should_KeepTheRow_When_StoredAddressCannotBeResolved(
+        int delayedRetryCount,
+        string? destinationAddress)
     {
         // arrange
         await using var scheduler = await CreateSchedulerAsync(StartOf(2050));
-        // The destination of the envelope can be resolved.
-        var id = await scheduler.InsertAsync("A", StartOf(2050));
+        scheduler.Options.CriticalAttemptInterval = 1;
+        var id = await scheduler.InsertAsync(
+            "A",
+            StartOf(2050),
+            destinationAddress,
+            delayedRetryCount);
         await scheduler.ExecuteAsync(
             """UPDATE "scheduled_messages" SET "endpoint_address" = 'nowhere://host/queue';""");
 
         // act
         scheduler.Start();
         var warning = await scheduler.NextUnroutableAsync();
+        var critical = await scheduler.NextUnroutableAsync();
         await scheduler.NextWaitAsync();
 
         // assert
-        Assert.Equal(
+        var unresolved =
             "Could not resolve a dispatch endpoint for the destination nowhere://host/queue of "
-            + $"scheduled message with ID {id}. The message will be retried.",
-            warning);
+            + $"scheduled message with ID {id}. The message will be retried.";
+        Assert.Equal(unresolved, warning);
+        Assert.Equal(
+            $"Scheduled message {id} (message ID A, type {scheduler.MessageType}) to "
+            + "nowhere://host/queue failed on attempt 1. The message is retried.",
+            critical);
+        Assert.Equal(
+            unresolved,
+            Assert.Single(scheduler.Events.Of(ScheduleRelayFailed)).Exception!.Message);
         Assert.Equal(0, scheduler.Dispatch.AttemptsOf("A"));
         Assert.Equal(
             "nowhere://host/queue",
             await scheduler.ExecuteAsync(
                 """SELECT "endpoint_address" FROM "scheduled_messages";"""));
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_SendToTheEnvelope_When_StoredAddressCannotBeResolved()
+    {
+        // arrange
+        await using var scheduler = await CreateSchedulerAsync(StartOf(2050));
+        await scheduler.InsertAsync("A", StartOf(2050));
+        await scheduler.ExecuteAsync(
+            """UPDATE "scheduled_messages" SET "endpoint_address" = 'nowhere://host/queue';""");
+
+        // act
+        scheduler.Start();
+        var sent = await scheduler.NextAttemptAsync();
+        await scheduler.NextWaitAsync();
+
+        // assert
+        Assert.Equal("A", sent.Name);
+        Assert.Equal(
+            0L,
+            await scheduler.ExecuteAsync("""SELECT COUNT(*) FROM "scheduled_messages";"""));
     }
 
     [Fact]
@@ -420,12 +461,14 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
         var clock = new FakeTimeProvider(start);
         var signal = new ProbeSignal(clock);
         var logs = new UnroutableLogs();
+        var events = new DeliveryRecorder();
         var services = new ServiceCollection();
         services.AddSingleton<TimeProvider>(clock);
         services.AddSingleton<ISchedulerSignal>(signal);
         services.AddLogging(logging => logging.AddProvider(logs));
         services.AddDbContext<TContext>(o => o.UseTestNpgsql(connectionString));
         var builder = services.AddMessageBus();
+        builder.AddDiagnosticEventListener(events);
         builder.AddEntityFramework<TContext>(ef => ef.UsePostgresScheduling());
         // The transport has no scheduling store of its own here, so Postgres stores the messages.
         var transport = new InMemoryMessagingTransport(t =>
@@ -441,7 +484,10 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
         var options = provider
             .GetRequiredService<IOptionsMonitor<PostgresScheduledMessageOptions>>()
             .Get(typeof(TContext).FullName);
-        var scheduler = new Scheduler(connectionString, provider, options, clock, signal, logs);
+        var scheduler = new Scheduler(connectionString, provider, options, clock, signal, logs)
+        {
+            Events = events
+        };
         scheduler.Dispatch = new ScriptedDispatch(async attempt =>
         {
             var name = scheduler.Record(attempt);
@@ -545,6 +591,14 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
 
         public ProbeSignal Signal { get; }
 
+        public required DeliveryRecorder Events { get; init; }
+
+        public string MessageType
+            => _provider
+                .GetRequiredService<IMessagingRuntime>()
+                .GetMessageType(typeof(ClockEvent))
+                .Identity;
+
         public ScriptedDispatch Dispatch { get; set; } = null!;
 
         /// <summary>
@@ -591,10 +645,11 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
         public Task<Guid> InsertAsync(
             string messageId,
             DateTimeOffset scheduledTime,
-            string? destinationAddress = null)
+            string? destinationAddress = null,
+            int delayedRetryCount = 0)
             => MessageRows.InsertScheduledAsync(
                 ConnectionString,
-                CreateEnvelope(messageId, destinationAddress),
+                CreateEnvelope(messageId, destinationAddress, delayedRetryCount),
                 scheduledTime,
                 TestToken);
 
@@ -659,10 +714,19 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
         private static Task<T> ReadAsync<T>(Channel<T> channel)
             => channel.Reader.ReadAsync(TestToken).AsTask().WaitAsync(s_timeout, TestToken);
 
-        private MessageEnvelope CreateEnvelope(string messageId, string? destinationAddress)
+        private MessageEnvelope CreateEnvelope(
+            string messageId,
+            string? destinationAddress,
+            int delayedRetryCount)
         {
             var runtime = _provider.GetRequiredService<IMessagingRuntime>();
             var type = runtime.GetMessageType(typeof(ClockEvent));
+            var headers = new Headers();
+
+            if (delayedRetryCount > 0)
+            {
+                headers.Set(MessageHeaders.Retry.DelayedRetryCount.Key, delayedRetryCount);
+            }
 
             return new MessageEnvelope
             {
@@ -671,6 +735,7 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
                 ContentType = MessageContentType.Json.Value,
                 DestinationAddress =
                     destinationAddress ?? runtime.GetPublishEndpoint(type).Address.ToString(),
+                Headers = headers,
                 Body = JsonSerializer.SerializeToUtf8Bytes(new ClockEvent(messageId))
             };
         }
@@ -722,7 +787,8 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
         public void Dispose() => _signal.Dispose();
     }
 
-    // Reports each entry the dispatcher logs for a message that no transport can take.
+    // Reports each entry the dispatcher logs for a message that no transport can take, and the
+    // entry for a message that failed repeatedly.
     private sealed class UnroutableLogs : ILoggerProvider, ILogger
     {
         public Channel<string> Entries { get; } = Channel.CreateUnbounded<string>();
@@ -743,7 +809,8 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
             Func<TState, Exception?, string> formatter)
         {
             if (eventId.Name
-                == nameof(SchedulerLogs.CouldNotDetermineScheduledMessageDestination))
+                is nameof(SchedulerLogs.CouldNotDetermineScheduledMessageDestination)
+                    or nameof(SchedulerLogs.ScheduledMessageFailedRepeatedly))
             {
                 Entries.Writer.TryWrite(formatter(state, exception));
             }

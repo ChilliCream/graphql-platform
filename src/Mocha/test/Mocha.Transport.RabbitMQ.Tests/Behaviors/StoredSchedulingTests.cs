@@ -1,3 +1,4 @@
+using System.Net;
 using CookieCrumble.Resources;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,6 +8,7 @@ using Mocha.EntityFrameworkCore;
 using Mocha.Outbox;
 using Mocha.Scheduling;
 using Mocha.Transport.RabbitMQ.Tests.Helpers;
+using RabbitMQ.Client;
 using static Mocha.MessageDeliveryKind;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
@@ -287,6 +289,130 @@ public sealed class StoredSchedulingTests(RabbitMQFixture fixture, PostgreSqlRes
         Assert.Equal("Shipped", response.Status);
     }
 
+    [Fact]
+    public async Task SchedulePublishAsync_Should_ReachEverySubscriber_When_HostNameOfBrokerDiffers()
+    {
+        // arrange
+        await using var vhost = await fixture.CreateVhostAsync();
+        var database = await CreateDatabaseAsync();
+
+        await using (var first = await StartHostAsync(
+            vhost,
+            database,
+            new FakeTimeProvider(s_start),
+            failures: 0))
+        {
+            await first.PublishAsync(
+                "first",
+                new PublishOptions { ScheduledTime = s_start + s_delay });
+        }
+
+        await using var proxy = new TcpProxy(
+            vhost.ConnectionSettings.HostName,
+            vhost.ConnectionSettings.Port);
+        var clock = new FakeTimeProvider(s_start);
+        await using var later = await StartHostAsync(
+            vhost,
+            database,
+            clock,
+            failures: 0,
+            connectionFactory: ConnectThrough(proxy, vhost));
+
+        // act
+        clock.Advance(s_delay);
+        await later.Events.WaitAsync(
+            facts => BothHandled(facts, MessageIds(facts).ElementAtOrDefault(0)),
+            TestToken);
+
+        // assert
+        var facts = later.Events.Facts;
+        var id = Assert.Single(MessageIds(facts));
+        Assert.Equal([id], HandledBy(facts, Failing));
+        Assert.Equal([id], HandledBy(facts, Other));
+    }
+
+    [Fact]
+    public async Task SchedulePublishAsync_Should_ReachEverySubscriber_When_VirtualHostChanged()
+    {
+        // arrange
+        await using var vhost = await fixture.CreateVhostAsync();
+        await using var renamed = await fixture.CreateVhostAsync("renamed");
+        var database = await CreateDatabaseAsync();
+
+        await using (var first = await StartHostAsync(
+            vhost,
+            database,
+            new FakeTimeProvider(s_start),
+            failures: 0))
+        {
+            await first.PublishAsync(
+                "first",
+                new PublishOptions { ScheduledTime = s_start + s_delay });
+        }
+
+        var clock = new FakeTimeProvider(s_start);
+        await using var later = await StartHostAsync(renamed, database, clock, failures: 0);
+
+        // act
+        clock.Advance(s_delay);
+        await later.Events.WaitAsync(
+            facts => BothHandled(facts, MessageIds(facts).ElementAtOrDefault(0)),
+            TestToken);
+
+        // assert
+        var facts = later.Events.Facts;
+        var id = Assert.Single(MessageIds(facts));
+        Assert.Equal([id], HandledBy(facts, Failing));
+        Assert.Equal([id], HandledBy(facts, Other));
+    }
+
+    [Fact]
+    public async Task Redelivery_Should_NotBeSent_When_HostNameOfBrokerDiffers()
+    {
+        // arrange
+        await using var vhost = await fixture.CreateVhostAsync();
+        var database = await CreateDatabaseAsync();
+        DateTimeOffset dueTime;
+
+        await using (var first = await StartHostAsync(
+            vhost,
+            database,
+            new FakeTimeProvider(s_start),
+            failures: 1))
+        {
+            await first.PublishAsync("first");
+            // Both copies of the publish are settled.
+            await first.Events.WaitAsync(Redelivered, 1, TestToken);
+            await first.Events.WaitAsync(Acknowledged, 2, TestToken);
+            dueTime = DueTimeOfRedelivery(first);
+        }
+
+        await using var proxy = new TcpProxy(
+            vhost.ConnectionSettings.HostName,
+            vhost.ConnectionSettings.Port);
+        var clock = new FakeTimeProvider(s_start);
+        await using var later = await StartHostAsync(
+            vhost,
+            database,
+            clock,
+            failures: 0,
+            connectionFactory: ConnectThrough(proxy, vhost));
+
+        // act
+        clock.Advance(dueTime - s_start);
+        await later.Events.WaitAsync(ScheduleRelayFailed, 1, TestToken);
+        await later.PublishAsync("second");
+        await later.Events.WaitAsync(
+            facts => BothHandled(facts, MessageIds(facts).ElementAtOrDefault(0)),
+            TestToken);
+
+        // assert
+        var facts = later.Events.Facts;
+        var second = Assert.Single(MessageIds(facts));
+        Assert.Equal([second], HandledBy(facts, Failing));
+        Assert.Equal([second], HandledBy(facts, Other));
+    }
+
     // The policy adds jitter to the delay, so the event tells when the redelivery is due.
     private static DateTimeOffset DueTimeOfRedelivery(Host host)
         => host.Events.Of(Redelivered).Single().DueTime!.Value;
@@ -328,6 +454,16 @@ public sealed class StoredSchedulingTests(RabbitMQFixture fixture, PostgreSqlRes
                     "ScheduleReplies"),
                 before: "Scheduling"));
 
+    // Names the broker by another host and port than the fixture does.
+    private static ConnectionFactory ConnectThrough(TcpProxy proxy, VhostContext vhost)
+        => new()
+        {
+            Uri = vhost.ConnectionSettings.Uri,
+            VirtualHost = vhost.VhostName,
+            HostName = IPAddress.Loopback.ToString(),
+            Port = proxy.Port
+        };
+
     private static ScheduleDbContext CreateContext(string connectionString)
         => new(
             new DbContextOptionsBuilder<ScheduleDbContext>()
@@ -352,11 +488,12 @@ public sealed class StoredSchedulingTests(RabbitMQFixture fixture, PostgreSqlRes
         TimeProvider clock,
         int failures,
         bool useOutbox = false,
-        Action<IMessageBusHostBuilder>? configure = null)
+        Action<IMessageBusHostBuilder>? configure = null,
+        IConnectionFactory? connectionFactory = null)
     {
         var events = new DeliveryRecorder();
         var services = new ServiceCollection();
-        services.AddSingleton(vhost.ConnectionFactory);
+        services.AddSingleton(connectionFactory ?? vhost.ConnectionFactory);
         services.AddSingleton(clock);
         services.AddSingleton(new TransportContractTests.FailureBudget(failures));
         services.AddDbContext<ScheduleDbContext>(o => o.UseNpgsql(connectionString));

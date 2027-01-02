@@ -83,12 +83,9 @@ internal sealed partial class MessageDeliveryObservers(
     }
 
     private static ParkedDeliveryKind GetStoredKind(MessageEnvelope? envelope)
-        // Only the redelivery writes this header.
-        => envelope?.Headers is { } headers
-            && headers.TryGetValue(MessageHeaders.Retry.DelayedRetryCount.Key, out var count)
-            && RedeliveryExecutor.ParseDelayedRetryCount(count) > 0
-                ? ParkedDeliveryKind.Redelivery
-                : ParkedDeliveryKind.Scheduled;
+        => RedeliveryExecutor.IsRedelivery(envelope)
+            ? ParkedDeliveryKind.Redelivery
+            : ParkedDeliveryKind.Scheduled;
 
     [LoggerMessage(LogLevel.Warning, "An observer failed while reporting {Kind}")]
     private static partial void LogObserverFailed(

@@ -232,22 +232,22 @@ public sealed class ScheduledMessageDispatcher
                     if (envelope is null)
                     {
                         _logger.CouldNotDeserializeScheduledMessageBody(id);
-                        LogIfRepeatedlyFailed(id, null, timesSent);
+                        LogIfRepeatedlyFailed(id, null, null, timesSent);
                         _runtime.GetDeliveryObservers()?.Report(
                             RelayFailed(id, null, ThrowHelper.ScheduledEnvelopeUnreadable(id)));
 
                         return MessageResult.Processed;
                     }
 
-                    var endpoint = ResolveDispatchEndpoint(envelope, endpointAddress);
+                    var (endpoint, destinationAddress) =
+                        ResolveDispatchEndpoint(envelope, endpointAddress);
 
                     if (endpoint is null)
                     {
-                        var destinationAddress = endpointAddress ?? envelope.DestinationAddress;
                         _logger.CouldNotDetermineScheduledMessageDestination(
                             id,
                             destinationAddress);
-                        LogIfRepeatedlyFailed(id, envelope, timesSent);
+                        LogIfRepeatedlyFailed(id, envelope, destinationAddress, timesSent);
                         _runtime.GetDeliveryObservers()?.Report(
                             RelayFailed(
                                 id,
@@ -289,7 +289,7 @@ public sealed class ScheduledMessageDispatcher
                                 cancellationToken)
                             .ConfigureAwait(false);
 
-                        LogIfRepeatedlyFailed(id, envelope, timesSent);
+                        LogIfRepeatedlyFailed(id, envelope, destinationAddress, timesSent);
 
                         return MessageResult.DispatchFailed;
                     }
@@ -355,7 +355,11 @@ public sealed class ScheduledMessageDispatcher
             Token: ToToken(id),
             Delay: TimeSpan.FromSeconds(ScheduledMessageQueries.RetryDelaySeconds));
 
-    private void LogIfRepeatedlyFailed(Guid id, MessageEnvelope? envelope, int timesSent)
+    private void LogIfRepeatedlyFailed(
+        Guid id,
+        MessageEnvelope? envelope,
+        string? destinationAddress,
+        int timesSent)
     {
         if (timesSent % _options.CriticalAttemptInterval == 0)
         {
@@ -363,7 +367,7 @@ public sealed class ScheduledMessageDispatcher
                 id,
                 envelope?.MessageId,
                 envelope?.MessageType,
-                envelope?.DestinationAddress,
+                destinationAddress,
                 timesSent);
         }
     }
@@ -392,19 +396,31 @@ public sealed class ScheduledMessageDispatcher
         NoneDue
     }
 
-    // A stored address comes first, because a redelivered reply keeps the headers of a reply.
-    private DispatchEndpoint? ResolveDispatchEndpoint(
+    // Returns the endpoint and the address that log entries and reports name. A stored address
+    // comes first, because a redelivered reply keeps the headers of a reply. It names the broker,
+    // so it does not resolve on a host that knows the broker under another name.
+    private (DispatchEndpoint? Endpoint, string? Address) ResolveDispatchEndpoint(
         MessageEnvelope envelope,
         string? endpointAddress)
     {
         if (endpointAddress is not null)
         {
-            return GetDispatchEndpoint(endpointAddress);
+            var stored = GetDispatchEndpoint(endpointAddress);
+
+            // The envelope of a redelivery would reach every subscriber again.
+            if (stored is not null || RedeliveryExecutor.IsRedelivery(envelope))
+            {
+                return (stored, endpointAddress);
+            }
         }
 
-        return envelope.Headers?.IsReplyOrFault() ?? false
+        var endpoint = envelope.Headers?.IsReplyOrFault() ?? false
             ? GetReplyDispatchEndpoint(envelope.DestinationAddress)
             : GetDispatchEndpoint(envelope.DestinationAddress);
+
+        return endpoint is null
+            ? (null, endpointAddress ?? envelope.DestinationAddress)
+            : (endpoint, envelope.DestinationAddress);
     }
 
     private DispatchEndpoint? GetReplyDispatchEndpoint(string? destinationAddress)

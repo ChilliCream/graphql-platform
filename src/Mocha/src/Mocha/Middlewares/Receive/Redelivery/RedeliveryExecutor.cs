@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Mocha.Middlewares;
 
 namespace Mocha;
 
@@ -71,6 +72,17 @@ internal static class RedeliveryExecutor
             _ => 0
         };
     }
+
+    /// <summary>
+    /// Determines whether the envelope is a delayed redelivery, which only the redelivery marks
+    /// with a delayed retry count.
+    /// </summary>
+    /// <param name="envelope">The envelope to check.</param>
+    /// <returns><c>true</c> if the delayed retry count of the envelope is above 0.</returns>
+    internal static bool IsRedelivery(MessageEnvelope? envelope)
+        => envelope?.Headers is { } headers
+            && headers.TryGetValue(MessageHeaders.Retry.DelayedRetryCount.Key, out var count)
+            && ParseDelayedRetryCount(count) > 0;
 
     internal static TimeSpan CalculateDelay(int attempt, RedeliveryPolicyConfig config)
     {
