@@ -76,8 +76,8 @@ no handler in {2}, and no harness.On&lt;{0}&gt;() in this test.</value>
   <data name="HarnessRecorder_OutcomeUnknown_Row" xml:space="preserve">
     <value>The transaction that {0} {1} ended without a known outcome ({2}).</value>
   </data>
-  <data name="HarnessRecorder_OutcomeUnknown_TransactionStillOpen" xml:space="preserve">
-    <value>the transaction was still open when its DbContext was disposed</value>
+  <data name="HarnessRecorder_OutcomeUnknown_Row_TransactionStillOpen" xml:space="preserve">
+    <value>The transaction that {0} {1} ended without a known outcome (the transaction was still open when its DbContext was disposed).</value>
   </data>
   <data name="HarnessRecorder_ReadWhileBusy" xml:space="preserve">
     <value>{0}() was read while the host was still busy.

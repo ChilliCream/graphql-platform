@@ -155,20 +155,18 @@ internal static class ThrowHelper
         IEnumerable<(HarnessTree.Message Message, Exception? Cause)> rows,
         Exception? innerException)
     {
+        // Only an external transaction that outlives its context comes without a cause.
         var lines = rows.Select(
-            row =>
-            {
-                // Only an external transaction that outlives its context comes without a cause.
-                var reason = row.Cause is { } cause
-                    ? HarnessText.OneLine(cause).TrimEnd('.')
-                    : MochaTestingResources.HarnessRecorder_OutcomeUnknown_TransactionStillOpen;
-
-                return string.Format(
+            row => row.Cause is { } cause
+                ? string.Format(
                     MochaTestingResources.HarnessRecorder_OutcomeUnknown_Row,
                     row.Message.Verb,
                     row.Message.Type,
-                    reason);
-            });
+                    HarnessText.OneLine(cause).TrimEnd('.'))
+                : string.Format(
+                    MochaTestingResources.HarnessRecorder_OutcomeUnknown_Row_TransactionStillOpen,
+                    row.Message.Verb,
+                    row.Message.Type));
 
         return new(
             string.Format(
