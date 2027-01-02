@@ -52,11 +52,20 @@ internal static class HarnessText
         // first, so its depth is known.
         var parents = new AttemptEntry?[nodes.Count];
         var depths = new int[nodes.Count];
+        // The sender of a message whose cause is no message of the tree, as that of a batch.
+        var senders = new string?[nodes.Count];
         for (var i = 0; i < nodes.Count; i++)
         {
-            if (nodes[i].Sent is { Sender: { } sender, Envelope.CausationId: { } cause }
-                && first.TryGetValue(cause, out var parent)
-                && parent < i
+            if (nodes[i].Sent is not { Sender: { } sender, Envelope.CausationId: var cause })
+            {
+                continue;
+            }
+
+            if (cause is null || !first.TryGetValue(cause, out var parent))
+            {
+                senders[i] = sender.Name;
+            }
+            else if (parent < i
                 && depths[parent] + 1 < MaxDepth
                 && LastAttemptOf(sender, entries[cause]) is { } attempt)
             {
@@ -74,6 +83,7 @@ internal static class HarnessText
             var node = nodes[i];
             var text = MessageText(
                 node,
+                senders[i],
                 first[node.Id] == i ? [.. entries[node.Id]] : [],
                 below,
                 tree);
@@ -100,6 +110,7 @@ internal static class HarnessText
 
     private static string MessageText(
         Node node,
+        string? sender,
         AttemptEntry[] entries,
         Dictionary<AttemptEntry, List<string>> below,
         HarnessTree tree)
@@ -132,7 +143,7 @@ internal static class HarnessText
         var type = message is null
             ? tree.MessageOf(entries[0].Event).Type
             : MessageTypeName.Format(message.GetType());
-        var head = $"{type}  {VerbOf(node, entries, tree)}";
+        var head = $"{type}  {VerbOf(node, sender, entries, tree)}";
 
         if (ContentOf(message, envelope) is { } content)
         {
@@ -142,11 +153,16 @@ internal static class HarnessText
         return Block(head, attempts.Concat(others));
     }
 
-    private static string VerbOf(Node node, AttemptEntry[] entries, HarnessTree tree)
+    private static string VerbOf(
+        Node node,
+        string? sender,
+        AttemptEntry[] entries,
+        HarnessTree tree)
     {
         if (node.Sent is { } sent)
         {
-            var verb = sent.Kind.ToString().ToLowerInvariant();
+            var kind = sent.Kind.ToString().ToLowerInvariant();
+            var verb = sender is null ? kind : $"{kind} by {sender}";
 
             return sent is { ViaOutbox: true, Kind: OutgoingKind.Published or OutgoingKind.Sent }
                 ? $"{verb}, via outbox"

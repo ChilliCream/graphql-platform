@@ -600,8 +600,54 @@ public sealed class HarnessTextTests
             text);
     }
 
+    // A batch that is full can wait for another batch past the time at which it was due.
+    [Theory]
+    [InlineData(600, "0.6")]
+    [InlineData(-5000, "0.0")]
+    public async Task Render_Should_SayWhenTheBatchIsDue_When_ADeliveryCollects(
+        int untilDue,
+        string seconds)
+    {
+        // arrange
+        await using var provider = await StartAsync(
+            bus => bus.AddEventHandler<OrderPlacedHandler>());
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        var now = new DateTimeOffset(2026, 12, 18, 0, 0, 0, TimeSpan.Zero);
+        var received = new HarnessEvent
+        {
+            Stage = HarnessStage.ReceiveStarted,
+            Work = new object(),
+            MessageId = "m1",
+            Envelope = new MessageEnvelope { MessageId = "m1", MessageType = "order-placed" },
+            Source = "memory:///q/orders",
+            DeliveryId = "d1"
+        };
+        var tree = new HarnessTree();
+        tree.Observe(received);
+        tree.Observe(
+            received with
+            {
+                Stage = HarnessStage.Delivery,
+                Delivery = MessageDeliveryKind.BatchWaiting,
+                Consumer = runtime.Consumers.Single(c => c.Name == nameof(OrderPlacedHandler)),
+                DueTime = now.AddMilliseconds(untilDue)
+            });
+
+        // act
+        var text = HarnessTree.Render(
+            [new(tree, Name: null, [new(PendingWorkKind.Receive, received)], [])],
+            now);
+
+        // assert
+        Assert.Equal(
+            "  order-placed  sent outside a handler\n"
+            + $"  └─ OrderPlacedHandler  collecting a batch, due in {seconds} s",
+            text);
+    }
+
     private static async Task<ServiceProvider> StartAsync(
         Action<IMessageBusHostBuilder> configure)
+
     {
         var bus = new ServiceCollection().AddMessageBusTestHarness().AddMessageBus();
         configure(bus);

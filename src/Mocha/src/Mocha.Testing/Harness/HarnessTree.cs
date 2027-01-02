@@ -24,8 +24,8 @@ internal sealed class HarnessTree
 
     private readonly Dictionary<string, Message> _messages = [];
 
-    // A delivery without an attempt waits for its next retry.
-    private readonly Dictionary<DeliveryKey, Attempt?> _attempts = [];
+    // What the handler of each delivery does. A delivery without a state waits for its next retry.
+    private readonly Dictionary<DeliveryKey, HandlerState?> _handlers = [];
 
     public void Observe(HarnessEvent item)
     {
@@ -40,7 +40,7 @@ internal sealed class HarnessTree
 
         if (item.Stage == HarnessStage.ReceiveEnded)
         {
-            _attempts.Remove(delivery);
+            _handlers.Remove(delivery);
             return;
         }
 
@@ -48,16 +48,23 @@ internal sealed class HarnessTree
         {
             case MessageDeliveryKind.AttemptStarted:
                 // The time in the text is real time, so it is not read from the clock of the host.
-                _attempts[delivery] =
-                    new Attempt(item.Consumer?.Name, item.Attempt, Stopwatch.GetTimestamp());
+                _handlers[delivery] = new RunningAttempt(
+                    item.Consumer?.Name,
+                    item.Attempt,
+                    Stopwatch.GetTimestamp());
                 break;
 
             case MessageDeliveryKind.AttemptSucceeded or MessageDeliveryKind.AttemptFailed:
-                _attempts.Remove(delivery);
+                _handlers.Remove(delivery);
                 break;
 
             case MessageDeliveryKind.Retrying when item.Parked == ParkedDeliveryKind.Retry:
-                _attempts[delivery] = null;
+                _handlers[delivery] = null;
+                break;
+
+            case MessageDeliveryKind.BatchWaiting:
+                _handlers[delivery] =
+                    new CollectingBatch(item.Consumer?.Name, item.DueTime!.Value);
                 break;
         }
     }
@@ -65,7 +72,7 @@ internal sealed class HarnessTree
     public void Clear()
     {
         _messages.Clear();
-        _attempts.Clear();
+        _handlers.Clear();
     }
 
     public Message MessageOf(HarnessEvent item)
@@ -100,7 +107,7 @@ internal sealed class HarnessTree
                 // The line of the running receive covers the copy that it took from the queue.
                 .Where(p => p.Kind != PendingWorkKind.QueuedCopy
                     || !received.Contains((p.Event.Address, p.Event.DeliveryId)))
-                .Select(p => (p.Event, Line: host.Tree.LineOf(p)))
+                .Select(p => (p.Event, Line: host.Tree.LineOf(p, now)))
                 .Concat(host.Holding.Select(p => (p.Event, Line: LineOf(p, now))))
                 .GroupBy(p => KeyOf(p.Event))
                 .Select(g => (Work: g, Described: Describe(trees, g.First().Event)))
@@ -284,7 +291,7 @@ internal sealed class HarnessTree
         }
     }
 
-    private string LineOf(PendingWork work)
+    private string LineOf(PendingWork work, DateTimeOffset now)
     {
         var item = work.Event;
 
@@ -295,7 +302,7 @@ internal sealed class HarnessTree
                 ? "committed to the outbox, not sent; the relay failed: "
                     + HarnessText.OneLine(failure)
                 : "committed to the outbox, not sent",
-            PendingWorkKind.Receive => ReceiveLineOf(item),
+            PendingWorkKind.Receive => ReceiveLineOf(item, now),
             PendingWorkKind.Redelivery => "being delivered again",
             PendingWorkKind.Scheduled => ScheduledLineOf(item),
             _ => item.DueTime is { } due ? DueSince(due) : QueuedOn(item.Address)
@@ -315,26 +322,28 @@ internal sealed class HarnessTree
     private static string DueSince(DateTimeOffset due)
         => $"due since {due.UtcDateTime:O}, not delivered";
 
-    private string ReceiveLineOf(HarnessEvent item)
+    private string ReceiveLineOf(HarnessEvent item, DateTimeOffset now)
     {
         if (item is not { Source: { } source, DeliveryId: { } id }
-            || !_attempts.TryGetValue(new(source, id), out var attempt))
+            || !_handlers.TryGetValue(new(source, id), out var state))
         {
             return QueuedOn(item.Source);
         }
 
-        if (attempt is null)
+        return state switch
         {
-            return "retry waiting";
-        }
-
-        var seconds = Stopwatch
-            .GetElapsedTime(attempt.StartedAt)
-            .TotalSeconds
-            .ToString("0.0", CultureInfo.InvariantCulture);
-
-        return $"{attempt.Handler}  running for {seconds} s, attempt {attempt.Number}";
+            RunningAttempt attempt => $"{attempt.Handler}  running for "
+                + $"{Seconds(Stopwatch.GetElapsedTime(attempt.StartedAt))} s, "
+                + $"attempt {attempt.Number}",
+            CollectingBatch batch => $"{batch.Handler}  collecting a batch, "
+                + $"due in {Seconds(batch.Due - now)} s",
+            _ => "retry waiting"
+        };
     }
+
+    // A time that has passed counts as zero.
+    private static string Seconds(TimeSpan time)
+        => Math.Max(time.TotalSeconds, 0).ToString("0.0", CultureInfo.InvariantCulture);
 
     private static string LineOf(ParkedWork parked, DateTimeOffset now)
     {
@@ -348,6 +357,7 @@ internal sealed class HarnessTree
         {
             ParkedDeliveryKind.Retry => "retry waiting",
             ParkedDeliveryKind.CircuitBreaker => "waiting at an open circuit breaker",
+            ParkedDeliveryKind.Batch => "collecting a batch",
             _ => "waiting for a reply"
         };
 
@@ -362,6 +372,7 @@ internal sealed class HarnessTree
             ParkedDeliveryKind.Scheduled => "scheduled",
             ParkedDeliveryKind.CircuitBreaker => "circuit breaker",
             ParkedDeliveryKind.OutboxRelay => "outbox relay",
+            ParkedDeliveryKind.Batch => "batch",
             _ => "request timeout"
         };
 
@@ -435,7 +446,13 @@ internal sealed class HarnessTree
         IReadOnlyList<PendingWork> Pending,
         IReadOnlyList<ParkedWork> Holding);
 
-    private sealed record Attempt(string? Handler, int? Number, long StartedAt);
+    private abstract record HandlerState(string? Handler);
+
+    private sealed record RunningAttempt(string? Handler, int? Number, long StartedAt)
+        : HandlerState(Handler);
+
+    private sealed record CollectingBatch(string? Handler, DateTimeOffset Due)
+        : HandlerState(Handler);
 
     private readonly record struct DeliveryKey(string Source, string DeliveryId);
 }
