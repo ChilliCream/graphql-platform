@@ -173,6 +173,11 @@ public sealed class PostgresTransportShapeTests(PostgresFixture fixture) : IClas
         Assert.Equal(
             [1, 2],
             host.Harness.Consumed<Shelved>().SelectMany(c => c.Message.Loans).Order());
+        Assert.Equal(
+            [(1, typeof(Shelver)), (2, typeof(Shelver))],
+            host.Harness.Consumed<Loan>()
+                .Select(c => (c.Message.Id, c.Handler))
+                .OrderBy(c => c.Id));
         host.Harness.Verify();
     }
 
