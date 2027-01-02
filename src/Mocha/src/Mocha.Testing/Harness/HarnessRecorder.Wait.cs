@@ -188,9 +188,14 @@ internal sealed partial class HarnessRecorder
 
         foreach (var host in hosts)
         {
-            host._candidates.Clear();
+            // A scheduled request that is not due yet is judged later.
+            host._candidates.RemoveAll(c => !host.IsForLater(c.Request));
         }
     }
+
+    // A scheduled request can still be answered until it is due.
+    private bool IsForLater(UnansweredRequest request)
+        => request.Event.Envelope?.ScheduledTime is { } due && due > _clock.GetUtcNow();
 
     private static void Remove(Waiter waiter)
     {
@@ -293,8 +298,9 @@ internal sealed partial class HarnessRecorder
             // Another of the hosts can consume the queue of the request, and can skip it there.
             foreach (var (messageId, request) in host._candidates)
             {
-                if (!WorkLedger.HasConsumedCopy(ledgers, messageId)
-                    || hosts.Any(h => h._skipped.Contains(messageId)))
+                if (!host.IsForLater(request)
+                    && (!WorkLedger.HasConsumedCopy(ledgers, messageId)
+                        || hosts.Any(h => h._skipped.Contains(messageId))))
                 {
                     return host._unanswered = request;
                 }

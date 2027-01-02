@@ -486,6 +486,58 @@ public abstract partial class HarnessContractTests
             .ConfigureAwait(false);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdvanceAsync_Should_Fail_When_AScheduledRequestThatNothingAnswersIsDue(
+        bool hasCopy)
+    {
+        // arrange
+        var clock = new FakeTimeProvider();
+        var host = await StartHostAsync(
+                ContractTopology.UnconsumedQueue,
+                builder =>
+                {
+                    builder.Services.AddSingleton<TimeProvider>(clock);
+                    builder.Host(info => info.ServiceName("orders"));
+                })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        var transport = host.Services
+            .GetRequiredService<IMessagingRuntime>()
+            .Transports
+            .Single();
+        var options = new SendOptions
+        {
+            ScheduledTime = clock.GetUtcNow().AddHours(1),
+            // A topic that no queue is bound to takes no copy of the message.
+            Endpoint = hasCopy ? null : new Uri($"{transport.Schema}:///t/unbound")
+        };
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        var request = host.RunAsync(
+            async bus => await bus
+                .RequestAsync(
+                    new ProcessPayment { OrderId = "o1", Amount = 1 },
+                    options,
+                    cancellation.Token)
+                .ConfigureAwait(false));
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // act
+        var error = await Assert
+            .ThrowsAsync<MessageBusTestHarnessException>(
+                () => host.Harness.AdvanceAsync(TimeSpan.FromHours(1), TestToken))
+            .ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(
+            "ProcessPayment was sent outside a handler, but nothing answers it:\n"
+            + "no handler in 'orders', and no harness.On<ProcessPayment>() in this test.",
+            error.Message);
+        await cancellation.CancelAsync().ConfigureAwait(false);
+        await Assert.ThrowsAnyAsync<Exception>(() => request).ConfigureAwait(false);
+    }
+
     [GeneratedRegex(@"\d+\.\d s")]
     private static partial Regex RunningTime();
 

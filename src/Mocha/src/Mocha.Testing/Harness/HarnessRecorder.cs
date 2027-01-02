@@ -366,6 +366,14 @@ internal sealed partial class HarnessRecorder(TimeProvider? clock = null)
 
         switch (item.Delivery)
         {
+            // A transport that holds a scheduled message itself reports no send for it. It reports
+            // the copies first, and gives an empty token when it made none.
+            case MessageDeliveryKind.Scheduled
+                when (item.Token is { Length: 0 } || _ledger.HasCopy(item.MessageId))
+                    && !_ledger.HasConsumedCopy(item.MessageId):
+                _candidates.Add((item.MessageId, Unanswered(item)));
+                break;
+
             case MessageDeliveryKind.NoConsumerMatched when isUnmatched:
                 _unanswered ??= Unanswered(item);
                 break;
