@@ -195,6 +195,27 @@ public sealed class ParkedDeliveryTests
     }
 
     [Fact]
+    public async Task ReportDelivery_Should_KeepTheReportedOrigin_When_TheEventHasNoContext()
+    {
+        // arrange
+        var observer = new Observer();
+        await using var provider = await StartAsync(new FakeTimeProvider(), observer);
+        var runtime = provider.GetRequiredService<IMessagingRuntime>();
+
+        // act
+        runtime.ReportDelivery(
+            new MessageDeliveryEvent(Acknowledged)
+            {
+                DeliveryId = "copy-1",
+                IsDeliveryIdCreatedOnReceive = true
+            });
+
+        // assert
+        var reported = Assert.Single(observer.Of(Acknowledged));
+        Assert.True(reported.IsDeliveryIdCreatedOnReceive);
+    }
+
+    [Fact]
     public async Task PublishAsync_Should_ReportSender_When_HandlerPublishes()
     {
         // arrange

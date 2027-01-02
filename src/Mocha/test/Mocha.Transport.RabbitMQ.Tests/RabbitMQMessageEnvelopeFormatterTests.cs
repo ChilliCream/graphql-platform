@@ -27,7 +27,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var properties = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider);
+        var properties = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null);
 
         // assert
         Assert.Equal("message-1", properties.MessageId);
@@ -47,7 +47,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         var envelope = new MessageEnvelope { DeliverBy = s_now.AddSeconds(60) };
 
         // act
-        var properties = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider);
+        var properties = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null);
 
         // assert
         Assert.Equal("60000", properties.Expiration);
@@ -63,7 +63,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         var envelope = new MessageEnvelope { SentAt = sentAt, DeliverBy = deliverBy };
 
         // act
-        var properties = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider);
+        var properties = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null);
 
         // assert
         Assert.Equal(s_now.ToUnixTimeSeconds(), properties.Timestamp.UnixTime);
@@ -83,7 +83,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         var timestamp = Assert.IsType<AmqpTimestamp>(headers["x-timestamp"]);
@@ -101,7 +101,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         var timestamp = Assert.IsType<AmqpTimestamp>(headers["x-timestamp"]);
@@ -133,7 +133,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal(
@@ -157,7 +157,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal("18446744073709551615", headers["offset"]);
@@ -177,7 +177,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal("COM1"u8.ToArray(), Assert.IsType<BinaryTableValue>(headers["x-signature"]).Bytes);
@@ -194,7 +194,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.True(headers.ContainsKey("x-null"));
@@ -214,7 +214,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal("hello", headers["x-string"]);
@@ -228,7 +228,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         var envelope = new MessageEnvelope { ConversationId = "conv-123" };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal("conv-123", headers[MessageHeaders.Transport.ConversationId.Key]);
@@ -241,7 +241,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         var envelope = new MessageEnvelope { CausationId = "cause-456" };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal("cause-456", headers[MessageHeaders.Transport.CausationId.Key]);
@@ -254,7 +254,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         var envelope = new MessageEnvelope { SourceAddress = "rabbitmq:///q/source-q" };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal("rabbitmq:///q/source-q", headers[MessageHeaders.Transport.SourceAddress.Key]);
@@ -267,7 +267,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         var envelope = new MessageEnvelope { DestinationAddress = "rabbitmq:///q/dest-q" };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal("rabbitmq:///q/dest-q", headers[MessageHeaders.Transport.DestinationAddress.Key]);
@@ -280,7 +280,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         var envelope = new MessageEnvelope { FaultAddress = "rabbitmq:///q/fault-q" };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal("rabbitmq:///q/fault-q", headers[MessageHeaders.Transport.FaultAddress.Key]);
@@ -294,7 +294,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         var envelope = new MessageEnvelope { EnclosedMessageTypes = types };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.True(headers.ContainsKey(MessageHeaders.Transport.EnclosedMessageTypes.Key));
@@ -308,7 +308,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         var envelope = new MessageEnvelope { MessageType = "urn:message:OrderCreated" };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal("urn:message:OrderCreated", headers[MessageHeaders.Transport.MessageType.Key]);
@@ -321,7 +321,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         var envelope = new MessageEnvelope();
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal(new Dictionary<string, object?> { ["x-sent-at"] = s_now.ToUnixTimeMilliseconds() }, headers);
@@ -372,7 +372,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal(new Dictionary<string, object?> { ["x-sent-at"] = s_now.ToUnixTimeMilliseconds() }, headers);
@@ -407,7 +407,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal(
@@ -443,7 +443,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal(
@@ -462,7 +462,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal(
@@ -486,7 +486,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal(
@@ -517,7 +517,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal(
@@ -546,7 +546,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal("https://example.com/a%20b", headers["callback"]);
@@ -573,7 +573,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal(
@@ -596,7 +596,7 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal("hi"u8.ToArray(), Assert.IsType<BinaryTableValue>(headers["readonly"]).Bytes);
@@ -616,7 +616,8 @@ public sealed class RabbitMQMessageEnvelopeFormatterTests
         };
 
         // act
-        var exception = Record.Exception(() => RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider).Headers!);
+        var exception = Record.Exception(
+            () => RabbitMQMessageEnvelopeFormatter.Format(envelope, s_timeProvider, deliveryId: null).Headers!);
 
         // assert
         Assert.Equal(

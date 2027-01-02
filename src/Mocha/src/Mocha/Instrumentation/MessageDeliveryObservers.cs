@@ -50,8 +50,8 @@ internal sealed partial class MessageDeliveryObservers(
             Consumer = delivery.Consumer ?? GetConsumer(features),
             Attempt = attempt,
             DeliveryId = delivery.DeliveryId ?? features?.Get<ReceiveDeliveryFeature>()?.DeliveryId,
-            IsDeliveryIdCreatedOnReceive =
-                features?.Get<ReceiveDeliveryFeature>()?.IsDeliveryIdCreatedOnReceive is true,
+            IsDeliveryIdCreatedOnReceive = delivery.IsDeliveryIdCreatedOnReceive
+                || features?.Get<ReceiveDeliveryFeature>()?.IsDeliveryIdCreatedOnReceive is true,
             Sender = delivery.Sender ?? GetSender(delivery.Context),
             Parked = delivery.Parked ?? (isStored ? GetStoredKind(delivery.Envelope) : null),
             DueTime = delivery.DueTime ?? (isStored ? delivery.Envelope?.ScheduledTime : null)

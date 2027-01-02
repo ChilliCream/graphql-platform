@@ -199,7 +199,8 @@ public sealed class RabbitMQMessageEnvelopeParserTests
         var deliverBy = sentAt.AddHours(2).AddMilliseconds(125);
         var published = RabbitMQMessageEnvelopeFormatter.Format(
             new MessageEnvelope { SentAt = sentAt, DeliverBy = deliverBy },
-            new FakeTimeProvider(sentAt.AddHours(1)));
+            new FakeTimeProvider(sentAt.AddHours(1)),
+            deliveryId: null);
         var args = CreateDeliverEventArgs(props =>
         {
             props.Timestamp = published.Timestamp;
@@ -312,7 +313,7 @@ public sealed class RabbitMQMessageEnvelopeParserTests
             Headers = new Headers([new HeaderValue { Key = "x-signature", Value = payload }])
         };
         var args = CreateDeliverEventArgs(props =>
-            props.Headers = RabbitMQMessageEnvelopeFormatter.Format(published, TimeProvider.System).Headers);
+            props.Headers = RabbitMQMessageEnvelopeFormatter.Format(published, TimeProvider.System, null).Headers);
 
         // act
         var envelope = _parser.Parse(args, TimeProvider.System);

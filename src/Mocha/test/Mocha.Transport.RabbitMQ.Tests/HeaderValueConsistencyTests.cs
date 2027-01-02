@@ -22,7 +22,7 @@ public sealed class HeaderValueConsistencyTests
 
         // act
         var json = JsonSerializer.Serialize<IHeaders>(headers, HeadersJsonConverter.Options);
-        var table = RabbitMQMessageEnvelopeFormatter.Format(envelope, TimeProvider.System).Headers!;
+        var table = RabbitMQMessageEnvelopeFormatter.Format(envelope, TimeProvider.System, deliveryId: null).Headers!;
 
         // assert
         Assert.Equal(JsonSerializer.Serialize(new Dictionary<string, object?> { [key] = table[key] }), json);
@@ -42,7 +42,7 @@ public sealed class HeaderValueConsistencyTests
                 JsonSerializer.Serialize<IHeaders>(headers, HeadersJsonConverter.Options),
                 HeadersJsonConverter.Options);
         var throughTable = RabbitMQMessageEnvelopeParser.Instance.Parse(
-            CreateDelivery(RabbitMQMessageEnvelopeFormatter.Format(envelope, TimeProvider.System).Headers!),
+            CreateDelivery(RabbitMQMessageEnvelopeFormatter.Format(envelope, TimeProvider.System, null).Headers!),
             TimeProvider.System);
 
         // assert
@@ -64,7 +64,7 @@ public sealed class HeaderValueConsistencyTests
                 JsonSerializer.Serialize<IHeaders>(headers, HeadersJsonConverter.Options),
                 HeadersJsonConverter.Options);
         var throughTable = RabbitMQMessageEnvelopeParser.Instance.Parse(
-            CreateDelivery(RabbitMQMessageEnvelopeFormatter.Format(envelope, TimeProvider.System).Headers!),
+            CreateDelivery(RabbitMQMessageEnvelopeFormatter.Format(envelope, TimeProvider.System, null).Headers!),
             TimeProvider.System);
 
         // assert

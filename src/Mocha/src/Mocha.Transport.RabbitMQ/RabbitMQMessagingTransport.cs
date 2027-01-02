@@ -383,7 +383,7 @@ public sealed class RabbitMQMessagingTransport : MessagingTransport
             return [];
         }
 
-        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, TimeProvider.System).Headers;
+        var headers = RabbitMQMessageEnvelopeFormatter.Format(envelope, TimeProvider.System, deliveryId: null).Headers;
 
         return
         [

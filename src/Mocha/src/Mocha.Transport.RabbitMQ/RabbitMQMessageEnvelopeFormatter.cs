@@ -9,7 +9,7 @@ internal static class RabbitMQMessageEnvelopeFormatter
     public static BasicProperties Format(
         MessageEnvelope envelope,
         TimeProvider timeProvider,
-        string? deliveryId = null)
+        string? deliveryId)
     {
         var publishedAt = timeProvider.GetUtcNow();
         var headers = FormatHeaders(envelope, envelope.SentAt ?? publishedAt, deliveryId);
