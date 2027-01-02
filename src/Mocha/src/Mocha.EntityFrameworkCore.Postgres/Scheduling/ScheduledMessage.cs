@@ -20,6 +20,12 @@ public sealed class ScheduledMessage(Guid id, JsonDocument envelope)
     public JsonDocument Envelope { get; private set; } = envelope;
 
     /// <summary>
+    /// Gets the address of the resource that the message is sent to, or <c>null</c> when the
+    /// envelope decides where it goes.
+    /// </summary>
+    public string? EndpointAddress { get; private set; }
+
+    /// <summary>
     /// Gets the UTC time at which the message should be dispatched.
     /// </summary>
     public DateTime ScheduledTime { get; private set; }

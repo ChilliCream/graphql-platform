@@ -34,6 +34,7 @@ internal sealed class PostgresScheduledMessageEntityConfiguration : IEntityTypeC
 
         builder.Property(x => x.Id).HasColumnName(s_defaults.Id);
         builder.Property(x => x.Envelope).HasColumnName(s_defaults.Envelope).HasColumnType("json");
+        builder.Property(x => x.EndpointAddress).HasColumnName(s_defaults.EndpointAddress);
         builder.Property(x => x.ScheduledTime).HasColumnName(s_defaults.ScheduledTime);
         builder.Property(x => x.LeasedUntil).HasColumnName(s_defaults.LeasedUntil);
         builder.Property(x => x.TimesSent).HasColumnName(s_defaults.TimesSent);

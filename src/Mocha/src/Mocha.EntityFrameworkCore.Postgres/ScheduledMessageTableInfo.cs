@@ -26,6 +26,12 @@ public sealed class ScheduledMessageTableInfo
     public string Envelope { get; set; } = "envelope";
 
     /// <summary>
+    /// Gets or sets the column name for the address that a message is sent to instead of the
+    /// destination of its envelope. Defaults to <c>"endpoint_address"</c>.
+    /// </summary>
+    public string EndpointAddress { get; set; } = "endpoint_address";
+
+    /// <summary>
     /// Gets or sets the column name for the scheduled delivery time. Defaults to <c>"scheduled_time"</c>.
     /// </summary>
     public string ScheduledTime { get; set; } = "scheduled_time";

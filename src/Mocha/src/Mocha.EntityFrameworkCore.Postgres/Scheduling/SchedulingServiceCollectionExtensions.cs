@@ -159,6 +159,16 @@ public static class SchedulingServiceCollectionExtensions
             }
         }
 
+        var endpointAddressProperty = entity.FindProperty(nameof(ScheduledMessage.EndpointAddress));
+        if (endpointAddressProperty is not null)
+        {
+            var columnName = endpointAddressProperty.GetColumnName(storeObject.Value);
+            if (columnName is not null)
+            {
+                scheduledMessage.EndpointAddress = columnName;
+            }
+        }
+
         var scheduledTimeProperty = entity.FindProperty(nameof(ScheduledMessage.ScheduledTime));
         if (scheduledTimeProperty is not null)
         {
