@@ -11,8 +11,8 @@ internal sealed class PostgresParsingMiddleware
 {
     /// <summary>
     /// Parses the PostgreSQL message item into a message envelope, unless the context already has
-    /// one, and invokes the next middleware. An exception of that pipeline is kept for the reports
-    /// of the settlement with the consumer that failed.
+    /// one, and invokes the next middleware. When that pipeline throws, the failed consumer and its
+    /// attempt are kept for the reports of the settlement.
     /// </summary>
     /// <param name="context">The receive context containing the current message features.</param>
     /// <param name="next">The next middleware delegate in the pipeline.</param>
