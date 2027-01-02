@@ -586,12 +586,15 @@ public sealed partial class ReferenceWriteTests
     public Task Generate_Should_AcceptAndLoseTheWrite_When_AMethodOrADelegateWritesInItsOwnBody(string block)
         => AssertLostWriteAsync(block);
 
-    // The body of the holder is outside the block too.
+    // The body of the holder is outside the block too. A raw pointer does not follow a value that the garbage collector
+    // moves, so these rows pin it.
     [Theory]
     [InlineData("scoped Holder h = default; h.Set(s); h.Write();")]
     [InlineData("scoped Holder h = default; h.Set(s); h.Open()[0] = 7;")]
-    [InlineData("scoped Holder h = default; h.Set(s); unsafe { *h.Address() = 7; }")]
-    [InlineData("var k = new Keeper(); k.Take(in s[0]); k.Write();")]
+    [InlineData("scoped Holder h = default; h.Set(s); unsafe { fixed (int* p = h) { *h.Address() = 7; } }")]
+    [InlineData(
+        "scoped Holder h = default; h.Set(s); var k = new Keeper();"
+            + " unsafe { fixed (int* p = h) { k.Take(in s[0]); k.Write(); } }")]
     public Task Generate_Should_AcceptAndLoseTheWrite_When_AHolderWritesInItsOwnBody(string block)
         => AssertLostWriteAsync(block);
 
