@@ -452,3 +452,5 @@ public sealed partial record PreviewRename(int Id)
 </SyntaxTabs>
 
 The private step has its own span in a trace. Foam checks its requirements like those of any other step. Without `Projects.CanWrite(project)`, the build fails because `[Requires<Writable>]` asks for that check on the same project.
+
+`[Requires<TransactionScope>]` on the operation does not apply to its private step. If the private step calls work that requires the scope, [declare the requirement](./wrapping-steps.md#require-a-scope) on that step too or the build reports [FOAM501](./diagnostics/foam501.md). On a group such as `Write`, the attribute applies to both the operation and the private step.

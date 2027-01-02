@@ -94,7 +94,7 @@ public static partial class Orders
 
 ## Require a scope
 
-`Orders.Write.InsertOrder` writes two rows that belong together. `[Requires<TransactionScope>]` on `Orders.Write` applies to every step inside and makes the build report each call outside of a `Provide` of a `TransactionScope` ([FOAM501](../diagnostics/foam501.md)). The type only names the scope, so all runs share one instance.
+`Orders.Write.InsertOrder` writes two rows that belong together. `[Requires<TransactionScope>]` on `Orders.Write` applies to every step inside and makes the build report each call outside of a `Provide` of a `TransactionScope` ([FOAM501](../diagnostics/foam501.md)). An operation's own requirement does not reach its private step, so declare it on that step too if it needs the scope. The type only names the scope, so all runs share one instance.
 
 - **The build checks that a `Provide` encloses the call, not that a transaction is open.** `Transaction` must begin and commit it. Provide the instance nowhere else.
 - **Only the build makes this check.** A step that must also fail at run time takes `[Scoped] TransactionScope` in its `Execute`.
