@@ -17,7 +17,7 @@ partial class BillingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270102024209_AddScheduledMessageLease";
+    public override string LastMigrationId => "20270102044144_AddScheduledMessageEndpointAddress";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -272,6 +272,10 @@ partial class BillingDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<string>("EndpointAddress")
+                    .HasColumnType("text")
+                    .HasColumnName("endpoint_address");
 
                 b.Property<JsonDocument>("Envelope")
                     .IsRequired()
