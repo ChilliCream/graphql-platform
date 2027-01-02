@@ -203,6 +203,7 @@ public sealed class PostgresScheduledMessageDispatcherTests(PostgresFixture fixt
                  ("id", "envelope", "scheduled_time", "times_sent", "max_attempts", "created_at")
              VALUES (gen_random_uuid(), '{EmptyEnvelope}', {scheduledTime}, {timesSent}, 10, NOW());
              """);
+
     private static Task ExecuteAsync(string connectionString, string sql)
         => ExecuteScalarAsync(connectionString, sql);
 
