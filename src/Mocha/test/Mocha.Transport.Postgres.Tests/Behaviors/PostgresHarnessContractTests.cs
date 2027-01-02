@@ -1,7 +1,10 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.Testing;
+using Mocha.Transport.Postgres.Middlewares;
 using Mocha.Transport.Postgres.Tests.Helpers;
+using Npgsql;
 
 namespace Mocha.Transport.Postgres.Tests.Behaviors;
 
@@ -107,5 +110,130 @@ public sealed class PostgresHarnessContractTests(PostgresFixture fixture) : Harn
             ($"/q/{TransportContractTests.OrdersErrorQueue}", scheduled.Token),
             (enqueued.Queue, enqueued.Token));
         await wait;
+    }
+
+    [Fact]
+    public async Task CancelScheduledMessageAsync_Should_KeepTheReleasedCopy_When_ItWasDelivered()
+    {
+        // arrange
+        var handled = new HandledOrders();
+        var released = new HoldFirstRelease();
+        await using var db = await fixture.CreateDatabaseAsync($"harness_{Guid.NewGuid():N}");
+        var builder = new ServiceCollection().AddMessageBusTestHarness().AddMessageBus();
+        builder.Services.AddSingleton(handled);
+        // Behind the listener of the harness, which has recorded the release by then.
+        builder.AddDiagnosticEventListener(released);
+        builder.AddEventHandler<RecordedOrderHandler>();
+        builder.AddPostgres(
+            t =>
+            {
+                t.ConnectionString(db.ConnectionString);
+                t.UseReceive(FailFirstDelivery(), after: PostgresReceiveMiddlewares.Parsing.Key);
+                // With one place, no further read follows while the release is being reported.
+                t.Endpoint("orders").Handler<RecordedOrderHandler>().MaxConcurrency(1);
+                t.DeclareQueue("audit");
+            });
+        var host = new HarnessHost(
+            builder.Services.BuildServiceProvider(),
+            static () => default);
+        await using var hostDisposal = host;
+        await host.Harness.StartAsync(TestToken);
+        // The message goes to a second queue too, which nothing consumes.
+        await SubscribeToOrdersAsync(db, "audit");
+        var token = "";
+        await host.RunAsync(
+            async bus =>
+            {
+                var scheduling = await bus.SchedulePublishAsync(
+                    new OrderPlaced("o1"),
+                    DateTimeOffset.UtcNow.AddSeconds(-1),
+                    TestToken);
+                token = scheduling.Token!;
+            });
+        await released.Reported.Task.WaitAsync(TestToken);
+
+        // act
+        var cancelled = false;
+        await host.RunAsync(
+            async bus => cancelled = await bus.CancelScheduledMessageAsync(token, TestToken));
+        var wait = host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        var completedWhileReleased = wait.IsCompleted;
+        released.Resume();
+        await wait;
+        Assert.True(cancelled);
+        Assert.False(completedWhileReleased);
+        Assert.Equal(["o1"], handled.Ids);
+    }
+
+    private static ReceiveMiddlewareConfiguration FailFirstDelivery()
+    {
+        var deliveries = 0;
+
+        return new ReceiveMiddlewareConfiguration(
+            (factory, next) => factory.Endpoint.Name != "orders"
+                ? next
+                : async context =>
+                {
+                    if (Interlocked.Increment(ref deliveries) == 1)
+                    {
+                        throw new InvalidOperationException("The receive pipeline failed.");
+                    }
+
+                    await next(context);
+                },
+            "FailFirstDelivery");
+    }
+
+    // Subscribes the queue to whatever the orders queue is subscribed to.
+    private static async Task SubscribeToOrdersAsync(DatabaseContext db, string queue)
+    {
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO mocha_queue_subscription (source_id, destination_id)
+            SELECT s.source_id, q.id
+            FROM mocha_queue_subscription s, mocha_queue q
+            WHERE q.name = @queue
+              AND s.destination_id = (SELECT id FROM mocha_queue WHERE name = 'orders')
+            """;
+        command.Parameters.AddWithValue("queue", queue);
+        await command.ExecuteNonQueryAsync(TestToken);
+    }
+
+    private sealed class HandledOrders
+    {
+        public ConcurrentQueue<string> Ids { get; } = new();
+    }
+
+    private sealed class RecordedOrderHandler(HandledOrders handled) : IEventHandler<OrderPlaced>
+    {
+        public ValueTask HandleAsync(OrderPlaced message, CancellationToken cancellationToken)
+        {
+            handled.Ids.Enqueue(message.OrderId);
+            return default;
+        }
+    }
+
+    // Holds the receiver in the report of the first release until the test resumes it.
+    private sealed class HoldFirstRelease
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        private readonly ManualResetEventSlim _resumed = new();
+
+        public TaskCompletionSource Reported { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Resume() => _resumed.Set();
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.Released && Reported.TrySetResult())
+            {
+                _resumed.Wait(TestContext.Current.CancellationToken);
+            }
+        }
     }
 }

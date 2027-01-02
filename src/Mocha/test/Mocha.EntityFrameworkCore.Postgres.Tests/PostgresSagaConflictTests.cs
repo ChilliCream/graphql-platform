@@ -323,7 +323,7 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
             storedScheduler: true,
             configure: bus =>
             {
-                bus.Services.AddSingleton<TimeProvider>(new FakeTimeProvider(s_farFuture));
+                bus.Services.AddSingleton<TimeProvider>(new FakeTimeProvider());
                 bus.AddSaga(() => new WaitingSaga());
                 // Runs in the transaction of the attempt, around the saga step.
                 bus.ConfigureMessageBus(h => h.UseConsume(FailAfter<Finish>()));
@@ -338,7 +338,6 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         var kept = (
             await CountSagaStatesAsync(provider),
             await CountScheduledMessagesAsync(provider));
-        await MakeScheduledMessagesDueAsync(provider);
         await harness.AdvanceAsync(TimeSpan.FromHours(1), TestToken);
 
         // assert
@@ -1234,20 +1233,6 @@ public sealed class PostgresSagaConflictTests(PostgresFixture fixture)
         await using var scope = provider.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
         return await db.Set<ScheduledMessage>().CountAsync(TestToken);
-    }
-
-    // Moves the due time in the database, and wakes the stored scheduler to look again.
-    private static async Task MakeScheduledMessagesDueAsync(ServiceProvider provider)
-    {
-        await using var scope = provider.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-        await db.Set<ScheduledMessage>()
-            .ExecuteUpdateAsync(
-                x => x.SetProperty(m => m.ScheduledTime, DateTime.UnixEpoch),
-                TestToken);
-
-        var clock = provider.GetRequiredService<TimeProvider>();
-        provider.GetRequiredService<ISchedulerSignal>().Notify(clock.GetUtcNow());
     }
 
     public enum StoreKind
