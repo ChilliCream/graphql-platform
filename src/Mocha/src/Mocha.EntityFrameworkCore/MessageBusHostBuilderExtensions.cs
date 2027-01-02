@@ -141,9 +141,11 @@ internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextTy
 {
     private readonly OutboxSendAfterCommit _sendAfterCommit = new(contextType);
 
+    public Type ContextType { get; } = contextType;
+
     public async ValueTask InvokeAsync(IConsumeContext context, ConsumerDelegate next)
     {
-        var dbContext = (DbContext)context.Services.GetRequiredService(contextType);
+        var dbContext = (DbContext)context.Services.GetRequiredService(ContextType);
 
         var transaction = await dbContext.Database
             .BeginTransactionAsync(context.CancellationToken)
@@ -171,12 +173,14 @@ internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextTy
         }
     }
 
+    // The target of the factory delegate identifies the context of this middleware in the pipeline.
     public static ConsumerMiddlewareConfiguration Create(Type contextType)
         => new(
-            (_, next) =>
-            {
-                var middleware = new EntityFrameworkTransactionConsumeMiddleware(contextType);
-                return ctx => middleware.InvokeAsync(ctx, next);
-            },
+            new EntityFrameworkTransactionConsumeMiddleware(contextType).Compile,
             "EntityFrameworkTransaction");
+
+    private ConsumerDelegate Compile(
+        ConsumerMiddlewareFactoryContext context,
+        ConsumerDelegate next)
+        => ctx => InvokeAsync(ctx, next);
 }

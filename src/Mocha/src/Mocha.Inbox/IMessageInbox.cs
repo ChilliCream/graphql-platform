@@ -9,6 +9,14 @@ namespace Mocha.Inbox;
 public interface IMessageInbox
 {
     /// <summary>
+    /// Returns whether a claim made now is committed or rolled back together with the handler's
+    /// changes. When <c>false</c>, the inbox middleware records a message only after its handler
+    /// succeeded.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    ValueTask<bool> IsClaimTransactionalAsync(CancellationToken cancellationToken) => new(true);
+
+    /// <summary>
     /// Checks if a message has already been processed by a specific consumer type.
     /// </summary>
     /// <param name="messageId">The message identifier.</param>
@@ -52,9 +60,18 @@ public interface IMessageInbox
     /// <summary>
     /// Records a message as processed by a specific consumer type in the inbox.
     /// </summary>
+    /// <remarks>
+    /// When <see cref="IsClaimTransactionalAsync"/> returns <c>false</c>, the inbox middleware
+    /// calls this method after the handler succeeded, and an exception fails the message. An
+    /// implementation catches a failure only when it is certain that the record ran outside any
+    /// transaction.
+    /// </remarks>
     /// <param name="envelope">The message envelope to record.</param>
     /// <param name="consumerType">The consumer type name that identifies the handler.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="cancellationToken">
+    /// The cancellation token. The inbox middleware cancels it 30 seconds after the first record of
+    /// a delivery.
+    /// </param>
     ValueTask RecordAsync(
         MessageEnvelope envelope,
         string consumerType,

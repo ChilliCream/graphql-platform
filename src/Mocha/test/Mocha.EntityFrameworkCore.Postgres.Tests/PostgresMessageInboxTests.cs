@@ -1,4 +1,6 @@
+using System.Transactions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Inbox;
@@ -271,6 +273,110 @@ public sealed class PostgresMessageInboxTests : IClassFixture<PostgresFixture>
         Assert.Equal(1, deletedAfter);
     }
 
+    [Theory]
+    [InlineData(OpenConnection.WithoutTransaction, false)]
+    [InlineData(OpenConnection.InRawTransaction, true)]
+    [InlineData(OpenConnection.InFailedTransaction, true)]
+    [InlineData(OpenConnection.InJoinedScope, true)]
+    [InlineData(OpenConnection.InScopeNotJoined, false)]
+    public async Task IsClaimTransactionalAsync_Should_AskTheConnection_When_ItIsOpen(
+        OpenConnection state,
+        bool expected)
+    {
+        // Arrange
+        var (context, inbox) = await CreateInboxAsync();
+        await using var _ = context;
+        var connection = (NpgsqlConnection)context.Database.GetDbConnection();
+
+        using var scope = state is OpenConnection.InJoinedScope or OpenConnection.InScopeNotJoined
+            ? new TransactionScope(TransactionScopeAsyncFlowOption.Enabled)
+            : null;
+
+        if (state is OpenConnection.InJoinedScope)
+        {
+            // the connection joins the scope when it opens
+            await connection.CloseAsync();
+            await connection.OpenAsync(CancellationToken.None);
+        }
+
+        await using var transaction =
+            state is OpenConnection.InRawTransaction or OpenConnection.InFailedTransaction
+                ? await connection.BeginTransactionAsync(CancellationToken.None)
+                : null;
+
+        if (state is OpenConnection.InFailedTransaction)
+        {
+            await using var command = new NpgsqlCommand("SELECT 1 / 0", connection);
+            await Assert.ThrowsAsync<PostgresException>(
+                () => command.ExecuteScalarAsync(CancellationToken.None));
+        }
+
+        // Act
+        var first = await inbox.IsClaimTransactionalAsync(CancellationToken.None);
+        var second = await inbox.IsClaimTransactionalAsync(CancellationToken.None);
+
+        // Assert
+        // asking twice shows that the first question leaves no transaction behind
+        Assert.Equal(expected, first);
+        Assert.Equal(expected, second);
+    }
+
+    [Fact]
+    public async Task IsClaimTransactionalAsync_Should_Throw_When_ConnectionIsBusy()
+    {
+        // Arrange
+        var (context, inbox) = await CreateInboxAsync();
+        await using var _ = context;
+        var connection = (NpgsqlConnection)context.Database.GetDbConnection();
+
+        await using var command = new NpgsqlCommand("SELECT 1", connection);
+        await using var reader = await command.ExecuteReaderAsync(CancellationToken.None);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await inbox.IsClaimTransactionalAsync(CancellationToken.None));
+
+        // Assert
+        Assert.Equal("Connection is busy", exception.Message);
+    }
+
+    [Fact]
+    public async Task RecordAsync_Should_Throw_When_BrokenConnectionReopensInAmbientTransaction()
+    {
+        // Arrange
+        var (context, inbox) = await CreateInboxAsync();
+        await using var _ = context;
+        var connection = (NpgsqlConnection)context.Database.GetDbConnection();
+        await context.Database.ExecuteSqlRawAsync(
+            "DROP TABLE inbox_messages",
+            CancellationToken.None);
+
+        using var scope = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
+        await using var terminate =
+            new NpgsqlCommand("SELECT pg_terminate_backend(pg_backend_pid())", connection);
+        await Assert.ThrowsAnyAsync<NpgsqlException>(
+            () => terminate.ExecuteNonQueryAsync(CancellationToken.None));
+
+        // Act
+        var exception = await Assert.ThrowsAsync<PostgresException>(
+            async () => await inbox.RecordAsync(
+                CreateTestEnvelope(),
+                TestConsumerType,
+                CancellationToken.None));
+
+        // Assert
+        Assert.Equal(PostgresErrorCodes.UndefinedTable, exception.SqlState);
+    }
+
+    public enum OpenConnection
+    {
+        WithoutTransaction,
+        InRawTransaction,
+        InFailedTransaction,
+        InJoinedScope,
+        InScopeNotJoined
+    }
+
     private async Task<(TestDbContext Context, PostgresMessageInbox Inbox)> CreateInboxAsync(
         TimeProvider? timeProvider = null)
     {
@@ -288,7 +394,12 @@ public sealed class PostgresMessageInboxTests : IClassFixture<PostgresFixture>
         }
 
         var queries = PostgresMessageInboxQueries.From(new InboxTableInfo());
-        var inbox = new PostgresMessageInbox(context, connection, queries, timeProvider ?? TimeProvider.System);
+        var inbox = new PostgresMessageInbox(
+            context,
+            connection,
+            queries,
+            timeProvider ?? TimeProvider.System,
+            NullLogger<PostgresMessageInbox>.Instance);
         return (context, inbox);
     }
 

@@ -1024,7 +1024,60 @@ sequenceDiagram
     TX->>TX: COMMIT (no-op)
 ```
 
-The inbox middleware runs in the **consumer pipeline**, after the transaction middleware. This means the inbox claim INSERT participates in the same database transaction as the handler's business data. Both commit or rollback atomically: if the process crashes between the claim and the commit, the claim is rolled back and the message can be safely redelivered.
+In this example, the inbox writes its claim in the same database transaction as the handler's changes. If the process crashes before the commit, the database rolls back both. The next delivery can then run the handler again.
+
+## Order in the consumer pipeline
+
+Mocha runs middleware in registration order. On the handler's `DbContext`, [call `UseTransaction()` before `UsePostgresInbox()`](#set-up-the-postgres-inbox) so the transaction includes the claim. The first `UsePostgresInbox()` call selects the inbox context.
+
+Mocha throws `InvalidOperationException` at startup in two cases:
+
+- **The inbox comes before its own transaction.** If the error says `'UsePostgresInbox()' is called before 'UseTransaction()'`, call `UseTransaction()` first on the named context.
+- **Another context's `UseTransaction()` comes before the inbox, with no earlier `UseTransaction()` on the inbox context.** The first transaction commits last. The error says the inbox `would record a message before that transaction commits`. If the commit fails, the inbox entry survives and the next delivery is skipped. Move the other context's `UseTransaction()` after `UsePostgresInbox()` or after the inbox context's `UseTransaction()`.
+
+The check recognizes only `UseTransaction()`. If custom middleware starts the inbox transaction, register that middleware first, then `UsePostgresInbox()`, then the other context's `UseTransaction()`.
+
+The check cannot detect that two contexts share a connection. If only the other context opens a transaction, put `UsePostgresInbox()` before its `UseTransaction()` even on a shared connection. The inbox then records the message after the handler.
+
+If a custom unit of work saves or commits after `next`, register it after `UsePostgresInbox()`. That way, a failed save prevents the inbox from recording the message.
+
+## When the inbox claims and when it records
+
+The inbox claims a message before the handler runs when a transaction of its `DbContext` is active:
+
+- an EF Core transaction, for example from `UseTransaction()`,
+- a transaction that the context is enlisted in with `Database.EnlistTransaction`,
+- a `TransactionScope` that the connection has joined, or joins when the inbox opens it. A connection with `Enlist=false` does not join.
+- a transaction of the connection itself, for example a raw `NpgsqlTransaction`.
+
+If the connection is already open and not in a transaction, the inbox needs one round trip to the database to find that out.
+
+Otherwise the inbox checks for a record, runs the handler, and records the message after the handler succeeded. This applies when:
+
+- no transaction is active,
+- only another `DbContext` opens a transaction, after the inbox checks for a record. The inbox records the message after that context commits.
+- the connection has not joined the `TransactionScope`, for example because it was opened before the scope or has `Enlist=false`.
+
+Custom middleware registered after `UsePostgresInbox()` runs too late to start a transaction for the claim. If that middleware opens the only transaction on the inbox context, the inbox records the message after the handler succeeds. Two simultaneous deliveries can both reach the handler before the inbox records either one.
+
+It skips messages that were recorded, but a handler can run twice for the same message when:
+
+- the process crashes before the message is recorded,
+- the inbox cannot record the message, or cannot check for its record,
+- two deliveries of the message run at the same time.
+
+A failed record is logged, and the message is completed, when the connection is in no transaction and no `TransactionScope` is active. A `TransactionScope` does not count for a connection with `Enlist=false`. In every other case a failed record fails the message, so that the transaction rolls back. All records of one delivery share a time limit of 30 seconds.
+
+A transaction that surrounds several attempts of a message keeps the claim of a failed attempt, so the next attempt finds the claim, skips the handler, and completes the message. This applies to every kind of transaction. Begin the transaction inside the attempt:
+
+- Register the middleware that begins it with `UseConsume`, and do not insert it before `ConsumerMiddlewares.Retry`.
+- Register a custom retry middleware before `UseTransaction()` and `UsePostgresInbox()`.
+
+A batch is passed to the handler as a whole when at least one of its messages is not yet recorded, so the handler can receive a recorded message again.
+
+## Custom inbox
+
+A custom `IMessageInbox` claims a message before the handler runs, unless its `IsClaimTransactionalAsync` method returns `false`. Return `false` when a claim made at that moment does not commit or roll back with the handler's changes. The middleware then calls `RecordAsync` after the handler succeeded, and an exception from it fails the message. Catch a failure in `RecordAsync` only when the record ran outside any transaction.
 
 Messages without a `MessageId` pass through the inbox without deduplication - there is no identifier to check against.
 

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Mocha.EntityFrameworkCore;
 using Mocha.EntityFrameworkCore.Postgres;
+using Mocha.Features;
 
 namespace Mocha.Inbox;
 
@@ -20,6 +21,11 @@ public static class InboxServiceCollectionExtensions
     /// pre-built SQL queries, a hosted background cleanup worker, and a scoped
     /// <see cref="IMessageInbox"/> backed by direct Npgsql commands.
     /// </summary>
+    /// <remarks>
+    /// The first call of this method provides the inbox. The bus fails to start when
+    /// <c>UseTransaction()</c> of its <see cref="DbContext"/> is called after it, or when that of
+    /// another context is called before it, unless that of its own context is called even earlier.
+    /// </remarks>
     /// <param name="builder">The Entity Framework Core builder to configure.</param>
     /// <param name="configure">An optional action to configure <see cref="InboxOptions"/>.</param>
     /// <returns>The same <paramref name="builder"/> instance for chaining.</returns>
@@ -77,10 +83,60 @@ public static class InboxServiceCollectionExtensions
 
         builder.Services.AddHostedService(sp => sp.GetRequiredService<MessageBusInboxWorker>());
 
+        // Only the first registration provides the inbox, so only its context is checked.
+        if (builder.Services.All(static s => s.ServiceType != typeof(IMessageInbox)))
+        {
+            builder.HostBuilder.ConfigureDescriptorContext(context => EnsureInboxOrder(
+                context.Features.GetRequired<MiddlewareFeature>().HandlerMiddlewares,
+                contextType));
+        }
+
         builder.Services.TryAddScoped<IMessageInbox>(sp =>
             PostgresMessageInbox.Create(contextType, builder.Name, sp));
 
         return builder;
+    }
+
+    /// <summary>
+    /// Throws when the order of the consume middlewares does not suit the inbox of the context.
+    /// </summary>
+    private static void EnsureInboxOrder(
+        IReadOnlyList<ConsumerMiddlewareConfiguration> middlewares,
+        Type contextType)
+    {
+        var isAfterInbox = false;
+        Type? otherContextType = null;
+
+        foreach (var configuration in middlewares)
+        {
+            if (configuration.Key == InboxConsumerMiddlewares.Inbox.Key)
+            {
+                isAfterInbox = true;
+            }
+            else if (configuration.Middleware.Target
+                is EntityFrameworkTransactionConsumeMiddleware transaction)
+            {
+                if (transaction.ContextType == contextType)
+                {
+                    if (isAfterInbox)
+                    {
+                        throw ThrowHelper.InboxBeforeTransaction(contextType);
+                    }
+
+                    break;
+                }
+
+                if (!isAfterInbox)
+                {
+                    otherContextType ??= transaction.ContextType;
+                }
+            }
+        }
+
+        if (otherContextType is not null)
+        {
+            throw ThrowHelper.InboxAfterOtherTransaction(contextType, otherContextType);
+        }
     }
 
     private static void ConfigureInboxTableInfo(InboxTableInfo inbox, IModel model)

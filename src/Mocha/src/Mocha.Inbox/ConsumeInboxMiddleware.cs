@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Mocha.Middlewares;
 
 namespace Mocha.Inbox;
 
@@ -9,10 +10,10 @@ namespace Mocha.Inbox;
 /// and skips processing if the message has already been handled by the current consumer.
 /// </summary>
 /// <remarks>
-/// This middleware runs in the consumer pipeline, after the transaction middleware,
-/// so that the inbox claim participates in the same database transaction as the
-/// handler's side-effects. If the transaction rolls back, the inbox claim is also
-/// rolled back, allowing the message to be redelivered and reprocessed.
+/// When <see cref="IMessageInbox.IsClaimTransactionalAsync"/> returns <c>true</c>, the message is
+/// claimed before the handler runs, and the claim is rolled back with the handler's changes.
+/// Otherwise the message is recorded after the handler succeeded, so a crash or a concurrent
+/// delivery can run a handler twice.
 /// <para/>
 /// Deduplication is scoped to each consumer type, so different handlers can independently
 /// process the same message. This supports fan-out scenarios where a single message is
@@ -20,28 +21,14 @@ namespace Mocha.Inbox;
 /// </remarks>
 public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logger)
 {
+    private static readonly TimeSpan s_recordTimeout = TimeSpan.FromSeconds(30);
+
     /// <summary>
-    /// Atomically claims the incoming message via the inbox before processing.
-    /// If the message has already been claimed by the same consumer type, processing is skipped.
+    /// Runs the handler unless the same consumer type has already processed the incoming message.
     /// </summary>
     /// <remarks>
-    /// Uses the claim-before-process pattern to prevent duplicate message processing under
-    /// concurrent delivery. Instead of checking existence and then recording after processing
-    /// (which is vulnerable to TOCTOU race conditions), this middleware atomically inserts the
-    /// message ID and consumer type before processing. Only the consumer instance that
-    /// successfully claims the message will execute the handler.
-    /// <para/>
-    /// When a database transaction is active (e.g. from the transaction middleware), the inbox
-    /// claim INSERT participates in that transaction. This means the claim and the handler's
-    /// business data commit or rollback atomically. If the process crashes after the claim
-    /// but before the transaction commits, the claim is rolled back and the message can be
-    /// redelivered safely.
-    /// <para/>
-    /// Resilience behavior:
-    /// <list type="bullet">
-    /// <item>If <see cref="IMessageInbox.TryClaimAsync"/> throws a transient error, the message is
-    /// passed through to the handler to guarantee at-least-once delivery.</item>
-    /// </list>
+    /// A failed existence check or claim does not stop processing: the message is passed to the
+    /// handler. A record that throws fails the message.
     /// </remarks>
     /// <param name="context">The current consume context containing the message envelope and metadata.</param>
     /// <param name="next">The next middleware delegate in the consumer pipeline.</param>
@@ -79,35 +66,37 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
         var consumerType = GetConsumerType(context);
         var inbox = context.Services.GetRequiredService<IMessageInbox>();
 
-        if (context.Envelope is null)
+        var envelope = context.Envelope;
+
+        // A claim outside a transaction outlives a failed handler, so only a success is recorded.
+        // Without an envelope there is nothing to claim or record.
+        if (envelope is null
+            || !await inbox
+                .IsClaimTransactionalAsync(context.CancellationToken)
+                .ConfigureAwait(false))
         {
-            // No envelope available to claim. Fall back to existence check to at
-            // least skip known duplicates, then process without recording.
-            try
+            if (await ExistsAsync(inbox, messageId, consumerType, context.CancellationToken)
+                .ConfigureAwait(false))
             {
-                if (await inbox
-                    .ExistsAsync(messageId, consumerType, context.CancellationToken)
-                    .ConfigureAwait(false))
-                {
-                    logger.MessageSkippedDueToInboxExists(messageId, consumerType);
+                logger.MessageSkippedDueToInboxExists(messageId, consumerType);
 
-                    activity?.SetTag("inbox.claimed", false);
+                activity?.SetTag("inbox.claimed", false);
 
-                    return;
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                logger.InboxExistsCheckFailed(messageId, ex);
+                return;
             }
 
             activity?.SetTag("inbox.claimed", true);
 
             await next(context).ConfigureAwait(false);
+
+            if (envelope is not null)
+            {
+                using var timeout = CreateRecordTimeout(context);
+
+                await inbox
+                    .RecordAsync(envelope, consumerType, timeout.Token)
+                    .ConfigureAwait(false);
+            }
 
             return;
         }
@@ -117,7 +106,7 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
         try
         {
             if (!await inbox
-                .TryClaimAsync(context.Envelope, consumerType, context.CancellationToken)
+                .TryClaimAsync(envelope, consumerType, context.CancellationToken)
                 .ConfigureAwait(false))
             {
                 // This consumer type already claimed this message, skip.
@@ -150,6 +139,10 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
     {
         var consumerType = GetConsumerType(context);
         var inbox = context.Services.GetRequiredService<IMessageInbox>();
+        var isClaimTransactional = await inbox
+            .IsClaimTransactionalAsync(context.CancellationToken)
+            .ConfigureAwait(false);
+        List<MessageEnvelope>? pending = null;
         var claimed = 0;
         var skipped = 0;
         var untracked = 0;
@@ -167,30 +160,23 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
                 continue;
             }
 
-            if (itemContext.Envelope is not { } envelope)
+            var envelope = itemContext.Envelope;
+
+            if (envelope is null || !isClaimTransactional)
             {
-                try
+                if (await ExistsAsync(inbox, messageId, consumerType, context.CancellationToken)
+                    .ConfigureAwait(false))
                 {
-                    if (await inbox
-                        .ExistsAsync(messageId, consumerType, context.CancellationToken)
-                        .ConfigureAwait(false))
-                    {
-                        logger.MessageSkippedDueToInboxExists(messageId, consumerType);
-                        skipped++;
-                    }
-                    else
-                    {
-                        untracked++;
-                    }
+                    logger.MessageSkippedDueToInboxExists(messageId, consumerType);
+                    skipped++;
                 }
-                catch (OperationCanceledException)
+                else if (envelope is null)
                 {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    logger.InboxExistsCheckFailed(messageId, ex);
                     untracked++;
+                }
+                else
+                {
+                    (pending ??= []).Add(envelope);
                 }
 
                 continue;
@@ -221,6 +207,8 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
             }
         }
 
+        claimed += pending?.Count ?? 0;
+
         activity?.SetTag("inbox.batch.claimed", claimed);
         activity?.SetTag("inbox.batch.skipped", skipped);
         activity?.SetTag("inbox.batch.untracked", untracked);
@@ -233,7 +221,47 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
 
         activity?.SetTag("inbox.claimed", true);
         await next(context).ConfigureAwait(false);
+
+        if (pending is not null)
+        {
+            using var timeout = CreateRecordTimeout(context);
+
+            foreach (var envelope in pending)
+            {
+                await inbox
+                    .RecordAsync(envelope, consumerType, timeout.Token)
+                    .ConfigureAwait(false);
+            }
+        }
     }
+
+    private async ValueTask<bool> ExistsAsync(
+        IMessageInbox inbox,
+        string messageId,
+        string consumerType,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await inbox
+                .ExistsAsync(messageId, consumerType, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.InboxExistsCheckFailed(messageId, ex);
+            return false;
+        }
+    }
+
+    // The handler succeeded, so the record does not observe the consume token. The time limit is
+    // shared by all records of a delivery.
+    private static CancellationTokenSource CreateRecordTimeout(IConsumeContext context)
+        => new(s_recordTimeout, context.Services.GetService<TimeProvider>() ?? TimeProvider.System);
 
     /// <summary>
     /// Gets the consumer type name from the current context by reading the

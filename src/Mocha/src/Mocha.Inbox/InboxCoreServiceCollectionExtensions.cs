@@ -10,21 +10,17 @@ public static class InboxCoreServiceCollectionExtensions
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The inbox middleware runs in the <b>consumer</b> pipeline so that the inbox claim
-    /// participates in the same database transaction as the handler's side-effects (when
-    /// <c>UseTransaction()</c> is configured). This makes the claim and the handler's
-    /// business data atomic: both commit or both rollback.
-    /// </para>
-    /// <para>
-    /// The middleware is appended to the consumer pipeline so that it runs after any
-    /// transaction middleware that may have been registered.
+    /// The middleware is appended to the <b>consumer</b> pipeline once, however often this method is
+    /// called. A claim takes part in a transaction only when the middleware that begins it runs
+    /// before the inbox.
     /// </para>
     /// </remarks>
     /// <param name="builder">The message bus host builder to configure.</param>
     /// <returns>The same <paramref name="builder"/> instance for chaining.</returns>
     public static IMessageBusHostBuilder UseInboxCore(this IMessageBusHostBuilder builder)
     {
-        builder.ConfigureMessageBus(x => x.UseConsume(InboxConsumerMiddlewares.Inbox));
+        builder.ConfigureMessageBus(static x =>
+            ((MessageBusBuilder)x).TryUseConsume(InboxConsumerMiddlewares.Inbox));
 
         return builder;
     }

@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Mocha.Inbox;
+using Mocha.Middlewares;
 using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests.Inbox;
@@ -136,6 +138,44 @@ public sealed class InboxIntegrationTests
     }
 
     [Fact]
+    public async Task Inbox_Should_LimitAllRecordsOfABatchTogether_When_RecordsHang()
+    {
+        // arrange
+        var time = new FakeTimeProvider();
+        var inbox = new HangingMessageInbox();
+        var recorder = new BatchMessageRecorder();
+        await using var provider = await CreateBusWithInboxAsync(
+            inbox,
+            b =>
+            {
+                b.Services.AddSingleton<TimeProvider>(time);
+                b.Services.AddSingleton(recorder);
+                b.AddBatchHandler<InboxBatchTestEventHandler>(opts => opts.MaxBatchSize = 3);
+            });
+
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        for (var i = 0; i < 3; i++)
+        {
+            await bus.PublishAsync(
+                new InboxBatchTestEvent { Payload = "batch" },
+                CancellationToken.None);
+        }
+
+        await WaitUntilAsync(() => inbox.Started >= 1, s_timeout);
+
+        // act
+        time.Advance(TimeSpan.FromSeconds(29));
+        var endedBeforeTheLimit = inbox.Ended;
+        time.Advance(TimeSpan.FromSeconds(1));
+
+        // assert
+        await WaitUntilAsync(() => inbox.Ended == 3, s_timeout);
+        Assert.Equal(0, endedBeforeTheLimit);
+    }
+
+    [Fact]
     public async Task Inbox_Should_SkipRecording_When_SkipInboxFeatureSet()
     {
         // arrange
@@ -192,17 +232,17 @@ public sealed class InboxIntegrationTests
     }
 
     private static async Task<ServiceProvider> CreateBusWithInboxAsync(
-        InMemoryMessageInbox inbox,
+        IMessageInbox inbox,
         Action<IMessageBusHostBuilder> configure)
         => await CreateBusWithInboxAsync(inbox, configure, configureTransport: null);
 
     private static async Task<ServiceProvider> CreateBusWithInboxAsync(
-        InMemoryMessageInbox inbox,
+        IMessageInbox inbox,
         Action<IMessageBusHostBuilder> configure,
         Action<IInMemoryMessagingTransportDescriptor>? configureTransport)
     {
         var services = new ServiceCollection();
-        services.AddSingleton<IMessageInbox>(inbox);
+        services.AddSingleton(inbox);
 
         var builder = services.AddMessageBus();
         builder.UseInboxCore();
@@ -226,6 +266,54 @@ public sealed class InboxIntegrationTests
     // ══════════════════════════════════════════════════════════════════════
     // Test types
     // ══════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// An inbox whose records hang until they are cancelled.
+    /// </summary>
+    private sealed class HangingMessageInbox : IMessageInbox
+    {
+        private int _started;
+        private int _ended;
+
+        public int Started => Volatile.Read(ref _started);
+
+        public int Ended => Volatile.Read(ref _ended);
+
+        public ValueTask<bool> IsClaimTransactionalAsync(CancellationToken cancellationToken)
+            => new(false);
+
+        public ValueTask<bool> ExistsAsync(
+            string messageId,
+            string consumerType,
+            CancellationToken cancellationToken)
+            => new(false);
+
+        public ValueTask<bool> TryClaimAsync(
+            MessageEnvelope envelope,
+            string consumerType,
+            CancellationToken cancellationToken)
+            => new(true);
+
+        public async ValueTask RecordAsync(
+            MessageEnvelope envelope,
+            string consumerType,
+            CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _started);
+
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                Interlocked.Increment(ref _ended);
+            }
+        }
+
+        public ValueTask<int> CleanupAsync(TimeSpan maxAge, CancellationToken cancellationToken)
+            => new(0);
+    }
 
     public sealed class InboxTestEvent
     {

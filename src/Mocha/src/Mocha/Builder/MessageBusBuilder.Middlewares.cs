@@ -61,6 +61,17 @@ public partial class MessageBusBuilder
     }
 
     /// <summary>
+    /// Appends the middleware to the consume pipeline, unless it was already appended.
+    /// </summary>
+    internal void TryUseConsume(ConsumerMiddlewareConfiguration configuration)
+    {
+        if (!_handlerMiddlewares.Contains(configuration))
+        {
+            _handlerMiddlewares.Add(configuration);
+        }
+    }
+
+    /// <summary>
     /// Adds a receive middleware to the bus-level inbound pipeline, applied to all transports.
     /// When neither <paramref name="before"/> nor <paramref name="after"/> is specified, the
     /// middleware is appended to the end of the pipeline.
