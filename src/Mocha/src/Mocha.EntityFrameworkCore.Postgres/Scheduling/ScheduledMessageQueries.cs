@@ -61,8 +61,15 @@ internal sealed class ScheduledMessageQueries
         return new ScheduledMessageQueries
         {
             InsertMessage = $"""
-                INSERT INTO {t.QualifiedTableName} ("{t.Id}", "{t.Envelope}", "{t.ScheduledTime}", "{t.TimesSent}", "{t.MaxAttempts}", "{t.CreatedAt}")
-                VALUES (@id, @envelope, @scheduled_time, 0, 10, @created_at);
+                INSERT INTO {t.QualifiedTableName} (
+                    "{t.Id}",
+                    "{t.Envelope}",
+                    "{t.EndpointAddress}",
+                    "{t.ScheduledTime}",
+                    "{t.TimesSent}",
+                    "{t.MaxAttempts}",
+                    "{t.CreatedAt}")
+                VALUES (@id, @envelope, @endpoint_address, @scheduled_time, 0, 10, @created_at);
                 """,
 
             // A message is due by the clock of the host and leased by the clock of the database.
@@ -96,7 +103,8 @@ internal sealed class ScheduledMessageQueries
                 RETURNING
                     "{t.Id}",
                     "{t.Envelope}",
-                    "{t.TimesSent}";
+                    "{t.TimesSent}",
+                    "{t.EndpointAddress}";
                 """,
 
             DeleteMessage = $"""

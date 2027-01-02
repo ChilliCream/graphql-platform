@@ -112,6 +112,17 @@ internal sealed class EfCoreScheduledMessageStore(
                     {
                         Value = _arrayWriter.WrittenMemory
                     });
+                // The endpoint of a redelivery differs from the destination of the envelope. The
+                // address of the resource also resolves on a host that has not used the endpoint.
+                // A reply goes to the destination of its envelope.
+                var endpointAddress = context.Endpoint.Kind == DispatchEndpointKind.Reply
+                    ? null
+                    : context.Endpoint.Destination.Address.AbsoluteUri;
+                command.Parameters.Add(
+                    new NpgsqlParameter("@endpoint_address", NpgsqlDbType.Text)
+                    {
+                        Value = (object?)endpointAddress ?? DBNull.Value
+                    });
                 command.Parameters.AddWithValue("@scheduled_time", scheduledTime.UtcDateTime);
                 command.Parameters.AddWithValue("@created_at", timeProvider.GetUtcNow().UtcDateTime);
                 await command.PrepareAsync(cancellationToken).ConfigureAwait(false);

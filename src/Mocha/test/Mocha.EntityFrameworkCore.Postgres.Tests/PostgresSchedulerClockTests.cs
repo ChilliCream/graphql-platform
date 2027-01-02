@@ -235,6 +235,33 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task ProcessAsync_Should_KeepTheRow_When_StoredAddressCannotBeResolved()
+    {
+        // arrange
+        await using var scheduler = await CreateSchedulerAsync(StartOf(2050));
+        // The destination of the envelope can be resolved.
+        var id = await scheduler.InsertAsync("A", StartOf(2050));
+        await scheduler.ExecuteAsync(
+            """UPDATE "scheduled_messages" SET "endpoint_address" = 'nowhere://host/queue';""");
+
+        // act
+        scheduler.Start();
+        var warning = await scheduler.NextUnroutableAsync();
+        await scheduler.NextWaitAsync();
+
+        // assert
+        Assert.Equal(
+            "Could not resolve a dispatch endpoint for the destination nowhere://host/queue of "
+            + $"scheduled message with ID {id}. The message will be retried.",
+            warning);
+        Assert.Equal(0, scheduler.Dispatch.AttemptsOf("A"));
+        Assert.Equal(
+            "nowhere://host/queue",
+            await scheduler.ExecuteAsync(
+                """SELECT "endpoint_address" FROM "scheduled_messages";"""));
+    }
+
+    [Fact]
     public async Task ProcessAsync_Should_SendDueMessage_When_AnotherIsScheduledForMaxValue()
     {
         // arrange
@@ -290,6 +317,7 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
         var leased = await scheduler.ExecuteAsync(
             """
             SELECT "busy_until" > NOW() AND "attempts" = 1 AND "failure" IS NOT NULL
+                AND "send_to" IS NOT NULL
             FROM "app"."deferred";
             """);
         await scheduler.ExecuteAsync("""UPDATE "app"."deferred" SET "busy_until" = NOW();""");
@@ -453,6 +481,7 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
                 entity.ToTable("deferred", "app");
                 entity.Property(x => x.Id).HasColumnName("message_key");
                 entity.Property(x => x.Envelope).HasColumnName("payload");
+                entity.Property(x => x.EndpointAddress).HasColumnName("send_to");
                 entity.Property(x => x.ScheduledTime).HasColumnName("due_at");
                 entity.Property(x => x.LeasedUntil).HasColumnName("busy_until");
                 entity.Property(x => x.TimesSent).HasColumnName("attempts");
@@ -554,12 +583,12 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
 
         public Task<Wait> NextWaitAsync() => ReadAsync(Signal.Waits);
 
-        public Task<bool> NextUnroutableAsync() => ReadAsync(_logs.Entries);
+        public Task<string> NextUnroutableAsync() => ReadAsync(_logs.Entries);
 
         /// <summary>
         /// Writes a row without a signal.
         /// </summary>
-        public Task InsertAsync(
+        public Task<Guid> InsertAsync(
             string messageId,
             DateTimeOffset scheduledTime,
             string? destinationAddress = null)
@@ -696,7 +725,7 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
     // Reports each entry the dispatcher logs for a message that no transport can take.
     private sealed class UnroutableLogs : ILoggerProvider, ILogger
     {
-        public Channel<bool> Entries { get; } = Channel.CreateUnbounded<bool>();
+        public Channel<string> Entries { get; } = Channel.CreateUnbounded<string>();
 
         public ILogger CreateLogger(string categoryName) => this;
 
@@ -716,7 +745,7 @@ public sealed class PostgresSchedulerClockTests(PostgresFixture fixture)
             if (eventId.Name
                 == nameof(SchedulerLogs.CouldNotDetermineScheduledMessageDestination))
             {
-                Entries.Writer.TryWrite(true);
+                Entries.Writer.TryWrite(formatter(state, exception));
             }
         }
 

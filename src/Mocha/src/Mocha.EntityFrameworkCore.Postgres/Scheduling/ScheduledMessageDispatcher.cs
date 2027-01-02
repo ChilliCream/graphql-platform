@@ -225,6 +225,7 @@ public sealed class ScheduledMessageDispatcher
                     var id = reader.GetGuid(0);
                     var envelope = Serializer.ReadMessageEnvelopeSafe(reader, 1, _logger);
                     var timesSent = reader.GetInt32(2);
+                    var endpointAddress = reader.IsDBNull(3) ? null : reader.GetString(3);
 
                     // A message this instance cannot read or route stays in the table and is
                     // retried when its lease ends.
@@ -238,11 +239,14 @@ public sealed class ScheduledMessageDispatcher
                         return MessageResult.Processed;
                     }
 
-                    var endpoint = ResolveDispatchEndpoint(envelope);
+                    var endpoint = ResolveDispatchEndpoint(envelope, endpointAddress);
 
                     if (endpoint is null)
                     {
-                        _logger.CouldNotDetermineScheduledMessageDestination(id, envelope.DestinationAddress);
+                        var destinationAddress = endpointAddress ?? envelope.DestinationAddress;
+                        _logger.CouldNotDetermineScheduledMessageDestination(
+                            id,
+                            destinationAddress);
                         LogIfRepeatedlyFailed(id, envelope, timesSent);
                         _runtime.GetDeliveryObservers()?.Report(
                             RelayFailed(
@@ -250,7 +254,7 @@ public sealed class ScheduledMessageDispatcher
                                 envelope,
                                 ThrowHelper.ScheduledDestinationUnresolved(
                                     id,
-                                    envelope.DestinationAddress)));
+                                    destinationAddress)));
 
                         return MessageResult.Processed;
                     }
@@ -388,8 +392,16 @@ public sealed class ScheduledMessageDispatcher
         NoneDue
     }
 
-    private DispatchEndpoint? ResolveDispatchEndpoint(MessageEnvelope envelope)
+    // A stored address comes first, because a redelivered reply keeps the headers of a reply.
+    private DispatchEndpoint? ResolveDispatchEndpoint(
+        MessageEnvelope envelope,
+        string? endpointAddress)
     {
+        if (endpointAddress is not null)
+        {
+            return GetDispatchEndpoint(endpointAddress);
+        }
+
         return envelope.Headers?.IsReplyOrFault() ?? false
             ? GetReplyDispatchEndpoint(envelope.DestinationAddress)
             : GetDispatchEndpoint(envelope.DestinationAddress);

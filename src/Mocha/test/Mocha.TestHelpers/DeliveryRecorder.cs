@@ -14,7 +14,8 @@ public sealed record DeliveryFact(
     string? DeliveryId,
     string? Broker,
     ParkedDeliveryKind? Parked,
-    DateTimeOffset? DueTime)
+    DateTimeOffset? DueTime,
+    string? Consumer)
 {
     public string? Queue => Address?.AbsolutePath;
 
@@ -59,7 +60,8 @@ public sealed class DeliveryRecorder : MessagingDiagnosticEventListener, IMessag
                     delivery.DeliveryId,
                     delivery.Broker,
                     delivery.Parked,
-                    delivery.DueTime));
+                    delivery.DueTime,
+                    delivery.Consumer?.Name));
 
             for (var i = _waiters.Count - 1; i >= 0; i--)
             {
